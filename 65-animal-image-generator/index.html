@@ -536,7 +536,7 @@ a { color: inherit; text-decoration: none; }
   transition: opacity 0.15s var(--ease-out);
   line-height: 1;
 }
-.saved-thumb:hover .saved-thumb-remove { opacity: 1; }
+.saved-thumb:hover .saved-thumb-remove, .saved-thumb:focus-within .saved-thumb-remove { opacity: 1; }
 .saved-thumb-remove:hover { opacity: 1; background: var(--color-danger); }
 .saved-empty {
   font-size: var(--text-xs);
@@ -586,7 +586,12 @@ a { color: inherit; text-decoration: none; }
   transform: translateY(-3px);
   border-color: var(--color-accent-line);
 }
-.img-card:hover .card-overlay { opacity: 1; }
+.img-card:hover .card-overlay, .img-card:focus-within .card-overlay { opacity: 1; }
+@media (hover: none) {
+  .img-card .card-overlay, .saved-thumb .saved-thumb-remove { opacity: 1; }
+  .img-card .card-overlay { background: none; align-items: flex-end; padding-bottom: var(--space-3); }
+  .card-action { min-width: 44px; min-height: 44px; }
+}
 .img-card:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
@@ -974,7 +979,10 @@ a { color: inherit; text-decoration: none; }
 .btn-generate:disabled { background: var(--color-paper-3); color: var(--color-neutral); opacity: 1; }
 .btn-generate:active:not(:disabled) { transform: scale(0.98); }
 .bento-wrap { padding-bottom: 60px; }
-@media (max-width: 768px) { .bento-wrap { padding-bottom: 88px; } .btn-generate, .tab-btn, .count-pill, .btn-apikey, .btn-download-all, .select-base { min-height: 40px; } }
+@media (max-width: 768px) { .bento-wrap { padding-bottom: 88px; } .btn-generate, .tab-btn, .count-pill, .btn-apikey, .btn-download-all, .select-base { min-height: 44px; } }
+@media (max-width: 768px) {
+  .tab-btn, .select-input, .count-pill { min-height: 44px; }
+}
 </style>
 </head>
 <body>
@@ -1095,7 +1103,7 @@ a { color: inherit; text-decoration: none; }
         <button class="btn-clear-saved" id="btn-clear-saved" aria-label="Clear all saved images">Clear all</button>
       </div>
       <div class="saved-grid" id="saved-grid" aria-label="Saved images" role="list"></div>
-      <div class="saved-empty" id="saved-empty">Save images using the button on hover</div>
+      <div class="saved-empty" id="saved-empty">Save images with the 💾 button on each image</div>
     </div>
 
   </section>
@@ -1348,7 +1356,7 @@ function extractDogBreed(url) {
     const parts = new URL(url).pathname.split('/');
     const breedPart = parts.find(p => p && p !== 'breeds' && !p.match(/\.(jpg|jpeg|png|gif)$/i));
     if (!breedPart) return 'dog';
-    return breedPart.replace('-', ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    return breedPart.split('-').reverse().map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   } catch { return 'dog'; }
 }
 
@@ -1391,7 +1399,7 @@ async function fetchFoxes(count) {
 
 async function loadDogBreeds() {
   try {
-    const res = await fetch('https://dog.ceo/api/breeds/list/all');
+    const res = await fetch('https://dog.ceo/api/breeds/list/all', { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return;
     const data = await res.json();
     const list = [];
@@ -1610,7 +1618,7 @@ function showDogBreedCard(breedValue) {
   const parts = breedValue.split('/');
   const main = capitalize(parts[0]);
   const sub  = parts[1] ? capitalize(parts[1]) : '';
-  dogBreedName.textContent = sub ? `${main} ${sub}` : main;
+  dogBreedName.textContent = sub ? `${sub} ${main}` : main;
   dogBreedSub.textContent = sub ? `Sub-breed of ${main}` : 'Purebred dog';
   dogBreedCard.classList.add('visible');
 }
@@ -1708,7 +1716,7 @@ function switchAnimal(animal) {
 async function downloadImage(url, label) {
   const filename = (label || 'animal').replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.jpg';
   try {
-    const res = await fetch(url, { mode: 'cors' });
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000), mode: 'cors' });
     if (!res.ok) throw new Error('Fetch failed');
     const blob = await res.blob();
     const blobUrl = URL.createObjectURL(blob);
