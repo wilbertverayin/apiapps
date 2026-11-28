@@ -918,7 +918,7 @@ const COUNTRY_COLORS = [
 const DEFAULT_COUNTRIES = ['US', 'CN', 'IN', 'NG', 'BR', 'ID'];
 
 // ── State ─────────────────────────────────────────────────────────────
-let allCountries = [];          // REST Countries data (cached)
+let allCountries = [];
 let selectedCodes = [...DEFAULT_COUNTRIES];
 let activeRegionFilter = 'all';
 let yearFrom = 1990;
@@ -1119,36 +1119,54 @@ yearFromEl.addEventListener('input', updateYearDisplay);
 yearToEl.addEventListener('input', updateYearDisplay);
 updateYearDisplay();
 
-// ── Fetch REST Countries on init ──────────────────────────────────────
+async function getJSON(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    throw new Error(err.name === 'AbortError' ? 'Request timed out' : err.message);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const rawByCode = {};
+
 async function fetchRestCountries() {
-  const res = await fetch('https://restcountries.com/v3.1/all?fields=name,cca2,population,flag,region,subregion,capital,area');
-  if (!res.ok) throw new Error(`REST Countries API error ${res.status}`);
-  const data = await res.json();
-  return data.map(c => ({
-    cca2:       c.cca2,
-    name:       c.name?.common ?? c.cca2,
-    flag:       c.flag ?? '',
-    region:     c.region ?? 'Other',
-    subregion:  c.subregion ?? '',
-    capital:    (c.capital && c.capital[0]) ? c.capital[0] : '—',
-    area:       c.area ?? 0,
-    population: c.population ?? 0,
-  }));
+  const [list, pop] = await Promise.all([
+    getJSON('https://cdn.jsdelivr.net/gh/mledoze/countries@master/countries.json'),
+    getJSON('https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?format=json&mrnev=1&per_page=400').catch(() => null),
+  ]);
+  const popByCode = {};
+  for (const row of (pop && pop[1]) || []) {
+    if (row.countryiso3code && row.value) popByCode[row.countryiso3code] = row.value;
+  }
+  return list.map(c => {
+    rawByCode[c.cca2] = c;
+    return {
+      cca2:       c.cca2,
+      name:       c.name?.common ?? c.cca2,
+      flag:       c.flag ?? '',
+      region:     c.region || 'Other',
+      subregion:  c.subregion ?? '',
+      capital:    (c.capital && c.capital[0]) ? c.capital[0] : '—',
+      area:       c.area ?? 0,
+      population: popByCode[c.cca3] ?? 0,
+    };
+  });
 }
 
 async function fetchRestCountryDetail(code) {
-  const res = await fetch(`https://restcountries.com/v3.1/alpha/${code}?fields=name,cca2,flag,region,capital,languages,borders`);
-  if (!res.ok) return null;
-  return res.json();
+  return rawByCode[String(code).toUpperCase()] || null;
 }
 
-// ── Fetch World Bank population data ──────────────────────────────────
 async function fetchWBSeries(codes, indicator) {
   const joined = codes.join(';');
-  const url = `https://api.worldbank.org/v2/country/${encodeURIComponent(joined)}/indicator/${indicator}?format=json&per_page=60&mrv=35`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`World Bank API error ${res.status}`);
-  const json = await res.json();
+  const url = `https://api.worldbank.org/v2/country/${encodeURIComponent(joined)}/indicator/${indicator}?format=json&per_page=1000&mrv=35`;
+  const json = await getJSON(url);
   return json[1] || [];
 }
 
@@ -1606,8 +1624,9 @@ window.addEventListener('scroll', () => {
     setStatus('live', 'Ready');
     toast('Country list loaded. Configure and click "Load Data".', 'success');
   } catch (err) {
-    console.error('REST Countries init error:', err);
     setStatus('error', 'Offline');
+    document.getElementById('empty-state').querySelector('.empty-title').textContent = 'Country list unavailable';
+    document.getElementById('empty-state').querySelector('.empty-sub').textContent = 'Could not load the country list (' + err.message + '). Reload the page to try again.';
     toast('Could not load country list. Check your network.', 'error');
   }
 })();

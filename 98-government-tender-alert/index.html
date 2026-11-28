@@ -1114,11 +1114,11 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   <section class="doc-section" aria-label="API key configuration">
     <h2 class="section-heading">SAM.gov API Key</h2>
     <div class="api-key-row">
-      <input type="password" class="api-key-input" id="sam-api-key" placeholder="DEMO_KEY or your key…" autocomplete="off" aria-label="SAM.gov API key">
+      <input type="password" class="api-key-input" id="sam-api-key" placeholder="Your SAM.gov API key (optional)" autocomplete="off" aria-label="SAM.gov API key">
       <button class="btn-save-key" id="btn-save-api-key">Save</button>
     </div>
     <p class="hint-text">
-      Free key at <a href="https://sam.gov/content/opportunities" target="_blank" rel="noopener">sam.gov</a>. DEMO_KEY works for demo use (limited rate).
+      Free key at <a href="https://sam.gov/content/opportunities" target="_blank" rel="noopener">sam.gov</a>. Without a key the results above are sample data. The key is stored only in this browser.
     </p>
   </section>
 
@@ -1461,7 +1461,8 @@ function getProfile() {
 
 // ── SAM.gov API fetch ──────────────────────────────────────────────
 async function fetchSAMOpps(profile) {
-  const apiKey = document.getElementById('sam-api-key').value.trim() || 'DEMO_KEY';
+  const apiKey = document.getElementById('sam-api-key').value.trim();
+  if (!apiKey) throw new Error('No SAM.gov key');
   const today = new Date();
   const from = new Date(today);
   from.setDate(from.getDate() - 60);
@@ -1470,7 +1471,10 @@ async function fetchSAMOpps(profile) {
   const kw = profile.keywords || 'management consulting';
   const url = `https://api.sam.gov/opportunities/v2/search?api_key=${encodeURIComponent(apiKey)}&limit=25&postedFrom=${encodeURIComponent(fromStr)}&keywords=${encodeURIComponent(kw)}`;
 
-  const resp = await fetch(url);
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  let resp;
+  try { resp = await fetch(url, { signal: ctl.signal }); } finally { clearTimeout(timer); }
   if (!resp.ok) throw new Error(`SAM.gov returned ${resp.status}`);
   const data = await resp.json();
   if (!data.opportunitiesData) throw new Error('Unexpected SAM.gov response format');
@@ -1500,6 +1504,7 @@ async function runSearch() {
 
   let opps = [];
   let source = 'demo';
+  let failure = '';
 
   try {
     const live = await fetchSAMOpps(profile);
@@ -1507,10 +1512,12 @@ async function runSearch() {
     source = 'live';
     toast('Live SAM.gov data loaded', 'success');
   } catch (err) {
-    console.warn('SAM.gov fetch failed, using demo data:', err.message);
     opps = DEMO_OPPS;
     source = 'demo';
+    failure = err.message === 'No SAM.gov key' ? '' : 'Live SAM.gov request failed (check the key). ';
+    if (failure) toast('Live SAM.gov request failed. Showing sample data.', 'warn');
   }
+  sampleNote = failure;
 
   // Filter by value, days until due, set-aside
   opps = opps.filter(o => {
@@ -1532,6 +1539,7 @@ async function runSearch() {
 }
 
 // ── Render opportunities ───────────────────────────────────────────
+let sampleNote = '';
 function renderOpps(opps, source) {
   const grid = document.getElementById('opp-grid');
   const title = document.getElementById('results-title');
@@ -1548,7 +1556,7 @@ function renderOpps(opps, source) {
   }
 
   title.textContent = opps.length + ' Opportunities';
-  meta.textContent = source === 'live' ? 'Live from SAM.gov' : 'Demo data — SAM.gov fetch unavailable';
+  meta.textContent = source === 'live' ? 'Live from SAM.gov' : sampleNote + 'Sample data. Add your free SAM.gov key below for live results.';
 
   grid.innerHTML = '';
   opps.forEach(opp => grid.appendChild(buildOppCard(opp)));

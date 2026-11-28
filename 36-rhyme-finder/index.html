@@ -939,6 +939,7 @@ async function copyText(text, msg) {
 // ── Syllable parsing ──────────────────────────────────────────
 // tags array may contain "syl:N" — extract N
 function parseSyl(item) {
+  if (item.numSyllables) return item.numSyllables;
   if (!item.tags) return null;
   const tag = item.tags.find(t => /^syl:\d+$/.test(t));
   return tag ? parseInt(tag.slice(4), 10) : null;
@@ -951,10 +952,18 @@ const TYPE_MAX   = { rhy: 100, nry: 50, syn: 30, sl: 30 };
 async function fetchWords(word, type) {
   const param = TYPE_PARAM[type];
   const max   = TYPE_MAX[type];
-  const url   = `https://api.datamuse.com/words?${param}=${encodeURIComponent(word)}&max=${max}&md=s`;
-  const res   = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  const url   = `https://api.datamuse.com/words?${param}=${encodeURIComponent(word)}&max=${max}&md=s&cb=${Math.random().toString(36).slice(2)}`;
+  const ctrl  = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    throw new Error(err.name === 'AbortError' ? 'Request timed out. Try again.' : err.message);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // ── Filter + sort raw results ─────────────────────────────────

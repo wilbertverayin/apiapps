@@ -1493,7 +1493,7 @@ async function searchLocation() {
   try {
     const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1`;
     const res = await fetch(url, {
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(8000),
       headers: { 'Accept-Language': 'en', 'User-Agent': 'PollenWatch/1.0' }
     });
     if (!res.ok) throw new Error(`Geocoding failed (${res.status})`);
@@ -1566,18 +1566,43 @@ async function fetchPollen() {
       latitude: lat,
       longitude: lon,
       hourly: 'alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen',
-      forecast_days: '8',
+      forecast_days: '7',
       timezone: 'auto',
     });
     const url = `https://air-quality-api.open-meteo.com/v1/air-quality?${params}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`Pollen API error (${res.status})`);
-    state.data = await res.json();
+    const data = await res.json();
+    const hasData = POLLEN_TYPES.some(p => (data.hourly?.[p.key] || []).some(v => v !== null));
+    if (!hasData) {
+      showPollenUnsupported();
+      return;
+    }
+    state.data = data;
     renderDashboard();
   } catch (err) {
     showState('⚠️', 'Could not load pollen data', err.message + '. Check the location and press Search to try again.');
     toast(err.message, 'error');
   }
+}
+
+const EUROPE_EXAMPLES = [
+  { name: 'Berlin, Germany', lat: 52.52, lon: 13.405 },
+  { name: 'London, United Kingdom', lat: 51.5074, lon: -0.1278 },
+  { name: 'Madrid, Spain', lat: 40.4168, lon: -3.7038 },
+];
+
+function showPollenUnsupported() {
+  showState('🌿', 'No pollen data for this location', `Pollen forecasts cover Europe only. Try a European city such as ${EUROPE_EXAMPLES.map(e => e.name.split(',')[0]).join(', ')}.`);
+  const chips = document.createElement('div');
+  chips.className = 'saved-locs-bar';
+  chips.innerHTML = EUROPE_EXAMPLES.map((e, i) => `<div class="saved-loc-chip" role="button" tabindex="0" data-i="${i}">${esc(e.name.split(',')[0])}</div>`).join('');
+  chips.querySelectorAll('.saved-loc-chip').forEach(c => {
+    const go = () => { state.location = { ...EUROPE_EXAMPLES[Number(c.dataset.i)] }; fetchPollen(); };
+    c.addEventListener('click', go);
+    c.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
+  });
+  document.getElementById('main-state').appendChild(chips);
 }
 
 // ── Master render ─────────────────────────────────────────────────────────────

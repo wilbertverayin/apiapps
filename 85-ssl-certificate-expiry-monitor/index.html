@@ -1087,7 +1087,7 @@ textarea.input-field {
       <div class="table-head">
         <span class="table-title">Certificates</span>
         <div class="table-actions">
-          <button class="btn-ghost" id="btn-check-all">Check All Grades</button>
+          <button class="btn-ghost" id="btn-check-all">Check All Live</button>
           <button class="btn-ghost" id="btn-export-report">Export Report</button>
         </div>
       </div>
@@ -1099,7 +1099,7 @@ textarea.input-field {
               <th>Client</th>
               <th>Expiry Date</th>
               <th>Days Remaining</th>
-              <th>SSL Grade</th>
+              <th>Live Check</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -1166,7 +1166,7 @@ textarea.input-field {
     <!-- FOOTER (1–12) -->
     <footer class="bento-footer" role="contentinfo">
       <p class="footer-info">CertWatch &mdash; Demo mode. Data stored in this browser only &mdash; export CSV to back up.</p>
-      <p class="footer-api">Grade checks via <a href="https://www.ssllabs.com/ssltest/" target="_blank" rel="noopener noreferrer">SSL Labs API</a> by Qualys</p>
+      <p class="footer-api">Live certificate checks via <a href="https://networkcalc.com/" target="_blank" rel="noopener noreferrer">NetworkCalc</a></p>
     </footer>
 
   </div><!-- /bento -->
@@ -1211,7 +1211,7 @@ function daysColor(days) {
 }
 
 function gradeClass(g) {
-  const map = { 'A+': 'grade-Aplus', 'A': 'grade-A', 'B': 'grade-B', 'C': 'grade-C', 'F': 'grade-F' };
+  const map = { 'A+': 'grade-Aplus', 'A': 'grade-A', 'B': 'grade-B', 'C': 'grade-C', 'F': 'grade-F', 'Live': 'grade-A', 'Expired': 'grade-F' };
   return map[g] || 'grade-none';
 }
 
@@ -1254,10 +1254,10 @@ if (certs.length === 0) {
   };
   certs = [
     { id: uid(), domain: 'acmecorp.com', client: 'Acme Corp', expiry: addDays(4), notes: 'Auto-renewal failed — manual action needed', grade: null, addedAt: Date.now() },
-    { id: uid(), domain: 'shop.acmecorp.com', client: 'Acme Corp', expiry: addDays(19), notes: '', grade: 'A', addedAt: Date.now() },
-    { id: uid(), domain: 'beta.startupxyz.io', client: 'StartupXYZ', expiry: addDays(47), notes: '', grade: 'B', addedAt: Date.now() },
-    { id: uid(), domain: 'portal.designco.nl', client: 'DesignCo', expiry: addDays(92), notes: 'Wildcard cert', grade: 'A+', addedAt: Date.now() },
-    { id: uid(), domain: 'legacy.oldsite.com', client: 'Old Client', expiry: addDays(-5), notes: 'Site being decommissioned', grade: 'C', addedAt: Date.now() },
+    { id: uid(), domain: 'shop.acmecorp.com', client: 'Acme Corp', expiry: addDays(19), notes: '', grade: null, addedAt: Date.now() },
+    { id: uid(), domain: 'beta.startupxyz.io', client: 'StartupXYZ', expiry: addDays(47), notes: '', grade: null, addedAt: Date.now() },
+    { id: uid(), domain: 'portal.designco.nl', client: 'DesignCo', expiry: addDays(92), notes: 'Wildcard cert', grade: null, addedAt: Date.now() },
+    { id: uid(), domain: 'legacy.oldsite.com', client: 'Old Client', expiry: addDays(-5), notes: 'Site being decommissioned', grade: null, addedAt: Date.now() },
   ];
   saveCerts();
 }
@@ -1576,7 +1576,7 @@ function renderTable() {
       <td><span class="status-badge ${badgeClass(c.status)}">${esc(badgeLabel(c.status))}</span></td>
       <td>
         <div class="row-actions">
-          <button class="btn-row-action" id="check-btn-${c.id}" onclick="checkGrade('${c.id}')" title="Check SSL grade via SSL Labs">Check Grade</button>
+          <button class="btn-row-action" id="check-btn-${c.id}" onclick="checkGrade('${c.id}')" title="Fetch the live certificate expiry">Check Live</button>
           <button class="btn-row-action" onclick="copyRenewalReminder('${c.id}')" title="Copy renewal reminder email">Remind</button>
           <button class="btn-row-action danger" onclick="deleteCert('${c.id}')" title="Remove certificate">×</button>
         </div>
@@ -1636,7 +1636,7 @@ function renderTimeline() {
   svg.innerHTML = rows;
 }
 
-// ── SSL Labs grade check ──────────────────────────────────
+// ── Live certificate check ────────────────────────────────
 async function checkGrade(id) {
   const cert = certs.find(c => c.id === id);
   if (!cert) return;
@@ -1648,58 +1648,45 @@ async function checkGrade(id) {
   btn.disabled = true;
   cell.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;font-size:var(--text-xs);color:var(--color-ink-muted)"><span class="spinner"></span> Checking…</span>`;
 
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  let message = null;
   try {
-    const url = `https://api.ssllabs.com/api/v3/analyze?host=${encodeURIComponent(cert.domain)}&publish=off&startNew=off&fromCache=on&maxAge=24`;
-    const res = await fetch(url);
+    const host = cert.domain.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/^\*\./, '');
+    const res = await fetch(`https://networkcalc.com/api/security/certificate/${encodeURIComponent(host)}`, { signal: ctrl.signal });
+    const data = await res.json().catch(() => ({}));
 
-    if (!res.ok) {
-      cell.innerHTML = `<span class="grade-badge grade-none">Error</span>`;
-      toast('SSL Labs API error — try again later', 'error');
-      return;
-    }
-
-    const data = await res.json();
-    const apiStatus = data.status;
-
-    if (apiStatus === 'DNS' || apiStatus === 'IN_PROGRESS' || apiStatus === 'ERROR') {
-      const label = apiStatus === 'ERROR' ? 'Error' : apiStatus === 'DNS' ? 'DNS…' : 'In Progress';
-      cell.innerHTML = `<span class="grade-badge grade-none" title="SSL Labs status: ${esc(apiStatus)}">${esc(label)}</span>`;
-      toast(`SSL Labs: ${apiStatus === 'IN_PROGRESS' ? 'analysis in progress — try again in a minute' : apiStatus.toLowerCase()}`, 'warn');
-      return;
-    }
-
-    if (apiStatus === 'READY' && data.endpoints && data.endpoints.length > 0) {
-      // Use worst grade across endpoints
-      const grades = data.endpoints.map(ep => ep.grade).filter(Boolean);
-      const order = ['A+','A','A-','B','C','D','E','F','T','M'];
-      grades.sort((a, b) => {
-        const ai = order.indexOf(a); const bi = order.indexOf(b);
-        return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
-      });
-      // Pick worst (last) grade
-      const worst = grades[grades.length - 1] || grades[0];
-      const display = worst === 'A-' ? 'A' : worst;
-
-      cert.grade = display;
-      saveCerts();
-      cell.innerHTML = `<span class="grade-badge ${gradeClass(display)}">${esc(display)}</span>`;
-      toast(`${cert.domain} — Grade: ${display}`, 'success');
+    if (data.status === 'HOST_NOT_RESOLVED') {
+      message = `${cert.domain} could not be resolved. Check the domain name.`;
+    } else if (!res.ok || data.status !== 'OK' || !data.certificate || !data.certificate.valid_to) {
+      message = `No certificate found for ${cert.domain}. The host may not serve HTTPS.`;
     } else {
-      cell.innerHTML = `<span class="grade-badge grade-none">—</span>`;
-      toast(`No grade available for ${cert.domain}`, 'warn');
+      const expiry = new Date(data.certificate.valid_to).toISOString().split('T')[0];
+      const days = daysUntil(expiry);
+      cert.expiry = expiry;
+      cert.issuer = data.certificate.issued_by || '';
+      cert.grade = days < 0 ? 'Expired' : 'Live';
+      saveCerts();
+      renderAll();
+      toast(`${cert.domain}: expires ${fmtDate(expiry)} (${days < 0 ? 'expired' : days + ' days left'}), issued by ${cert.issuer || 'unknown'}`, days < 0 ? 'error' : 'success');
+      return;
     }
   } catch (err) {
-    cell.innerHTML = `<span class="grade-badge grade-none">—</span>`;
-    toast('Network error — check your connection', 'error');
+    message = err.name === 'AbortError'
+      ? 'The certificate lookup timed out. Try again in a moment.'
+      : 'Could not reach the certificate lookup service. Check your connection and try again.';
   } finally {
+    clearTimeout(timer);
     btn.disabled = false;
   }
+  cell.innerHTML = `<span class="grade-badge grade-none" title="${esc(message)}">Failed</span>`;
+  toast(message, 'error');
 }
 
-// ── Check all grades (sequential with 3s delay) ───────────
+// ── Check all live certificates ───────────────────────────
 let checkAllRunning = false;
 document.getElementById('btn-check-all').addEventListener('click', async () => {
-  if (checkAllRunning) { toast('Grade check already running…', 'warn'); return; }
+  if (checkAllRunning) { toast('Live check already running…', 'warn'); return; }
   if (certs.length === 0) { toast('No certificates to check', 'warn'); return; }
   checkAllRunning = true;
   const btn = document.getElementById('btn-check-all');
@@ -1709,13 +1696,13 @@ document.getElementById('btn-check-all').addEventListener('click', async () => {
   for (let i = 0; i < certs.length; i++) {
     toast(`Checking ${certs[i].domain} (${i + 1}/${certs.length})…`);
     await checkGrade(certs[i].id);
-    if (i < certs.length - 1) await new Promise(r => setTimeout(r, 3000));
+    if (i < certs.length - 1) await new Promise(r => setTimeout(r, 500));
   }
 
   checkAllRunning = false;
   btn.disabled = false;
-  btn.textContent = 'Check All Grades';
-  toast('All grades checked', 'success');
+  btn.textContent = 'Check All Live';
+  toast('All live checks finished', 'success');
 });
 
 // ── Renewal reminder ──────────────────────────────────────

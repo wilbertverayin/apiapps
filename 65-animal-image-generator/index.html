@@ -1333,7 +1333,7 @@ async function fetchDogs(breed, count) {
   } else {
     url = `https://dog.ceo/api/breeds/image/random/${count}`;
   }
-  const res = await fetch(url);
+  const res = await fetchWithTimeout(url);
   if (!res.ok) throw new Error(`Dog API error ${res.status}`);
   const data = await res.json();
   if (data.status !== 'success') throw new Error('Dog API failure');
@@ -1350,22 +1350,31 @@ function extractDogBreed(url) {
   } catch { return 'dog'; }
 }
 
+function fetchWithTimeout(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
 async function fetchCats(breedId, count) {
-  let url = `https://api.thecatapi.com/v1/images/search?limit=${count}`;
-  if (breedId) url += `&breed_ids=${encodeURIComponent(breedId)}`;
-  const res = await fetch(url);
+  if (breedId) {
+    const res = await fetchWithTimeout(`https://cataas.com/api/cats?limit=100&tags=${encodeURIComponent(breedId)}`);
+    if (!res.ok) throw new Error(`Cat API error ${res.status}`);
+    const data = await res.json();
+    if (!data.length) throw new Error('No cat images returned');
+    const label = state.catBreedMap[breedId] ? state.catBreedMap[breedId].name : 'cat';
+    return data.sort(() => Math.random() - 0.5).slice(0, count).map(d => ({ url: `https://cataas.com/cat/${d.id}`, label }));
+  }
+  const res = await fetchWithTimeout(`https://api.thecatapi.com/v1/images/search?limit=${count}`);
   if (!res.ok) throw new Error(`Cat API error ${res.status}`);
   const data = await res.json();
   if (!data.length) throw new Error('No cat images returned');
-  return data.map(d => ({
-    url: d.url,
-    label: (d.breeds && d.breeds[0]) ? d.breeds[0].name : 'cat',
-  }));
+  return data.map(d => ({ url: d.url, label: 'cat' }));
 }
 
 async function fetchFoxes(count) {
   const requests = Array.from({ length: count }, () =>
-    fetch('https://randomfox.ca/floof/')
+    fetchWithTimeout('https://randomfox.ca/floof/')
       .then(r => r.json())
       .then(d => ({ url: d.image, label: 'fox' }))
       .catch(() => null)
@@ -1399,18 +1408,11 @@ async function loadDogBreeds() {
   } catch { /* silent */ }
 }
 
-async function loadCatBreeds() {
-  try {
-    const res = await fetch('https://api.thecatapi.com/v1/breeds');
-    if (!res.ok) return;
-    const data = await res.json();
-    state.catBreeds = data;
-    state.catBreedMap = {};
-    data.forEach(b => { state.catBreedMap[b.id] = b; });
-    const list = data.map(b => ({ value: b.id, label: b.name }));
-    list.sort((a, b) => a.label.localeCompare(b.label));
-    populateBreedSelect(list);
-  } catch { /* silent */ }
+function loadCatBreeds() {
+  const styles = [['siamese', 'Siamese'], ['persian', 'Persian'], ['bengal', 'Bengal'], ['ragdoll', 'Ragdoll'], ['tabby', 'Tabby'], ['calico', 'Calico'], ['tuxedo', 'Tuxedo'], ['ginger', 'Ginger'], ['grey', 'Grey'], ['kitten', 'Kittens']];
+  state.catBreeds = styles.map(([id, name]) => ({ id, name, description: `Community photos tagged "${name}".` }));
+  state.catBreedMap = {};
+  state.catBreeds.forEach(b => { state.catBreedMap[b.id] = b; });
 }
 
 function populateBreedSelect(list) {

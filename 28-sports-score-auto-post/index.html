@@ -1684,7 +1684,7 @@ const fmtDate = (s) => {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-const SPORTSDB = 'https://www.thesportsdb.com/api/v1/json/3';
+const SPORTSDB = 'https://www.thesportsdb.com/api/v1/json/123';
 
 // ── Storage ───────────────────────────────────────────────────
 const store = {
@@ -1734,9 +1734,17 @@ const CHAR_LIMITS = { twitter: 280, instagram: 2200, linkedin: 3000 };
 
 // ── API ───────────────────────────────────────────────────────
 async function apiGet(path) {
-  const res = await fetch(`${SPORTSDB}${path}`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const res = await fetch(`${SPORTSDB}${path}`, { signal: ctl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (e) {
+    throw e.name === 'AbortError' ? new Error('request timed out') : e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // ── Team search ───────────────────────────────────────────────

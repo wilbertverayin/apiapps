@@ -1230,17 +1230,32 @@ const TLD_PRESETS = {
 };
 const ALL_TLDS = [...new Set(Object.values(TLD_PRESETS).flat())].sort();
 
-// RDAP endpoints
-function rdapUrl(domain) {
-  const tld = domain.slice(domain.lastIndexOf('.') + 1).toLowerCase();
-  const sld = domain.includes('.') ? domain.slice(0, domain.indexOf('.')).toLowerCase() : domain;
+const RDAP_SERVERS = {
+  'com': 'https://rdap.verisign.com/com/v1/domain/',
+  'net': 'https://rdap.verisign.com/net/v1/domain/',
+  'org': 'https://rdap.publicinterestregistry.org/rdap/domain/',
+  'io': 'https://rdap.identitydigital.services/rdap/domain/',
+  'ai': 'https://rdap.identitydigital.services/rdap/domain/',
+  'studio': 'https://rdap.identitydigital.services/rdap/domain/',
+  'agency': 'https://rdap.identitydigital.services/rdap/domain/',
+  'biz': 'https://rdap.nic.biz/domain/',
+  'co': 'https://rdap.registry.co/co/domain/',
+  'app': 'https://pubapi.registry.google/rdap/domain/',
+  'dev': 'https://pubapi.registry.google/rdap/domain/',
+  'xyz': 'https://rdap.centralnic.com/xyz/domain/',
+  'design': 'https://rdap.nic.design/domain/',
+  'fr': 'https://rdap.nic.fr/domain/',
+  'nl': 'https://rdap.sidn.nl/domain/',
+  'us': 'https://rdap.nic.us/domain/',
+  'co.uk': 'https://rdap.nominet.uk/uk/domain/',
+  'ca': 'https://rdap.org/domain/',
+};
 
-  // Verisign for com/net
-  if (tld === 'com' || tld === 'net') {
-    return `https://rdap.verisign.com/${tld}/v1/domain/${encodeURIComponent(domain)}`;
-  }
-  // IANA bootstrap fallback
-  return `https://rdap.org/domain/${encodeURIComponent(domain)}`;
+function rdapUrl(domain) {
+  const lower = domain.toLowerCase();
+  const key = lower.endsWith('.co.uk') ? 'co.uk' : lower.slice(lower.lastIndexOf('.') + 1);
+  const base = RDAP_SERVERS[key];
+  return base ? base + encodeURIComponent(lower) : null;
 }
 
 // ── State ──────────────────────────────────────────────────────────────
@@ -1350,46 +1365,38 @@ function generateDomainVariations(brandName) {
 }
 
 // ── RDAP check ─────────────────────────────────────────────────────────
-async function checkDomain(domain) {
-  // Try primary RDAP endpoint
-  const url = rdapUrl(domain);
+const UNKNOWN = (domain, note) => ({ domain, status: 'unknown', registrar: null, expiry: null, note });
+
+async function rdapFetch(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (res.status === 404) {
-      return { domain, status: 'available', registrar: null, expiry: null };
-    }
-    if (res.status === 200) {
-      try {
-        const data = await res.json();
-        const registrar = extractRegistrar(data);
-        const expiry = extractExpiry(data);
-        return { domain, status: 'registered', registrar, expiry };
-      } catch {
-        return { domain, status: 'registered', registrar: null, expiry: null };
-      }
-    }
-    // Some RDAP servers return 400/500 for unknown TLDs
-    return { domain, status: 'unknown', registrar: null, expiry: null };
-  } catch (e) {
-    // Network error or timeout
-    // Try rdap.org fallback if original wasn't rdap.org
-    if (!url.includes('rdap.org')) {
-      try {
-        const fallback = `https://rdap.org/domain/${encodeURIComponent(domain)}`;
-        const res2 = await fetch(fallback, { signal: AbortSignal.timeout(6000) });
-        if (res2.status === 404) return { domain, status: 'available', registrar: null, expiry: null };
-        if (res2.status === 200) {
-          try {
-            const data2 = await res2.json();
-            return { domain, status: 'registered', registrar: extractRegistrar(data2), expiry: extractExpiry(data2) };
-          } catch {
-            return { domain, status: 'registered', registrar: null, expiry: null };
-          }
-        }
-      } catch {}
-    }
-    return { domain, status: 'unknown', registrar: null, expiry: null };
+    return await fetch(url, { signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+async function checkDomain(domain) {
+  const url = rdapUrl(domain);
+  if (!url) return UNKNOWN(domain, 'No browser-accessible registry lookup for this extension');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await rdapFetch(url);
+      if (res.status === 404) return { domain, status: 'available', registrar: null, expiry: null };
+      if (res.status === 200) {
+        try {
+          const data = await res.json();
+          return { domain, status: 'registered', registrar: extractRegistrar(data), expiry: extractExpiry(data) };
+        } catch {
+          return { domain, status: 'registered', registrar: null, expiry: null };
+        }
+      }
+      if (res.status !== 429 && res.status < 500) return UNKNOWN(domain, `Registry returned ${res.status}`);
+    } catch {}
+    await sleep(800 * (attempt + 1));
+  }
+  return UNKNOWN(domain, 'Registry did not respond');
 }
 
 function extractRegistrar(data) {
@@ -1472,6 +1479,8 @@ function renderDomainCard(item) {
     if (parts.length) metaHtml = `<span>${parts.join(' · ')}</span>`;
   } else if (status === 'available') {
     metaHtml = `<span style="color:var(--color-success); font-weight:600;">Ready to register</span>`;
+  } else if (status === 'unknown' && item.note) {
+    metaHtml = `<span>${esc(item.note)}. Check with the registrar.</span>`;
   }
 
   const inShortlist = isInAnyShortlist(domain);
@@ -1641,20 +1650,22 @@ async function startCheck() {
     grid.appendChild(card);
   });
 
-  // Check domains sequentially with 300ms delay
   let unknownCount = 0;
-  for (let i = 0; i < domains.length; i++) {
-    const domain = domains[i];
-    const result = await checkDomain(domain);
-    if (result.status === 'unknown') unknownCount++;
-    results[i] = result;
-    updateCardInGrid(result);
-    updateStats();
-
-    progressFill.style.transform = `scaleX(${(i + 1) / domains.length})`;
-
-    if (i < domains.length - 1) await sleep(300);
+  let nextIndex = 0;
+  let doneCount = 0;
+  async function worker() {
+    while (nextIndex < domains.length) {
+      const i = nextIndex++;
+      const result = await checkDomain(domains[i]);
+      if (result.status === 'unknown') unknownCount++;
+      results[i] = result;
+      updateCardInGrid(result);
+      updateStats();
+      doneCount++;
+      progressFill.style.transform = `scaleX(${doneCount / domains.length})`;
+    }
   }
+  await Promise.all(Array.from({ length: 4 }, worker));
 
   progressWrap.style.display = 'none';
   checking = false;
@@ -1665,7 +1676,7 @@ async function startCheck() {
 
   if (unknownCount > 0) {
     // Show error for failed checks first, then success summary after delay
-    toast(`${unknownCount} domain${unknownCount > 1 ? 's' : ''} could not be verified — network or timeout error`, 'error');
+    toast(`${unknownCount} domain${unknownCount > 1 ? 's' : ''} could not be verified (registry unreachable or not supported)`, 'error');
     setTimeout(() => {
       toast(`Done — ${availCount} available, ${unknownCount} unverified out of ${results.length}`, '');
     }, 3500);

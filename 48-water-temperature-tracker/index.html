@@ -1327,10 +1327,18 @@ async function loadStation(id) {
     renderChart(hourlyTemps);
     updateWaterTempDisplay(currentWaterTempC);
   } else {
-    document.getElementById('water-temp-big').textContent = '—';
-    document.getElementById('water-temp-timestamp').textContent = 'Data unavailable';
-    toast('NOAA water temp not available for this station.', 'error');
-    renderEmptyChart();
+    const sst = marineResult.status === 'fulfilled' ? modelledTemps(marineResult.value) : [];
+    if (sst.length) {
+      hourlyTemps = sst;
+      currentWaterTempC = sst[sst.length - 1].temp;
+      renderChart(hourlyTemps);
+      updateWaterTempDisplay(currentWaterTempC);
+    } else {
+      document.getElementById('water-temp-big').textContent = '—';
+      document.getElementById('water-temp-timestamp').textContent = 'Data unavailable';
+      toast('NOAA water temp not available for this station.', 'error');
+      renderEmptyChart();
+    }
   }
 
   // Process air temperature from Open-Meteo weather API
@@ -1366,10 +1374,18 @@ async function loadStation(id) {
   document.getElementById('surf-detail').textContent = sc.detail;
 }
 
+function modelledTemps(marine) {
+  const h = marine?.hourly || {};
+  const now = Date.now();
+  return (h.time || [])
+    .map((t, i) => ({ time: new Date(t), temp: h.sea_surface_temperature?.[i], modelled: true }))
+    .filter(r => typeof r.temp === 'number' && r.time.getTime() <= now && r.time.getTime() > now - 24 * 3600 * 1000);
+}
+
 // ── NOAA API ───────────────────────────────────────────────────
 async function fetchNOAA(stationId) {
   const url = `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=water_temperature&station=${encodeURIComponent(stationId)}&date=today&time_zone=gmt&units=metric&format=json`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`NOAA HTTP ${res.status}`);
   const data = await res.json();
   if (data.error) throw new Error(data.error.message || 'NOAA error');
@@ -1383,8 +1399,8 @@ async function fetchNOAA(stationId) {
 
 // ── Open-Meteo Marine API ──────────────────────────────────────
 async function fetchMarine(lat, lon) {
-  const url = `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&hourly=wave_height,wave_period,wind_wave_height&daily=wave_height_max,wind_wave_height_max&current_weather=false&forecast_days=7&timezone=auto`;
-  const res = await fetch(url);
+  const url = `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&hourly=wave_height,wave_period,wind_wave_height,sea_surface_temperature&daily=wave_height_max,wind_wave_height_max&current_weather=false&forecast_days=7&timezone=auto`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`Marine HTTP ${res.status}`);
   return res.json();
 }
@@ -1392,7 +1408,7 @@ async function fetchMarine(lat, lon) {
 // ── Open-Meteo Weather API (air temperature) ───────────────────
 async function fetchAirTemp(lat, lon) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m&temperature_unit=celsius`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`Weather HTTP ${res.status}`);
   const data = await res.json();
   const t = data?.current?.temperature_2m;
@@ -1432,7 +1448,9 @@ function updateWaterTempDisplay(c) {
   const tsEl = document.getElementById('water-temp-timestamp');
   if (hourlyTemps.length) {
     const last = hourlyTemps[hourlyTemps.length - 1];
-    tsEl.textContent = `Last reading: ${last.time.toUTCString().slice(0, 22)} UTC`;
+    tsEl.textContent = last.modelled
+      ? 'Modelled sea surface temperature (Open-Meteo). No live NOAA reading at this station.'
+      : `Last reading: ${last.time.toUTCString().slice(0, 22)} UTC`;
   }
 }
 
@@ -1757,8 +1775,25 @@ document.getElementById('btn-load-custom').addEventListener('click', () => {
   const id = document.getElementById('custom-station-input').value.trim();
   if (!id) { toast('Enter a NOAA station ID.', 'error'); return; }
   document.getElementById('custom-station-input').value = '';
-  loadStation(id);
+  if (/^\d{7}$/.test(id)) { loadStation(id); return; }
+  const byName = STATIONS.find(s => s.name.toLowerCase() === id.toLowerCase()) || STATIONS.find(s => s.name.toLowerCase().includes(id.toLowerCase()));
+  if (byName) { loadStation(byName.id); return; }
+  showUnsupportedStation(id);
 });
+
+function showUnsupportedStation(query) {
+  document.getElementById('main-content').classList.remove('visible');
+  const empty = document.getElementById('main-empty');
+  empty.style.display = '';
+  const examples = ['8443970', '9414290', '8518750'].map(id => STATIONS.find(s => s.id === id)).filter(Boolean);
+  empty.innerHTML = `<p>"${esc(query)}" is not a NOAA station. Water temperature here covers US coastal stations only, identified by a 7 digit ID or a US place name from the list above.</p>
+    <div class="saved-chips">${examples.map(s => `<div class="saved-chip" role="button" tabindex="0" data-id="${s.id}">Try ${esc(s.name)}, ${esc(s.state)}</div>`).join('')}</div>`;
+  empty.querySelectorAll('.saved-chip').forEach(chip => {
+    const go = () => loadStation(chip.dataset.id);
+    chip.addEventListener('click', go);
+    chip.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+}
 
 document.getElementById('custom-station-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') document.getElementById('btn-load-custom').click();

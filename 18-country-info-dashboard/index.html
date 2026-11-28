@@ -887,7 +887,7 @@
 
     <!-- Footer -->
     <footer class="doc-footer">
-      <span class="doc-footer-credit">Data via REST Countries API — restcountries.com</span>
+      <span class="doc-footer-credit">Data via mledoze/countries and the World Bank</span>
       <span class="doc-footer-ts" id="footer-ts"></span>
     </footer>
 
@@ -938,22 +938,63 @@ let acResults = [];
 // ════════════════════════════════════════════════════════════
 // API
 // ════════════════════════════════════════════════════════════
-const BASE = 'https://restcountries.com/v3.1';
+const COUNTRIES_URL = 'https://cdn.jsdelivr.net/gh/mledoze/countries@master/countries.json';
+const POP_URL = 'https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?format=json&mrnev=1&per_page=400';
+let countriesPromise = null;
+
+async function getJSON(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function loadCountries() {
+  if (!countriesPromise) {
+    countriesPromise = (async () => {
+      const [list, pop] = await Promise.all([
+        getJSON(COUNTRIES_URL),
+        getJSON(POP_URL).catch(() => null),
+      ]);
+      const popByCode = {};
+      for (const row of (pop && pop[1]) || []) {
+        if (row.countryiso3code && row.value) popByCode[row.countryiso3code] = row.value;
+      }
+      for (const c of list) c.population = popByCode[c.cca3];
+      return list;
+    })().catch(err => { countriesPromise = null; throw err; });
+  }
+  return countriesPromise;
+}
+
+function matchRank(c, q) {
+  const names = [c.name.common, c.name.official, c.cca2, c.cca3, ...(c.altSpellings || [])].map(n => String(n).toLowerCase());
+  if (names.some(n => n === q)) return 0;
+  if (c.name.common.toLowerCase().startsWith(q)) return 1;
+  if (names.some(n => n.includes(q))) return 2;
+  return -1;
+}
 
 async function searchCountries(query) {
-  const url = `${BASE}/name/${encodeURIComponent(query)}?fullText=false`;
-  const res = await fetch(url);
-  if (res.status === 404) return [];
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return await res.json();
+  const list = await loadCountries();
+  const q = query.trim().toLowerCase();
+  return list
+    .map(c => ({ c, r: matchRank(c, q) }))
+    .filter(x => x.r >= 0)
+    .sort((a, b) => a.r - b.r || a.c.name.common.localeCompare(b.c.name.common))
+    .map(x => x.c);
 }
 
 async function fetchByCode(code) {
-  const url = `${BASE}/alpha/${encodeURIComponent(code)}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  return data[0];
+  const list = await loadCountries();
+  const c = list.find(x => x.cca3 === String(code).toUpperCase() || x.cca2 === String(code).toUpperCase());
+  if (!c) throw new Error('Country not found');
+  return c;
 }
 
 // ════════════════════════════════════════════════════════════
@@ -1194,7 +1235,6 @@ async function loadCountryByCode(code) {
 }
 
 async function loadCountryFromResult(c) {
-  // REST Countries search returns full objects — use directly
   renderDashboard(c);
   closeAc();
   document.getElementById('search-input').value = '';
@@ -1220,7 +1260,7 @@ async function handleSearch(query) {
     acResults = results.slice(0, 8);
     renderAc(acResults);
   } catch {
-    renderAcMessage('Unable to search. Check your connection.');
+    renderAcMessage('Could not load country data. Check your connection and try again.');
   } finally {
     setLoading(false);
   }
@@ -1302,7 +1342,7 @@ function exportBrief() {
 
   const text = [
     `COUNTRY BRIEF — ${name.toUpperCase()}`,
-    `Generated: ${date} · Source: REST Countries API`,
+    `Generated: ${date} · Source: mledoze/countries, World Bank`,
     `${'─'.repeat(60)}`,
     ``,
     `IDENTIFICATION`,

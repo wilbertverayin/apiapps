@@ -830,7 +830,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
       <div class="alert-form">
         <input class="alert-input" id="av-api-key" type="text" placeholder="Alpha Vantage API key (optional)" aria-label="Alpha Vantage API key" autocomplete="off" spellcheck="false">
         <button class="btn-add-alert" id="btn-save-key">Save Key &amp; Refresh</button>
-        <p class="sidebar-empty" style="text-align:left;padding:0;margin-top:var(--space-1)">Get a free key at <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener" style="color:var(--color-accent);text-decoration:underline">alphavantage.co</a>. Without a key the app falls back to Yahoo Finance then sample data.</p>
+        <p class="sidebar-empty" style="text-align:left;padding:0;margin-top:var(--space-1)">Get a free key at <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener" style="color:var(--color-accent);text-decoration:underline">alphavantage.co</a>. Without a key, metals show live spot prices and the other commodities show sample data.</p>
       </div>
     </div>
 
@@ -1102,25 +1102,44 @@ async function fetchAlphaVantage(fn) {
   return closes;
 }
 
-// ── Yahoo Finance fetch (fallback) ────────────────────────────
-async function fetchYahoo(ticker) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=3mo`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error(`Yahoo Finance HTTP ${res.status}`);
-  const data = await res.json();
-  const result = data?.chart?.result?.[0];
-  if (!result) throw new Error('No Yahoo Finance data');
-  const closes = result.indicators?.quote?.[0]?.close || [];
-  const validCloses = closes.filter(v => v != null && !isNaN(v));
-  if (validCloses.length < 2) throw new Error('Insufficient Yahoo Finance data');
-  return validCloses;
+const GOLD_API_SYMBOLS = { 'GC=F': 'XAU', 'SI=F': 'XAG', 'HG=F': 'HG', 'PL=F': 'XPT', 'PA=F': 'XPD' };
+
+async function fetchGoldApi(symbol) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const res = await fetch(`https://api.gold-api.com/price/${encodeURIComponent(symbol)}`, { signal: ctl.signal });
+    if (!res.ok) throw new Error(`Spot price HTTP ${res.status}`);
+    const data = await res.json();
+    if (!(data.price > 0)) throw new Error('No spot price');
+    return data.price;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function spotPrevClose(id, price) {
+  const today = new Date().toISOString().slice(0, 10);
+  const key = 'mkt_prev_' + id;
+  let rec = null;
+  try { rec = JSON.parse(localStorage.getItem(key)); } catch {}
+  if (!rec || typeof rec.prev !== 'number') rec = { day: today, last: price, prev: price };
+  else if (rec.day !== today) rec = { day: today, last: price, prev: rec.last };
+  else rec.last = price;
+  try { localStorage.setItem(key, JSON.stringify(rec)); } catch {}
+  return rec.prev;
+}
+
+function rescaledHistory(c, price) {
+  const base = prices[c.id]?.history90 || generateHistory90(c.base, getVolatility(c), 42);
+  const k = price / base[base.length - 1];
+  return base.map(v => v * k);
 }
 
 async function fetchAllLive() {
   let liveCount = 0;
   let firstError = null;
   const promises = COMMODITIES.map(async (c) => {
-    // Try Alpha Vantage first when an API key is configured and the commodity has a mapping
     if (avApiKey && AV_FUNCTIONS[c.id]) {
       try {
         const hist = await fetchAlphaVantage(AV_FUNCTIONS[c.id]);
@@ -1133,16 +1152,14 @@ async function fetchAllLive() {
         if (!firstError) firstError = err.message;
       }
     }
-    // Fallback: Yahoo Finance
+    const sym = GOLD_API_SYMBOLS[c.id];
+    if (!sym) return;
     try {
-      const hist = await fetchYahoo(c.id);
-      const curr = hist[hist.length - 1];
-      const prev = hist[hist.length - 2];
-      prices[c.id] = { price: curr, prevClose: prev, history90: hist, isDemo: false };
+      const spot = await fetchGoldApi(sym);
+      prices[c.id] = { price: spot, prevClose: spotPrevClose(c.id, spot), history90: rescaledHistory(c, spot), isDemo: false };
       liveCount++;
     } catch (err) {
       if (!firstError) firstError = err.message || 'Fetch failed';
-      // keep demo data for this commodity
     }
   });
   await Promise.allSettled(promises);
@@ -1195,6 +1212,7 @@ function renderCard(c) {
         <div class="card-meta">
           <span class="card-symbol">${esc(c.symbol)}</span>
           <span class="cat-badge ${esc(c.cat)}">${esc(c.cat)}</span>
+          ${p.isDemo ? '<span class="cat-badge">sample</span>' : ''}
         </div>
       </div>
       <div class="card-actions" onclick="event.stopPropagation()">
@@ -1606,7 +1624,7 @@ function startDrift() {
     const interval = c.cat === 'energy' ? 9000 : c.cat === 'metals' ? 14000 : 11000;
     const tid = setInterval(() => {
       const p = prices[c.id];
-      if (!p) return;
+      if (!p || !p.isDemo) return;
       const drift = (Math.random() - 0.491) * vol;
       const newPrice = Math.max(0.001, p.price * (1 + drift));
       const newHist = p.history90.slice(-89).concat([newPrice]);
@@ -1622,19 +1640,22 @@ function startDrift() {
 }
 
 // ── Nav status ────────────────────────────────────────────────
-function setNavStatus(isLive) {
+function setNavStatus(isLive, partial) {
   const dot = document.getElementById('nav-status-dot');
   const text = document.getElementById('nav-status-text');
   if (!dot || !text) return;
   if (isLive) {
     dot.className = 'nav-status-dot live';
-    text.textContent = 'Live prices';
+    text.textContent = partial ? 'Live metals, other sample' : 'Live prices';
   } else {
     dot.className = 'nav-status-dot demo';
     text.textContent = 'Sample data';
   }
   const badge = document.getElementById('demo-badge');
-  if (badge) badge.style.display = isLive ? 'none' : '';
+  if (badge) {
+    badge.style.display = isLive && !partial ? 'none' : '';
+    badge.textContent = partial ? 'Live spot for metals. Other commodities are sample data.' : 'Sample data';
+  }
 }
 
 // ── Refresh ───────────────────────────────────────────────────
@@ -1642,10 +1663,10 @@ async function refresh() {
   const btn = document.getElementById('btn-refresh');
   if (btn) btn.classList.add('spinning');
   try {
-    const liveCount = await fetchAllLive();
+    const { liveCount } = await fetchAllLive();
     if (liveCount > 0) {
       isDemoMode = false;
-      setNavStatus(true);
+      setNavStatus(true, liveCount < COMMODITIES.length);
     } else {
       setNavStatus(false);
     }
@@ -1727,10 +1748,10 @@ async function init() {
 
   // Try live fetch (may CORS-fail in file:// or sandboxed envs)
   try {
-    const liveCount = await fetchAllLive();
+    const { liveCount } = await fetchAllLive();
     if (liveCount > 0) {
       isDemoMode = false;
-      setNavStatus(true);
+      setNavStatus(true, liveCount < COMMODITIES.length);
       renderGrid();
       renderWatchlistSidebar();
       updatePortfolioSummary();

@@ -979,6 +979,10 @@ body { padding-bottom: 72px; }
           <option value="global">Global (sample)</option>
         </select>
       </div>
+      <div class="field-group">
+        <label class="field-label" for="feed-url">Live feed URL (optional)</label>
+        <input type="url" class="text-input" id="feed-url" placeholder="https://your-proxy/states?lamin={lamin}&amp;lomin={lomin}&amp;lamax={lamax}&amp;lomax={lomax}" aria-label="Optional OpenSky compatible feed URL" style="min-width:260px">
+      </div>
       <button class="btn-primary" id="btn-load" style="align-self:flex-end">Load Flights</button>
       <div class="auto-field" style="align-self:flex-end">
         <span class="field-label">Auto-refresh</span>
@@ -988,6 +992,8 @@ body { padding-bottom: 72px; }
         </label>
       </div>
     </div>
+
+    <p class="hero-label" id="data-source-note" role="status" style="text-align:left;margin:0 0 var(--space-3);font-size:var(--text-sm);color:var(--color-ink-muted)">Click Load Flights. Live ADS-B feeds cannot be called from a browser without a key or proxy, so the app shows labeled sample data unless you paste a feed URL above.</p>
 
     <div class="filters-grid">
       <div class="field-group">
@@ -1085,7 +1091,7 @@ body { padding-bottom: 72px; }
       <div class="map-tooltip" id="map-tooltip" role="tooltip" aria-live="polite"></div>
       <div class="map-loading" id="map-loading" aria-live="polite" aria-label="Loading flights">
         <div class="spinner" aria-hidden="true"></div>
-        <div class="loading-text">Loading flights from OpenSky…</div>
+        <div class="loading-text">Loading flights…</div>
       </div>
       <div class="map-error" id="map-error" aria-live="polite">
         <div class="error-icon" aria-hidden="true">✈</div>
@@ -1334,19 +1340,73 @@ function geoToSVG(lon, lat, bounds) {
 
 // ─── API ──────────────────────────────────────────────────────────────────────
 
+const SAMPLE_AIRLINES = [
+  ['BAW', 'United Kingdom'], ['DLH', 'Germany'], ['AFR', 'France'], ['KLM', 'Netherlands'], ['RYR', 'Ireland'],
+  ['UAL', 'United States'], ['DAL', 'United States'], ['AAL', 'United States'], ['SWA', 'United States'], ['ACA', 'Canada'],
+  ['UAE', 'United Arab Emirates'], ['QTR', 'Qatar'], ['SIA', 'Singapore'], ['QFA', 'Australia'], ['ANA', 'Japan'],
+  ['JAL', 'Japan'], ['CPA', 'Hong Kong'], ['THY', 'Turkey'], ['IBE', 'Spain'], ['SAS', 'Sweden'],
+];
+
+function sampleRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function sampleFlights(region) {
+  const { lamin, lomin, lamax, lomax } = REGIONS[region].bbox;
+  const rand = sampleRng(region.split('').reduce((n, c) => n * 31 + c.charCodeAt(0), 7));
+  const count = region === 'global' ? 70 : 42;
+  const elapsed = (Date.now() / 1000) % 7200;
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const [prefix, country] = SAMPLE_AIRLINES[Math.floor(rand() * SAMPLE_AIRLINES.length)];
+    const callsign = prefix + (100 + Math.floor(rand() * 8900));
+    const track = rand() * 360;
+    const velocity = 160 + rand() * 110;
+    const onGround = rand() < 0.06;
+    const alt = onGround ? 0 : 2500 + rand() * 9500;
+    const startLat = lamin + rand() * (lamax - lamin);
+    const startLon = lomin + rand() * (lomax - lomin);
+    const dist = onGround ? 0 : velocity * elapsed;
+    const rad = track * Math.PI / 180;
+    const dLat = (dist * Math.cos(rad)) / 111320;
+    const dLon = (dist * Math.sin(rad)) / (111320 * Math.max(0.2, Math.cos(startLat * Math.PI / 180)));
+    const wrap = (v, lo, hi) => lo + (((v - lo) % (hi - lo)) + (hi - lo)) % (hi - lo);
+    const vrate = onGround ? 0 : (rand() - 0.5) * 16;
+    const hex = (0x400000 + Math.floor(rand() * 0x3fffff)).toString(16);
+    out.push([hex, callsign, country, null, null, wrap(startLon + dLon, lomin, lomax), wrap(startLat + dLat, lamin, lamax), alt, onGround, onGround ? 0 : velocity, track, vrate]);
+  }
+  return out;
+}
+
 async function fetchFlights(region) {
   const r = REGIONS[region];
-  if (!r) return;
+  if (!r) return { states: [], sample: true };
 
-  const { lamin, lomin, lamax, lomax } = r.bbox;
-  const url = `https://opensky-network.org/api/states/all?lamin=${lamin}&lomin=${lomin}&lamax=${lamax}&lomax=${lomax}`;
-
-  const resp = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!resp.ok) {
-    throw new Error(`OpenSky returned ${resp.status}`);
+  let feedUrl = '';
+  try { feedUrl = localStorage.getItem('skytrack_feed_url') || ''; } catch {}
+  if (feedUrl) {
+    const url = feedUrl.replace(/\{(lamin|lomin|lamax|lomax)\}/g, (_, k) => r.bbox[k]);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const resp = await fetch(url, { signal: ctrl.signal });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      if (!Array.isArray(data.states)) throw new Error('unexpected response');
+      return { states: data.states, sample: false };
+    } catch (err) {
+      return { states: sampleFlights(region), sample: true, reason: `Your feed URL failed (${err.name === 'AbortError' ? 'timed out' : err.message}).` };
+    } finally {
+      clearTimeout(timer);
+    }
   }
-  const data = await resp.json();
-  return data.states || [];
+  return { states: sampleFlights(region), sample: true, reason: 'Live ADS-B feeds need a key or proxy to be called from a browser.' };
 }
 
 function stripMarkup(value) {
@@ -1384,8 +1444,8 @@ async function loadFlights() {
   hideError();
 
   try {
-    const raw = await fetchFlights(state.region);
-    const newFlights = raw.map(parseState).filter(f => f.lon != null && f.lat != null);
+    const feed = await fetchFlights(state.region);
+    const newFlights = feed.states.map(parseState).filter(f => f.lon != null && f.lat != null);
     checkStatusAlerts(newFlights);
     state.allFlights = newFlights;
     applyFilters();
@@ -1397,14 +1457,17 @@ async function loadFlights() {
 
     const now = new Date();
     document.getElementById('last-updated').textContent =
-      `Updated ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+      `${feed.sample ? 'Sample data' : 'Updated'} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+    document.getElementById('data-source-note').textContent = feed.sample
+      ? `Sample data, not live traffic. ${feed.reason} Paste an OpenSky compatible feed URL above to switch to live.`
+      : 'Live data from your feed URL.';
     showLoading(false);
-    toast(`Loaded ${state.allFlights.length} aircraft`, 'success');
+    toast(`Loaded ${state.allFlights.length} aircraft${feed.sample ? ' (sample data)' : ''}`, 'success');
   } catch (err) {
     showLoading(false);
     showError(
       'Unable to load flights',
-      `OpenSky Network returned an error. This may be due to rate limiting (400 requests/day for anonymous users). Try again in a moment.`
+      `The flight data could not be processed. Click Retry to try again.`
     );
     toast('Failed to load flights', 'error');
   } finally {
@@ -2050,6 +2113,13 @@ function init() {
 
   // Alert save button
   document.getElementById('btn-save-alerts').addEventListener('click', saveAlertConfig);
+
+  const feedInput = document.getElementById('feed-url');
+  try { feedInput.value = localStorage.getItem('skytrack_feed_url') || ''; } catch {}
+  feedInput.addEventListener('change', () => {
+    try { localStorage.setItem('skytrack_feed_url', feedInput.value.trim()); } catch {}
+    toast(feedInput.value.trim() ? 'Feed URL saved. Click Load Flights.' : 'Feed URL cleared. Using sample data.', 'success');
+  });
 
   // Copy tracking link button
   document.getElementById('btn-copy-link').addEventListener('click', copyTrackingLink);

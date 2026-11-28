@@ -860,6 +860,12 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
       </div>
     </div>
 
+    <div class="sidebar-section">
+      <span class="sidebar-label">CourtListener Token</span>
+      <input type="password" class="input-search" id="cl-token" placeholder="Optional API token for live search" autocomplete="off" aria-label="CourtListener API token">
+      <p id="cl-token-note" style="font-size:var(--text-xs);color:var(--color-ink-muted);margin-top:var(--space-2)"></p>
+    </div>
+
     <!-- Search history -->
     <div class="sidebar-section" id="history-section" style="display:none">
       <span class="sidebar-label">Recent Searches</span>
@@ -910,6 +916,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
         <div class="results-header">
           <span class="results-title" id="results-title">Results</span>
           <span class="results-count" id="results-count"></span>
+          <span class="status-badge active" id="sample-badge" style="display:none">Sample data</span>
         </div>
         <div id="results-list">
           <div class="results-empty">
@@ -983,7 +990,35 @@ function getPriority(id)    { return localStorage.getItem(KEYS.priority + id) ||
 function setPriority(id, v) { localStorage.setItem(KEYS.priority + id, v); }
 
 // ── CourtListener API ─────────────────────────────────────────
+const SAMPLE_CASES = [
+  { id: 'sample-1', caseName: 'Brown v. Board of Education', court: 'SCOTUS', citation: ['347 U.S. 483'], dateFiled: '1954-05-17', docketNumber: '1', snippet: 'Held that state laws establishing separate public schools for Black and white students are unconstitutional, overturning the separate but equal doctrine in public education.' },
+  { id: 'sample-2', caseName: 'Miranda v. Arizona', court: 'SCOTUS', citation: ['384 U.S. 436'], dateFiled: '1966-06-13', docketNumber: '759', snippet: 'Held that suspects in custody must be told of their right to remain silent and to an attorney before police questioning.' },
+  { id: 'sample-3', caseName: 'Gideon v. Wainwright', court: 'SCOTUS', citation: ['372 U.S. 335'], dateFiled: '1963-03-18', docketNumber: '155', snippet: 'Held that states must provide an attorney to defendants in serious criminal cases who cannot afford one.' },
+  { id: 'sample-4', caseName: 'Marbury v. Madison', court: 'SCOTUS', citation: ['5 U.S. 137'], dateFiled: '1803-02-24', docketNumber: '', snippet: 'Established judicial review, the power of federal courts to strike down laws that conflict with the Constitution.' },
+  { id: 'sample-5', caseName: 'Roe v. Wade', court: 'SCOTUS', citation: ['410 U.S. 113'], dateFiled: '1973-01-22', docketNumber: '70-18', snippet: 'Recognized a constitutional right to abortion before fetal viability. Overruled in 2022 by Dobbs v. Jackson Women\'s Health Organization.' },
+  { id: 'sample-6', caseName: 'Obergefell v. Hodges', court: 'SCOTUS', citation: ['576 U.S. 644'], dateFiled: '2015-06-26', docketNumber: '14-556', snippet: 'Held that the Fourteenth Amendment requires states to license and recognize marriages between two people of the same sex.' },
+  { id: 'sample-7', caseName: 'Citizens United v. Federal Election Commission', court: 'SCOTUS', citation: ['558 U.S. 310'], dateFiled: '2010-01-21', docketNumber: '08-205', snippet: 'Held that the First Amendment bars limits on independent political spending by corporations and unions.' },
+  { id: 'sample-8', caseName: 'Carpenter v. United States', court: 'SCOTUS', citation: ['585 U.S. 296'], dateFiled: '2018-06-22', docketNumber: '16-402', snippet: 'Held that police generally need a warrant to obtain historical cell-site location records from a wireless carrier.' },
+  { id: 'sample-9', caseName: 'Dobbs v. Jackson Women\'s Health Organization', court: 'SCOTUS', citation: ['597 U.S. 215'], dateFiled: '2022-06-24', docketNumber: '19-1392', snippet: 'Held that the Constitution does not confer a right to abortion, returning the question to the states.' },
+  { id: 'sample-10', caseName: 'Loper Bright Enterprises v. Raimondo', court: 'SCOTUS', citation: ['603 U.S. 369'], dateFiled: '2024-06-28', docketNumber: '22-451', snippet: 'Overruled Chevron deference, holding that courts must use their own judgment to interpret ambiguous federal statutes.' },
+  { id: 'sample-11', caseName: 'Terry v. Ohio', court: 'SCOTUS', citation: ['392 U.S. 1'], dateFiled: '1968-06-10', docketNumber: '67', snippet: 'Held that police may briefly stop and pat down a person on reasonable suspicion of criminal activity without a warrant.' },
+  { id: 'sample-12', caseName: 'New York Times Co. v. Sullivan', court: 'SCOTUS', citation: ['376 U.S. 254'], dateFiled: '1964-03-09', docketNumber: '39', snippet: 'Held that public officials suing for defamation must prove the statement was made with actual malice.' },
+].map(c => ({ ...c, sampleUrl: `https://www.courtlistener.com/?q=${encodeURIComponent(c.caseName)}` }));
+
+function getToken() { try { return localStorage.getItem('cdt_token') || ''; } catch { return ''; } }
+
+function sampleSearch(query) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = SAMPLE_CASES.filter(c => {
+    const hay = `${c.caseName} ${c.snippet} ${c.citation.join(' ')} ${c.docketNumber}`.toLowerCase();
+    return words.some(w => hay.includes(w));
+  });
+  return { results: hits.length ? hits : SAMPLE_CASES, sample: true, noMatch: !hits.length };
+}
+
 async function searchCases(query, type, court, range) {
+  const token = getToken();
+  if (!token) return sampleSearch(query);
   let url;
   const params = new URLSearchParams({ q: query, format: 'json' });
   if (court) params.set('court', court);
@@ -998,9 +1033,19 @@ async function searchCases(query, type, court, range) {
   } else {
     url = `https://www.courtlistener.com/api/rest/v4/dockets/?${params}`;
   }
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error(`API ${resp.status}: ${resp.statusText}`);
-  return resp.json();
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const resp = await fetch(url, { headers: { Authorization: `Token ${token}` }, signal: ctl.signal });
+    if (resp.status === 401 || resp.status === 403) throw new Error('CourtListener rejected the token. Check it in the sidebar');
+    if (!resp.ok) throw new Error(`API ${resp.status}: ${resp.statusText}`);
+    return await resp.json();
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('CourtListener timed out');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // ── Search history ────────────────────────────────────────────
@@ -1084,6 +1129,7 @@ async function runSearch(overrideQuery) {
   switchMainTab('mtab-results');
   document.getElementById('results-title').textContent = `"${q}"`;
   document.getElementById('results-count').textContent = '';
+  document.getElementById('sample-badge').style.display = 'none';
   document.getElementById('results-list').innerHTML = '<div class="skel" role="status" aria-label="Loading cases"></div><div class="skel"></div><div class="skel"></div>';
 
   try {
@@ -1091,7 +1137,7 @@ async function runSearch(overrideQuery) {
     addToHistory(q);
     const results = data.results || [];
     lastResults = results;
-    renderResults(results, q, searchType);
+    renderResults(results, q, searchType, data.sample ? (data.noMatch ? 'nomatch' : 'sample') : '');
   } catch (err) {
     document.getElementById('results-list').innerHTML = `
       <div class="results-empty">
@@ -1105,6 +1151,20 @@ async function runSearch(overrideQuery) {
   }
 }
 
+const tokenInput = document.getElementById('cl-token');
+const tokenNote = document.getElementById('cl-token-note');
+function syncTokenNote() {
+  tokenNote.textContent = getToken()
+    ? 'Live search with your token.'
+    : 'No token set, so searches return sample data. A free token is available from courtlistener.com.';
+}
+tokenInput.value = getToken();
+syncTokenNote();
+tokenInput.addEventListener('change', () => {
+  try { localStorage.setItem('cdt_token', tokenInput.value.trim()); } catch {}
+  syncTokenNote();
+});
+
 document.getElementById('btn-search').addEventListener('click', () => runSearch());
 document.getElementById('search-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') runSearch();
@@ -1113,9 +1173,10 @@ document.getElementById('search-input').addEventListener('keydown', (e) => {
 // ── Render results ────────────────────────────────────────────
 function isWatching(id) { return watchlist.some(w => String(w.id) === String(id)); }
 
-function renderResults(results, q, type) {
+function renderResults(results, q, type, sampleMode) {
   const list = document.getElementById('results-list');
   const count = document.getElementById('results-count');
+  document.getElementById('sample-badge').style.display = sampleMode ? '' : 'none';
 
   if (!results.length) {
     count.textContent = '';
@@ -1129,6 +1190,13 @@ function renderResults(results, q, type) {
 
   count.textContent = `${results.length} result${results.length !== 1 ? 's' : ''}`;
   list.innerHTML = '';
+  if (sampleMode) {
+    const note = document.createElement('p');
+    note.className = 'results-count';
+    note.style.marginBottom = 'var(--space-3)';
+    note.textContent = (sampleMode === 'nomatch' ? 'No sample case matched your search, so these examples are shown. ' : '') + 'Sample data: well-known Supreme Court cases. Add a free CourtListener token in the sidebar to search live records.';
+    list.appendChild(note);
+  }
 
   for (const item of results) {
     const card = buildResultCard(item, type);
@@ -1147,7 +1215,7 @@ function buildResultCard(item, type) {
   const dateFiled = item.dateFiled || item.date_filed || item.date_argued || '';
   const caseType = item.nature_of_suit || item.source || '';
   const excerpt = item.snippet || item.plain_text || '';
-  const clUrl = item.absolute_url
+  const clUrl = item.sampleUrl ? item.sampleUrl : item.absolute_url
     ? `https://www.courtlistener.com${item.absolute_url}`
     : `https://www.courtlistener.com/opinion/${id}/`;
   const docketNumber = item.docketNumber || item.docket_number || '';

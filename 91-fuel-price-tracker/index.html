@@ -201,6 +201,7 @@ a { color: inherit; text-decoration: none; }
 .status-dot.live { background: var(--color-success); }
 .status-dot.loading { background: var(--color-warn); animation: pulse-dot 1s ease-in-out infinite; }
 .status-dot.error { background: var(--color-danger); }
+.status-dot.sample { background: var(--color-warn); }
 
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
@@ -1318,7 +1319,7 @@ async function fetchEIAData(regionCode, fuelType) {
   const product = fuelType === 'MG' ? 'MG' : 'DSL';
   const url = `https://api.eia.gov/v2/petroleum/pri/gnd/data/?frequency=weekly&data[0]=value&facets[product][]=${product}&facets[duoarea][]=${regionCode}&sort[0][column]=period&sort[0][direction]=desc&offset=0&length=52&api_key=${key}`;
 
-  const resp = await fetch(url);
+  const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!resp.ok) throw new Error(`EIA API error: ${resp.status}`);
   const json = await resp.json();
   const rows = json?.response?.data ?? [];
@@ -1343,9 +1344,10 @@ async function fetchAllRegions() {
         }
       } catch (e) {
         failed = true;
-        // silently fall back to static data for this region/fuel
+        if (successCount === 0) break;
       }
     }
+    if (failed && successCount === 0) break;
   }
 
   const now = new Date();
@@ -1357,8 +1359,7 @@ async function fetchAllRegions() {
     toast(`Loaded ${successCount} price series`, 'success');
   } else {
     state.dataSource = 'static';
-    setStatus('error', 'Using <strong>static fallback data</strong> — EIA unavailable or API error');
-    toast('Using static fallback data', '');
+    setStatus('sample', '<strong>Sample data</strong>. Live EIA prices are unavailable right now (the shared demo key is rate limited). Paste your own free EIA key below and press Save to switch to live.');
   }
 
   renderAll();
@@ -1443,7 +1444,7 @@ function renderMainChart() {
 
   const regionLabel = REGIONS.find(r => r.code === primaryRegion)?.label ?? primaryRegion;
   const fuelLabel = primaryFuel === 'DSL' ? 'No. 2 Diesel' : 'Gasoline';
-  $('chart-subtitle').textContent = `${regionLabel} ${fuelLabel} — weekly $/gallon (${state.dataSource === 'live' ? 'EIA live' : state.dataSource === 'demo' ? 'EIA DEMO_KEY' : 'static fallback'})`;
+  $('chart-subtitle').textContent = `${regionLabel} ${fuelLabel} — weekly $/gallon (${state.dataSource === 'live' ? 'EIA live' : state.dataSource === 'demo' ? 'EIA DEMO_KEY' : 'sample data'})`;
 
   const W = svg.clientWidth || 600;
   const H = svg.clientHeight || 200;

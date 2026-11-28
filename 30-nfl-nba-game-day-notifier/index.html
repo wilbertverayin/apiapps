@@ -1363,7 +1363,7 @@ a { color: inherit; text-decoration: none; }
    Fallback: searchteams endpoint if logo 404s
 ───────────────────────────────────────────────────────────── */
 
-const SPORTSDB_BASE = 'https://www.thesportsdb.com/api/v1/json/3';
+const SPORTSDB_BASE = 'https://www.thesportsdb.com/api/v1/json/123';
 
 // NFL teams — TheSportsDB team IDs
 const NFL_TEAMS = [
@@ -1519,9 +1519,10 @@ function pad(n) { return String(n).padStart(2, '0'); }
 async function fetchNextEvents(teamId) {
   if (eventCache[teamId]) return eventCache[teamId];
   try {
+    const sig = () => AbortSignal.timeout(8000);
     const [nextRes, lastRes] = await Promise.all([
-      fetch(`${SPORTSDB_BASE}/eventsnext.php?id=${teamId}`),
-      fetch(`${SPORTSDB_BASE}/eventslast.php?id=${teamId}`),
+      fetch(`${SPORTSDB_BASE}/eventsnext.php?id=${teamId}`, { signal: sig() }),
+      fetch(`${SPORTSDB_BASE}/eventslast.php?id=${teamId}`, { signal: sig() }),
     ]);
     if (!nextRes.ok || !lastRes.ok) {
       throw new Error(`API error: ${nextRes.status || lastRes.status}`);
@@ -1566,7 +1567,6 @@ function renderTeamGrid() {
   const teams = allTeams();
   grid.innerHTML = teams.map(t => {
     const followed = followedIds.has(t.id);
-    const logoUrl = `https://www.thesportsdb.com/images/media/team/badge/${t.abbr.toLowerCase()}1.png`;
     return `
       <button
         class="team-chip${followed ? ' followed' : ''}"
@@ -1575,14 +1575,7 @@ function renderTeamGrid() {
         aria-pressed="${followed}"
         title="${esc(t.city)} ${esc(t.name)} — click to ${followed ? 'unfollow' : 'follow'}"
       >
-        <img
-          class="team-logo"
-          src="https://www.thesportsdb.com/images/media/team/badge/${encodeURIComponent(t.abbr.toLowerCase())}1.png"
-          alt="${esc(t.name)} logo"
-          onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
-          loading="lazy"
-        >
-        <div class="team-badge" style="display:none;" aria-hidden="true">${esc(teamInitials(t.name))}</div>
+        <div class="team-badge" aria-hidden="true">${esc(teamInitials(t.name))}</div>
         <span>${esc(t.name)}</span>
       </button>`;
   }).join('');

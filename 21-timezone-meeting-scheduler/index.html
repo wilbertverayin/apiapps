@@ -1060,27 +1060,18 @@ const AVATAR_COLORS = [
   '#a63f3f','#3b6e6e','#6e5f30','#35605f',
 ];
 
-/* ── WorldTime API — dynamic timezone list ── */
-let worldTimeZones = []; // populated async from WorldTime API
+let worldTimeZones = [];
 
-async function fetchWorldTimezones() {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
+function fetchWorldTimezones() {
   try {
-    const res = await fetch('https://worldtimeapi.org/api/timezone', { signal: ctrl.signal });
-    clearTimeout(timer);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const ids = await res.json();
-    worldTimeZones = ids
+    worldTimeZones = Intl.supportedValuesOf('timeZone')
       .filter(id => id.includes('/'))
       .map(id => {
-        const parts = id.split('/');
-        const city = parts[parts.length - 1].replace(/_/g, ' ');
+        const city = id.split('/').pop().replace(/_/g, ' ');
         return { id, label: city, city };
       });
   } catch {
-    clearTimeout(timer);
-    worldTimeZones = []; // fall back to built-in list silently
+    worldTimeZones = [];
   }
 }
 
@@ -1200,7 +1191,6 @@ function renderDropdown(query) {
       t.id.toLowerCase().includes(q) ||
       (aliasId && t.id === aliasId)
     );
-    // Augment with WorldTime API results (deduplicate)
     const builtInIds = new Set(builtIn.map(t => t.id));
     const fromApi = worldTimeZones.filter(t =>
       !builtInIds.has(t.id) && (
@@ -1825,7 +1815,7 @@ function render() {
 
 /* ── Init ── */
 render();
-fetchWorldTimezones(); // async — augments timezone search with full WorldTime API list
+fetchWorldTimezones();
 parseShareLink();      // check for #share= hash to display incoming meeting invitation
 
 })();

@@ -309,6 +309,7 @@ select.input-sm { cursor: pointer; }
 }
 .input-search::placeholder { color: var(--color-ink-muted); }
 
+.search-loading:empty { display: none; }
 .search-loading {
   position: absolute;
   right: var(--space-3);
@@ -1258,7 +1259,7 @@ body { padding-bottom: 72px; }
             <label class="field-label" for="movie-search">Title search</label>
             <div class="search-wrap">
               <input type="text" class="input-search" id="movie-search"
-                placeholder="Search TMDB…" autocomplete="off"
+                placeholder="Search titles…" autocomplete="off"
                 aria-autocomplete="list" aria-controls="ac-dropdown">
               <span class="search-loading" id="search-loading" aria-live="polite"></span>
               <div class="autocomplete-dropdown" id="ac-dropdown" role="listbox" aria-label="Movie suggestions"></div>
@@ -1376,7 +1377,7 @@ body { padding-bottom: 72px; }
             <span class="section-label">TMDB API Key</span>
           </div>
           <p style="font-size:var(--text-xs);color:var(--color-ink-muted);line-height:1.5">
-            Required for movie search. Get a free key at <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener" style="color:var(--color-accent);text-decoration:underline;text-underline-offset:2px">themoviedb.org</a> — auto-enriches with poster, synopsis, runtime, rating, and trailer.
+            Optional. Search works without a key using TVmaze. Add a free key from <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener" style="color:var(--color-accent);text-decoration:underline;text-underline-offset:2px">themoviedb.org</a> for movie results with poster, synopsis, runtime, rating, and trailer.
           </p>
           <div class="omdb-key-row">
             <input type="password" class="input-key" id="tmdb-key" placeholder="Your TMDB API key (v3)…" autocomplete="off" aria-label="TMDB API key">
@@ -1657,9 +1658,31 @@ function updateScreenSelect() {
 }
 
 // ── TMDB Search ────────────────────────────────────────────────
+function fetchTimed(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
+async function searchTvmaze(query) {
+  const res = await fetchTimed(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(query)}`);
+  if (!res.ok) throw new Error(`Search failed (${res.status})`);
+  const data = await res.json();
+  return data.slice(0, 8).map(({ show }) => ({
+    id: 'tvmaze-' + show.id,
+    title: show.name || '',
+    artwork: show.image ? (show.image.medium || '').replace('http://', 'https://') : '',
+    release_date: show.premiered || '',
+    genreName: (show.genres && show.genres[0]) || '',
+    overview: (show.summary || '').replace(/<[^>]+>/g, ''),
+    runtimeMin: show.runtime || show.averageRuntime || null,
+    vote_average: show.rating && show.rating.average,
+  }));
+}
+
 async function searchTmdb(query, apiKey) {
   const url = `https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(apiKey)}&query=${encodeURIComponent(query)}&language=en-US&page=1`;
-  const res = await fetch(url);
+  const res = await fetchTimed(url);
   if (!res.ok) throw new Error(`TMDB search failed (${res.status})`);
   const data = await res.json();
   return data.results || [];
@@ -1667,9 +1690,9 @@ async function searchTmdb(query, apiKey) {
 
 async function fetchTmdbEnrichment(movieId, apiKey) {
   const [detailRes, vidRes, relRes] = await Promise.allSettled([
-    fetch(`https://api.themoviedb.org/3/movie/${movieId}?api_key=${encodeURIComponent(apiKey)}&language=en-US`),
-    fetch(`https://api.themoviedb.org/3/movie/${movieId}/videos?api_key=${encodeURIComponent(apiKey)}&language=en-US`),
-    fetch(`https://api.themoviedb.org/3/movie/${movieId}/release_dates?api_key=${encodeURIComponent(apiKey)}`),
+    fetchTimed(`https://api.themoviedb.org/3/movie/${movieId}?api_key=${encodeURIComponent(apiKey)}&language=en-US`),
+    fetchTimed(`https://api.themoviedb.org/3/movie/${movieId}/videos?api_key=${encodeURIComponent(apiKey)}&language=en-US`),
+    fetchTimed(`https://api.themoviedb.org/3/movie/${movieId}/release_dates?api_key=${encodeURIComponent(apiKey)}`),
   ]);
   let details = null, trailerUrl = null, usRating = null;
   if (detailRes.status === 'fulfilled' && detailRes.value.ok) {
@@ -1699,11 +1722,6 @@ async function handleSearchInput(e) {
   if (!q) { dropdown.classList.remove('open'); loadingEl.textContent = ''; return; }
 
   const apiKey = db.tmdbKey.get();
-  if (!apiKey) {
-    dropdown.innerHTML = '<div class="ac-message">Enter your TMDB API key below to enable search.</div>';
-    dropdown.classList.add('open');
-    return;
-  }
 
   clearTimeout(state.searchTimer);
   state.searchTimer = setTimeout(async () => {
@@ -1712,7 +1730,7 @@ async function handleSearchInput(e) {
     dropdown.classList.add('open');
 
     try {
-      const results = await searchTmdb(q, apiKey);
+      const results = apiKey ? await searchTmdb(q, apiKey) : await searchTvmaze(q);
       loadingEl.textContent = '';
 
       if (!results.length) {
@@ -1727,9 +1745,9 @@ async function handleSearchInput(e) {
         item.setAttribute('role', 'option');
         item.setAttribute('tabindex', '0');
 
-        const posterUrl = r.poster_path ? TMDB_IMG_BASE + 'w92' + r.poster_path : '';
+        const posterUrl = r.artwork || (r.poster_path ? TMDB_IMG_BASE + 'w92' + r.poster_path : '');
         const year = r.release_date ? r.release_date.slice(0, 4) : '';
-        const genre = r.genre_ids && r.genre_ids.length ? (TMDB_GENRE_MAP[r.genre_ids[0]] || '') : '';
+        const genre = r.genreName || (r.genre_ids && r.genre_ids.length ? (TMDB_GENRE_MAP[r.genre_ids[0]] || '') : '');
 
         item.innerHTML = `
           ${posterUrl
@@ -1748,18 +1766,18 @@ async function handleSearchInput(e) {
 
     } catch (err) {
       loadingEl.textContent = '';
-      dropdown.innerHTML = `<div class="ac-message">Search failed — check your TMDB key and connection.</div>`;
+      dropdown.innerHTML = `<div class="ac-message">Search failed. Check your connection${apiKey ? ' and TMDB key' : ''}, then type again to retry.</div>`;
     }
   }, 350);
 }
 
 function selectMovie(tmdbResult) {
   const apiKey = db.tmdbKey.get();
-  const posterUrl = tmdbResult.poster_path ? TMDB_IMG_BASE + 'w300' + tmdbResult.poster_path : '';
+  const posterUrl = tmdbResult.artwork || (tmdbResult.poster_path ? TMDB_IMG_BASE + 'w300' + tmdbResult.poster_path : '');
   const year = tmdbResult.release_date ? tmdbResult.release_date.slice(0, 4) : '';
-  const genre = tmdbResult.genre_ids && tmdbResult.genre_ids.length
+  const genre = tmdbResult.genreName || (tmdbResult.genre_ids && tmdbResult.genre_ids.length
     ? (TMDB_GENRE_MAP[tmdbResult.genre_ids[0]] || '')
-    : '';
+    : '');
 
   state.selectedMovie = {
     tmdbId: tmdbResult.id,
@@ -1767,7 +1785,7 @@ function selectMovie(tmdbResult) {
     artwork: posterUrl,
     year,
     genre,
-    runtime: null,
+    runtime: tmdbResult.runtimeMin || null,
     contentRating: '',
     description: tmdbResult.overview || '',
     trailerUrl: null,
@@ -1777,6 +1795,7 @@ function selectMovie(tmdbResult) {
   // Auto-fill override fields
   document.getElementById('movie-year').value = year;
   document.getElementById('movie-genre').value = genre;
+  if (tmdbResult.runtimeMin) document.getElementById('movie-runtime').value = tmdbResult.runtimeMin;
 
   // Show preview strip
   const strip = document.getElementById('movie-preview');
@@ -1796,7 +1815,7 @@ function selectMovie(tmdbResult) {
   if (!state.showtimeSlots.length) addSlot();
 
   // Enrich with TMDB details, trailers, and ratings in background
-  if (apiKey) {
+  if (apiKey && typeof tmdbResult.id === 'number') {
     fetchTmdbEnrichment(tmdbResult.id, apiKey).then(({ details, trailerUrl, usRating }) => {
       if (!state.selectedMovie || state.selectedMovie.tmdbId !== tmdbResult.id) return;
       if (details) {

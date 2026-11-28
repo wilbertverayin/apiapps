@@ -837,7 +837,7 @@ button { cursor: pointer; font-family: var(--font-body); }
       <h1 class="bento-app-name">Stock Watchlist<span>.</span></h1>
       <p class="bento-desc">Monitor your key stocks and get alerted the moment price, volume, or sentiment shifts matter.</p>
       <div class="bento-status-row">
-        <span class="status-badge"><span class="status-badge-dot" aria-hidden="true"></span>Live data</span>
+        <span class="status-badge warn" id="data-badge"><span class="status-badge-dot" aria-hidden="true"></span><span id="data-badge-text">Sample data</span></span>
       </div>
     </header>
 
@@ -902,6 +902,8 @@ button { cursor: pointer; font-family: var(--font-body); }
           <button class="btn-ghost" id="btn-refresh-all">Refresh All</button>
         </div>
         <div id="refresh-status" style="font-size:var(--text-xs);color:var(--color-ink-muted)"></div>
+        <input type="password" id="input-api-key" class="input-base" style="width:100%" placeholder="Twelve Data API key (optional)" aria-label="Twelve Data API key" autocomplete="off">
+        <div id="key-note" style="font-size:var(--text-xs);color:var(--color-ink-muted)"></div>
       </div>
 
       <!-- Per-ticker notes -->
@@ -1134,44 +1136,58 @@ function genDemoData(ticker, tickerIndex, days = 90) {
   };
 }
 
-// ── Live data fetch via allorigins proxy ─────────────────────────────────────
+// ── Live data fetch via Twelve Data (user key) ───────────────────────────────
+function getApiKey() { try { return localStorage.getItem('wl_td_key') || ''; } catch { return ''; } }
+
 async function fetchLive(ticker) {
-  const yahooUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=3mo`;
-  const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(yahooUrl)}`;
-  const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error('proxy error ' + res.status);
-  const outer = await res.json();
-  const body = JSON.parse(outer.contents);
-  const result = body?.chart?.result?.[0];
-  if (!result) throw new Error('no data');
+  const key = getApiKey();
+  if (!key) throw new Error('no key');
+  const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(ticker)}&interval=1day&outputsize=90&apikey=${encodeURIComponent(key)}`;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: ctl.signal });
+    if (!res.ok) throw new Error('http ' + res.status);
+    const body = await res.json();
+    if (body.status === 'error' || !Array.isArray(body.values) || !body.values.length) throw new Error(body.message || 'no data');
+    const rows = body.values.slice().reverse();
+    const r2 = v => Math.round(parseFloat(v) * 100) / 100;
+    const prices = rows.map(r => r2(r.close));
+    const last = prices[prices.length - 1];
+    const prev = prices.length > 1 ? prices[prices.length - 2] : last;
+    const change = last - prev;
+    const vols = rows.map(r => parseInt(r.volume, 10) || 0);
+    const vol = vols[vols.length - 1];
+    const avgVol = Math.round(vols.reduce((a, b) => a + b, 0) / vols.length);
+    const top = rows[rows.length - 1];
+    return {
+      price: last,
+      change: Math.round(change * 100) / 100,
+      changePct: prev > 0 ? Math.round((change / prev) * 10000) / 100 : 0,
+      high: r2(top.high),
+      low: r2(top.low),
+      volume: vol,
+      avgVol,
+      history90: prices,
+      name: body.meta?.symbol ? (COMPANY_NAMES[ticker] ?? body.meta.symbol) : ticker,
+      isDemo: false,
+      updatedAt: new Date().toISOString(),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
-  const meta = result.meta;
-  const closes = result.indicators?.quote?.[0]?.close ?? [];
-  const volumes = result.indicators?.quote?.[0]?.volume ?? [];
-  const prices = closes.filter(v => v != null).map(v => Math.round(v * 100) / 100);
-  if (!prices.length) throw new Error('empty closes');
-
-  const last = meta.regularMarketPrice ?? prices[prices.length - 1];
-  const prev = meta.chartPreviousClose ?? (prices.length > 1 ? prices[prices.length - 2] : last);
-  const change = last - prev;
-  const changePct = prev > 0 ? (change / prev) * 100 : 0;
-  const vol = meta.regularMarketVolume ?? volumes.filter(v => v != null).slice(-1)[0] ?? 0;
-  const avgVol = volumes.filter(v => v != null);
-  const avgVolVal = avgVol.length ? Math.round(avgVol.reduce((a,b)=>a+b,0)/avgVol.length) : vol;
-
-  return {
-    price: Math.round(last * 100) / 100,
-    change: Math.round(change * 100) / 100,
-    changePct: Math.round(changePct * 100) / 100,
-    high: Math.round((meta.regularMarketDayHigh ?? last) * 100) / 100,
-    low: Math.round((meta.regularMarketDayLow ?? last) * 100) / 100,
-    volume: vol,
-    avgVol: avgVolVal,
-    history90: prices.slice(-90),
-    name: meta.longName ?? meta.shortName ?? COMPANY_NAMES[ticker] ?? ticker,
-    isDemo: false,
-    updatedAt: new Date().toISOString(),
-  };
+function updateDataBadge(demoCount, total) {
+  const badge = document.getElementById('data-badge');
+  const text = document.getElementById('data-badge-text');
+  const note = document.getElementById('key-note');
+  const live = total > 0 && demoCount === 0;
+  badge.classList.toggle('warn', !live);
+  text.textContent = live ? 'Live data' : demoCount < total ? 'Partly live' : 'Sample data';
+  note.textContent = getApiKey()
+    ? (live ? 'Live prices from Twelve Data.' : 'Key set, but some tickers could not be loaded. Showing sample data for those.')
+    : 'Sample data shown. Paste a free Twelve Data key to switch to live prices.';
 }
 
 async function fetchTicker(ticker, tickerIndex) {
@@ -1190,11 +1206,9 @@ async function fetchAll() {
   const results = await Promise.all(watchlist.map((t, i) => fetchTicker(t, i)));
   const demoCount = results.filter(Boolean).length;
   document.getElementById('refresh-status').textContent = 'Updated ' + new Date().toLocaleTimeString();
-  if (demoCount > 0) {
-    toast(
-      'Live data unavailable for ' + demoCount + ' ticker' + (demoCount > 1 ? 's' : '') + ' — showing sample data',
-      'warn'
-    );
+  updateDataBadge(demoCount, results.length);
+  if (demoCount > 0 && getApiKey()) {
+    toast('Live data unavailable for ' + demoCount + ' ticker' + (demoCount > 1 ? 's' : '') + '. Showing sample data.', 'warn');
   }
   checkAlerts();
   render();
@@ -1870,6 +1884,12 @@ document.getElementById('notes-textarea').addEventListener('input', e => {
   LS.set('wl_notes', notes);
 });
 
+const keyInput = document.getElementById('input-api-key');
+keyInput.value = getApiKey();
+keyInput.addEventListener('change', () => {
+  try { localStorage.setItem('wl_td_key', keyInput.value.trim()); } catch {}
+  fetchAll();
+});
 document.getElementById('btn-refresh-all').addEventListener('click', () => {
   fetchAll();
 });

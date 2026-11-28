@@ -1167,7 +1167,7 @@ body { padding-bottom: 88px; }
 
   <!-- Footer -->
   <footer class="bento-footer">
-    <span class="footer-text">Powered by Podcast Index API · allorigins proxy</span>
+    <span class="footer-text">Powered by iTunes Search and rss2json</span>
     <span class="footer-text" id="footer-timestamp"></span>
   </footer>
 
@@ -1184,41 +1184,41 @@ const NICHES = {
   fintech: {
     label: 'Fintech',
     feeds: [
-      { name: 'Acquired', url: 'https://feeds.simplecast.com/2qVfo5at' },
-      { name: 'How I Built This', url: 'https://feeds.megaphone.fm/HSW7835889991' },
-      { name: 'Fintech Inside', url: 'https://feeds.buzzsprout.com/1381867.rss' },
+      { name: 'Acquired', url: 'https://feeds.transistor.fm/acquired' },
+      { name: 'How I Built This', url: 'https://feeds.megaphone.fm/VMP2035168248' },
+      { name: 'Fintech Insider', url: 'https://feeds.megaphone.fm/FS9665566819' },
     ],
   },
   aiml: {
     label: 'AI & ML',
     feeds: [
-      { name: 'Lex Fridman Podcast', url: 'https://feeds.simplecast.com/4T39_jAj' },
-      { name: 'Practical AI', url: 'https://feeds.transistor.fm/practical-ai' },
-      { name: 'TWIML AI Podcast', url: 'https://feeds.megaphone.fm/MLN2155636951' },
+      { name: 'Lex Fridman Podcast', url: 'https://lexfridman.com/feed/podcast/' },
+      { name: 'Practical AI', url: 'https://feeds.transistor.fm/practical-ai-machine-learning-data-science-llm' },
+      { name: 'TWIML AI Podcast', url: 'https://feeds.megaphone.fm/MLN2155636147' },
     ],
   },
   indie: {
     label: 'Indie Dev',
     feeds: [
-      { name: 'Indie Hackers', url: 'https://feeds.simplecast.com/tOjNXec5' },
-      { name: 'Build Your SaaS', url: 'https://feeds.simplecast.com/4MvgQ73R' },
-      { name: 'The Bootstrapped Founder', url: 'https://feeds.transistor.fm/the-bootstrapped-founder' },
+      { name: 'Indie Hackers', url: 'https://feeds.transistor.fm/the-indie-hackers-podcast' },
+      { name: 'Build Your SaaS', url: 'https://feeds.transistor.fm/build-your-saas' },
+      { name: 'The Bootstrapped Founder', url: 'https://feeds.transistor.fm/bootstrapped-founder' },
     ],
   },
   design: {
     label: 'Design',
     feeds: [
-      { name: 'Design Better', url: 'https://feeds.buzzsprout.com/1947989.rss' },
-      { name: 'Design Details', url: 'https://feeds.simplecast.com/9p2uyH3S' },
-      { name: 'UI Breakfast', url: 'https://uibreakfast.com/feed/podcast' },
+      { name: 'Design Better', url: 'https://feeds.megaphone.fm/designbetter' },
+      { name: 'Design Details', url: 'https://feeds.simplecast.com/eew_vyNL' },
+      { name: 'UI Breakfast', url: 'https://feeds.simplecast.com/4MvgQ73R' },
     ],
   },
   climate: {
     label: 'Climate',
     feeds: [
-      { name: 'How to Save a Planet', url: 'https://rss.art19.com/how-to-save-a-planet' },
-      { name: 'My Climate Journey', url: 'https://feeds.simplecast.com/KSnXhHSu' },
-      { name: 'Catalyst with Shayle Kann', url: 'https://feeds.simplecast.com/cB6Vy3Vu' },
+      { name: 'How to Save a Planet', url: 'https://feeds.megaphone.fm/howtosaveaplanet-spot' },
+      { name: 'Inevitable', url: 'https://feeds.simplecast.com/XFfCG1w8' },
+      { name: 'Catalyst with Shayle Kann', url: 'https://feeds.megaphone.fm/catalyst' },
     ],
   },
   custom: {
@@ -1310,15 +1310,59 @@ function toast(msg, type = '') {
 }
 
 // ── RSS Fetch & Parse ─────────────────────────────────────────────────────────
-async function fetchFeed(url, maxEps) {
-  const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
-  const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(12000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+async function fetchWithTimeout(url, ms = 8000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchFeedViaJson(url, maxEps) {
+  const res = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(url)}`);
   const data = await res.json();
-  if (!data.contents) throw new Error('Empty response');
+  if (data.status !== 'ok' || !Array.isArray(data.items)) throw new Error(data.message || 'Feed unavailable');
+  const channelTitle = (data.feed?.title || '').trim();
+  const episodes = data.items.slice(0, maxEps).map((item, idx) => {
+    const audioUrl = item.enclosure?.link || '';
+    const pubDate = item.pubDate ? item.pubDate.replace(' ', 'T') + 'Z' : '';
+    return {
+      id: uid(),
+      podcastName: channelTitle,
+      feedUrl: url,
+      title: (item.title || '').trim() || 'Untitled',
+      description: stripHtml(item.description || item.content || '').replace(/\s+/g, ' ').trim(),
+      pubDate,
+      pubDateMs: pubDate ? new Date(pubDate).getTime() : 0,
+      duration: formatDuration(String(item.itunes_duration || item.enclosure?.duration || '')),
+      audioUrl,
+      link: item.link || '',
+      epNum: idx + 1,
+      guid: item.guid || audioUrl || uid(),
+    };
+  });
+  return { channelTitle, episodes };
+}
+
+async function fetchFeed(url, maxEps) {
+  let xmlText;
+  try {
+    xmlText = await (await fetchWithTimeout(url)).text();
+    if (!/<(rss|feed)[\s>]/i.test(xmlText)) throw new Error('Not a feed');
+  } catch {
+    try {
+      return await fetchFeedViaJson(url, maxEps);
+    } catch (jsonErr) {
+      throw new Error(/abort/i.test(jsonErr.message) ? 'Timed out' : jsonErr.message);
+    }
+  }
 
   const parser = new DOMParser();
-  const xml = parser.parseFromString(data.contents, 'text/xml');
+  const xml = parser.parseFromString(xmlText, 'text/xml');
   if (xml.querySelector('parsererror')) throw new Error('Invalid XML');
 
   const channelTitle = xml.querySelector('channel > title')?.textContent?.trim() || '';
@@ -1876,7 +1920,7 @@ async function getPiHeaders() {
 async function piRequest(path) {
   const headers = await getPiHeaders();
   if (!headers) throw new Error('Add Podcast Index API credentials in "API Settings" below the search bar');
-  const res = await fetch(`${PI_BASE}${path}`, { headers, signal: AbortSignal.timeout(12000) });
+  const res = await fetch(`${PI_BASE}${path}`, { headers, signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`Podcast Index API: HTTP ${res.status}`);
   return res.json();
 }
@@ -1911,11 +1955,20 @@ async function searchPodcastIndex() {
   const resultsEl = document.getElementById('pi-search-results');
   btn.disabled = true;
   btn.textContent = 'Searching…';
-  resultsEl.innerHTML = '<div class="feed-loading-row"><div class="ep-skel" aria-hidden="true"><i></i><i></i><i></i></div><span>Searching Podcast Index…</span></div>';
+  resultsEl.innerHTML = '<div class="feed-loading-row"><div class="ep-skel" aria-hidden="true"><i></i><i></i><i></i></div><span>Searching podcasts…</span></div>';
 
   try {
     let data;
-    if (catId && !query) {
+    if (!(await getPiHeaders())) {
+      if (!query) throw new Error('Type a search term, or add Podcast Index credentials to browse by category');
+      const itunes = await fetchWithTimeout(`https://itunes.apple.com/search?media=podcast&limit=10&term=${encodeURIComponent(query)}`);
+      const json = await itunes.json();
+      data = { feeds: (json.results || []).filter(r => r.feedUrl).map(r => ({
+        title: r.collectionName,
+        url: r.feedUrl,
+        categories: { 0: r.primaryGenreName },
+      })) };
+    } else if (catId && !query) {
       data = await piRequest(`/podcasts/bycategory?cat=${encodeURIComponent(catId)}&max=10`);
     } else {
       const catParam = catId ? `&cat=${encodeURIComponent(catId)}` : '';

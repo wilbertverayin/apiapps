@@ -1534,16 +1534,74 @@ function toast(msg, type = '') {
 
 // ── NPS API ───────────────────────────────────────────────────────────────────
 
+let usingSample = false;
+
+const SAMPLE_PARKS = [
+  { parkCode: 'yell', fullName: 'Yellowstone National Park', states: 'ID,MT,WY', description: 'Geysers, hot springs and wildlife across the first national park.', images: [], entranceFees: [{ cost: '35.00' }] },
+  { parkCode: 'yose', fullName: 'Yosemite National Park', states: 'CA', description: 'Granite cliffs, waterfalls and giant sequoias in the Sierra Nevada.', images: [], entranceFees: [{ cost: '35.00' }] },
+  { parkCode: 'grca', fullName: 'Grand Canyon National Park', states: 'AZ', description: 'A mile deep canyon carved by the Colorado River.', images: [], entranceFees: [{ cost: '35.00' }] },
+  { parkCode: 'zion', fullName: 'Zion National Park', states: 'UT', description: 'Sandstone canyons, narrow slots and the Virgin River.', images: [], entranceFees: [{ cost: '35.00' }] },
+  { parkCode: 'grsm', fullName: 'Great Smoky Mountains National Park', states: 'NC,TN', description: 'Ancient mountains, misty ridgelines and rich biodiversity.', images: [], entranceFees: [{ cost: '0.00' }] },
+  { parkCode: 'acad', fullName: 'Acadia National Park', states: 'ME', description: 'Rocky coastline, granite peaks and carriage roads in Maine.', images: [], entranceFees: [{ cost: '35.00' }] },
+  { parkCode: 'romo', fullName: 'Rocky Mountain National Park', states: 'CO', description: 'Alpine tundra, elk herds and high peaks along the Continental Divide.', images: [], entranceFees: [{ cost: '30.00' }] },
+  { parkCode: 'olym', fullName: 'Olympic National Park', states: 'WA', description: 'Rainforest, rugged coast and glacier capped mountains.', images: [], entranceFees: [{ cost: '30.00' }] },
+];
+
+const SAMPLE_EVENT_TEMPLATES = [
+  { title: 'Ranger-Led Orientation Talk', category: 'Ranger Program', offset: 2, start: '10:00 AM', end: '11:00 AM', description: 'A ranger introduces the park, its history and the best ways to spend your visit.' },
+  { title: 'Sunset Guided Hike', category: 'Guided Hike', offset: 5, start: '4:00 PM', end: '6:00 PM', description: 'An easy guided walk to a scenic overlook timed for golden hour.' },
+  { title: 'Dark Sky Star Party', category: 'Star Party', offset: 9, start: '8:00 PM', end: '10:00 PM', description: 'Telescopes and constellation tours under some of the darkest skies in the country.' },
+  { title: 'Junior Ranger Discovery Hour', category: 'Junior Ranger', offset: 12, start: '1:00 PM', end: '2:00 PM', description: 'Hands-on activities for kids working toward their Junior Ranger badge.' },
+  { title: 'Wildlife Watching Talk', category: 'Wildlife Talk', offset: 16, start: '9:00 AM', end: '10:00 AM', description: 'Learn to spot and safely observe the animals that live in the park.' },
+];
+
+function sampleEvents(codes) {
+  const out = [];
+  codes.forEach((code, ci) => {
+    SAMPLE_EVENT_TEMPLATES.forEach((t, ti) => {
+      if ((ci + ti) % 2 === 1 && ti > 1) return;
+      const d = new Date();
+      d.setDate(d.getDate() + t.offset + ci);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      out.push({ id: `sample-${code}-${ti}`, parkCode: code, title: t.title, category: t.category, description: t.description, dates: { start: iso }, times: [{ timestart: t.start, timeend: t.end }], location: 'Visitor Center' });
+    });
+  });
+  return out;
+}
+
+function sampleAlerts(codes) {
+  return codes.map(code => ({ id: `sample-alert-${code}`, parkCode: code, category: 'Information', title: 'Sample alert: check conditions before you go', description: 'Roads, trails and facilities can change with the weather. Confirm current conditions at the visitor center.' }));
+}
+
+function setSample(on) {
+  usingSample = on;
+  const badge = document.querySelector('.status-badge');
+  if (badge) badge.textContent = on ? 'Sample data' : 'NPS API';
+  const hint = document.querySelector('.api-key-hint');
+  if (hint) {
+    hint.innerHTML = on
+      ? 'Showing sample data because the shared demo key is rate limited. Paste your own free key from <a href="https://www.nps.gov/subjects/developer/get-started.htm" target="_blank" rel="noopener">nps.gov/subjects/developer</a> and press Save to switch to live data.'
+      : 'Using DEMO_KEY (100 req/day). Get a free key at <a href="https://www.nps.gov/subjects/developer/get-started.htm" target="_blank" rel="noopener">nps.gov/subjects/developer</a> to remove limits.';
+  }
+}
+
+function sampleNotice() {
+  return usingSample ? '<p class="api-key-hint" style="margin-bottom:var(--space-3)"><strong>Sample data.</strong> Live NPS data is unavailable right now. Add your own free key in the sidebar to see live results.</p>' : '';
+}
+
 async function fetchParks() {
   const url = `https://developer.nps.gov/api/v1/parks?api_key=${encodeURIComponent(apiKey)}&limit=500&fields=fullName,parkCode,states,description,images,entranceFees`;
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    return (data.data || []).filter(p => p.parkCode && p.fullName);
+    const parks = (data.data || []).filter(p => p.parkCode && p.fullName);
+    if (!parks.length) throw new Error('empty');
+    setSample(false);
+    return parks;
   } catch (e) {
-    toast('Could not load parks list — check API key or network.', 'error');
-    return [];
+    setSample(true);
+    return SAMPLE_PARKS;
   }
 }
 
@@ -1552,13 +1610,14 @@ async function fetchEvents(codes) {
   const today = new Date().toISOString().slice(0, 10);
   const url = `https://developer.nps.gov/api/v1/events?parkCode=${codes.join(',')}&api_key=${encodeURIComponent(apiKey)}&limit=50&dateStart=${today}`;
   try {
-    const res = await fetch(url);
+    if (usingSample) return sampleEvents(codes);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     return data.data || [];
   } catch {
-    toast('Could not load events — check API key or network.', 'error');
-    return [];
+    setSample(true);
+    return sampleEvents(codes);
   }
 }
 
@@ -1566,12 +1625,14 @@ async function fetchAlerts(codes) {
   if (!codes.length) return [];
   const url = `https://developer.nps.gov/api/v1/alerts?parkCode=${codes.join(',')}&api_key=${encodeURIComponent(apiKey)}&limit=20`;
   try {
-    const res = await fetch(url);
+    if (usingSample) return sampleAlerts(codes);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     return data.data || [];
   } catch {
-    return [];
+    setSample(true);
+    return sampleAlerts(codes);
   }
 }
 
@@ -1809,11 +1870,11 @@ function renderEventsPanel() {
   `;
 
   if (!events.length) {
-    panel.innerHTML = statHtml + emptyState('📅', 'No events found', activeTypeFilter ? 'Try a different event type filter.' : 'No upcoming events scheduled for followed parks.');
+    panel.innerHTML = sampleNotice() + statHtml + emptyState('📅', 'No events found', activeTypeFilter ? 'Try a different event type filter.' : 'No upcoming events scheduled for followed parks.');
     return;
   }
 
-  panel.innerHTML = statHtml +
+  panel.innerHTML = sampleNotice() + statHtml +
     '<div class="section-head"><span class="section-label">Upcoming Events</span></div>' +
     '<div class="event-list">' +
     events.map(ev => renderEventCard(ev)).join('') +
@@ -1904,7 +1965,7 @@ function renderAlertsPanel() {
     return;
   }
 
-  const html = '<div class="section-head"><span class="section-label">Active Alerts</span></div>' +
+  const html = sampleNotice() + '<div class="section-head"><span class="section-label">Active Alerts</span></div>' +
     '<div class="alerts-list">' +
     allAlerts.map(a => {
       const cat = (a.category || '').toLowerCase();
@@ -1936,7 +1997,7 @@ function renderParksPanel() {
     panel.innerHTML = emptyState('🏔', 'No parks followed', 'Follow parks from the controls panel to see their details here.');
     return;
   }
-  panel.innerHTML = '<div class="section-head"><span class="section-label">Followed Parks</span></div>' +
+  panel.innerHTML = sampleNotice() + '<div class="section-head"><span class="section-label">Followed Parks</span></div>' +
     '<div class="park-cards-grid">' +
     followedParks.map(p => renderParkCard(p)).join('') +
     '</div>';
@@ -2484,8 +2545,13 @@ document.getElementById('btn-save-key').addEventListener('click', () => {
   ls.apiKey.set(val);
   toast(`API key ${val === 'DEMO_KEY' ? 'reset to DEMO_KEY' : 'saved'}`, 'success');
   apiKeyInput.placeholder = val === 'DEMO_KEY' ? 'DEMO_KEY (active)' : 'Your NPS key…';
-  // Re-fetch with new key
-  if (followedParks.length) refreshParksData();
+  usingSample = false;
+  fetchParks().then(parks => {
+    allParks = parks;
+    populateStateFilter(allParks);
+    renderPopularGrid();
+    refreshParksData();
+  });
 });
 apiKeyInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') document.getElementById('btn-save-key').click();

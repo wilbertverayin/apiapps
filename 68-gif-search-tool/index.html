@@ -1117,7 +1117,7 @@ button { font-family: var(--font-body); }
   <!-- App header -->
   <header class="doc-header">
     <h1 class="doc-title">GIF<span>Desk</span></h1>
-    <p class="doc-desc">Find, preview, and save brand-safe GIFs for every social post — powered by Giphy.</p>
+    <p class="doc-desc">Find, preview, and save brand-safe GIFs for every social post, from Wikimedia Commons, or Giphy with your own key.</p>
   </header>
   <hr class="doc-rule">
 
@@ -1248,8 +1248,8 @@ button { font-family: var(--font-body); }
   <section class="doc-section" aria-labelledby="section-api">
     <h2 class="section-title" id="section-api">API Configuration</h2>
     <div class="demo-notice">
-      Currently using the Giphy demo key — rate limited.
-      <a href="https://developers.giphy.com" target="_blank" rel="noopener">Get your free API key</a> and enter it below.
+      Showing animated GIFs from Wikimedia Commons, no key needed. To switch to live Giphy results,
+      <a href="https://developers.giphy.com" target="_blank" rel="noopener">get a free API key</a> and paste it below. Clear the field and save to go back.
     </div>
     <label class="field-label" for="api-key-input">Giphy API key</label>
     <div class="api-key-row">
@@ -1267,7 +1267,7 @@ button { font-family: var(--font-body); }
 
   <!-- Footer -->
   <footer class="doc-footer">
-    <span>Powered by <a href="https://giphy.com" target="_blank" rel="noopener">GIPHY API</a></span>
+    <span>Powered by <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a> and <a href="https://giphy.com" target="_blank" rel="noopener">GIPHY API</a></span>
     <span>GIFDesk</span>
   </footer>
 
@@ -1310,7 +1310,6 @@ button { font-family: var(--font-body); }
 
 <script>
 // ── Constants ─────────────────────────────────────────────────
-const DEMO_KEY = 'dc6zaTOxFJmzC';
 const PAGE_SIZE = 20;
 const DEBOUNCE_MS = 400;
 const MAX_SAVED = 30;
@@ -1368,7 +1367,7 @@ const storage = {
 
 // ── API key helper ────────────────────────────────────────────
 function getApiKey() {
-  return storage.apiKey.get() || DEMO_KEY;
+  return storage.apiKey.get();
 }
 
 // ── Escape ────────────────────────────────────────────────────
@@ -1389,18 +1388,65 @@ function isFiltered(gif) {
 }
 
 // ── Giphy API ─────────────────────────────────────────────────
+function fetchTimed(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
+let commonsOffset = 0;
+const isCommonsGif = (gif) => String(gif.id).startsWith('wc-');
+
+async function fetchCommonsGifs(query, offset) {
+  if (offset === 0) commonsOffset = 0;
+  const terms = `${query || 'animated'} animated gif${state.contentType === 'sticker' ? ' transparent' : ''}`;
+  const params = new URLSearchParams({
+    action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6',
+    gsrsearch: terms, gsrlimit: '50', gsroffset: String(commonsOffset),
+    prop: 'imageinfo', iiprop: 'url|size|mime', iiurlwidth: '300',
+  });
+  const res = await fetchTimed(`https://commons.wikimedia.org/w/api.php?${params}`);
+  if (!res.ok) throw new Error(`Wikimedia API error: ${res.status}`);
+  const json = await res.json();
+  const pages = Object.values((json.query && json.query.pages) || {}).sort((x, y) => x.index - y.index);
+  const gifs = pages
+    .filter(p => p.imageinfo && p.imageinfo[0].mime === 'image/gif' && p.imageinfo[0].size < 3000000)
+    .map(p => {
+      const i = p.imageinfo[0];
+      const title = p.title.replace(/^File:/, '').replace(/\.gif$/i, '').replace(/_/g, ' ');
+      const preview = i.thumburl || i.url;
+      return {
+        id: 'wc-' + p.pageid,
+        title,
+        type: state.contentType === 'sticker' ? 'sticker' : 'gif',
+        rating: 'g',
+        tags: title.toLowerCase().split(/\s+/),
+        url: i.descriptionurl,
+        images: {
+          original: { url: i.url, width: i.width, height: i.height, size: i.size },
+          downsized: { url: preview },
+          fixed_height: { url: preview },
+          fixed_height_still: { url: preview },
+        },
+      };
+    });
+  const more = json.continue && json.continue.gsroffset;
+  if (more) commonsOffset = more;
+  return { data: gifs, pagination: { total_count: more ? offset + gifs.length + 1 : offset + gifs.length }, commons: true };
+}
+
 async function fetchGifs(query, offset, rating) {
   const key = getApiKey();
+  if (!key) return fetchCommonsGifs(query, offset);
   let base;
   if (!query) {
-    // Trending — no sticker endpoint differentiation for trending, but we filter type client-side
-    base = `https://api.giphy.com/v1/gifs/trending?api_key=${key}&limit=${PAGE_SIZE}&offset=${offset}&rating=${rating}&lang=en`;
+    base = `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(key)}&limit=${PAGE_SIZE}&offset=${offset}&rating=${rating}&lang=en`;
   } else {
     const type = state.contentType === 'sticker' ? 'stickers' : 'gifs';
-    base = `https://api.giphy.com/v1/${type}/search?api_key=${key}&q=${encodeURIComponent(query)}&limit=${PAGE_SIZE}&offset=${offset}&rating=${rating}&lang=en`;
+    base = `https://api.giphy.com/v1/${type}/search?api_key=${encodeURIComponent(key)}&q=${encodeURIComponent(query)}&limit=${PAGE_SIZE}&offset=${offset}&rating=${rating}&lang=en`;
   }
-  const res = await fetch(base);
-  if (!res.ok) throw new Error(`Giphy API error: ${res.status}`);
+  const res = await fetchTimed(base);
+  if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Giphy rejected this API key. Clear it to use the built-in source.' : `Giphy API error: ${res.status}`);
   return res.json();
 }
 
@@ -1595,7 +1641,7 @@ function openModalFromSaved(item) {
       fixed_height: { url: item.url },
       fixed_height_still: { url: item.still },
     },
-    url: `https://giphy.com/gifs/${item.id}`,
+    url: isCommonsGif(item) ? '' : `https://giphy.com/gifs/${item.id}`,
   };
   openModal(gif);
 }
@@ -1793,8 +1839,9 @@ function openModal(gif) {
   el.modalDownload.setAttribute('download', `gif-${gif.id}.gif`);
 
   // Source attribution
-  el.modalSource.innerHTML = `Powered by <a href="https://giphy.com" target="_blank" rel="noopener">GIPHY</a>` +
-    (gif.url ? ` · <a href="${esc(gif.url)}" target="_blank" rel="noopener">View on GIPHY</a>` : '');
+  el.modalSource.innerHTML = isCommonsGif(gif)
+    ? `From <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a>` + (gif.url ? ` · <a href="${esc(gif.url)}" target="_blank" rel="noopener">View source page</a>` : '')
+    : `Powered by <a href="https://giphy.com" target="_blank" rel="noopener">GIPHY</a>` + (gif.url ? ` · <a href="${esc(gif.url)}" target="_blank" rel="noopener">View on GIPHY</a>` : '');
 
   // Save state
   const saved = isSaved(gif.id);
@@ -1944,7 +1991,7 @@ async function loadGifs(append = false) {
 
     if (!append) {
       el.resultBadge.textContent = filtered.length > 0
-        ? `${state.total.toLocaleString()} results`
+        ? (data.commons ? `${filtered.length}${state.total > state.offset ? '+' : ''} results` : `${state.total.toLocaleString()} results`)
         : '0 results';
     }
 
@@ -1954,16 +2001,15 @@ async function loadGifs(append = false) {
       renderGifs(filtered, append);
     }
 
-    const hasMore = state.offset < Math.min(state.total, 200) && gifs.length === PAGE_SIZE;
+    const hasMore = state.offset < Math.min(state.total, 200) && (data.commons ? gifs.length > 0 : gifs.length === PAGE_SIZE);
     el.loadMoreWrap.style.display = hasMore ? 'flex' : 'none';
     el.btnLoadMore.disabled = false;
     el.btnLoadMore.textContent = 'Load more GIFs';
 
   } catch (err) {
     hideSkeleton();
-    console.error(err);
     if (!append) {
-      showEmpty(true);
+      showEmpty(true, err.message);
       el.resultBadge.textContent = 'Error';
     } else {
       toast('Failed to load more GIFs');
@@ -1982,12 +2028,12 @@ function renderGifs(gifs, append) {
   el.gifGrid.appendChild(frag);
 }
 
-function showEmpty(isError) {
+function showEmpty(isError, detail) {
   el.stateBox.innerHTML = `
     <div class="state-box" role="status">
       <div class="state-icon">${isError ? '⚠' : '🔍'}</div>
       <p class="state-title">${isError ? 'Something went wrong' : 'No GIFs found'}</p>
-      <p class="state-sub">${isError ? 'Could not load GIFs. Check your connection and try again.' : 'Try a different search term or clear your filters.'}</p>
+      <p class="state-sub">${isError ? esc(detail && !/^Wikimedia|abort/i.test(detail) ? detail : 'Could not load GIFs. Check your connection and try again.') : 'Try a different search term or clear your filters.'}</p>
       ${isError ? '<button class="btn-retry" id="btn-retry">Try again</button>' : ''}
     </div>
   `;

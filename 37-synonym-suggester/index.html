@@ -1585,11 +1585,27 @@ function renderNuanceCards(words, searchedWord) {
 }
 
 // ─── Datamuse API ────────────────────────────────────────────────────────────
-async function fetchWords(params) {
-  const url = 'https://api.datamuse.com/words?' + new URLSearchParams(params);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`API error ${res.status}`);
-  return res.json();
+async function fetchWords(params, attempt = 0) {
+  const url = 'https://api.datamuse.com/words?' + new URLSearchParams({ ...params, cb: Math.random().toString(36).slice(2) });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`API error ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    if (attempt < 2) {
+      await new Promise(r => setTimeout(r, 500 * (attempt + 1)));
+      return fetchWords(params, attempt + 1);
+    }
+    throw new Error('Could not reach the word service. Check your connection and try again.');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function settle(fn) {
+  try { return { status: 'fulfilled', value: await fn() }; } catch (reason) { return { status: 'rejected', reason }; }
 }
 
 async function lookupWord(word) {
@@ -1615,12 +1631,11 @@ async function lookupWord(word) {
   showLoading();
 
   try {
-    const [synRes, antRes, mlRes, defRes] = await Promise.allSettled([
-      fetchWords({ rel_syn: word, max: 50, md: 'dp' }),
-      fetchWords({ rel_ant: word, max: 20 }),
-      fetchWords({ ml: word, max: 40, md: 'd' }),
-      fetchWords({ sp: word, md: 'd', max: 1 }),
-    ]);
+    const synRes = await settle(() => fetchWords({ rel_syn: word, max: 50, md: 'dp' }));
+    if (synRes.status === 'rejected') throw synRes.reason;
+    const antRes = await settle(() => fetchWords({ rel_ant: word, max: 20 }));
+    const mlRes = await settle(() => fetchWords({ ml: word, max: 40, md: 'd' }));
+    const defRes = await settle(() => fetchWords({ sp: word, md: 'd', max: 1 }));
 
     state.synonyms  = synRes.status === 'fulfilled'  ? synRes.value  : [];
     state.antonyms  = antRes.status === 'fulfilled'  ? antRes.value  : [];
@@ -1647,10 +1662,8 @@ async function lookupWord(word) {
 
 async function fetchContextWords(word) {
   // Try adjectives for noun and nouns for adjective
-  const [jjbRes, jjaRes] = await Promise.allSettled([
-    fetchWords({ rel_jjb: word, max: 15 }),
-    fetchWords({ rel_jja: word, max: 15 }),
-  ]);
+  const jjbRes = await settle(() => fetchWords({ rel_jjb: word, max: 15 }));
+  const jjaRes = await settle(() => fetchWords({ rel_jja: word, max: 15 }));
   const jjb = jjbRes.status === 'fulfilled' ? jjbRes.value : [];
   const jja = jjaRes.status === 'fulfilled' ? jjaRes.value : [];
   state.contextWords = [

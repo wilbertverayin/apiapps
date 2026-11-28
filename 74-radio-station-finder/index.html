@@ -1474,7 +1474,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
 
   /* ── API helpers ────────────────────────────────────────── */
   async function safeFetch(url) {
-    const res = await fetch(url, { headers: { 'User-Agent': 'RadioFinderApp/1.0' } });
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   }
@@ -1676,7 +1676,10 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
       // Register play click with Radio Browser API
       registerPlay(st.stationuuid);
     }).catch(err => {
+      if (err && err.name === 'AbortError') return;
+      if (currentStation !== st) return;
       isPlaying = false;
+      onPlayStateChange();
       markCardUnavailable(st.stationuuid);
       showToast('Stream unavailable — try another station', 'error');
     });
@@ -1801,7 +1804,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
 
   /* ── Audio events ───────────────────────────────────────── */
   audio.addEventListener('error', () => {
-    if (!currentStation) return;
+    if (!currentStation || !audio.getAttribute('src')) return;
     isPlaying = false;
     onPlayStateChange();
     markCardUnavailable(currentStation.stationuuid);
@@ -1820,7 +1823,16 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
 
   function markCardUnavailable(uuid) {
     const card = document.querySelector(`.station-card[data-uuid="${uuid}"]`);
-    if (card) card.classList.add('unavailable');
+    if (!card) return;
+    card.classList.add('unavailable');
+    if (!card.querySelector('.card-stream-error')) {
+      const msg = document.createElement('div');
+      msg.className = 'card-country card-stream-error';
+      msg.setAttribute('role', 'status');
+      msg.style.color = 'var(--color-danger)';
+      msg.textContent = 'Stream unavailable. Try another station.';
+      card.querySelector('.card-info')?.appendChild(msg);
+    }
   }
 
   /* ── Favorites ──────────────────────────────────────────── */

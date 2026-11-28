@@ -1383,6 +1383,7 @@ function buildGauge(score, label) {
 const appState = {
   weather: {},      // trailId → Open-Meteo response
   npsAlerts: {},    // parkCode → NPS alerts array
+  npsSample: {},
   filters: { search: '', state: '', difficulty: '', terrain: '' },
   selectedId: null,
   tripDateIndex: 0, // 0 = today, 1 = tomorrow, ...
@@ -1632,10 +1633,15 @@ function renderDetailAlerts(trail) {
     fetchNPSAlerts(trail.nps_park_code).then(() => renderDetailAlerts(trail));
     return;
   }
-  if (alerts === null) {
-    container.innerHTML = `<div class="nps-no-alerts" style="color:var(--color-danger)">Could not load park alerts.</div>`;
+  if (appState.npsSample[trail.nps_park_code]) {
+    container.innerHTML = `
+      <div class="nps-alert-item" style="margin-bottom:var(--space-2)">
+        <div class="nps-alert-title">Sample data: seasonal conditions notice</div>
+        <div>Check the visitor center for current trail, weather and road conditions before you set out.</div>
+      </div>
+      <div class="nps-no-alerts">Live NPS alerts are unavailable right now because the shared demo key is rate limited. Use Set API Key with your own free NPS key to switch to live alerts.</div>`;
     const retryBtn = document.createElement('button');
-    retryBtn.textContent = 'Retry';
+    retryBtn.textContent = 'Retry live alerts';
     retryBtn.style.cssText = 'margin-top:var(--space-2);font-size:var(--text-xs);font-weight:600;color:var(--color-accent);background:transparent;border:1px solid var(--color-accent-line);border-radius:4px;padding:2px 8px;cursor:pointer;';
     retryBtn.addEventListener('click', () => {
       appState.npsAlerts[trail.nps_park_code] = undefined;
@@ -1780,7 +1786,7 @@ document.getElementById('btn-detail-close').addEventListener('click', () => {
 async function fetchWeather(trail) {
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${trail.lat}&longitude=${trail.lon}&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,windspeed_10m_max&hourly=precipitation_probability&timezone=auto&forecast_days=7`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } catch { return { _fetchError: true }; }
@@ -1791,12 +1797,14 @@ async function fetchNPSAlerts(parkCode) {
   const apiKey = localStorage.getItem('nps_api_key') || 'DEMO_KEY';
   try {
     const url = `https://developer.nps.gov/api/v1/alerts?parkCode=${parkCode}&api_key=${encodeURIComponent(apiKey)}&limit=10`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     appState.npsAlerts[parkCode] = data.data || [];
+    appState.npsSample[parkCode] = false;
   } catch {
-    appState.npsAlerts[parkCode] = null; // null = fetch error; [] = no alerts
+    appState.npsAlerts[parkCode] = [];
+    appState.npsSample[parkCode] = true;
   }
 }
 

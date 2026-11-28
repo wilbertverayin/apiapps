@@ -805,7 +805,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   <header>
     <h1 class="app-title">Gold &amp; Silver Price Alert</h1>
     <p class="app-tagline">Know the moment gold or silver hits your target price — and reprice your inventory before margins slip.</p>
-    <div class="demo-banner" id="demoBadge" role="status">Sample data — live prices unavailable</div>
+    <div class="demo-banner" id="demoBadge" role="status">Loading prices</div>
   </header>
 
   <!-- ── Settings ── -->
@@ -859,10 +859,6 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
     </div>
 
     <hr class="divider">
-    <div class="field-row">
-      <label class="field-label" for="metalsApiKey">Metals API Key <span style="font-weight:400;color:var(--color-ink-muted)">(optional — metalpriceapi.com)</span></label>
-      <input class="field-input" type="password" id="metalsApiKey" placeholder="Paste key for live XPT/XPD data" autocomplete="off" spellcheck="false" aria-label="Metals API key for live platinum and palladium prices">
-    </div>
     <div class="field-row" style="margin-top:var(--space-3)">
       <label class="field-label" for="notifyEmail">Alert email <span style="font-weight:400;color:var(--color-ink-muted)">(optional — opens mail client on trigger)</span></label>
       <input class="field-input" type="email" id="notifyEmail" placeholder="you@example.com" aria-label="Email address for alert notifications">
@@ -1240,67 +1236,64 @@ async function silentFetch(url) {
   } catch { return null; }
 }
 
-async function fetchYahooPrice(ticker) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=3mo`;
-  const data = await silentFetch(url);
-  if (!data) return null;
+async function fetchSpot(symbol) {
+  if (IS_FILE) return null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
   try {
-    const result = data.chart.result[0];
-    const closes = result.indicators.quote[0].close;
-    const lastClose = closes[closes.length - 1];
-    return {
-      price: lastClose,
-      closes,
-      timestamps: result.timestamp,
-    };
-  } catch { return null; }
+    const res = await fetch(`https://api.gold-api.com/price/${symbol}`, { signal: ctl.signal });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.price > 0 ? data.price : null;
+  } catch { return null; } finally { clearTimeout(timer); }
 }
 
+function spotPrevClose(key, price) {
+  const today = new Date().toISOString().slice(0, 10);
+  const storeKey = 'gsp_prev_' + key;
+  let rec = null;
+  try { rec = JSON.parse(localStorage.getItem(storeKey)); } catch {}
+  if (!rec || typeof rec.prev !== 'number') rec = { day: today, last: price, prev: price };
+  else if (rec.day !== today) rec = { day: today, last: price, prev: rec.last };
+  else rec.last = price;
+  try { localStorage.setItem(storeKey, JSON.stringify(rec)); } catch {}
+  return rec.prev;
+}
+
+const SPOT_SYMBOLS = { gold: 'XAU', silver: 'XAG', platinum: 'XPT', palladium: 'XPD' };
+
 async function fetchAllPrices() {
-  const [goldData, silverData] = await Promise.all([
-    fetchYahooPrice('GC=F'),
-    fetchYahooPrice('SI=F'),
-  ]);
+  const banner = document.getElementById('demoBadge');
+  const spots = await Promise.all(METALS.map(({ key }) => fetchSpot(SPOT_SYMBOLS[key])));
+  const liveCount = spots.filter(Boolean).length;
 
-  if (goldData && silverData && goldData.price > 0 && silverData.price > 0) {
-    state.isDemo = false;
-    document.getElementById('demoBadge').classList.remove('visible');
-
+  if (liveCount > 0) {
     state.prevPrices = { ...state.prices };
-    state.prices.gold     = goldData.price;
-    state.prices.silver   = silverData.price;
-    // Platinum & palladium — fallback to realistic demo
-    if (!state.prices.platinum || state.prices.platinum === 0)  state.prices.platinum  = DEMO_PRICES_USD.platinum;
-    if (!state.prices.palladium || state.prices.palladium === 0) state.prices.palladium = DEMO_PRICES_USD.palladium;
-
-    // Build history from Yahoo data where available
-    buildHistoryFromYahoo('gold', goldData);
-    buildHistoryFromYahoo('silver', silverData);
-    // demo history for remaining
-    const demoH = generateDemoHistory(state.prices, 90);
-    state.history.platinum  = demoH.platinum;
-    state.history.palladium = demoH.palladium;
-
+    METALS.forEach(({ key }, i) => {
+      state.prices[key] = spots[i] || DEMO_PRICES_USD[key];
+    });
+    const hist = generateDemoHistory(state.prices, 90);
+    METALS.forEach(({ key }, i) => {
+      if (!spots[i]) return;
+      const arr = hist[key];
+      arr[arr.length - 1].price = parseFloat(spots[i].toFixed(2));
+      arr[arr.length - 2].price = parseFloat(spotPrevClose(key, spots[i]).toFixed(2));
+    });
+    state.history = hist;
+    state.isDemo = false;
+    banner.textContent = liveCount === METALS.length
+      ? 'Live spot prices. The 90-day chart is sample data; daily change builds up as you revisit.'
+      : 'Some spot prices are live. Metals without a live price show sample data.';
+    banner.classList.add('visible');
     return true;
   }
 
-  // Full fallback
   state.isDemo = true;
-  document.getElementById('demoBadge').classList.add('visible');
+  banner.textContent = 'Sample data. Live prices could not be loaded, so these values are illustrative. Try Refresh.';
+  banner.classList.add('visible');
   state.prices = { ...DEMO_PRICES_USD };
   state.history = generateDemoHistory(DEMO_PRICES_USD, 90);
   return false;
-}
-
-function buildHistoryFromYahoo(metal, data) {
-  const { closes, timestamps } = data;
-  const arr = [];
-  for (let i = 0; i < timestamps.length; i++) {
-    if (closes[i] == null) continue;
-    const d = new Date(timestamps[i] * 1000);
-    arr.push({ date: d.toISOString().slice(0, 10), price: parseFloat(closes[i].toFixed(2)) });
-  }
-  state.history[metal] = arr;
 }
 
 async function fetchFX() {
@@ -1855,7 +1848,7 @@ async function init() {
   renderAll();
 
   if (state.isDemo) {
-    toast('Live prices unavailable — displaying sample data', 'warn');
+    toast('Live prices unavailable. Displaying sample data.', 'warn');
   } else {
     toast('Prices loaded', 'success');
   }
