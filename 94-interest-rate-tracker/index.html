@@ -13,6 +13,17 @@
 <style>
 /* Hallmark · macrostructure: Workbench · nav: N5 */
 
+/* ── Local token extensions ── */
+:root {
+  --shadow-sm:           0 2px 8px oklch(0% 0 0 / 0.08);
+  --shadow-lg:           0 8px 24px oklch(24% 0.020 258 / 0.20);
+  --shadow-focus:        0 0 0 3px oklch(52% 0.20 256 / 0.10);
+  --shadow-card:         0 4px 16px oklch(18% 0.04 155 / 0.10);
+  --color-danger-alpha:  oklch(55% 0.20 25 / 0.08);
+  --color-warn-tint:     oklch(62% 0.15 72 / 0.10);
+  --color-neutral-tint:  oklch(46% 0.03 155 / 0.10);
+}
+
 /* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { height: 100%; overflow-x: clip; }
@@ -941,6 +952,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 <div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
+function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
+
 // ── Static central bank data (mid-2025) ─────────────────────────────────────
 const BANKS = [
   {
@@ -1148,7 +1161,7 @@ function renderBankSelector() {
 // ── Render watching chips ─────────────────────────────────────────────────────
 function renderWatching() {
   const el = document.getElementById('watching-list');
-  const empty = document.getElementById('watching-empty');
+  const empty = __liveOrKept('watching-empty');
   el.innerHTML = '';
 
   if (!state.following.size) {
@@ -1180,7 +1193,7 @@ function renderWatching() {
 // ── Render alert config ───────────────────────────────────────────────────────
 function renderAlertConfig() {
   const el = document.getElementById('alert-config-list');
-  const empty = document.getElementById('alert-empty');
+  const empty = __liveOrKept('alert-empty');
 
   if (!state.following.size) {
     el.innerHTML = '';
@@ -1356,7 +1369,8 @@ async function fetchWBData(iso2, bankId) {
 
     state.wbCache[iso2] = parsed;
   } catch (e) {
-    // Use fallback static history
+    // World Bank API unavailable — fall back to bundled static history
+    console.error('World Bank fetch failed for', iso2, e);
     const bank = BANKS.find(b => b.id === bankId);
     if (bank) {
       const startYear = new Date().getFullYear() - 9;
@@ -1364,6 +1378,7 @@ async function fetchWBData(iso2, bankId) {
         year: startYear + i,
         value: v,
       }));
+      toast('Live data unavailable for ' + bank.country + ' — showing static history.', 'error');
     }
   } finally {
     state.wbLoading.delete(iso2);
@@ -1672,9 +1687,6 @@ for (const id of state.following) {
 }
 
 // Sync sidebar client fields to briefing panel
-document.getElementById('client-name').addEventListener('input', () => {
-  // reflects automatically in generateBriefing()
-});
 document.getElementById('client-loan-type').addEventListener('change', (e) => {
   document.getElementById('brief-loan-type').value = e.target.value;
 });
