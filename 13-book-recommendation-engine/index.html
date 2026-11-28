@@ -1063,7 +1063,6 @@ select.input-sm {
   inset: 0;
   z-index: 400;
   background: var(--color-shadow);
-  backdrop-filter: blur(2px);
   animation: fade-in 0.2s var(--ease-out);
 }
 .detail-overlay.open { display: block; }
@@ -1537,7 +1536,7 @@ const storage = {
     get: () => { try { return JSON.parse(localStorage.getItem('shelf_sessions') || '[]'); } catch { return []; } },
     save: (list) => localStorage.setItem('shelf_sessions', JSON.stringify(list.slice(0, 5))),
     push: (session) => {
-      const list = storage.sessions.get();
+      const list = storage.sessions.get().filter(x => !(x.seedTitle === session.seedTitle && x.genre === session.genre && x.customer === session.customer));
       list.unshift(session);
       storage.sessions.save(list);
     },
@@ -1688,7 +1687,7 @@ async function doBookSearch(query) {
 
   try {
     const url = `${OL_SEARCH}?q=${encodeURIComponent(query)}&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average,ratings_count&limit=20`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error('Network error');
     const data = await res.json();
     const docs = data.docs || [];
@@ -1834,7 +1833,7 @@ async function fetchSeedRecs(seedBook) {
   try {
     // Fetch books for each of the top 3 subjects in parallel
     const fetches = subjects.map(subj =>
-      fetch(`${OL_SEARCH}?subject=${encodeURIComponent(subj)}&limit=12&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average`)
+      fetch(`${OL_SEARCH}?subject=${encodeURIComponent(subj)}&limit=12&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average`, { signal: AbortSignal.timeout(8000) })
         .then(r => r.ok ? r.json() : { docs: [] })
         .then(d => d.docs || [])
         .catch(() => [])
@@ -1886,7 +1885,7 @@ async function fetchGenreRecs(genre) {
   const subject = GENRE_SUBJECTS[genre] || genre.toLowerCase();
 
   try {
-    const res  = await fetch(`${OL_SEARCH}?subject=${encodeURIComponent(subject)}&limit=20&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average`);
+    const res  = await fetch(`${OL_SEARCH}?subject=${encodeURIComponent(subject)}&limit=20&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average`, { signal: AbortSignal.timeout(8000) });
     const data = res.ok ? await res.json() : { docs: [] };
     let books = data.docs || [];
 
@@ -1940,6 +1939,7 @@ function showRecs(books, subtitle) {
   document.getElementById('recs-meta').textContent = subtitle || '';
 
   const container = document.getElementById('recs-container');
+  document.getElementById('recs-section').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 
   if (!books.length) {
     container.innerHTML = `<div style="color:var(--color-ink-muted);font-size:var(--text-sm);padding:var(--space-8) 0;">
@@ -2218,7 +2218,7 @@ function printRecommendationCard(books, customerName) {
 .toast { bottom: 72px; }
 @media (max-width: 640px) {
   .nav-search-pill { display: none; }
-  .btn-primary, .btn-secondary { min-height: 40px; }
+  .btn-primary, .btn-secondary { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .book-card { animation: none; }
