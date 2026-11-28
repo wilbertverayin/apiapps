@@ -1149,6 +1149,9 @@ body { padding-bottom: 72px; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-card-action, .btn-primary, .btn-retry { min-height: 40px; }
 .btn-card-action:active { transform: scale(0.97); }
+@media (max-width: 768px) {
+  .nav-wl-btn, .season-tab, .day-chip, .genre-chip, .btn-sm, .tab-btn { min-height: 44px; }
+}
 </style>
 </head>
 <body>
@@ -1580,9 +1583,63 @@ async function fetchJSON(url) {
   const wait = RATE_DELAY - (now - lastFetch);
   if (wait > 0) await delay(wait);
   lastFetch = Date.now();
-  const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  const r = await fetch(url, { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
+}
+
+const ANILIST_FIELDS = 'id idMal title { romaji english } coverImage { medium large } status episodes averageScore format genres description(asHtml: false) studios(isMain: true) { nodes { name } }';
+
+async function anilist(query, variables) {
+  const r = await fetch('https://graphql.anilist.co', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return (await r.json()).data;
+}
+
+function fromAnilist(m) {
+  return {
+    mal_id: m.idMal || m.id,
+    title: m.title.romaji,
+    title_english: m.title.english,
+    images: { jpg: { image_url: m.coverImage.medium, large_image_url: m.coverImage.large } },
+    airing: m.status === 'RELEASING',
+    episodes: m.episodes,
+    score: m.averageScore ? m.averageScore / 10 : null,
+    type: m.format,
+    genres: (m.genres || []).map(name => ({ name })),
+    synopsis: (m.description || '').replace(/<[^>]+>/g, ''),
+    studios: (m.studios?.nodes || []).map(n => ({ name: n.name })),
+  };
+}
+
+function currentSeason(offset = 0) {
+  const seasons = ['WINTER', 'SPRING', 'SUMMER', 'FALL'];
+  const now = new Date();
+  const index = Math.floor(now.getMonth() / 3) + offset;
+  return { season: seasons[index % 4], seasonYear: now.getFullYear() + Math.floor(index / 4) };
+}
+
+async function anilistSeason(offset) {
+  const data = await anilist(`query ($season: MediaSeason, $seasonYear: Int) { Page(perPage: 24) { media(season: $season, seasonYear: $seasonYear, type: ANIME, format: TV, sort: POPULARITY_DESC) { ${ANILIST_FIELDS} } } }`, currentSeason(offset));
+  return data.Page.media.map(fromAnilist);
+}
+
+async function anilistSchedule() {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const from = Math.floor(start / 1000);
+  const data = await anilist(`query ($from: Int, $to: Int) { Page(perPage: 50) { airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) { airingAt media { ${ANILIST_FIELDS} isAdult } } } }`, { from, to: from + 7 * 86400 });
+  const byDay = {};
+  for (const item of data.Page.airingSchedules) {
+    if (item.media.isAdult) continue;
+    const day = new Date(item.airingAt * 1000).toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+    (byDay[day] ||= []).push(fromAnilist(item.media));
+  }
+  return byDay;
 }
 
 // ── Filtering ─────────────────────────────────────────────────────────────────
@@ -1747,8 +1804,7 @@ async function loadSeason() {
   }
 
   try {
-    const data = await fetchJSON(`${JIKAN}/seasons/now?filter=tv&limit=24`);
-    state.seasonData = data.data || [];
+    state.seasonData = await fetchJSON(`${JIKAN}/seasons/now?filter=tv&limit=24`).then(d => d.data || []).catch(() => anilistSeason(0));
     setCache('season', state.seasonData);
     state.loadedSeason = true;
     applySeasonFilters();
@@ -1773,8 +1829,7 @@ async function loadUpcoming() {
   }
 
   try {
-    const data = await fetchJSON(`${JIKAN}/seasons/upcoming?filter=tv&limit=24`);
-    state.upcomingData = data.data || [];
+    state.upcomingData = await fetchJSON(`${JIKAN}/seasons/upcoming?filter=tv&limit=24`).then(d => d.data || []).catch(() => anilistSeason(1));
     setCache('upcoming', state.upcomingData);
     state.loadedUpcoming = true;
     applyUpcomingFilters();
@@ -1805,18 +1860,17 @@ async function loadSchedule() {
   grid.innerHTML = '<div class="loading-state"><div class="anime-grid skel-grid" aria-hidden="true"><span class="skel-card"></span><span class="skel-card"></span><span class="skel-card"></span><span class="skel-card"></span><span class="skel-card"></span><span class="skel-card"></span><span class="skel-card"></span><span class="skel-card"></span></div><p>Loading weekly schedule…</p></div>';
 
   try {
-    const dayData = {};
-    // Fetch today first, then others (rate-limited)
+    let dayData = {};
     const today = new Date().toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
     const orderedDays = [today, ...DAYS.filter(d => d !== today)];
 
-    for (const day of orderedDays) {
-      try {
-        const data = await fetchJSON(`${JIKAN}/schedules?filter=${day}&limit=25`);
-        dayData[day] = data.data || [];
-      } catch (_) {
-        dayData[day] = [];
+    try {
+      dayData[orderedDays[0]] = (await fetchJSON(`${JIKAN}/schedules?filter=${orderedDays[0]}&limit=25`)).data || [];
+      for (const day of orderedDays.slice(1)) {
+        dayData[day] = await fetchJSON(`${JIKAN}/schedules?filter=${day}&limit=25`).then(d => d.data || []).catch(() => []);
       }
+    } catch (_) {
+      dayData = await anilistSchedule();
     }
 
     state.scheduleData = dayData;
