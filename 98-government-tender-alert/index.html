@@ -16,14 +16,14 @@
 
 /* ── Extended tokens ── */
 :root {
-  --color-badge-naics-bg: oklch(93% 0.04 68);
-  --color-badge-naics-ink: oklch(40% 0.12 155);
-  --color-badge-sa-bg: oklch(93% 0.02 250);
-  --color-badge-sa-ink: oklch(40% 0.12 250);
-  --color-shadow-card: oklch(20% 0.012 50 / 0.08);
-  --color-shadow-md: oklch(20% 0.012 50 / 0.12);
-  --color-shadow-lg: oklch(20% 0.012 50 / 0.20);
-  --color-overlay: oklch(18% 0.04 155 / 0.4);
+  --color-badge-naics-bg: color-mix(in oklch, var(--color-success) 14%, var(--color-paper-2));
+  --color-badge-naics-ink: color-mix(in oklch, var(--color-success) 80%, var(--color-ink));
+  --color-badge-sa-bg: color-mix(in oklch, var(--color-accent) 12%, var(--color-paper-2));
+  --color-badge-sa-ink: color-mix(in oklch, var(--color-accent) 80%, var(--color-ink));
+  --color-shadow-card: color-mix(in oklch, var(--color-ink) 10%, transparent);
+  --color-shadow-md: color-mix(in oklch, var(--color-ink) 14%, transparent);
+  --color-shadow-lg: color-mix(in oklch, var(--color-ink) 22%, transparent);
+  --color-overlay: color-mix(in oklch, var(--color-ink) 45%, transparent);
 }
 
 /* ── Reset ── */
@@ -450,11 +450,14 @@ input[type="range"] {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: var(--space-4) var(--space-5);
-  transition: box-shadow 0.15s, border-color 0.15s;
-  animation: card-in 0.2s var(--ease-out, ease-out);
+  transition: transform 0.2s var(--ease-out), border-color 0.15s;
+  animation: card-in 0.26s var(--ease-out) both;
 }
+.opp-card:nth-child(2) { animation-delay: 30ms; }
+.opp-card:nth-child(3) { animation-delay: 60ms; }
+.opp-card:nth-child(n+4) { animation-delay: 90ms; }
 .opp-card:hover {
-  box-shadow: 0 4px 16px var(--color-shadow-card);
+  transform: translateY(-2px);
   border-color: var(--color-accent-line);
 }
 @keyframes card-in {
@@ -548,10 +551,14 @@ input[type="range"] {
 .match-bar-track { height: 6px; background: var(--color-paper-2); border-radius: 99px; overflow: hidden; }
 .match-bar-fill {
   height: 100%;
+  width: 100%;
   border-radius: 99px;
   background: var(--color-accent);
-  transition: width 0.4s var(--ease-out, ease-out);
+  transform: scaleX(var(--s, 0));
+  transform-origin: left center;
+  animation: bar-grow 0.5s var(--ease-out) both;
 }
+@keyframes bar-grow { from { transform: scaleX(0); } }
 .match-bar-fill.mid { background: var(--color-warn); }
 .match-bar-fill.low { background: var(--color-border); }
 .btn-propose {
@@ -656,9 +663,9 @@ input[type="range"] {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-3);
-  transition: box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
-.pipeline-card:hover { box-shadow: 0 2px 8px var(--color-shadow-card); }
+.pipeline-card:hover { border-color: var(--color-accent-line); }
 .pipeline-card-title {
   font-size: var(--text-sm);
   font-weight: 600;
@@ -899,9 +906,16 @@ input[type="range"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .opp-card { animation: none; }
+  .opp-card, .match-bar-fill, .skel { animation: none; }
+  .opp-card:hover { transform: none; }
   *, *::before, *::after { transition-duration: 150ms !important; animation-duration: 150ms !important; }
 }
+@keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.skel { min-height: 120px; border-radius: var(--radius-lg); background: linear-gradient(90deg, var(--color-paper-3) 0%, var(--color-paper-2) 50%, var(--color-paper-3) 100%); background-size: 200% 100%; animation: skel 1.2s linear infinite; }
+body { padding-bottom: 72px; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.opp-card:active { transform: scale(0.99); }
+@media (max-width: 600px) { button, select, input[type="text"], input[type="search"], input[type="number"] { min-height: 40px; } .toast { bottom: 76px; } }
 </style>
 </head>
 <body>
@@ -1482,6 +1496,7 @@ async function fetchSAMOpps(profile) {
 async function runSearch() {
   const profile = getProfile();
   setLoading(true);
+  document.getElementById('opp-grid').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
 
   let opps = [];
   let source = 'demo';
@@ -1586,7 +1601,7 @@ function buildOppCard(opp) {
           <span>Match score</span>
           <strong>${score}%</strong>
         </div>
-        <div class="match-bar-track"><div class="match-bar-fill ${barClass}" style="width:${score}%"></div></div>
+        <div class="match-bar-track"><div class="match-bar-fill ${barClass}" style="--s:${score / 100}"></div></div>
       </div>
       <button class="btn-propose${inPipeline ? ' in-pipeline' : ''}" data-propose="${esc(opp.id)}">${inPipeline ? 'In Pipeline' : 'Propose →'}</button>
     </div>

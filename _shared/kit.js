@@ -85,6 +85,20 @@
 
   document.querySelectorAll('a[href="../index.html"], a[href="../"]').forEach(a => { a.href = HOME; });
 
+  document.querySelectorAll(`a[href="${HOME}"]`).forEach(link => {
+    for (let el = link, depth = 0; el && el !== document.body && depth < 4; el = el.parentElement, depth++) {
+      const { position } = getComputedStyle(el);
+      if (position === 'fixed' || position === 'absolute' || position === 'sticky') {
+        const box = el.getBoundingClientRect();
+        const otherControls = el.querySelectorAll(`input, select, textarea, button, h1, h2, a:not([href="${HOME}"])`).length;
+        const brandText = el.innerText.replace(link.innerText, '').trim();
+        const isSmallPill = box.height <= 72 && otherControls === 0 && !el.querySelector('[tabindex], [role], [onclick]') && brandText.length <= 20;
+        if (isSmallPill) el.classList.add('aa-legacy-nav');
+        break;
+      }
+    }
+  });
+
   if (!current) return;
 
   const prev = APPS[(index - 1 + APPS.length) % APPS.length];

@@ -22,23 +22,23 @@
   --color-purple:          oklch(52% 0.20 280);
   --color-purple-halo:     oklch(52% 0.20 280 / 0.18);
   --color-purple-pulse:    oklch(52% 0.20 280 / 0.12);
-  --color-charger-dc:      oklch(55% 0.14 155);
-  --color-charger-dc-bg:   oklch(55% 0.14 155 / 0.15);
-  --color-charger-dc-bdr:  oklch(55% 0.14 155 / 0.30);
-  --color-charger-dc-txt:  oklch(40% 0.14 155);
+  --color-charger-dc:      var(--color-success);
+  --color-charger-dc-bg:   color-mix(in oklch, var(--color-success) 14%, transparent);
+  --color-charger-dc-bdr:  color-mix(in oklch, var(--color-success) 30%, transparent);
+  --color-charger-dc-txt:  color-mix(in oklch, var(--color-success) 70%, var(--color-ink));
   --color-charger-l2:      oklch(55% 0.14 230);
-  --color-charger-l1:      oklch(80% 0.016 95);
-  --color-map-bg:          oklch(97% 0.008 95);
-  --color-map-grid:        oklch(87% 0.016 95);
-  --color-scale-line:      oklch(60% 0.03 155);
-  --color-scale-lbl:       oklch(46% 0.03 155);
-  --color-shadow-sm:       oklch(0% 0 0 / 0.08);
-  --color-shadow-green:    oklch(18% 0.04 155 / 0.20);
-  --color-warn-bg:         oklch(62% 0.15 72 / 0.12);
-  --color-warn-text:       oklch(45% 0.10 72);
-  --color-warn-border:     oklch(62% 0.15 72 / 0.30);
-  --color-pos-text:        oklch(45% 0.14 155);
-  --color-amber-text:      oklch(45% 0.15 72);
+  --color-charger-l1:      var(--color-border-2);
+  --color-map-bg:          var(--color-paper-3);
+  --color-map-grid:        var(--color-border);
+  --color-scale-line:      var(--color-neutral);
+  --color-scale-lbl:       var(--color-ink-muted);
+  --color-shadow-sm:       var(--color-shadow-card);
+  --color-shadow-green:    var(--color-shadow);
+  --color-warn-bg:         color-mix(in oklch, var(--color-warn) 14%, transparent);
+  --color-warn-text:       color-mix(in oklch, var(--color-warn) 60%, var(--color-ink));
+  --color-warn-border:     color-mix(in oklch, var(--color-warn) 30%, transparent);
+  --color-pos-text:        color-mix(in oklch, var(--color-success) 70%, var(--color-ink));
+  --color-amber-text:      color-mix(in oklch, var(--color-warn) 60%, var(--color-ink));
 }
 
 /* ── Reset ── */
@@ -1044,6 +1044,16 @@ a { color: inherit; text-decoration: none; }
   .toast { transition: opacity 0.15s; transform: translateY(0); }
   .btn-primary:hover { transform: none; }
 }
+
+.station-list-scroll, .sidebar-scroll { padding-bottom: 72px; }
+.btn-primary:active, .btn-ghost:active { transform: scale(0.97); }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.station-list-scroll > * { animation: rise-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.station-list-scroll > *:nth-child(2) { animation-delay: 30ms; }
+.station-list-scroll > *:nth-child(3) { animation-delay: 60ms; }
+.station-list-scroll > *:nth-child(n+4) { animation-delay: 90ms; }
+@media (max-width: 720px) { .toast { bottom: 64px; } }
+@media (prefers-reduced-motion: reduce) { .station-list-scroll > * { animation: none; } }
 </style>
 </head>
 <body>
@@ -1415,10 +1425,11 @@ async function loadStations(lat, lon, locationLabel) {
   }
 
   // Loading state
-  document.getElementById('listPlaceholder').style.display = 'flex';
-  document.getElementById('listPlaceholder').innerHTML = '<div class="spin"></div><span>Fetching stations…</span>';
+  const loadingEl = getPlaceholder();
+  loadingEl.style.display = 'flex';
+  loadingEl.innerHTML = '<div class="spin"></div><span>Fetching stations…</span>';
   document.getElementById('stationListScroll').innerHTML = '';
-  document.getElementById('stationListScroll').appendChild(document.getElementById('listPlaceholder'));
+  document.getElementById('stationListScroll').appendChild(loadingEl);
   document.getElementById('resultsCount').innerHTML = '<span class="results-count-muted">Loading…</span>';
   renderMapEmpty();
 
@@ -1427,7 +1438,7 @@ async function loadStations(lat, lon, locationLabel) {
     stations = await fetchStations(lat, lon, state.radiusKm);
   } catch (err) {
     toast('Could not load stations: ' + err.message, 'error');
-    document.getElementById('listPlaceholder').innerHTML = 'Failed to load stations. Check your connection.';
+    getPlaceholder().innerHTML = 'Failed to load stations. Check your connection.';
     document.getElementById('resultsCount').innerHTML = '<span class="results-count-muted">Error</span>';
     return;
   }
@@ -1482,10 +1493,16 @@ function applyFilters() {
   renderMap();
 }
 
+let placeholderEl = null;
+function getPlaceholder() {
+  placeholderEl = document.getElementById('listPlaceholder') || placeholderEl;
+  return placeholderEl;
+}
+
 // ── Station list (horizontal scroll) ─────────────────────────────────────────
 function renderStationList() {
   const container = document.getElementById('stationListScroll');
-  const placeholder = document.getElementById('listPlaceholder');
+  const placeholder = getPlaceholder();
 
   if (!state.filtered.length) {
     placeholder.innerHTML = 'No stations match current filters.';
@@ -1636,8 +1653,8 @@ function renderMapEmpty() {
   const svg = document.getElementById('mapSvg');
   svg.innerHTML = `
     <rect width="100%" height="100%" style="fill: var(--color-map-bg)"/>
-    <text x="50%" y="48%" text-anchor="middle" style="fill: var(--color-map-grid)" font-size="14" font-family="sans-serif" font-weight="500">Search to load the map</text>
-    <text x="50%" y="56%" text-anchor="middle" style="fill: var(--color-map-grid)" font-size="12" font-family="sans-serif">VoltRoute EV Charging Finder</text>`;
+    <text x="50%" y="48%" text-anchor="middle" style="fill: var(--color-ink-muted)" font-size="14" font-family="sans-serif" font-weight="500">Search to load the map</text>
+    <text x="50%" y="56%" text-anchor="middle" style="fill: var(--color-ink-muted)" font-size="12" font-family="sans-serif">VoltRoute EV Charging Finder</text>`;
   document.getElementById('mapScaleBar').textContent = '';
 }
 

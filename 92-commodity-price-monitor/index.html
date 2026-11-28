@@ -42,7 +42,6 @@ a { color: inherit; text-decoration: none; }
   align-items: center;
   padding: 0 var(--space-6);
   gap: var(--space-4);
-  transition: height 0.2s ease;
 }
 .nav.is-retracted { height: 40px; }
 
@@ -109,7 +108,6 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   margin-top: 56px;
   height: calc(100dvh - 56px);
-  transition: margin-top 0.2s ease, height 0.2s ease;
 }
 .nav.is-retracted ~ .split-shell {
   margin-top: 40px;
@@ -539,12 +537,12 @@ a { color: inherit; text-decoration: none; }
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, transform 0.2s var(--ease-out);
   position: relative;
 }
 .commodity-card:hover {
   border-color: var(--color-accent-line);
-  box-shadow: 0 2px 12px color-mix(in oklch, var(--color-accent) 8%, transparent);
+  transform: translateY(-2px);
 }
 .commodity-card:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -724,10 +722,25 @@ a { color: inherit; text-decoration: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .commodity-card { transition: none; }
+  .commodity-card:hover { transform: none; }
+  .skel { animation: none; }
   .toast { transition: opacity 0.1s ease; transform: translateY(0); }
   .btn-refresh.spinning .refresh-spin { animation: none; }
   @keyframes alert-pulse { 0%, 100% { box-shadow: none; } }
 }
+body { padding-bottom: 72px; }
+.split-left, .split-right { padding-bottom: 80px; }
+.skel { min-height: 120px; border-radius: var(--radius-lg); background: linear-gradient(90deg, var(--color-paper-3) 0%, var(--color-paper-2) 50%, var(--color-paper-3) 100%); background-size: 200% 100%; animation: skel 1.2s linear infinite; }
+@keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.commodity-card { animation: card-in 0.26s var(--ease-out) both; }
+.commodity-card:nth-child(2) { animation-delay: 30ms; }
+.commodity-card:nth-child(3) { animation-delay: 60ms; }
+.commodity-card:nth-child(n+4) { animation-delay: 90ms; }
+.commodity-card:active { transform: scale(0.99); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .commodity-card { animation: none; } }
+@media (max-width: 640px) { button, select, input { min-height: 40px; } .toast { bottom: 76px; left: var(--space-4); right: var(--space-4); text-align: center; } }
 </style>
 </head>
 <body>
@@ -901,7 +914,7 @@ a { color: inherit; text-decoration: none; }
         <div id="demo-badge" class="demo-badge" style="display:none" aria-live="polite">Sample data</div>
       </div>
       <div class="commodity-grid" id="commodity-grid" aria-label="Commodity price cards">
-        <!-- populated by JS -->
+        <div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>
       </div>
     </section>
 
@@ -954,7 +967,7 @@ const COMMODITIES = [
 ];
 
 // Resolved at DOMContentLoaded from CSS tokens — avoids hardcoded oklch in JS/SVG
-let svgColors = { accent: '#4a90e2', success: '#3d9e6e', danger: '#c44b2f', warn: '#c99b2e', border: '#2a2a3a', inkMuted: '#6b7280' };
+let svgColors = { accent: 'oklch(76% 0.15 165)', success: 'oklch(74% 0.16 150)', danger: 'oklch(70% 0.18 25)', warn: 'oklch(80% 0.15 80)', border: 'oklch(29% 0.02 250)', inkMuted: 'oklch(70% 0.015 250)' };
 function resolveColors() {
   const s = getComputedStyle(document.documentElement);
   const get = v => s.getPropertyValue(v).trim();
@@ -1267,7 +1280,7 @@ function renderComparisonChart() {
   const svg = document.getElementById('comparison-chart');
   if (!svg) return;
   if (compareSet.length === 0) {
-    svg.innerHTML = `<text x="450" y="115" text-anchor="middle" font-size="13" fill="oklch(44% 0.016 256)">Select up to 3 commodities to compare</text>`;
+    svg.innerHTML = `<text x="450" y="115" text-anchor="middle" font-size="13" fill="${svgColors.inkMuted}">Select up to 3 commodities to compare</text>`;
     return;
   }
 
@@ -1301,15 +1314,15 @@ function renderComparisonChart() {
     const y = toSvgY(v).toFixed(1);
     const sign = v >= 0 ? '+' : '';
     gridSvg += `<line x1="${PAD_L}" y1="${y}" x2="${W - PAD_R}" y2="${y}"
-      stroke="oklch(84% 0.010 252)" stroke-width="1"/>
+      stroke="${svgColors.border}" stroke-width="1"/>
       <text x="${PAD_L - 4}" y="${parseFloat(y) + 4}" text-anchor="end"
-      font-size="10" fill="oklch(44% 0.016 256)">${sign}${v.toFixed(1)}%</text>`;
+      font-size="10" fill="${svgColors.inkMuted}">${sign}${v.toFixed(1)}%</text>`;
   }
 
   // Zero line
   const zeroY = toSvgY(0).toFixed(1);
   const zeroLine = parseFloat(zeroY) >= PAD_T && parseFloat(zeroY) <= PAD_T + chartH
-    ? `<line x1="${PAD_L}" y1="${zeroY}" x2="${W - PAD_R}" y2="${zeroY}" stroke="oklch(44% 0.016 256)" stroke-width="1" stroke-dasharray="4 3" opacity="0.5"/>`
+    ? `<line x1="${PAD_L}" y1="${zeroY}" x2="${W - PAD_R}" y2="${zeroY}" stroke="${svgColors.inkMuted}" stroke-width="1" stroke-dasharray="4 3" opacity="0.5"/>`
     : '';
 
   // X-axis labels (months)
@@ -1318,7 +1331,7 @@ function renderComparisonChart() {
   let xSvg = '';
   xLabels.forEach((label, i) => {
     const x = toSvgX(Math.round((i / 3) * (maxLen - 1)), maxLen).toFixed(1);
-    xSvg += `<text x="${x}" y="${H - 4}" text-anchor="middle" font-size="9" fill="oklch(44% 0.016 256)">${label}</text>`;
+    xSvg += `<text x="${x}" y="${H - 4}" text-anchor="middle" font-size="9" fill="${svgColors.inkMuted}">${label}</text>`;
   });
 
   // Lines

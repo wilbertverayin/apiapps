@@ -15,17 +15,16 @@
 
 /* ── Extended tokens (semantic overrides not in tokens.css) ── */
 :root {
-  --color-shadow-sm:           oklch(0% 0 0 / 0.08);
-  --color-danger-subtle:       oklch(55% 0.20 25 / 0.08);
-  --color-danger-border:       oklch(55% 0.20 25 / 0.25);
-  --color-danger-bg-hover:     oklch(55% 0.20 25 / 0.06);
-  --color-danger-bg-active:    oklch(55% 0.20 25 / 0.10);
-  --color-warn-highlight:      oklch(62% 0.15 72 / 0.25);
-  --color-accent-glow:         oklch(46% 0.20 155 / 0.10);
-  --color-accent-card-hover:   oklch(46% 0.20 155 / 0.08);
-  --color-accent-saved-border: oklch(55% 0.14 155 / 0.40);
-  --color-accent-saved-bg:     oklch(55% 0.14 155 / 0.07);
-  --color-shadow-toast:        oklch(18% 0.020 155 / 0.20);
+  --color-shadow-sm:           var(--color-shadow-card);
+  --color-danger-border:       color-mix(in oklch, var(--color-danger) 35%, transparent);
+  --color-danger-bg-hover:     color-mix(in oklch, var(--color-danger) 8%, transparent);
+  --color-danger-bg-active:    color-mix(in oklch, var(--color-danger) 14%, transparent);
+  --color-warn-highlight:      color-mix(in oklch, var(--color-warn) 30%, transparent);
+  --color-accent-glow:         color-mix(in oklch, var(--color-accent) 22%, transparent);
+  --color-accent-card-hover:   color-mix(in oklch, var(--color-accent) 12%, transparent);
+  --color-accent-saved-border: color-mix(in oklch, var(--color-success) 45%, transparent);
+  --color-accent-saved-bg:     color-mix(in oklch, var(--color-success) 10%, transparent);
+  --color-shadow-toast:        var(--color-shadow);
 }
 
 /* ── Reset ── */
@@ -332,7 +331,7 @@ a { color: inherit; text-decoration: none; }
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
   width: 100%;
-  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+  transition: border-color 0.15s var(--ease-out);
 }
 .input-field:focus {
   outline: none;
@@ -564,11 +563,14 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  transition: border-color 0.12s var(--ease-out), box-shadow 0.12s var(--ease-out);
-  animation: card-in 0.2s var(--ease-out);
+  transition: border-color 0.12s var(--ease-out), transform 0.2s var(--ease-out);
+  animation: card-in 260ms var(--ease-out) backwards;
+  position: relative;
 }
-.episode-card:hover { border-color: var(--color-accent-line); box-shadow: 0 2px 16px var(--color-accent-card-hover); }
-@keyframes card-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.episode-card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 2px 16px var(--color-accent-card-hover); opacity: 0; transition: opacity 0.2s var(--ease-out); pointer-events: none; }
+.episode-card:hover { border-color: var(--color-accent-line); transform: translateY(-1px); }
+.episode-card:hover::after { opacity: 1; }
+@keyframes card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 .ep-header { display: flex; align-items: flex-start; gap: var(--space-3); }
 
@@ -928,6 +930,24 @@ h1, h2, h3, h4, h5, h6 { font-style: normal; }
 .pi-add-btn:hover { opacity: 0.8; }
 .pi-add-btn:disabled { opacity: 0.5; cursor: default; }
 .pi-add-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+body { padding-bottom: 88px; }
+.feed-loading-row { flex-direction: column; align-items: stretch; gap: var(--space-2); }
+.ep-skel { display: grid; gap: var(--space-2); }
+.ep-skel i { display: block; height: 12px; border-radius: var(--radius-sm); background: var(--color-paper-3); animation: skel-pulse 1.2s ease-in-out infinite alternate; }
+.ep-skel i:first-child { height: 16px; width: 60%; }
+.ep-skel i:last-child { width: 40%; }
+@keyframes skel-pulse { from { opacity: 0.45; } to { opacity: 1; } }
+.episode-card:nth-child(2) { animation-delay: 40ms; }
+.episode-card:nth-child(3) { animation-delay: 80ms; }
+.episode-card:nth-child(4) { animation-delay: 120ms; }
+.episode-card:nth-child(5) { animation-delay: 160ms; }
+.episode-card:nth-child(6) { animation-delay: 200ms; }
+.episode-card:nth-child(7) { animation-delay: 240ms; }
+.episode-card:nth-child(n+8) { animation-delay: 280ms; }
+.ep-btn:active, .btn-primary:active, .chip:active { transform: scale(0.97); }
+.btn-primary:disabled, .ep-btn:disabled { background: var(--color-paper-3); color: var(--color-neutral); cursor: not-allowed; }
+@media (max-width: 768px) { body { padding-bottom: 96px; } .ep-btn, .btn-primary, .chip, .input-field, .panel-tab-btn, .tab-btn { min-height: 40px; } }
 </style>
 </head>
 <body>
@@ -1413,7 +1433,7 @@ async function fetchAllFeeds() {
     const row = document.createElement('div');
     row.className = 'feed-loading-row';
     row.id = `loading-${btoa(f.url).replace(/[^a-zA-Z0-9]/g, '')}`;
-    row.innerHTML = `<div class="mini-spinner" aria-hidden="true"></div><span>Loading ${esc(f.name)}…</span>`;
+    row.innerHTML = `<div class="ep-skel" aria-hidden="true"><i></i><i></i><i></i></div><span>Loading ${esc(f.name)}…</span>`;
     feedEl.appendChild(row);
     loadingRows[f.url] = row;
   });
@@ -1436,7 +1456,7 @@ async function fetchAllFeeds() {
       feedRef.status = 'error';
       feedRef.episodes = [];
       if (row) {
-        row.innerHTML = `<span style="color:var(--color-danger);font-size:var(--text-xs);">Failed: ${esc(feedRef.name)} — ${esc(e.message)}</span>`;
+        row.innerHTML = `<span style="color:var(--color-danger);font-size:var(--text-xs);">Could not load ${esc(feedRef.name)}: ${esc(e.message)}. Check the feed address or try again.</span>`;
       }
     }
     rebuildEpisodes();
@@ -1891,7 +1911,7 @@ async function searchPodcastIndex() {
   const resultsEl = document.getElementById('pi-search-results');
   btn.disabled = true;
   btn.textContent = 'Searching…';
-  resultsEl.innerHTML = '<div class="feed-loading-row"><div class="mini-spinner" aria-hidden="true"></div><span>Searching Podcast Index…</span></div>';
+  resultsEl.innerHTML = '<div class="feed-loading-row"><div class="ep-skel" aria-hidden="true"><i></i><i></i><i></i></div><span>Searching Podcast Index…</span></div>';
 
   try {
     let data;
