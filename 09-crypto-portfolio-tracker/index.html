@@ -1176,7 +1176,7 @@ tbody tr.coin-row:nth-child(n+6) { animation-delay: 200ms; }
 
 @media (max-width: 768px) {
   .main-header { padding-right: var(--space-4); padding-top: 60px; }
-  button, select, input[type="text"], input[type="number"], input[type="date"], .empty-chip { min-height: 40px; }
+  button, select, input[type="text"], input[type="number"], input[type="date"], .empty-chip { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1512,7 +1512,7 @@ function loadTransactions() {
     if (oldRaw) {
       const old = JSON.parse(oldRaw);
       if (Array.isArray(old)) {
-        const today = new Date().toISOString().split('T')[0];
+        const today = new Date().toLocaleDateString('en-CA');
         return old.map(h => ({
           id: crypto.randomUUID(),
           coinId: h.coinId, symbol: h.symbol, name: h.name, image: h.image || '',
@@ -1598,11 +1598,17 @@ function currSym() { return CURRENCY_SYMBOLS[currency] || '$'; }
 
 function fmtPrice(n) {
   if (n == null || isNaN(n)) return '—';
+  if (n < 0) return '-' + fmtPrice(-n);
   const abs = Math.abs(n);
+  if (abs === 0) return currSym() + '0.00';
   if (abs >= 1000) return currSym() + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (abs >= 1)    return currSym() + n.toFixed(2);
   if (abs >= 0.01) return currSym() + n.toFixed(4);
   return currSym() + n.toFixed(8);
+}
+
+function fmtSigned(n) {
+  return (n > 0 ? '+' : '') + fmtPrice(n);
 }
 
 function fmtCompact(n) {
@@ -1650,7 +1656,7 @@ async function fetchMarketData() {
 
   try {
     const url = `${COINGECKO}/coins/markets?vs_currency=${currency}&ids=${encodeURIComponent(ids)}&order=market_cap_desc&sparkline=true&price_change_percentage=1h,24h,7d`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
 
@@ -1689,7 +1695,7 @@ async function fetchChartData(coinId, days) {
 
   try {
     const url = `${COINGECKO}/coins/${encodeURIComponent(coinId)}/market_chart?vs_currency=${currency}&days=${days}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     chartData[key] = { loading: false, prices: data.prices || [] };
@@ -1874,7 +1880,7 @@ function updateQuantity(coinId, newQty) {
   if (!holding) return;
   // Adjust via a synthetic correction transaction
   const diff = qty - holding.quantity;
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toLocaleDateString('en-CA');
   if (Math.abs(diff) < 1e-12) return;
   transactions.push({
     id: crypto.randomUUID(),
@@ -2083,7 +2089,7 @@ function exportCSV() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `crypto-portfolio-${new Date().toISOString().split('T')[0]}.csv`;
+  a.download = `crypto-portfolio-${new Date().toLocaleDateString('en-CA')}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -2135,9 +2141,8 @@ function renderPortfolio() {
     const priceCell = price != null ? fmtPrice(price) : '<span style="color:var(--color-neutral)">—</span>';
     const valueCell = value != null ? fmtPrice(value) : '<span style="color:var(--color-neutral)">—</span>';
     const avgCostCell = avgCost > 0 ? fmtPrice(avgCost) : '<span style="color:var(--color-neutral)">—</span>';
-    const plSign = unrealizedPL != null ? (unrealizedPL >= 0 ? '+' : '') : '';
     const plCell = unrealizedPL != null
-      ? `<span class="${unrealizedPL >= 0 ? 'pos' : 'neg'}">${plSign}${fmtPrice(unrealizedPL)} ${unrealizedPct != null ? '(' + fmtPct(unrealizedPct) + ')' : ''}</span>`
+      ? `<span class="${unrealizedPL >= 0 ? 'pos' : 'neg'}">${fmtSigned(unrealizedPL)} ${unrealizedPct != null ? '(' + fmtPct(unrealizedPct) + ')' : ''}</span>`
       : '<span style="color:var(--color-neutral)">—</span>';
 
     const change24Class = change24 != null ? (change24 >= 0 ? 'pos' : 'neg') : '';
@@ -2346,11 +2351,11 @@ function updateSummary() {
 
   setVal('summaryTotal', fmtCompact(totalValue));
   setVal('summaryCostBasis', fmtCompact(totalCostBasis));
-  setVal('summaryUnrealizedPL', (unrealizedPL >= 0 ? '+' : '') + fmtPrice(unrealizedPL), unrealizedPL >= 0 ? 'pos' : 'neg');
-  setVal('summaryRealizedPL', (totalRealizedPL >= 0 ? '+' : '') + fmtPrice(totalRealizedPL), totalRealizedPL >= 0 ? 'pos' : 'neg');
-  setVal('summaryShortTerm', (gains.shortTerm >= 0 ? '+' : '') + fmtPrice(gains.shortTerm), gains.shortTerm >= 0 ? 'pos' : 'neg');
-  setVal('summaryLongTerm', (gains.longTerm >= 0 ? '+' : '') + fmtPrice(gains.longTerm), gains.longTerm >= 0 ? 'pos' : 'neg');
-  setVal('summaryChange24hUSD', (change24hUSD >= 0 ? '+' : '') + fmtPrice(change24hUSD), change24hUSD >= 0 ? 'pos' : 'neg');
+  setVal('summaryUnrealizedPL', fmtSigned(unrealizedPL), unrealizedPL >= 0 ? 'pos' : 'neg');
+  setVal('summaryRealizedPL', fmtSigned(totalRealizedPL), totalRealizedPL >= 0 ? 'pos' : 'neg');
+  setVal('summaryShortTerm', fmtSigned(gains.shortTerm), gains.shortTerm >= 0 ? 'pos' : 'neg');
+  setVal('summaryLongTerm', fmtSigned(gains.longTerm), gains.longTerm >= 0 ? 'pos' : 'neg');
+  setVal('summaryChange24hUSD', fmtSigned(change24hUSD), change24hUSD >= 0 ? 'pos' : 'neg');
   setVal('summaryChange24hPct', fmtPct(change24hPct), change24hPct >= 0 ? 'pos' : 'neg');
   setVal('summaryBest', bestName ? `${bestName} (${fmtPct(bestPct)})` : '—', 'pos');
   setVal('summaryWorst', worstName ? `${worstName} (${fmtPct(worstPct)})` : '—', 'neg');
@@ -2380,12 +2385,12 @@ function updateTotalBar() {
 
   const barPL = document.getElementById('barPL');
   if (barPL) {
-    barPL.textContent = (unrealizedPL >= 0 ? '+' : '') + fmtPrice(unrealizedPL);
+    barPL.textContent = fmtSigned(unrealizedPL);
     barPL.className = 'total-bar-val ' + (unrealizedPL >= 0 ? 'pos' : 'neg');
   }
 
   const barChange = document.getElementById('barChange');
-  barChange.textContent = (change24hUSD >= 0 ? '+' : '') + fmtPrice(change24hUSD);
+  barChange.textContent = fmtSigned(change24hUSD);
   barChange.className = 'total-bar-val ' + (change24hUSD >= 0 ? 'pos' : 'neg');
 }
 
@@ -2478,7 +2483,7 @@ document.getElementById('autoRefreshToggle').addEventListener('click', () => {
 // Set today's date as default for transaction date input
 (function() {
   const dateInput = document.getElementById('txDateInput');
-  if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+  if (dateInput) dateInput.value = new Date().toLocaleDateString('en-CA');
   // Set initial button label
   setTxType('buy');
 })();
