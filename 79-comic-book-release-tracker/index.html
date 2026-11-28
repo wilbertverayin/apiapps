@@ -931,7 +931,8 @@ input, select, textarea { font-family: var(--font-body); }
 /* ── Mobile ── */
 @media (max-width: 768px) {
   html, body { overflow: auto; height: auto; }
-  .app-shell { grid-template-columns: 1fr; height: auto; overflow: visible; }
+  .app-shell { grid-template-columns: minmax(0, 1fr); height: auto; overflow: visible; }
+  .sidebar, .main { min-width: 0; }
   .sidebar { border-right: none; border-bottom: 1px solid var(--color-border); max-height: 50vh; overflow-y: auto; }
   .main { overflow: visible; }
   .tab-panel.active { overflow: visible; }
@@ -1277,11 +1278,16 @@ input, select, textarea { font-family: var(--font-body); }
 @media (max-width: 768px) {
   body { padding-bottom: 72px; height: auto; }
   .tab-bar { overflow-x: auto; scrollbar-width: none; padding: 0 var(--space-3); }
-  .btn-primary, .btn-ghost, .btn-add-release, .btn-add-pull, .btn-copy, .tab, .input-field { min-height: 40px; }
+  .btn-primary, .btn-ghost, .btn-add-release, .btn-add-pull, .btn-copy, .tab, .input-field { min-height: 44px; }
   .toast { right: var(--space-4); left: var(--space-4); bottom: 72px; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tab-panel.active, .release-card { animation: none; }
+}
+@media (max-width: 768px) {
+  .input-search, .chip, .select-filter, .tab { min-height: 44px; }
+  .tab-bar { overflow-x: auto; scrollbar-width: none; }
+  .tab { flex-shrink: 0; }
 }
 </style>
 </head>
@@ -1716,6 +1722,19 @@ const BASE_RELEASES = [
   { id:'r60', title:'Black Hammer: Reborn', issue:5, publisher:'indie', date:'2026-07-23', writer:'Jeff Lemire', artist:'Caitlin Yarsky', price:'$4.99', variants:2 },
 ];
 
+(() => {
+  const earliest = BASE_RELEASES.reduce((m, r) => r.date < m ? r.date : m, '9999');
+  const start = new Date(`${earliest}T12:00:00`);
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const weeks = Math.max(0, Math.ceil((today - start) / (7 * 86400000)));
+  if (!weeks) return;
+  BASE_RELEASES.forEach(r => {
+    const d = new Date(`${r.date}T12:00:00`);
+    d.setDate(d.getDate() + weeks * 7);
+    r.date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+})();
+
 // ── Demo customers ─────────────────────────────────────────────
 const DEMO_CUSTOMERS = [
   {
@@ -1830,7 +1849,7 @@ function groupByWeek(releases) {
     const day = d.getDay();
     const wednesday = new Date(d);
     wednesday.setDate(d.getDate() + (3 - day + 7) % 7);
-    const key = wednesday.toISOString().slice(0, 10);
+    const key = `${wednesday.getFullYear()}-${String(wednesday.getMonth() + 1).padStart(2, '0')}-${String(wednesday.getDate()).padStart(2, '0')}`;
     if (!groups[key]) groups[key] = [];
     groups[key].push(r);
   });
@@ -2452,7 +2471,7 @@ async function fetchMarvelReleases() {
   const url = `https://gateway.marvel.com/v1/public/comics?apikey=${encodeURIComponent(key)}&format=comic&formatType=comic&dateRange=${fmt(today)},${fmt(sixWeeksOut)}&orderBy=onsaleDate&limit=100&noVariants=true`;
 
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err?.message || `HTTP ${res.status}`);
@@ -2515,8 +2534,7 @@ async function sendEmailViaResend(n, btn) {
   btn.innerHTML = '<span class="spinner"></span> Sending…';
 
   try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
+    const res = await fetch('https://api.resend.com/emails', { signal: AbortSignal.timeout(8000), method: 'POST',
       headers: {
         'Authorization': `Bearer ${key}`,
         'Content-Type': 'application/json',
