@@ -1289,7 +1289,7 @@ body { padding-bottom: 72px; }
 .airport-card:nth-child(3) { animation-delay: 80ms; }
 .airport-card:nth-child(n+4) { animation-delay: 120ms; }
 .filter-pill { min-height: 36px; }
-@media (max-width: 640px) { .filter-pill { min-height: 40px; padding: var(--space-1) var(--space-3); } }
+@media (max-width: 640px) { .filter-pill { min-height: 44px; padding: var(--space-1) var(--space-3); } }
 
 /* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
@@ -1298,6 +1298,10 @@ body { padding-bottom: 72px; }
   .toast { transition: opacity 0.1s var(--ease-out); transform: translateY(0); }
   .nav  { transition: none; }
   .airport-card, .overview-banner { animation: none; }
+}
+@media (max-width: 768px) {
+  .nav-back-link, .input-search, .select-interval, .filter-pill, .btn-modal-action { min-height: 44px; }
+  .nav-back-link { display: inline-flex; align-items: center; }
 }
 </style>
 </head>
@@ -1665,7 +1669,7 @@ const STATUS_UNAVAIL     = 'unavail';
 // ── FAA API ───────────────────────────────────────────────────────────────────
 async function fetchAirportStatus(airport) {
   const url = `https://soa.smext.faa.gov/asws/api/airport/status/${airport.icao}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (res.status === 404) return { type: STATUS_UNAVAIL, airport };
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return { type: 'raw', data: await res.json(), airport };
@@ -1868,7 +1872,7 @@ function renderDir() {
   );
 
   if (!filtered.length) {
-    el.innerHTML = '<div style="padding:var(--space-3) var(--space-4);font-size:var(--text-xs);color:var(--color-ink-muted)">No airports match.</div>';
+    el.innerHTML = '<div style="padding:var(--space-3) var(--space-4);font-size:var(--text-xs);color:var(--color-ink-muted)">No airports match. This list covers major US airports tracked by the FAA.</div>';
     return;
   }
 
@@ -1931,7 +1935,14 @@ function renderOverview() {
     return s && s !== STATUS_NONE && s !== STATUS_CHECKING && s !== STATUS_UNAVAIL;
   }).length;
 
-  if (delayed === 0) {
+  const unknown = state.watchedIatas.filter(iata => [STATUS_UNAVAIL, STATUS_CHECKING, undefined].includes(state.statuses[iata]?.status)).length;
+
+  if (delayed === 0 && unknown > 0) {
+    banner.className = 'overview-banner';
+    icon.textContent = '?';
+    hl.textContent = `Status unknown for ${unknown} of ${total} watched airport${total > 1 ? 's' : ''}`;
+    sub.textContent = 'The FAA status feed could not be reached. Try Check Now again shortly.';
+  } else if (delayed === 0) {
     banner.className = 'overview-banner clear';
     icon.textContent = '✔';
     hl.textContent = `All ${total} watched airport${total > 1 ? 's' : ''} — no delays`;
@@ -2232,7 +2243,7 @@ async function quickCheck() {
     result.textContent = 'Checking…';
     btn.disabled = true;
     try {
-      const res = await fetch(`https://soa.smext.faa.gov/asws/api/airport/status/${icao}`);
+      const res = await fetch(`https://soa.smext.faa.gov/asws/api/airport/status/${icao}`, { signal: AbortSignal.timeout(8000) });
       if (res.status === 404) {
         result.textContent = `${iata}: Status not available via FAA — international airport`;
       } else if (res.ok) {
@@ -2350,8 +2361,7 @@ async function sendSlackAlert(iata) {
     (parsed.reason ? `\n${parsed.reason}` : '') +
     (parsed.duration ? `\nDuration: ${parsed.duration}` : '');
   try {
-    await fetch(state.slackWebhook, {
-      method: 'POST',
+    await fetch(state.slackWebhook, { signal: AbortSignal.timeout(8000), method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
     });
