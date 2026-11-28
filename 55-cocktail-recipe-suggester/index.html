@@ -562,19 +562,17 @@ button { font-family: var(--font-body); }
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
-  backdrop-filter: blur(4px);
 }
 
 .card-alc-badge {
   position: absolute;
   top: 8px; left: 8px;
-  background: var(--color-overlay);
+  background: var(--color-ink);
   color: var(--color-paper);
   font-size: 10px;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 999px;
-  backdrop-filter: blur(4px);
 }
 
 .card-body { padding: var(--space-3); }
@@ -847,7 +845,6 @@ button { font-family: var(--font-body); }
   inset: 0;
   background: var(--color-overlay);
   z-index: 400;
-  backdrop-filter: blur(3px);
 }
 .detail-overlay.open { display: block; }
 
@@ -909,8 +906,12 @@ button { font-family: var(--font-body); }
 .sk-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); width: 100%; max-width: 560px; margin-bottom: var(--space-4); }
 .sk-card { height: 120px; border-radius: var(--radius-lg); background: var(--color-paper-3); animation: sk-pulse 1.4s ease-in-out infinite; }
 @keyframes sk-pulse { 50% { opacity: 0.5; } }
-@media (max-width: 767px) { .toast { bottom: 72px; left: var(--space-4); right: var(--space-4); max-width: none; } .nav-pill { position: static; margin: 12px 16px 0 auto; width: fit-content; } .quick-chip, .tab-btn, .btn-ghost, input { min-height: 40px; } .sk-grid { grid-template-columns: 1fr; } .btn-find, .btn-save-menu { min-height: 44px; } }
+@media (max-width: 767px) { .toast { bottom: 72px; left: var(--space-4); right: var(--space-4); max-width: none; } .nav-pill { position: static; margin: 12px 16px 0 auto; width: fit-content; } .quick-chip, .tab-btn, .btn-ghost, input { min-height: 44px; } .sk-grid { grid-template-columns: 1fr; } .btn-find, .btn-save-menu { min-height: 44px; } }
 .btn-find:active, .btn-save-menu:active { transform: scale(0.98); }
+@media (max-width: 768px) {
+  .nav-back, .left-tab-btn, .inv-search-input, .quick-chip { min-height: 44px; }
+  .nav-back { display: inline-flex; align-items: center; }
+}
 </style>
 </head>
 <body>
@@ -1093,9 +1094,17 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 async function fetchJSON(url) {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  const data = await res.json();
+  if (data && !Array.isArray(data.drinks)) data.drinks = null;
+  return data;
+}
+
+function ingredientMatches(inventoryItem, ingredient) {
+  const word = (needle, hay) => new RegExp('\\b' + needle.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&') + '\\b').test(hay);
+  const a = inventoryItem.toLowerCase(), b = ingredient.toLowerCase();
+  return word(a, b) || word(b, a);
 }
 
 function getIngredients(drink) {
@@ -1481,7 +1490,7 @@ function renderResults(drinks, matchIngs = []) {
     const ings = getIngredients(drink);
     const invLower = matchIngs.map(i => i.toLowerCase());
     const matchedIngs = ings.filter(i =>
-      invLower.some(mi => i.name.toLowerCase().includes(mi) || mi.includes(i.name.toLowerCase()))
+      invLower.some(mi => ingredientMatches(mi, i.name))
     );
     const matchPct = matchIngs.length > 0 ? Math.round((matchedIngs.length / Math.max(ings.length, 1)) * 100) : 0;
     const matchCount = matchedIngs.length;
@@ -1518,7 +1527,7 @@ function renderResults(drinks, matchIngs = []) {
         ` : ''}
         <div class="card-ing-chips">
           ${displayIngs.map(i => {
-            const matched = matchIngs.length > 0 && invLower.some(mi => i.name.toLowerCase().includes(mi) || mi.includes(i.name.toLowerCase()));
+            const matched = matchIngs.length > 0 && invLower.some(mi => ingredientMatches(mi, i.name));
             return `<span class="card-ing-chip ${matched ? 'matched' : ''}">${esc(i.name)}</span>`;
           }).join('')}
           ${moreCount > 0 ? `<span class="card-ing-chip">+${moreCount}</span>` : ''}
@@ -1572,6 +1581,15 @@ async function loadDailyCocktail() {
 // ── Find cocktails by inventory ───────────────────────────────
 $('btn-find').addEventListener('click', findCocktails);
 
+let catalogCache = null;
+async function loadCatalog() {
+  if (catalogCache) return catalogCache;
+  const keys = 'abcdefghijklmnopqrstuvwxyz0123456789'.split('');
+  const lists = await Promise.all(keys.map(k => fetchJSON(`${API}/search.php?f=${k}`).then(d => d.drinks || []).catch(() => [])));
+  catalogCache = lists.flat();
+  return catalogCache;
+}
+
 async function findCocktails() {
   if (!state.inventory.length) { showToast('Add at least one ingredient first', 'error'); return; }
 
@@ -1579,24 +1597,16 @@ async function findCocktails() {
   showLoading(`Searching for cocktails with ${state.inventory.length} ingredient${state.inventory.length !== 1 ? 's' : ''}…`);
 
   try {
-    const promises = state.inventory.map(ing =>
-      fetchJSON(`${API}/filter.php?i=${encodeURIComponent(ing)}`).then(d => d.drinks || []).catch(() => [])
-    );
-    const arrays = await Promise.all(promises);
-
-    // Merge: count how many inventory ingredients each cocktail needs
-    const seen = new Map();
-    arrays.forEach((arr, ingIdx) => {
-      arr.forEach(d => {
-        if (!seen.has(d.idDrink)) seen.set(d.idDrink, { ...d, _matchCount: 0 });
-        seen.get(d.idDrink)._matchCount++;
-      });
-    });
-
-    let drinks = Array.from(seen.values());
-
-    // Sort by match count descending
-    drinks.sort((a, b) => b._matchCount - a._matchCount);
+    const catalog = await loadCatalog();
+    if (!catalog.length) throw new Error('empty catalog');
+    const inventory = state.inventory.map(i => i.toLowerCase());
+    const drinks = catalog.map(d => {
+      const names = getIngredients(d).map(i => i.name.toLowerCase());
+      const matched = names.filter(n => inventory.some(inv => ingredientMatches(inv, n))).length;
+      return { ...d, _matchCount: matched, _missing: names.length - matched };
+    }).filter(d => d._matchCount > 0)
+      .sort((a, b) => a._missing - b._missing || b._matchCount - a._matchCount)
+      .slice(0, 60);
 
     if (!drinks.length) {
       setResultsHeader('No matches found', '');
