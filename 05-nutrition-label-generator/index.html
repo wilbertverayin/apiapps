@@ -830,7 +830,7 @@ select.input-sm {
     padding-top: calc(var(--space-16) + var(--space-2));
   }
 
-  .bento-grid { grid-template-columns: 1fr; }
+  .bento-grid { grid-template-columns: minmax(0, 1fr); }
 
   .bento-header,
   .bento-input,
@@ -902,7 +902,7 @@ body { padding-bottom: 88px; }
 .toast { bottom: 72px; max-width: calc(100vw - 32px); white-space: normal; }
 
 @media (max-width: 768px) {
-  button, select, input[type="text"], input[type="number"], .btn-export { min-height: 40px; }
+  button, select, input[type="text"], input[type="number"], .btn-export { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1169,7 +1169,7 @@ body { padding-bottom: 88px; }
   <!-- FOOTER ROW (cols 1–12) -->
   <footer class="bento-footer">
     <div class="bento-footer-inner">
-      <span>Data: USDA FoodData Central · Open Food Facts</span>
+      <span>Data: Open Food Facts</span>
       <span aria-hidden="true">·</span>
       <span>FDA 2020 Daily Values</span>
     </div>
@@ -1253,12 +1253,13 @@ async function doSearch() {
   closeResults();
 
   try {
-    const url = `https://world.openfoodfacts.org/api/v2/search?search_terms=${encodeURIComponent(query)}&fields=product_name,brands,nutriments,serving_size,serving_quantity&page_size=10`;
-    const res = await fetch(url);
+    const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&fields=product_name,brands,nutriments,serving_size,serving_quantity&page_size=20`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
 
-    const products = (data.products || []).filter(p => p.nutriments && p.product_name);
+    const products = (data.hits || []).filter(p => p.nutriments && p.product_name)
+      .map(p => ({ ...p, brands: [].concat(p.brands || []).map(b => b.replace(/^\w\w:/, '').replace(/-/g, ' ')).join(', ') }));
 
     if (!products.length) {
       setStatus('No results found. Try manual entry or a different search term.', 'error');
@@ -1268,7 +1269,7 @@ async function doSearch() {
     setStatus(`${products.length} results found`, '');
     renderResults(products.slice(0, 10));
   } catch (err) {
-    setStatus('Search failed. Check your connection.', 'error');
+    setStatus(err.name === 'TimeoutError' ? 'Search timed out. Try again or use manual entry.' : 'Search failed. Check your connection or use manual entry.', 'error');
   } finally {
     btn.disabled = false;
     btn.textContent = 'Search';
