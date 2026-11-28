@@ -9,7 +9,8 @@
   const hrefFor = app => `../${app.slug}/`;
   const pad = n => String(n).padStart(2, '0');
   const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const isMac =/Mac|iPhone|iPad/.test(navigator.platform);
 
   let dialog;
 
@@ -26,8 +27,8 @@
     let active = 0;
 
     const render = () => {
-      const q = input.value.trim().toLowerCase();
-      results = APPS.filter(a => !q || a.name.toLowerCase().includes(q) || String(a.num) === q.replace(/^#?0*/, '') || DOMAINS[a.domain].label.toLowerCase().includes(q));
+      const q = fold(input.value.trim());
+      results = APPS.filter(a => !q || fold(a.name).includes(q) || String(a.num) === q.replace(/^#?0*/, '') || fold(DOMAINS[a.domain].label).includes(q));
       active = Math.min(active, Math.max(results.length - 1, 0));
       list.replaceChildren(...results.map((a, i) => {
         const li = document.createElement('li');
