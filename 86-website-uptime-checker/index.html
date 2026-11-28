@@ -1108,75 +1108,19 @@ let checkingAll = false;
 const MAX_SITES = 50;
 const MAX_HISTORY = 90; // 90-day segments for uptime bar
 const MAX_CHECKS_CHART = 20;
-const PROXY_TIMEOUT = 12000;
-// Two independent CORS proxies — primary then fallback
-const PROXIES = [
-  { base: 'https://api.allorigins.win/get?url=', parseJson: true },
-  { base: 'https://corsproxy.io/?url=',           parseJson: false },
-];
+const CHECK_TIMEOUT = 8000;
 
-// ── Per-proxy check helper ────────────────────────────────────────────────────
-async function checkViaProxy(url, proxy) {
-  const t0 = Date.now();
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), PROXY_TIMEOUT);
-  try {
-    const res = await fetch(`${proxy.base}${encodeURIComponent(url)}`, {
-      signal: ctrl.signal,
-      cache: 'no-store',
-    });
-    clearTimeout(timer);
-    const elapsed = Date.now() - t0;
-    if (!res.ok) return { status: 'down', responseTime: elapsed, httpCode: res.status };
-    let httpCode = 200;
-    if (proxy.parseJson) {
-      try { const j = await res.json(); httpCode = j?.status?.http_code ?? 200; } catch {}
-    }
-    return { status: httpCode < 500 ? 'up' : 'down', responseTime: elapsed, httpCode };
-  } catch (err) {
-    clearTimeout(timer);
-    if (err.name === 'AbortError') {
-      return { status: 'down', responseTime: PROXY_TIMEOUT, httpCode: null, error: 'Timeout' };
-    }
-    throw err; // let caller try next proxy
-  }
-}
-
-// ── Uptime check ──────────────────────────────────────────────────────────────
 async function checkSite(site) {
   const t0 = Date.now();
-  for (let i = 0; i < PROXIES.length; i++) {
-    try {
-      return await checkViaProxy(site.url, PROXIES[i]);
-    } catch (err) {
-      if (i === PROXIES.length - 1) {
-        return { status: 'down', responseTime: Date.now() - t0, httpCode: null, error: err.message };
-      }
-      // Try next proxy silently
-    }
+  try {
+    await fetch(site.url, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(CHECK_TIMEOUT) });
+    return { status: 'up', responseTime: Date.now() - t0, httpCode: null };
+  } catch (err) {
+    const timedOut = err.name === 'TimeoutError';
+    return { status: 'down', responseTime: timedOut ? CHECK_TIMEOUT : Date.now() - t0, httpCode: null, error: timedOut ? 'Timeout' : 'Unreachable' };
   }
 }
 
-// ── Generate realistic uptime bar when no history exists ─────────────────────
-function generateDemoHistory(count = 90) {
-  const hist = [];
-  for (let i = 0; i < count; i++) {
-    // ~97% uptime with occasional short outages
-    const rand = Math.random();
-    let status;
-    if (rand < 0.97) {
-      status = 'up';
-    } else if (rand < 0.99) {
-      status = 'down';
-    } else {
-      status = 'up';
-    }
-    hist.push({ status, time: Date.now() - (count - i) * 86400000, responseTime: null });
-  }
-  // ensure last few are 'up' for realism
-  for (let i = count - 3; i < count; i++) hist[i].status = 'up';
-  return hist;
-}
 
 // ── Calculate 30-day uptime % from history ───────────────────────────────────
 function calcUptimePct(site) {
@@ -1305,10 +1249,10 @@ function buildSiteCard(site) {
     </div>
     <div class="uptime-bar-wrap">
       <div class="uptime-bar-label">
-        <span>90 days</span>
-        <span>Today</span>
+        <span>Last 90 checks</span>
+        <span>Latest</span>
       </div>
-      <div class="uptime-bar" aria-label="90-day uptime history">
+      <div class="uptime-bar" aria-label="Last 90 checks">
         ${buildUptimeBarHtml(site)}
       </div>
     </div>`;
@@ -1324,9 +1268,9 @@ function buildSiteCard(site) {
 }
 
 function buildUptimeBarHtml(site) {
-  const history = (site.history && site.history.length >= 10) ? site.history : generateDemoHistory(90);
-  const segs = history.slice(-90);
-  return segs.map(h => `<div class="uptime-seg ${esc(h.status)}" title="${h.status} — ${formatDateTime(h.time)}" aria-hidden="true"></div>`).join('');
+  const segs = (site.history || []).slice(-90);
+  const pad = Array.from({ length: 90 - segs.length }, () => '<div class="uptime-seg unknown" aria-hidden="true"></div>').join('');
+  return pad + segs.map(h => `<div class="uptime-seg ${esc(h.status)}" title="${h.status} — ${formatDateTime(h.time)}" aria-hidden="true"></div>`).join('');
 }
 
 function responseColorClass(ms) {
@@ -1595,6 +1539,10 @@ function generateReport() {
   h2{font-size:1rem;margin-top:2rem;border-left:3px solid #4c9;padding-left:.5rem}
   footer{margin-top:3rem;color:#aaa;font-size:.75rem;text-align:center}
   @media print{body{margin:0}}
+@media (max-width: 768px) {
+  .btn-all-apps, .input-sm, .btn-secondary { min-height: 44px; }
+  .btn-all-apps { display: inline-flex; align-items: center; }
+}
 </style>
 </head>
 <body>
