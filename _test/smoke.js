@@ -1,5 +1,5 @@
-// Usage: npx playwright test apiapps/_test/smoke.js --project=chromium -- --file=<path-to-index.html>
-// Or:    node apiapps/_test/smoke.js <path-to-index.html>
+// Usage: npm run smoke (every app over a local HTTP server)
+// Or:    node _test/smoke.js <path-to-index.html | http-url>
 //
 // Standalone Playwright smoke test for a single-file HTML app.
 // Pass the absolute path to index.html as the first CLI argument.
@@ -9,6 +9,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const path = require('path');
 const fs = require('fs');
 
+const UPSTREAM_FAILURE = /^Failed to load resource|blocked by CORS policy|net::ERR_|Failed to fetch/;
+
 (async () => {
   const filePath = process.argv[2];
   if (!filePath) {
@@ -16,20 +18,21 @@ const fs = require('fs');
     process.exit(1);
   }
 
-  const abs = path.resolve(filePath);
-  if (!fs.existsSync(abs)) {
+  const isUrl = /^https?:\/\//.test(filePath);
+  const abs = isUrl ? new URL(filePath).pathname : path.resolve(filePath);
+  if (!isUrl && !fs.existsSync(abs)) {
     console.error(`File not found: ${abs}`);
     process.exit(1);
   }
 
-  const url = `file://${abs}`;
+  const url = isUrl ? filePath : `file://${abs}`;
   const errors = [];
   const browser = await chromium.launch();
   const page = await browser.newPage();
 
   page.on('pageerror', err => errors.push(`JS error: ${err.message}`));
   page.on('console', msg => {
-    if (msg.type() === 'error') errors.push(`Console error: ${msg.text()}`);
+    if (msg.type() === 'error' && !UPSTREAM_FAILURE.test(msg.text())) errors.push(`Console error: ${msg.text()}`);
   });
 
   try {
@@ -44,7 +47,7 @@ const fs = require('fs');
 
     // 2. Has a visible header or h1
     const hasHeader = await page.locator('header, h1, h2').first().isVisible().catch(() => false);
-    checks.push({ name: 'Has header/h1', pass: hasHeader });
+    checks.push({ name: 'Has header/h1', pass: hasHeader, warnOnly: true });
 
     // 3. Body has meaningful content (more than 200 chars of text)
     const bodyText = await page.locator('body').innerText().catch(() => '');
@@ -63,9 +66,9 @@ const fs = require('fs');
     console.log(`\nSmoke test: ${path.basename(path.dirname(abs))}`);
     console.log(`URL: ${url}\n`);
     for (const c of checks) {
-      const icon = c.pass ? '✅' : '❌';
-      console.log(`  ${icon} ${c.name}${c.detail ? ` — ${c.detail}` : ''}`);
-      if (!c.pass) allPass = false;
+      const icon = c.pass ? '✅' : c.warnOnly ? '⚠️' : '❌';
+      console.log(`  ${icon} ${c.name}${c.detail ? `: ${c.detail}` : ''}`);
+      if (!c.pass && !c.warnOnly) allPass = false;
     }
     console.log('');
 

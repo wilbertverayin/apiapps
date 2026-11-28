@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-domain="finance">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="../_shared/domains.css">
+<link rel="stylesheet" href="../_shared/kit.css">
 <style>
 /* Hallmark · macrostructure: Split-Screen · nav: N12 */
 
@@ -40,7 +42,6 @@ a { color: inherit; text-decoration: none; }
   align-items: center;
   padding: 0 var(--space-6);
   gap: var(--space-4);
-  transition: height 0.2s ease;
 }
 .nav.is-retracted { height: 40px; }
 
@@ -107,7 +108,6 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   margin-top: 56px;
   height: calc(100dvh - 56px);
-  transition: margin-top 0.2s ease, height 0.2s ease;
 }
 .nav.is-retracted ~ .split-shell {
   margin-top: 40px;
@@ -537,12 +537,12 @@ a { color: inherit; text-decoration: none; }
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, transform 0.2s var(--ease-out);
   position: relative;
 }
 .commodity-card:hover {
   border-color: var(--color-accent-line);
-  box-shadow: 0 2px 12px color-mix(in oklch, var(--color-accent) 8%, transparent);
+  transform: translateY(-2px);
 }
 .commodity-card:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -722,10 +722,25 @@ a { color: inherit; text-decoration: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .commodity-card { transition: none; }
+  .commodity-card:hover { transform: none; }
+  .skel { animation: none; }
   .toast { transition: opacity 0.1s ease; transform: translateY(0); }
   .btn-refresh.spinning .refresh-spin { animation: none; }
   @keyframes alert-pulse { 0%, 100% { box-shadow: none; } }
 }
+body { padding-bottom: 72px; }
+.split-left, .split-right { padding-bottom: 80px; }
+.skel { min-height: 120px; border-radius: var(--radius-lg); background: linear-gradient(90deg, var(--color-paper-3) 0%, var(--color-paper-2) 50%, var(--color-paper-3) 100%); background-size: 200% 100%; animation: skel 1.2s linear infinite; }
+@keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.commodity-card { animation: card-in 0.26s var(--ease-out) both; }
+.commodity-card:nth-child(2) { animation-delay: 30ms; }
+.commodity-card:nth-child(3) { animation-delay: 60ms; }
+.commodity-card:nth-child(n+4) { animation-delay: 90ms; }
+.commodity-card:active { transform: scale(0.99); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .commodity-card { animation: none; } }
+@media (max-width: 640px) { button, select, input { min-height: 40px; } .toast { bottom: 76px; left: var(--space-4); right: var(--space-4); text-align: center; } }
 </style>
 </head>
 <body>
@@ -734,7 +749,7 @@ a { color: inherit; text-decoration: none; }
   <div class="nav-left">
     <span class="nav-wordmark">MARKET<span>.</span></span>
     <span class="nav-sep" aria-hidden="true"></span>
-    <a href="../index.html" class="nav-back" aria-label="Back to all apps">← All Apps</a>
+    <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">← All Apps</a>
   </div>
   <div class="nav-center">
     <span class="nav-breadcrumb">Commodity Price Monitor</span>
@@ -815,7 +830,7 @@ a { color: inherit; text-decoration: none; }
       <div class="alert-form">
         <input class="alert-input" id="av-api-key" type="text" placeholder="Alpha Vantage API key (optional)" aria-label="Alpha Vantage API key" autocomplete="off" spellcheck="false">
         <button class="btn-add-alert" id="btn-save-key">Save Key &amp; Refresh</button>
-        <p class="sidebar-empty" style="text-align:left;padding:0;margin-top:var(--space-1)">Get a free key at <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener" style="color:var(--color-accent);text-decoration:underline">alphavantage.co</a>. Without a key the app falls back to Yahoo Finance then sample data.</p>
+        <p class="sidebar-empty" style="text-align:left;padding:0;margin-top:var(--space-1)">Get a free key at <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener" style="color:var(--color-accent);text-decoration:underline">alphavantage.co</a>. Without a key, metals show live spot prices and the other commodities show sample data.</p>
       </div>
     </div>
 
@@ -899,7 +914,7 @@ a { color: inherit; text-decoration: none; }
         <div id="demo-badge" class="demo-badge" style="display:none" aria-live="polite">Sample data</div>
       </div>
       <div class="commodity-grid" id="commodity-grid" aria-label="Commodity price cards">
-        <!-- populated by JS -->
+        <div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>
       </div>
     </section>
 
@@ -952,7 +967,7 @@ const COMMODITIES = [
 ];
 
 // Resolved at DOMContentLoaded from CSS tokens — avoids hardcoded oklch in JS/SVG
-let svgColors = { accent: '#4a90e2', success: '#3d9e6e', danger: '#c44b2f', warn: '#c99b2e', border: '#2a2a3a', inkMuted: '#6b7280' };
+let svgColors = { accent: 'oklch(76% 0.15 165)', success: 'oklch(74% 0.16 150)', danger: 'oklch(70% 0.18 25)', warn: 'oklch(80% 0.15 80)', border: 'oklch(29% 0.02 250)', inkMuted: 'oklch(70% 0.015 250)' };
 function resolveColors() {
   const s = getComputedStyle(document.documentElement);
   const get = v => s.getPropertyValue(v).trim();
@@ -1087,25 +1102,44 @@ async function fetchAlphaVantage(fn) {
   return closes;
 }
 
-// ── Yahoo Finance fetch (fallback) ────────────────────────────
-async function fetchYahoo(ticker) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=3mo`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error(`Yahoo Finance HTTP ${res.status}`);
-  const data = await res.json();
-  const result = data?.chart?.result?.[0];
-  if (!result) throw new Error('No Yahoo Finance data');
-  const closes = result.indicators?.quote?.[0]?.close || [];
-  const validCloses = closes.filter(v => v != null && !isNaN(v));
-  if (validCloses.length < 2) throw new Error('Insufficient Yahoo Finance data');
-  return validCloses;
+const GOLD_API_SYMBOLS = { 'GC=F': 'XAU', 'SI=F': 'XAG', 'HG=F': 'HG', 'PL=F': 'XPT', 'PA=F': 'XPD' };
+
+async function fetchGoldApi(symbol) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const res = await fetch(`https://api.gold-api.com/price/${encodeURIComponent(symbol)}`, { signal: ctl.signal });
+    if (!res.ok) throw new Error(`Spot price HTTP ${res.status}`);
+    const data = await res.json();
+    if (!(data.price > 0)) throw new Error('No spot price');
+    return data.price;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function spotPrevClose(id, price) {
+  const today = new Date().toISOString().slice(0, 10);
+  const key = 'mkt_prev_' + id;
+  let rec = null;
+  try { rec = JSON.parse(localStorage.getItem(key)); } catch {}
+  if (!rec || typeof rec.prev !== 'number') rec = { day: today, last: price, prev: price };
+  else if (rec.day !== today) rec = { day: today, last: price, prev: rec.last };
+  else rec.last = price;
+  try { localStorage.setItem(key, JSON.stringify(rec)); } catch {}
+  return rec.prev;
+}
+
+function rescaledHistory(c, price) {
+  const base = prices[c.id]?.history90 || generateHistory90(c.base, getVolatility(c), 42);
+  const k = price / base[base.length - 1];
+  return base.map(v => v * k);
 }
 
 async function fetchAllLive() {
   let liveCount = 0;
   let firstError = null;
   const promises = COMMODITIES.map(async (c) => {
-    // Try Alpha Vantage first when an API key is configured and the commodity has a mapping
     if (avApiKey && AV_FUNCTIONS[c.id]) {
       try {
         const hist = await fetchAlphaVantage(AV_FUNCTIONS[c.id]);
@@ -1118,16 +1152,14 @@ async function fetchAllLive() {
         if (!firstError) firstError = err.message;
       }
     }
-    // Fallback: Yahoo Finance
+    const sym = GOLD_API_SYMBOLS[c.id];
+    if (!sym) return;
     try {
-      const hist = await fetchYahoo(c.id);
-      const curr = hist[hist.length - 1];
-      const prev = hist[hist.length - 2];
-      prices[c.id] = { price: curr, prevClose: prev, history90: hist, isDemo: false };
+      const spot = await fetchGoldApi(sym);
+      prices[c.id] = { price: spot, prevClose: spotPrevClose(c.id, spot), history90: rescaledHistory(c, spot), isDemo: false };
       liveCount++;
     } catch (err) {
       if (!firstError) firstError = err.message || 'Fetch failed';
-      // keep demo data for this commodity
     }
   });
   await Promise.allSettled(promises);
@@ -1180,6 +1212,7 @@ function renderCard(c) {
         <div class="card-meta">
           <span class="card-symbol">${esc(c.symbol)}</span>
           <span class="cat-badge ${esc(c.cat)}">${esc(c.cat)}</span>
+          ${p.isDemo ? '<span class="cat-badge">sample</span>' : ''}
         </div>
       </div>
       <div class="card-actions" onclick="event.stopPropagation()">
@@ -1265,7 +1298,7 @@ function renderComparisonChart() {
   const svg = document.getElementById('comparison-chart');
   if (!svg) return;
   if (compareSet.length === 0) {
-    svg.innerHTML = `<text x="450" y="115" text-anchor="middle" font-size="13" fill="oklch(44% 0.016 256)">Select up to 3 commodities to compare</text>`;
+    svg.innerHTML = `<text x="450" y="115" text-anchor="middle" font-size="13" fill="${svgColors.inkMuted}">Select up to 3 commodities to compare</text>`;
     return;
   }
 
@@ -1299,15 +1332,15 @@ function renderComparisonChart() {
     const y = toSvgY(v).toFixed(1);
     const sign = v >= 0 ? '+' : '';
     gridSvg += `<line x1="${PAD_L}" y1="${y}" x2="${W - PAD_R}" y2="${y}"
-      stroke="oklch(84% 0.010 252)" stroke-width="1"/>
+      stroke="${svgColors.border}" stroke-width="1"/>
       <text x="${PAD_L - 4}" y="${parseFloat(y) + 4}" text-anchor="end"
-      font-size="10" fill="oklch(44% 0.016 256)">${sign}${v.toFixed(1)}%</text>`;
+      font-size="10" fill="${svgColors.inkMuted}">${sign}${v.toFixed(1)}%</text>`;
   }
 
   // Zero line
   const zeroY = toSvgY(0).toFixed(1);
   const zeroLine = parseFloat(zeroY) >= PAD_T && parseFloat(zeroY) <= PAD_T + chartH
-    ? `<line x1="${PAD_L}" y1="${zeroY}" x2="${W - PAD_R}" y2="${zeroY}" stroke="oklch(44% 0.016 256)" stroke-width="1" stroke-dasharray="4 3" opacity="0.5"/>`
+    ? `<line x1="${PAD_L}" y1="${zeroY}" x2="${W - PAD_R}" y2="${zeroY}" stroke="${svgColors.inkMuted}" stroke-width="1" stroke-dasharray="4 3" opacity="0.5"/>`
     : '';
 
   // X-axis labels (months)
@@ -1316,7 +1349,7 @@ function renderComparisonChart() {
   let xSvg = '';
   xLabels.forEach((label, i) => {
     const x = toSvgX(Math.round((i / 3) * (maxLen - 1)), maxLen).toFixed(1);
-    xSvg += `<text x="${x}" y="${H - 4}" text-anchor="middle" font-size="9" fill="oklch(44% 0.016 256)">${label}</text>`;
+    xSvg += `<text x="${x}" y="${H - 4}" text-anchor="middle" font-size="9" fill="${svgColors.inkMuted}">${label}</text>`;
   });
 
   // Lines
@@ -1591,7 +1624,7 @@ function startDrift() {
     const interval = c.cat === 'energy' ? 9000 : c.cat === 'metals' ? 14000 : 11000;
     const tid = setInterval(() => {
       const p = prices[c.id];
-      if (!p) return;
+      if (!p || !p.isDemo) return;
       const drift = (Math.random() - 0.491) * vol;
       const newPrice = Math.max(0.001, p.price * (1 + drift));
       const newHist = p.history90.slice(-89).concat([newPrice]);
@@ -1607,19 +1640,22 @@ function startDrift() {
 }
 
 // ── Nav status ────────────────────────────────────────────────
-function setNavStatus(isLive) {
+function setNavStatus(isLive, partial) {
   const dot = document.getElementById('nav-status-dot');
   const text = document.getElementById('nav-status-text');
   if (!dot || !text) return;
   if (isLive) {
     dot.className = 'nav-status-dot live';
-    text.textContent = 'Live prices';
+    text.textContent = partial ? 'Live metals, other sample' : 'Live prices';
   } else {
     dot.className = 'nav-status-dot demo';
     text.textContent = 'Sample data';
   }
   const badge = document.getElementById('demo-badge');
-  if (badge) badge.style.display = isLive ? 'none' : '';
+  if (badge) {
+    badge.style.display = isLive && !partial ? 'none' : '';
+    badge.textContent = partial ? 'Live spot for metals. Other commodities are sample data.' : 'Sample data';
+  }
 }
 
 // ── Refresh ───────────────────────────────────────────────────
@@ -1627,10 +1663,10 @@ async function refresh() {
   const btn = document.getElementById('btn-refresh');
   if (btn) btn.classList.add('spinning');
   try {
-    const liveCount = await fetchAllLive();
+    const { liveCount } = await fetchAllLive();
     if (liveCount > 0) {
       isDemoMode = false;
-      setNavStatus(true);
+      setNavStatus(true, liveCount < COMMODITIES.length);
     } else {
       setNavStatus(false);
     }
@@ -1712,10 +1748,10 @@ async function init() {
 
   // Try live fetch (may CORS-fail in file:// or sandboxed envs)
   try {
-    const liveCount = await fetchAllLive();
+    const { liveCount } = await fetchAllLive();
     if (liveCount > 0) {
       isDemoMode = false;
-      setNavStatus(true);
+      setNavStatus(true, liveCount < COMMODITIES.length);
       renderGrid();
       renderWatchlistSidebar();
       updatePortfolioSummary();
@@ -1753,5 +1789,7 @@ window.removeAlert = removeAlert;
 }());
 </script>
 
+<script src="../_shared/apps.js" defer></script>
+<script src="../_shared/kit.js" defer></script>
 </body>
 </html>
