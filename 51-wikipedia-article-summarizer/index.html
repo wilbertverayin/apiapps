@@ -1058,7 +1058,7 @@ body { padding-bottom: 72px; }
   .nav { grid-template-columns: auto 1fr; padding: 0 var(--space-4); gap: var(--space-3); }
   .nav-right { display: none; }
   .nav-center { justify-content: flex-end; gap: var(--space-3); }
-  .nav-link { display: inline-flex; align-items: center; min-height: 40px; }
+  .nav-link { display: inline-flex; align-items: center; min-height: 44px; }
   .search-wrap { width: 100%; }
   .search-input, .btn-search { min-height: 44px; }
   .stat-hero { padding-top: 0; }
@@ -1244,8 +1244,8 @@ const API = {
   summary:  t => `https://en.wikipedia.org/api/rest_v1/page/summary/${enc(t)}`,
   search:   q => `https://en.wikipedia.org/w/api.php?action=opensearch&search=${enc(q)}&limit=${AC_LIMIT}&namespace=0&format=json&origin=*`,
   extract:  t => `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=true&explaintext=true&titles=${enc(t)}&format=json&origin=*`,
-  cats:     t => `https://en.wikipedia.org/w/api.php?action=query&prop=categories&titles=${enc(t)}&format=json&origin=*&cllimit=20`,
-  links:    t => `https://en.wikipedia.org/w/api.php?action=query&prop=links&titles=${enc(t)}&format=json&origin=*&pllimit=25&plnamespace=0`,
+  cats:     t => `https://en.wikipedia.org/w/api.php?action=query&prop=categories&titles=${enc(t)}&format=json&origin=*&clshow=!hidden&cllimit=50`,
+  links:    t => `https://en.wikipedia.org/w/api.php?action=query&prop=links&titles=${enc(t)}&format=json&origin=*&pllimit=100&plnamespace=0`,
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -1326,10 +1326,13 @@ searchClear.addEventListener('click', () => {
   acHide();
 });
 
+let acGen = 0;
 async function fetchSuggestions(q) {
+  const gen = acGen;
   try {
-    const res = await fetch(API.search(q));
+    const res = await fetch(API.search(q), { signal: AbortSignal.timeout(8000) });
     const data = await res.json();
+    if (gen !== acGen) return;
     acItems = data[1] || [];
     acRender();
   } catch {
@@ -1404,14 +1407,16 @@ function extractTitle(input) {
 async function fetchArticle(query) {
   const title = extractTitle(query);
   currentTitle = title;
+  acGen++;
+  acHide();
   setLoading(true);
 
   try {
     // Parallel fetch: summary + categories + links
     const [summaryRes, catsRes, linksRes] = await Promise.all([
-      fetch(API.summary(title)),
-      fetch(API.cats(title)),
-      fetch(API.links(title)),
+      fetch(API.summary(title), { signal: AbortSignal.timeout(8000) }),
+      fetch(API.cats(title), { signal: AbortSignal.timeout(8000) }),
+      fetch(API.links(title), { signal: AbortSignal.timeout(8000) }),
     ]);
 
     if (!summaryRes.ok) {
@@ -1481,7 +1486,7 @@ function parseCats(data, articleTitle) {
     if (!page || !page.categories) return [];
     return page.categories
       .map(c => c.title.replace(/^Category:/, '').trim())
-      .filter(c => !c.includes(':') && c.toLowerCase() !== (articleTitle || '').toLowerCase())
+      .filter(c => !c.includes(':') && c.toLowerCase() !== (articleTitle || '').toLowerCase() && !/^(All |Articles |Wikipedia |Pages |CS1|Use |Webarchive|Short description|Coordinates)/.test(c))
       .slice(0, 8);
   } catch { return []; }
 }
@@ -1495,7 +1500,7 @@ function parseLinks(data, articleTitle) {
     return page.links
       .map(l => l.title.trim())
       .filter(t =>
-        t && t !== articleTitle &&
+        t && t !== articleTitle && !/^[\d.]/.test(t) &&
         !t.startsWith('Wikipedia:') && !t.startsWith('Help:') &&
         !t.startsWith('File:') && !t.startsWith('Template:') &&
         !t.startsWith('Category:') && !t.startsWith('Portal:')
@@ -1506,7 +1511,7 @@ function parseLinks(data, articleTitle) {
 
 function extractKeyFacts(text) {
   if (!text) return [];
-  const sentences = text.match(/[^.!?]+[.!?]+/g) || [];
+  const sentences = text.split(/(?<=[.!?])\s+(?=[A-Z"“(])/);
   const FACT_REGEX = /\b\d{4}\b|\b\d[\d,\.]+\s*(million|billion|thousand|km|m|kg|mph|km\/h|acres|sq)\b|percent|\bfounded\b|\bborn\b|\bdied\b|\bestablished\b|\bincorporated\b|\bpopulation\b|\blargest\b|\bfirst\b/i;
   return sentences
     .filter(s => FACT_REGEX.test(s))
@@ -2080,9 +2085,9 @@ function parseBatchTitles(text) {
 
 async function fetchArticleForBatch(title) {
   const [summaryRes, catsRes, linksRes] = await Promise.all([
-    fetch(API.summary(title)),
-    fetch(API.cats(title)),
-    fetch(API.links(title)),
+    fetch(API.summary(title), { signal: AbortSignal.timeout(8000) }),
+    fetch(API.cats(title), { signal: AbortSignal.timeout(8000) }),
+    fetch(API.links(title), { signal: AbortSignal.timeout(8000) }),
   ]);
   if (!summaryRes.ok) throw new Error(summaryRes.status === 404 ? 'Not found' : 'HTTP ' + summaryRes.status);
   const summary = await summaryRes.json();
