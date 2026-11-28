@@ -1611,6 +1611,7 @@ function fromAnilist(m) {
     title_english: m.title.english,
     images: { jpg: { image_url: m.coverImage.medium, large_image_url: m.coverImage.large } },
     airing: m.status === 'RELEASING',
+    status: { FINISHED: 'Finished Airing', RELEASING: 'Currently Airing', CANCELLED: 'Finished Airing' }[m.status] || 'Not yet aired',
     episodes: m.episodes,
     score: m.averageScore ? m.averageScore / 10 : null,
     type: m.format,
@@ -1706,7 +1707,7 @@ function renderCard(anime, opts = {}) {
         : `<div class="card-score score-none">★ N/A</div>`
       }
       ${opts.showStatus !== false
-        ? `<div class="card-status ${anime.airing ? 'status-airing' : 'status-upcoming'}">${anime.airing ? 'Airing' : 'Soon'}</div>`
+        ? `<div class="card-status ${anime.airing ? 'status-airing' : 'status-upcoming'}">${anime.airing ? 'Airing' : /finished/i.test(anime.status || '') ? 'Finished' : 'Soon'}</div>`
         : ''
       }
       <div class="card-overlay" aria-hidden="true">
@@ -2077,7 +2078,7 @@ function openModal(anime) {
       <span class="stat-label">Type</span>
     </div>
     <div class="stat-chip">
-      <span class="stat-val ${anime.airing ? 'green' : 'amber'}">${anime.airing ? 'Airing' : 'Soon'}</span>
+      <span class="stat-val ${anime.airing ? 'green' : 'amber'}">${anime.airing ? 'Airing' : /finished/i.test(anime.status || '') ? 'Finished' : 'Soon'}</span>
       <span class="stat-label">Status</span>
     </div>
     <div class="stat-chip" style="min-width:100px;align-items:flex-start;">
@@ -2317,8 +2318,10 @@ async function runCatalogSearch() {
   btn.textContent = 'Searching…';
 
   try {
-    const data = await fetchJSON(`${JIKAN}/anime?q=${encodeURIComponent(query)}&type=tv&limit=20&sfw=true`);
-    const results = data.data || [];
+    const results = await fetchJSON(`${JIKAN}/anime?q=${encodeURIComponent(query)}&type=tv&limit=20&sfw=true`).then(d => d.data || []).catch(async () => {
+      const found = await anilist(`query ($q: String) { Page(perPage: 20) { media(search: $q, type: ANIME, isAdult: false, sort: SEARCH_MATCH) { ${ANILIST_FIELDS} } } }`, { q: query });
+      return found.Page.media.map(fromAnilist);
+    });
     const countEl = document.getElementById('catalog-count');
     if (countEl) countEl.textContent = results.length > 0 ? `${results.length} results` : '0 results';
     if (results.length === 0) {
