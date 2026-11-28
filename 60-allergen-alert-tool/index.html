@@ -1656,6 +1656,20 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 });
 
 // ── Search ─────────────────────────────────────────────────────
+const offText = v => [].concat(v || []).map(x => String(x).replace(/^\w\w:/, '').replace(/-/g, ' ')).join(', ');
+async function offSearch(query, pageSize, fields) {
+  try {
+    const legacy = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=${pageSize}${fields ? `&fields=${fields}` : ''}`;
+    const res = await fetch(legacy, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()).products || [];
+  } catch {
+    const res = await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=${pageSize}${fields ? `&fields=${fields},code` : ''}`, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return ((await res.json()).hits || []).map(p => ({ ...p, brands: offText(p.brands), categories: offText(p.categories), allergens: offText(p.allergens), traces: offText(p.traces) }));
+  }
+}
+
 async function fetchProducts(query) {
   const isBarcode = /^\d{8,14}$/.test(query.trim());
   const fields = 'product_name,brands,allergens,allergens_tags,traces,traces_tags,ingredients_text,labels_tags,image_small_url';
@@ -1669,11 +1683,7 @@ async function fetchProducts(query) {
     return [data.product];
   }
 
-  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&fields=${fields}&page_size=15`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  return data.products || [];
+  return offSearch(query, 15, fields);
 }
 
 async function doSearch() {
