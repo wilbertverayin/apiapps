@@ -706,7 +706,10 @@ a { color: inherit; text-decoration: none; }
 .animal-row:nth-child(n+8) { animation-delay: 280ms; }
 .btn-ghost:active, .btn-sm:active, .btn-danger:active { transform: scale(0.97); }
 .btn-primary:disabled, .btn-ghost:disabled, .btn-sm:disabled { background: var(--color-paper-3); color: var(--color-neutral); border-color: var(--color-border); opacity: 1; cursor: not-allowed; transform: none; }
-@media (max-width: 640px) { .page { padding-bottom: 96px; } .btn-primary, .btn-ghost, .btn-sm, .btn-danger, .input-base, .select-base, .filter-btn { min-height: 40px; } }
+@media (max-width: 640px) { .page { padding-bottom: 96px; } .btn-primary, .btn-ghost, .btn-sm, .btn-danger, .input-base, .select-base, .filter-btn { min-height: 44px; } }
+@media (max-width: 768px) {
+  .input-base, .filter-btn, select { min-height: 44px; }
+}
 </style>
 </head>
 <body>
@@ -1162,8 +1165,14 @@ const DEMO_ANIMALS = [
 
 // ── State ─────────────────────────────────────────────────────
 let animals = DB.animals.get();
-if (!animals) { animals = DEMO_ANIMALS; DB.animals.save(animals); }
 let adoptionLog = DB.adoptionLog.get();
+if (!animals) {
+  animals = DEMO_ANIMALS;
+  DB.animals.save(animals);
+  const oliver = animals.find(a => a.name === 'Oliver');
+  adoptionLog = [{ id: uid(), animalId: oliver.id, name: oliver.name, species: oliver.species, breed: oliver.breed, intakeDate: oliver.intakeDate, adoptionDate: new Date().toISOString().slice(0, 8) + '01', notes: 'Sample entry', daysInShelter: daysAgo(oliver.intakeDate) }];
+  DB.adoptionLog.save(adoptionLog);
+}
 let activeFilter = 'all';
 let expandedCardId = null;
 let editingId = null;
@@ -2004,8 +2013,7 @@ function renderDashboard() {
 const PF_API = 'https://api.petfinder.com/v2';
 
 async function pfGetToken(key, secret) {
-  const res = await fetch(`${PF_API}/oauth2/token`, {
-    method: 'POST',
+  const res = await fetch(`${PF_API}/oauth2/token`, { signal: AbortSignal.timeout(8000), method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'client_credentials', client_id: key, client_secret: secret }),
   });
@@ -2015,8 +2023,7 @@ async function pfGetToken(key, secret) {
 
 async function pfSearchAnimals(token, location, radius) {
   const params = new URLSearchParams({ location, distance: radius, limit: 20, status: 'adoptable' });
-  const res = await fetch(`${PF_API}/animals?${params}`, {
-    headers: { Authorization: `Bearer ${token}` },
+  const res = await fetch(`${PF_API}/animals?${params}`, { signal: AbortSignal.timeout(8000), headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error(`Search failed (${res.status}). Try a different location.`);
   return res.json();
