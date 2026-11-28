@@ -871,7 +871,7 @@ body { padding-bottom: 72px; }
 .toast { bottom: 72px; max-width: calc(100vw - 32px); white-space: normal; }
 
 @media (max-width: 768px) {
-  .btn-primary, .btn-ghost, button, select, input[type="text"], input[type="search"] { min-height: 40px; }
+  .btn-primary, .btn-ghost, button, select, input[type="text"], input[type="search"] { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -990,14 +990,14 @@ body { padding-bottom: 72px; }
     <!-- Section: API Configuration -->
     <section class="doc-section" aria-labelledby="section-apikey">
       <h2 class="section-heading" id="section-apikey">API Configuration</h2>
-      <p class="section-desc">An OpenAQ API key is required to fetch real-time air quality data. Get a free key at <a href="https://openaq.org/register" target="_blank" rel="noopener noreferrer" style="color:var(--color-accent);text-decoration:underline;text-underline-offset:2px">openaq.org/register</a>.</p>
+      <p class="section-desc">Without a key, readings come from the keyless Open-Meteo air quality model for your location. Add an optional OpenAQ key to use readings from real monitoring stations instead. Get a free key at <a href="https://openaq.org/register" target="_blank" rel="noopener noreferrer" style="color:var(--color-accent);text-decoration:underline;text-underline-offset:2px">openaq.org/register</a>.</p>
       <div class="field">
         <label class="field-label" for="apikey-input">OpenAQ API Key</label>
         <div class="input-row" style="margin-top:var(--space-1)">
           <input type="password" class="search-input" id="apikey-input" placeholder="Paste your API key…" autocomplete="off" aria-describedby="apikey-status">
           <button class="btn-primary" id="btn-save-apikey">Save Key</button>
         </div>
-        <p class="field-hint" id="apikey-status">No key saved. Data requests will fail without a valid OpenAQ API key.</p>
+        <p class="field-hint" id="apikey-status">No key saved. Using Open-Meteo model data.</p>
       </div>
     </section>
 
@@ -1137,7 +1137,7 @@ body { padding-bottom: 72px; }
     <!-- Footer -->
     <footer class="doc-footer">
       <p class="footer-credit">
-        Air quality data from <a href="https://openaq.org" target="_blank" rel="noopener noreferrer">OpenAQ</a>.
+        Air quality data from <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo</a> or <a href="https://openaq.org" target="_blank" rel="noopener noreferrer">OpenAQ</a>.
         Geocoding by <a href="https://nominatim.openstreetmap.org" target="_blank" rel="noopener noreferrer">Nominatim</a>.
         AQI calculated per US EPA standard.
       </p>
@@ -1306,7 +1306,7 @@ function updateApiKeyUI() {
     apikeyStatus.textContent = 'API key saved. Requests will use this key.';
     apikeyStatus.style.color = 'var(--color-success)';
   } else {
-    apikeyStatus.textContent = 'No key saved. Data requests will fail without a valid OpenAQ API key.';
+    apikeyStatus.textContent = 'No key saved. Using Open-Meteo model data.';
     apikeyStatus.style.color = '';
   }
 }
@@ -1378,7 +1378,7 @@ function closeAC() {
 async function fetchSuggestions(q) {
   try {
     const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5&addressdetails=1`;
-    const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'Accept-Language': 'en' } });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!data.length) {
@@ -1419,7 +1419,7 @@ document.getElementById('btn-geo').addEventListener('click', () => {
       const lon = pos.coords.longitude;
       let name = `${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E`;
       try {
-        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`);
+        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`, { signal: AbortSignal.timeout(8000) });
         const d = await r.json();
         name = (d.address?.city || d.address?.town || d.address?.village || d.address?.county || name)
           + ', ' + (d.address?.country_code?.toUpperCase() || '');
@@ -1439,18 +1439,13 @@ async function loadLocation(loc) {
   state.currentLocation = loc;
 
   const apiKey = storage.getApiKey();
-  if (!apiKey) {
-    showToast('Enter your OpenAQ API key in the API Configuration section first.', 'error');
-    document.getElementById('apikey-input').focus();
-    document.getElementById('apikey-input').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return;
-  }
+  if (!apiKey) return loadModelAirQuality(loc);
 
   setLoading(`Finding stations near ${loc.name}…`);
 
   try {
     const stUrl = `https://api.openaq.org/v3/locations?coordinates=${loc.lat},${loc.lon}&radius=25000&limit=5&order_by=distance`;
-    const stRes = await fetch(stUrl, { headers: { 'X-API-Key': apiKey } });
+    const stRes = await fetch(stUrl, { signal: AbortSignal.timeout(8000), headers: { 'X-API-Key': apiKey } });
     if (!stRes.ok) {
       const errBody = await stRes.json().catch(() => ({}));
       throw new Error(errBody.detail || `HTTP ${stRes.status}`);
@@ -1502,8 +1497,8 @@ async function loadStation(locationId) {
     const trendUrl  = buildTrendUrl(locationId);
 
     const [latestRes, trendRes] = await Promise.all([
-      fetch(latestUrl, { headers }),
-      fetch(trendUrl,  { headers }),
+      fetch(latestUrl, { signal: AbortSignal.timeout(8000), headers }),
+      fetch(trendUrl, { signal: AbortSignal.timeout(8000), headers }),
     ]);
 
     if (!latestRes.ok) throw new Error(`HTTP ${latestRes.status}`);
@@ -1553,6 +1548,49 @@ async function loadStation(locationId) {
   }
 }
 
+async function loadModelAirQuality(loc) {
+  setLoading(`Loading air quality for ${loc.name}…`);
+  try {
+    const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat}&longitude=${loc.lon}&current=pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide&hourly=pm2_5&past_days=1&forecast_days=1&timezone=auto`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const c = data.current || {};
+    const toUtc = t => new Date(Date.parse(`${t}Z`) - (data.utc_offset_seconds || 0) * 1000);
+    const units = data.current_units || {};
+    const fields = { pm25: 'pm2_5', pm10: 'pm10', o3: 'ozone', no2: 'nitrogen_dioxide', so2: 'sulphur_dioxide', co: 'carbon_monoxide' };
+    const pollutants = {};
+    for (const [key, field] of Object.entries(fields)) {
+      if (c[field] == null) continue;
+      const value = key === 'co' ? c[field] / 1000 : c[field];
+      pollutants[key] = { value, unit: key === 'co' ? 'mg/m³' : (units[field] || 'µg/m³'), lastUpdated: c.time };
+    }
+    state.stations = [{ id: 'model', name: 'Open-Meteo model estimate', lat: loc.lat, lon: loc.lon, distance: null }];
+    state.activeStationId = 'model';
+    state.currentPollutants = pollutants;
+    state.currentAQI = pollutants.pm25 ? calculateAQI(pollutants.pm25.value) : null;
+    state.lastUpdated = c.time ? toUtc(c.time).toISOString() : null;
+    state.stationName = 'Open-Meteo model estimate';
+    const now = Date.now();
+    const times = data.hourly?.time || [];
+    const pm = data.hourly?.pm2_5 || [];
+    state.trendData = times.map((t, i) => ({ time: toUtc(t), value: pm[i] }))
+      .filter(r => r.value != null && r.value >= 0 && r.time.getTime() <= now && now - r.time.getTime() <= 24 * 3600 * 1000);
+    saveLocation(loc);
+    fetchForecast(loc.lat, loc.lon);
+    showDashboard();
+    renderDashboard();
+    renderStationsList();
+    checkAlertBanner();
+    renderSavedList();
+    renderCalendar();
+  } catch (err) {
+    clearLoading();
+    document.getElementById('empty-state').style.display = '';
+    showToast(err.name === 'TimeoutError' ? 'The air quality service took too long to respond. Please try again.' : `Failed to load air quality: ${err.message || 'Please try again.'}`, 'error');
+  }
+}
+
 function buildTrendUrl(locationId) {
   const from = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   return `https://api.openaq.org/v3/locations/${locationId}/measurements?parameter=pm25&limit=48&date_from=${from}`;
@@ -1562,7 +1600,7 @@ function buildTrendUrl(locationId) {
 async function fetchForecast(lat, lon) {
   try {
     const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&hourly=pm2_5&forecast_days=5&timezone=auto`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
 
