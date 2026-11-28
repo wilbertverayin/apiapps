@@ -1033,6 +1033,10 @@ body { padding-bottom: 72px; }
   .nav-pill { position: static; margin: 12px 16px 0 auto; width: fit-content; }
 }
 .btn-primary:active { transform: scale(0.98); }
+@media (max-width: 768px) {
+  .checkbox-item { min-height: 44px; display: flex; align-items: center; }
+  .mealcount-btn, .btn-save-profile, .chip { min-height: 44px; }
+}
 </style>
 </head>
 <body>
@@ -1301,7 +1305,7 @@ const SPOON_CUISINES = [
 
 const MAX_PROFILES = 8;
 const SESSION_KEY  = 'verdant_meals_cache';
-const AREAS_KEY    = 'verdant_areas_cache';
+const AREAS_KEY    = 'verdant_areas_cache_v2';
 const PROFILES_KEY = 'verdant_profiles';
 
 // ═══════════════════════════════════════════════════════════════
@@ -1330,15 +1334,18 @@ function seededRand(seed, salt = 0) {
   for (let i = 0; i < seed.length; i++) {
     h = (Math.imul(31, h) + seed.charCodeAt(i) + salt) | 0;
   }
+  h ^= h >>> 16; h = Math.imul(h, 0x45d9f3b); h ^= h >>> 16;
   return ((h >>> 0) / 0xFFFFFFFF);
 }
+
+let calScale = 1;
 
 /** Estimate calories for a given meal slot, seeded by meal id */
 function estimateCal(mealId, slotLabel) {
   const range = CAL_RANGES[slotLabel] ?? [400, 550];
   const base = range[0] + seededRand(mealId) * (range[1] - range[0]);
   const jitter = 1 + (seededRand(mealId, 7) - 0.5) * 0.2; // ±10%
-  return Math.round(base * jitter);
+  return Math.round(base * jitter * calScale);
 }
 
 function estimateMacros(calories) {
@@ -1400,7 +1407,7 @@ async function fetchAllMeals() {
       if (cached) { spoonacularKey = key; usingSpoonacular = true; return cached; }
     } catch {}
 
-    const res = await fetch(SPOON_SEARCH(key), { signal: AbortSignal.timeout(15000) });
+    const res = await fetch(SPOON_SEARCH(key), { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`Spoonacular HTTP ${res.status} — check your API key`);
     const data = await res.json();
     const meals = (data.results || []).map(r => ({
@@ -1422,7 +1429,7 @@ async function fetchAllMeals() {
   const cached = getCachedMeals();
   if (cached) return cached;
 
-  const res = await fetch(MEALDB_VEGETARIAN, { signal: AbortSignal.timeout(10000) });
+  const res = await fetch(MEALDB_VEGETARIAN, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   const meals = data.meals || [];
@@ -1434,17 +1441,18 @@ async function fetchAreas() {
   const cached = getCachedAreas();
   if (cached) return cached;
 
-  const res = await fetch(MEALDB_AREAS, { signal: AbortSignal.timeout(10000) });
+  const res = await fetch(MEALDB_AREAS, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
-  const areas = (data.meals || []).map(m => m.strArea).filter(Boolean).sort();
+  const kitchens = new Set(['American', 'British', 'Canadian', 'Chinese', 'Croatian', 'Dutch', 'Egyptian', 'Filipino', 'French', 'Greek', 'Indian', 'Irish', 'Italian', 'Jamaican', 'Japanese', 'Kenyan', 'Malaysian', 'Mexican', 'Moroccan', 'Polish', 'Portuguese', 'Russian', 'Spanish', 'Thai', 'Tunisian', 'Turkish', 'Ukrainian', 'Vietnamese']);
+  const areas = [...new Set((data.meals || []).map(m => m.strArea).filter(a => kitchens.has(a)))].sort();
   setCachedAreas(areas);
   return areas;
 }
 
 async function fetchMealDetail(id) {
   if (detailCache[id]) return detailCache[id];
-  const res = await fetch(MEALDB_LOOKUP(id), { signal: AbortSignal.timeout(10000) });
+  const res = await fetch(MEALDB_LOOKUP(id), { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   const meal = (data.meals || [])[0] ?? null;
@@ -1455,7 +1463,7 @@ async function fetchMealDetail(id) {
 /** Fetch Spoonacular recipe detail and normalise to MealDB-compatible shape */
 async function fetchMealDetailSpoonacular(id) {
   if (detailCache[id]) return detailCache[id];
-  const res = await fetch(SPOON_INFO(id, spoonacularKey), { signal: AbortSignal.timeout(10000) });
+  const res = await fetch(SPOON_INFO(id, spoonacularKey), { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`Spoonacular HTTP ${res.status}`);
   const d = await res.json();
 
@@ -1715,7 +1723,9 @@ async function generatePlan() {
     grid.appendChild(row);
   }
 
-  // Build plan data — pick meals
+  const slotMidpoints = slots.reduce((sum, slot) => { const r = CAL_RANGES[slot] ?? [400, 550]; return sum + (r[0] + r[1]) / 2; }, 0);
+  calScale = profile.calTarget / slotMidpoints;
+
   const usedIds = [];
   const planData = {};
   for (const day of DAYS) {
