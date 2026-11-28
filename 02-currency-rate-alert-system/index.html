@@ -909,7 +909,7 @@ select.input-sm {
 .rate-grid > .rate-card:nth-child(7) { animation-delay: 240ms; }
 .rate-grid > .rate-card:nth-child(n+8) { animation-delay: 280ms; }
 .retry-btn {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 var(--space-4);
   margin-left: var(--space-2);
   color: var(--color-accent);
@@ -925,7 +925,9 @@ select.input-sm {
 @media (max-width: 768px) {
   .alerts-footer { padding-bottom: 16px; }
   .panel-right { padding-bottom: 72px; }
-  .base-pill, .chart-tab, .btn-refresh, .btn-primary, .btn-ghost, .input-sm { min-height: 40px; }
+  .base-pill, .chart-tab, .btn-refresh, .btn-primary, .btn-ghost, .input-sm, .btn-swap, .btn-add-alert-link, .btn-add-compare, .nav-back { min-height: 44px; }
+  .nav-back { display: inline-flex; align-items: center; }
+  .btn-add-alert-link { display: inline-flex; align-items: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1254,12 +1256,14 @@ async function fetchJSON(url, cacheKey) {
   }
   let res;
   try {
-    res = await fetch(url);
+    res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   } catch (networkErr) {
     // Covers CORS preflight failures, DNS failures, and offline state
-    const msg = networkErr instanceof TypeError
-      ? 'Network or CORS error — the API may be blocking requests from this origin'
-      : networkErr.message;
+    const msg = networkErr.name === 'TimeoutError'
+      ? 'The rates service took too long to respond'
+      : networkErr instanceof TypeError
+        ? 'Network or CORS error: the API may be blocking requests from this origin'
+        : networkErr.message;
     throw new Error(msg);
   }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1348,17 +1352,17 @@ function selectBase(code) {
 async function fetchRates() {
   const base = state.currentBase;
   const todayKey = `rates_${base}_${todayISO()}`;
-  const yestKey  = `rates_${base}_${offsetISO(1)}`;
 
   document.getElementById('btn-refresh').disabled = true;
   setNavStatus('Updating…', true);
   renderRateGrid(null); // show loading
 
   try {
-    const [todayData, yestData] = await Promise.all([
-      fetchJSON(`${API_BASE}/latest?from=${base}`, todayKey),
-      fetchJSON(`${API_BASE}/${offsetISO(1)}?from=${base}`, yestKey),
-    ]);
+    const todayData = await fetchJSON(`${API_BASE}/latest?from=${base}`, todayKey);
+    const prior = new Date(`${todayData.date}T00:00:00Z`);
+    prior.setUTCDate(prior.getUTCDate() - 1);
+    const priorISO = prior.toISOString().slice(0, 10);
+    const yestData = await fetchJSON(`${API_BASE}/${priorISO}?from=${base}`, `rates_${base}_${priorISO}`);
 
     state.latestRates = todayData.rates || {};
     state.yesterdayRates = yestData.rates || {};
