@@ -1095,11 +1095,9 @@ a { color: inherit; text-decoration: none; }
 
   .detail-panel {
     width: 100vw;
-    top: 0; right: 0;
-    height: 100vh;
+    height: calc(100dvh - 56px);
   }
 
-  .toolbar-export { display: none; }
 
   .settings-inner { grid-template-columns: 1fr; }
 }
@@ -1180,8 +1178,15 @@ body { padding-bottom: 72px; }
 
 @media (max-width: 768px) {
   .nav { grid-template-columns: 1fr auto; }
-  .nav-all-apps, .year-tab, .btn-ghost, .chip, .view-tab, .btn-primary, .multi-select-display, select { min-height: 40px; }
+  .nav-all-apps, .year-tab, .btn-ghost, .chip, .view-tab, .btn-primary, .multi-select-display, select, .detail-close { min-height: 44px; }
+  .detail-close { min-width: 44px; }
   .nav-all-apps { display: inline-flex; align-items: center; }
+  .view-bar { flex-wrap: wrap; gap: var(--space-3); }
+  .toolbar-export { margin-left: 0; flex-wrap: wrap; }
+  .plan-item { grid-template-columns: 1fr; }
+  .plan-item-right { flex-direction: row; align-items: center; justify-content: space-between; }
+  .status-btn, .btn-remove-plan { min-height: 44px; }
+  .status-toggle { font-size: var(--text-xs); }
   .skeleton-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
@@ -1815,7 +1820,7 @@ async function loadCountries() {
   const hasURLState = applyURLParams();
   if (hasURLState) generateCalendar();
   try {
-    const res = await fetch(`${NAGER}/AvailableCountries`);
+    const res = await fetch(`${NAGER}/AvailableCountries`, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     const sorted = data.sort((a,b) => a.name.localeCompare(b.name));
@@ -1849,7 +1854,7 @@ async function generateCalendar() {
   try {
     await Promise.all(selectedCountries.map(async (country, i) => {
       loadingText.textContent = `Loading ${country.name}…`;
-      const res = await fetch(`${NAGER}/PublicHolidays/${selectedYear}/${country.code}`);
+      const res = await fetch(`${NAGER}/PublicHolidays/${selectedYear}/${country.code}`, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error(`${country.name}: API error ${res.status}`);
       holidayData[country.code] = await res.json();
     }));
@@ -1862,7 +1867,7 @@ async function generateCalendar() {
     document.getElementById('state-empty').innerHTML = `
       <div class="state-empty-icon">⚠</div>
       <p class="state-empty-title">Could not load holidays</p>
-      <p class="state-empty-sub">${esc(e.message)}. Please try again.</p>
+      <p class="state-empty-sub">${e.name === 'TimeoutError' ? 'The holiday service took too long to respond' : esc(e.message)}. Please try again.</p>
     `;
     toast('Failed to load holidays', 'error');
   }
