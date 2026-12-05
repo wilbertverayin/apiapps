@@ -65,7 +65,7 @@ ul { list-style: none; }
 .stepper { display: inline-flex; align-items: center; border-bottom: 2px solid var(--ink); }
 .step { width: 1.75rem; height: 1.75rem; background: none; border: 0; font-weight: 600; font-size: 1.125rem; line-height: 1; }
 .step:hover { background: var(--fold); }
-.lead-val { min-width: 4.75rem; text-align: center; font-weight: 600; padding: .15rem .25rem; }
+.lead-val { min-width: 4.75rem; text-align: center; font-weight: 600; padding: .15rem .25rem; cursor: ew-resize; touch-action: pan-y; user-select: none; display: inline-block; }
 
 .folio-bar { margin-top: 1.25rem; box-shadow: inset 0 -2px 0 var(--ink); }
 .folios { display: flex; align-items: flex-end; gap: .35rem; overflow-x: auto; scrollbar-width: none; }
@@ -228,6 +228,10 @@ ul { list-style: none; }
 .colophon a { color: var(--ink); text-underline-offset: 3px; }
 
 .stockcard { border: 2px solid var(--ink); background: var(--label-card); color: var(--ink); padding: 0; width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; margin: auto; }
+.stockcard[open] { animation: card-pull .32s cubic-bezier(.2, .9, .3, 1.1); }
+.stockcard[open]::backdrop { animation: card-dim .25s ease-out; }
+@keyframes card-pull { from { opacity: 0; transform: translateX(3rem) rotate(2deg); } }
+@keyframes card-dim { from { opacity: 0; } }
 .stockcard::backdrop { background: color-mix(in srgb, var(--ink) 55%, transparent); }
 .card-punch { height: 2.2rem; background: radial-gradient(circle at 50% 55%, var(--newsprint) 0 .5rem, transparent .55rem); border-bottom: 1px dashed var(--rule); }
 .card-inner { padding: 1rem 1.4rem 1.4rem; position: relative; }
@@ -660,10 +664,18 @@ function toggleStock(anime) {
   else addToWatchlist(anime);
 }
 
+function tick(el, frames, duration = 240) {
+  if (reduceMotion() || !el.animate) return;
+  el.animate(frames, { duration, easing: 'cubic-bezier(.3, 1.5, .5, 1)' });
+}
+
 function updateWatchlistUI(change) {
   const count = state.watchlist.length;
   $('nav-wl-count').textContent = count;
-  $('wl-count-badge').textContent = count;
+  const badge = $('wl-count-badge');
+  const changed = badge.textContent !== String(count);
+  badge.textContent = count;
+  if (changed) tick(badge.parentElement, [{ transform: 'translateY(-35%)' }, { transform: 'none' }]);
   renderSidebarWatchlist(change);
 }
 
@@ -1297,11 +1309,19 @@ function buildLeadStepper() {
   const set = (n) => {
     n = Math.min(16, Math.max(1, n));
     if (n === state.lead && val.textContent) { paint(); return; }
+    const dir = Math.sign(n - state.lead);
     state.lead = n;
     try { localStorage.setItem(LEAD_KEY, String(n)); } catch (_) {}
     paint();
+    tick(val, [{ transform: `translateY(${dir * 40}%)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], 180);
     clearTimeout(timer);
-    timer = setTimeout(rerenderAll, 150);
+    timer = setTimeout(() => {
+      rerenderAll();
+      document.querySelectorAll('.orderby, .closed').forEach(el => {
+        el.style.display = 'inline-block';
+        tick(el, [{ transform: `translateY(${dir * 60}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 260);
+      });
+    }, 150);
   };
   const paint = () => {
     const t = `${state.lead} ${state.lead === 1 ? 'week' : 'weeks'}`;
@@ -1316,6 +1336,19 @@ function buildLeadStepper() {
     e.preventDefault();
     set(next);
   });
+  let drag = null;
+  val.addEventListener('pointerdown', (e) => {
+    drag = { x: e.clientX, base: state.lead };
+    val.setPointerCapture(e.pointerId);
+  });
+  val.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const n = Math.min(16, Math.max(1, drag.base + Math.round((e.clientX - drag.x) / 16)));
+    if (n !== state.lead) set(n);
+  });
+  const end = () => { drag = null; };
+  val.addEventListener('pointerup', end);
+  val.addEventListener('pointercancel', end);
   $('lead-up').addEventListener('click', () => set(state.lead + 1));
   $('lead-down').addEventListener('click', () => set(state.lead - 1));
 }
