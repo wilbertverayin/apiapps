@@ -371,6 +371,16 @@ body.printing .bins-bar::after { background: linear-gradient(90deg, transparent 
   .rockers { flex-wrap: wrap; }
 }
 
+.card-wrap.seating { animation: seat 420ms var(--ease-out); }
+@keyframes seat { 30% { transform: translateY(5px) scaleY(0.99); } }
+.top-flag { display: inline-block; animation: stamp 360ms var(--ease-out) 300ms backwards; }
+@keyframes stamp { from { transform: scale(1.5); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } }
+.job-card.tearing { animation: tear 340ms var(--ease-out); }
+@keyframes tear { 30% { transform: translateX(22px) rotate(0.5deg); } 55% { transform: translateX(8px); } }
+.job-card.scoring { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.perf-score { position: absolute; left: 0; right: 0; bottom: 0; height: 0; border-top: 2px dashed var(--pencil); pointer-events: none; transform-origin: left center; transform: scaleX(0); transition: transform var(--hold, 700ms) linear; }
+.scoring .perf-score { transform: scaleX(1); }
+.perf-score.retract { transition: transform 200ms var(--ease-out), opacity 200ms; transform: scaleX(0); opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; transition-delay: 0s !important; }
   .hole::after { display: none; }
@@ -865,6 +875,8 @@ async function fetchJobs() {
 }
 
 function setPrinting(on) {
+  const cw = document.querySelector('.card-wrap');
+  if (on && cw) { cw.classList.remove('seating'); void cw.offsetWidth; cw.classList.add('seating'); }
   document.body.classList.toggle('printing', on);
   sheetEl.setAttribute('aria-busy', String(on));
   $('btn-fetch').disabled = on;
@@ -1170,8 +1182,51 @@ function toggleDigest(id, src) {
   syncMarks(id);
   updateDigestList();
   updateCounts();
-  if (on) flyTo(src, 'tab-digest', 'Torn off');
+  if (on) {
+    flyTo(src, 'tab-digest', 'Torn off');
+    const card = src && src.closest('.job-card');
+    if (card) { card.classList.remove('tearing'); void card.offsetWidth; card.classList.add('tearing'); setTimeout(() => card.classList.remove('tearing'), 400); }
+  }
 }
+
+(() => {
+  const HOLD_MS = 700, SLOP = 8;
+  let hold = null;
+  const cancel = () => {
+    if (!hold) return;
+    clearTimeout(hold.timer);
+    const { card, perf } = hold;
+    hold = null;
+    card.classList.remove('scoring');
+    perf.classList.add('retract');
+    setTimeout(() => perf.remove(), 220);
+  };
+  jobListEl.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('button, a, input, textarea')) return;
+    const card = e.target.closest('.job-card');
+    if (!card) return;
+    const perf = document.createElement('i');
+    perf.className = 'perf-score';
+    perf.style.setProperty('--hold', HOLD_MS + 'ms');
+    card.appendChild(perf);
+    void perf.offsetWidth;
+    card.classList.add('scoring');
+    hold = { card, perf, x: e.clientX, y: e.clientY, id: e.pointerId,
+      timer: setTimeout(() => {
+        const { card: c, perf: p } = hold;
+        hold = null;
+        c.classList.remove('scoring');
+        p.remove();
+        toggleDigest(c.dataset.id, c.querySelector('.digest-cb'));
+        toast(digestSelected.has(c.dataset.id) ? 'Torn off along the perforation' : 'Put back on the printout', '');
+      }, HOLD_MS) };
+  });
+  jobListEl.addEventListener('pointermove', e => {
+    if (hold && e.pointerId === hold.id && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > SLOP) cancel();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => jobListEl.addEventListener(t, e => { if (hold && e.pointerId === hold.id) cancel(); }));
+  jobListEl.addEventListener('contextmenu', e => { if (hold) e.preventDefault(); });
+})();
 
 jobListEl.addEventListener('click', e => {
   const btn = e.target.closest('button[data-id]');
