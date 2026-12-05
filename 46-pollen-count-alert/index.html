@@ -213,12 +213,18 @@ h2 { font: 600 clamp(1.5rem, 2.4vw, 2rem)/1.2 var(--font-display); }
 .chip { grid-area: k; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 8px; border: 1px solid var(--ink-2); border-radius: 14px; font-size: 0.875rem; font-weight: 500; }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--label); border-color: var(--ink); }
 .chip svg { width: 14px; height: 14px; }
-.micro { position: relative; height: 50px; margin-top: 4px; touch-action: none; cursor: ew-resize; }
+.micro { position: relative; height: 50px; margin-top: 4px; touch-action: none; cursor: ew-resize; container-type: inline-size; }
 .micro-track { position: absolute; left: 0; right: 0; top: 14px; height: 8px; background: var(--glass); border: 1px solid var(--ink-2); border-radius: 4px; }
-.micro-bar { position: absolute; inset: 0 auto 0 0; border-radius: 3px 0 0 3px; background: var(--stain-2); }
+.micro-bar { position: absolute; inset: 0; border-radius: 3px; background: var(--stain-2); transform: scaleX(0); transform-origin: left; transition: transform 560ms var(--ease-out); }
+.arriving .micro-bar { transition-delay: calc(var(--i, 0) * 70ms); }
 .micro-tick { position: absolute; top: 12px; width: 1px; height: 12px; background: var(--ink-2); }
 .micro-tl { position: absolute; top: 31px; translate: -50% 0; font: 500 0.8rem/1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; color: var(--ink-2); }
-.micro-ring { position: absolute; top: 8px; width: 20px; height: 20px; translate: -50% 0; border: 2.5px solid var(--ring); border-radius: 50%; background: var(--label); }
+.micro-ring { position: absolute; left: 0; top: 8px; width: 20px; height: 20px; translate: -50% 0; transform: translateX(calc(var(--v, 0) * 1cqw)); transition: transform 140ms var(--ease-out), scale 140ms var(--ease-out); border: 2.5px solid var(--ring); border-radius: 50%; background: var(--label); }
+.micro.drag .micro-ring { transition: scale 140ms var(--ease-out); scale: 1.2; }
+.row-in { animation: row-in 360ms var(--ease-out) both; }
+@keyframes row-in { from { opacity: 0; transform: translateY(-8px); } }
+.list tr { transition: opacity 240ms var(--ease-out); }
+.list tr.struck { opacity: 0.35; }
 .micro-read { margin-bottom: 8px; font-size: 0.95rem; color: var(--ink-2); }
 
 .bulletin-sec { padding: var(--space-12) 0 var(--space-8); border-top: 2px solid var(--ink); }
@@ -250,6 +256,12 @@ h2 { font: 600 clamp(1.5rem, 2.4vw, 2rem)/1.2 var(--font-display); }
 .stamp.ready { border: 2px solid var(--ring); color: var(--ring); }
 .stamp.settle { animation: settle 320ms var(--ease-out); }
 @keyframes settle { from { transform: rotate(-2deg) scale(1.08); opacity: 0.3; } }
+@keyframes thump { 0% { transform: rotate(-2deg) scale(1.5); opacity: 0.2; } 55% { transform: rotate(-2deg) scale(0.93); opacity: 1; } 100% { transform: rotate(-2deg); } }
+@keyframes refuse { 0%, 100% { transform: rotate(-2deg); } 25% { transform: rotate(-2deg) translateX(-5px); } 75% { transform: rotate(-2deg) translateX(5px); } }
+.stamp.thump { animation: thump 420ms var(--ease-out); }
+.stamp.refuse { animation: refuse 300ms ease-in-out; }
+.proof.fed { animation: fed 520ms var(--ease-out); }
+@keyframes fed { 35% { transform: translateY(-10px); box-shadow: 0 26px 30px -18px var(--color-shadow); } }
 .list-title { font: 600 1.35rem/1.3 var(--font-display); }
 .list-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin-top: var(--space-2); }
 .list { width: 100%; margin-top: var(--space-3); border-collapse: collapse; }
@@ -319,8 +331,8 @@ h2 { font: 600 clamp(1.5rem, 2.4vw, 2rem)/1.2 var(--font-display); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .field.pull, .field.pull .grain, .ringdraw, .stamp.settle, .scope-empty.busy svg { animation: none !important; }
-  .slide, .toast { transition: none; }
+  .field.pull, .field.pull .grain, .ringdraw, .stamp.settle, .stamp.thump, .stamp.refuse, .proof.fed, .row-in, .scope-empty.busy svg { animation: none !important; }
+  .slide, .toast, .micro-bar, .micro-ring, .list tr { transition: none !important; }
 }
 </style>
 </head>
@@ -1062,15 +1074,19 @@ function renderSheet() {
   const list = $('pollen-grid');
   list.innerHTML = POLLEN_TYPES.map(rowHTML).join('');
   list.querySelectorAll('.micro').forEach(bindMicro);
+  list.querySelectorAll('.srow').forEach((row, i) => row.style.setProperty('--i', i));
   POLLEN_TYPES.forEach((p) => setMicro(p, state.thresholds[p.key]));
+  void list.offsetWidth;
+  list.classList.add('arriving');
   updateAllRows();
+  setTimeout(() => list.classList.remove('arriving'), 900);
 }
 
 function setMicro(p, v) {
   const el = $(`thresh-${p.key}`);
   const sev = getSeverity(v, p.thresholds);
   const band = v === 0 ? 'any grain crosses' : `${SEV_LABELS[sev].toLowerCase()} band`;
-  el.querySelector('.micro-ring').style.left = `${(v / p.max) * 100}%`;
+  el.querySelector('.micro-ring').style.setProperty('--v', (v / p.max) * 100);
   el.setAttribute('aria-valuenow', v);
   el.setAttribute('aria-valuetext', `${v} grains per cubic metre, ${band}`);
   $(`thresh-val-${p.key}`).textContent = `Action level ${v} grains/m³, ${band}`;
@@ -1089,7 +1105,7 @@ function updateRow(p) {
   row.querySelector('.sw').style.background = STAIN[sev];
   row.querySelector('.row-cross').hidden = !cross;
   const bar = row.querySelector('.micro-bar');
-  bar.style.width = `${Math.min(100, (val / p.max) * 100)}%`;
+  bar.style.transform = `scaleX(${Math.min(1, val / p.max)})`;
   bar.style.background = STAIN[sev];
   const prev = state.day > 0 ? peakOf(p.key, state.day - 1) : null;
   const trend = row.querySelector('.row-trend');
@@ -1122,17 +1138,22 @@ function bindMicro(el) {
   const set = (n) => {
     const v = Math.max(0, Math.min(p.max, Math.round(n)));
     if (v === state.thresholds[p.key]) return;
+    const before = getSeverity(state.thresholds[p.key], p.thresholds);
     state.thresholds[p.key] = v;
     savePrefs();
     setMicro(p, v);
+    if (getSeverity(v, p.thresholds) !== before && !reduceMotion()) {
+      el.querySelector('.micro-ring').animate([{ scale: 1 }, { scale: 1.45 }, { scale: 1 }], { duration: 240, easing: 'ease-out' });
+    }
     updateRow(p);
     afterLevelChange();
   };
   const fromX = (e) => { const r = track.getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * p.max; };
   let dragging = false;
-  el.addEventListener('pointerdown', (e) => { dragging = true; el.setPointerCapture(e.pointerId); el.focus(); set(fromX(e)); });
+  el.addEventListener('pointerdown', (e) => { dragging = true; el.classList.add('drag'); el.setPointerCapture(e.pointerId); el.focus(); set(fromX(e)); });
   el.addEventListener('pointermove', (e) => { if (dragging) set(fromX(e)); });
-  el.addEventListener('pointerup', () => { dragging = false; });
+  el.addEventListener('pointerup', () => { dragging = false; el.classList.remove('drag'); });
+  el.addEventListener('pointercancel', () => { dragging = false; el.classList.remove('drag'); });
   el.addEventListener('pointercancel', () => { dragging = false; });
   el.addEventListener('keydown', (e) => {
     const v = state.thresholds[p.key];
@@ -1299,16 +1320,15 @@ function addPatient() {
   if (!name) { toast('Add the patient name first', 'error'); nameEl.focus(); return; }
   if (!email || !EMAIL_RE.test(email)) { toast('That email address is not valid', 'error'); emailEl.focus(); return; }
   if (patientState.patients.some((p) => p.email.toLowerCase() === email.toLowerCase())) { toast('This email is already on the list', 'error'); return; }
-  patientState.patients.push({
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    name, email, optedIn: optIn, addedAt: new Date().toISOString(),
-  });
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  patientState.patients.push({ id, name, email, optedIn: optIn, addedAt: new Date().toISOString() });
   patientDB.save(patientState.patients);
   nameEl.value = '';
   emailEl.value = '';
   setSwitch($('patient-optin'), true, 'Consent on file', 'No consent');
   renderPatientSection();
   renderVerdict();
+  if (!reduceMotion()) document.querySelector(`tr[data-id="${id}"]`)?.classList.add('row-in');
   toast(`${name} added to the list`, 'success');
   nameEl.focus();
 }
@@ -1380,11 +1400,28 @@ function importCSV(file) {
 
 const todaysHits = () => (state.series ? POLLEN_TYPES.filter((p) => crosses(p, 0)) : []);
 
+function refuseStamp() {
+  const st = document.querySelector('#alert-status .stamp');
+  if (!st || reduceMotion()) return;
+  st.classList.remove('settle', 'refuse');
+  void st.offsetWidth;
+  st.classList.add('refuse');
+}
+
 function simulateAlerts() {
   if (!state.series) { toast('Load a trap site first', 'error'); return; }
   const consented = patientState.patients.filter((p) => p.optedIn);
-  if (!todaysHits().length) { toast('Held: nothing crosses your levels today, so no bulletin would go out'); return; }
-  if (!consented.length) { toast('No one on the list has consent on file', 'error'); return; }
+  if (!todaysHits().length) { refuseStamp(); toast('Held: nothing crosses your levels today, so no bulletin would go out'); return; }
+  if (!consented.length) { refuseStamp(); toast('No one on the list has consent on file', 'error'); return; }
+  const proof = document.querySelector('#alert-status .proof');
+  if (proof && !reduceMotion()) {
+    proof.classList.remove('fed');
+    void proof.offsetWidth;
+    proof.classList.add('fed');
+    const st = proof.querySelector('.stamp');
+    st?.classList.remove('settle');
+    st?.classList.add('thump');
+  }
   toast(`Simulated: ${consented.length} ${plural(consented.length, 'bulletin', 'bulletins')} sent from ${patientState.clinic.name || 'your clinic'}`, 'success');
 }
 
