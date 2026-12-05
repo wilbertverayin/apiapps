@@ -107,9 +107,10 @@ h1, h2, h3 { font-family: var(--font-display); font-style: normal; }
   left: 50%;
   top: 50%;
   translate: -50% -50%;
-  width: calc(var(--s) * min(80cqh, 86cqw));
+  width: min(80cqh, 86cqw);
   aspect-ratio: 1;
-  transition: width 200ms var(--ease-out);
+  scale: var(--s);
+  transition: scale 320ms cubic-bezier(.3,1.4,.5,1);
 }
 .stock {
   position: absolute;
@@ -125,9 +126,9 @@ h1, h2, h3 { font-family: var(--font-display); font-style: normal; }
 .brackets {
   --c: #8c908d;
   position: absolute;
-  inset: -7%;
+  inset: -4%;
   pointer-events: none;
-  transition: inset 240ms var(--ease-snap), opacity 240ms;
+  transition: transform 240ms var(--ease-snap), opacity 240ms;
   animation: drift 3s ease-in-out infinite alternate;
 }
 .brackets i {
@@ -148,13 +149,13 @@ h1, h2, h3 { font-family: var(--font-display); font-style: normal; }
   border: 2px dashed var(--c);
   opacity: 0;
 }
-@keyframes drift { from { inset: -6%; } to { inset: -11%; } }
+@keyframes drift { from { transform: scale(1.04); } to { transform: scale(1.13); } }
 
-.vf[data-state="hunting"] .brackets { --c: #ffffff; inset: -12%; opacity: 0.7; animation: none; }
-.vf[data-state="locked"] .brackets { --c: var(--color-lock); inset: -4%; animation: none; }
-.vf[data-state="caution"] .brackets { --c: var(--color-caution); inset: -5%; animation: none; }
+.vf[data-state="hunting"] .brackets { --c: #ffffff; transform: scale(1.15); opacity: 0.7; animation: none; }
+.vf[data-state="locked"] .brackets { --c: var(--color-lock); transform: none; animation: none; }
+.vf[data-state="caution"] .brackets { --c: var(--color-caution); transform: scale(1.02); animation: none; }
 .vf[data-state="caution"] .brackets::after { opacity: 0.9; }
-.vf[data-state="fail"] .brackets { --c: var(--color-fail); inset: -15%; animation: none; }
+.vf[data-state="fail"] .brackets { --c: var(--color-fail); transform: scale(1.2); animation: none; }
 
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .flash.go { animation: flash 160ms linear; }
@@ -268,7 +269,19 @@ h1, h2, h3 { font-family: var(--font-display); font-style: normal; }
   height: 14px;
   background: var(--color-ink);
 }
-.stop[data-on="true"]::before { width: 5px; height: 26px; top: -2px; }
+.carriage {
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 5px;
+  height: 26px;
+  background: var(--color-ink);
+  pointer-events: none;
+  transition: transform 260ms cubic-bezier(.3,1.4,.5,1);
+}
+.ruler.dragging { cursor: grabbing; user-select: none; }
+.ruler.dragging .carriage { transition: none; }
+.btn-primary:active, .btn-link:active { transform: scale(0.97); }
 .stop-name { display: block; font-size: 13px; font-weight: 500; color: var(--color-ink-muted); padding-left: 10px; }
 .stop-px { display: block; font-size: 13px; color: var(--color-ink-muted); padding-left: 10px; font-variant-numeric: tabular-nums; }
 .stop[data-on="true"] .stop-name { color: var(--color-ink); font-weight: 600; }
@@ -589,6 +602,7 @@ input[type="color"] { position: absolute; width: 0; height: 0; opacity: 0; point
       <p class="ruler-cap"><span id="ruler-label">How far away will guests be when they scan?</span><span id="size-value" class="tnum">256 px</span></p>
       <input type="hidden" id="size-slider" value="256">
       <div class="ruler" id="size-ruler" role="slider" tabindex="0" aria-labelledby="ruler-label" aria-valuemin="128" aria-valuemax="512" aria-valuenow="256" aria-valuetext="Menu board, 256 px">
+        <i class="carriage" id="ruler-carriage" aria-hidden="true"></i>
         <div class="stop" data-size="128"><span class="stop-name">Cup sleeve</span><span class="stop-px">128 px</span></div>
         <div class="stop" data-size="192"><span class="stop-name">Table card</span><span class="stop-px">192 px</span></div>
         <div class="stop" data-size="256" data-on="true"><span class="stop-name">Menu board</span><span class="stop-px">256 px</span></div>
@@ -992,6 +1006,7 @@ function setSize(v) {
   target.style.setProperty('--s', String(0.5 + 0.125 * idx));
   const on = ruler.querySelectorAll('.stop')[idx];
   if (on && ruler.scrollWidth > ruler.clientWidth) ruler.scrollLeft = on.offsetLeft - 8;
+  if (on) $('ruler-carriage').style.transform = 'translateX(' + on.offsetLeft + 'px)';
   return idx;
 }
 function stepSize(delta) {
@@ -1005,6 +1020,20 @@ ruler.addEventListener('click', e => {
   setSize(stop.dataset.size);
   scheduleGenerate();
 });
+window.addEventListener('resize', () => setSize(sizeSlider.value));
+ruler.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch' || e.button !== 0) return;
+  ruler.classList.add('dragging');
+  ruler.setPointerCapture(e.pointerId);
+});
+ruler.addEventListener('pointermove', e => {
+  if (!ruler.classList.contains('dragging')) return;
+  const stops = [...ruler.querySelectorAll('.stop')];
+  const idx = stops.findIndex(el => e.clientX < el.getBoundingClientRect().right);
+  const next = SIZES[idx === -1 ? SIZES.length - 1 : idx].v;
+  if (next !== Number(sizeSlider.value)) { setSize(next); scheduleGenerate(); }
+});
+['pointerup', 'pointercancel'].forEach(t => ruler.addEventListener(t, () => ruler.classList.remove('dragging')));
 ruler.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); stepSize(1); }
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); stepSize(-1); }
@@ -1384,9 +1413,23 @@ btnSave.addEventListener('click', () => {
     flash.classList.remove('go');
     void flash.offsetWidth;
     flash.classList.add('go');
+    flyToRoll();
   }
   showToast('Saved to the roll');
 });
+
+function flyToRoll() {
+  const thumb = savedGrid.querySelector('.cap.fresh .cap-thumb');
+  if (!thumb || !thumb.animate) return;
+  const from = stock.getBoundingClientRect();
+  const to = thumb.getBoundingClientRect();
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  thumb.animate(
+    [{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + from.width / to.width + ')', opacity: 0.9 }, { transform: 'none', opacity: 1 }],
+    { duration: 520, delay: 120, easing: 'cubic-bezier(.3,1.1,.4,1)', fill: 'backwards' }
+  );
+}
 
 function dayKey(ts) { const d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
 function dayLabel(ts) {
