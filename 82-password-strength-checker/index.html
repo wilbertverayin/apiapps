@@ -1,1286 +1,1165 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="dev">
+<html lang="en" class="booting">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Passguard — Password Strength Checker</title>
+<title>Passguard, a password strength checker</title>
+<meta name="description" content="Type a password and watch it cut a key. A pin tumbler shows how long it holds, and a breach board shows whether it has been copied.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&family=Stardos+Stencil:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/zxcvbn/4.4.2/zxcvbn.js" integrity="sha384-jhGcGHNZytnBnH1wbEM3KxJYyRDy9Q0QLKjE65xk+aMqXFCdvFuYIjzMWAAWBBtR" crossorigin="anonymous"></script>
+<script id="zxcvbn-src" src="https://cdnjs.cloudflare.com/ajax/libs/zxcvbn/4.4.2/zxcvbn.js" integrity="sha384-jhGcGHNZytnBnH1wbEM3KxJYyRDy9Q0QLKjE65xk+aMqXFCdvFuYIjzMWAAWBBtR" crossorigin="anonymous" defer></script>
+<script>
+(function () {
+  var root = document.documentElement;
+  var done = function () { root.classList.remove('booting'); };
+  setTimeout(done, 1500);
+  if (document.fonts && document.fonts.load) {
+    Promise.all([
+      document.fonts.load('400 1em "Stardos Stencil"'),
+      document.fonts.load('400 1em Heebo'),
+      document.fonts.load('600 1em Heebo')
+    ]).then(done, done);
+  } else { done(); }
+}());
+</script>
 <style>
-/* Hallmark · macrostructure: Split-Screen · theme: Terminal · nav: N12 */
-
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 html { overflow-x: clip; }
+.booting main, .booting .top { visibility: hidden; }
 
 body {
-  overflow-x: clip;
   min-height: 100dvh;
-  background: var(--color-paper);
+  overflow-x: clip;
+  background-color: var(--color-paper);
+  background-image: repeating-linear-gradient(0deg, transparent 0 55px, rgb(34 38 42 / 0.045) 55px 56px);
   color: var(--color-ink);
   font-family: var(--font-body);
-  font-size: var(--text-base);
+  font-size: 1rem;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
+svg { display: block; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+h1, h2, h3 { font-weight: 600; line-height: 1.15; }
 
 :focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px var(--color-paper-2);
+}
+.on-cast :focus-visible, .drawer-head :focus-visible {
+  outline-color: var(--on-cast);
+  box-shadow: 0 0 0 5px var(--cast-deep);
 }
 
-/* ── Nav height + score color tokens ── */
-:root {
-  --nav-h: 56px;
-  /* Strength score colors mapped to semantic tokens where available */
-  --color-score-0: var(--color-danger);
-  --color-score-1: oklch(74% 0.17 50);
-  --color-score-2: var(--color-warn);
-  --color-score-3: oklch(74% 0.13 235);
-  --color-score-4: var(--color-success);
-  /* Semi-transparent tint helpers */
-  --color-danger-bg:    color-mix(in oklch, var(--color-danger)  10%, transparent);
-  --color-danger-line:  color-mix(in oklch, var(--color-danger)  25%, transparent);
-  --color-warn-bg:      color-mix(in oklch, var(--color-warn)    8%,  transparent);
-  --color-warn-line:    color-mix(in oklch, var(--color-warn)    28%, transparent);
-  --color-success-bg:   color-mix(in oklch, var(--color-success) 8%,  transparent);
-  --color-success-line: color-mix(in oklch, var(--color-success) 25%, transparent);
-  --color-accent-glow:  color-mix(in oklch, var(--color-accent)  12%, transparent);
-  --color-accent-glow2: color-mix(in oklch, var(--color-accent)  28%, transparent);
-  --color-accent-dim-glow: color-mix(in oklch, var(--color-accent-dim) 35%, transparent);
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
 }
 
-/* ── N12 Banner Nav ── */
-.nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 200;
-  height: var(--nav-h);
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+.top {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) var(--space-4);
+  display: flex;
   align-items: center;
-  padding: 0 var(--space-5);
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.brand { display: flex; align-items: center; gap: var(--space-3); }
+.brand svg { color: var(--brass-shade); width: 44px; height: 20px; }
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.75rem;
+  letter-spacing: 0.01em;
+}
+.top-link {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  text-decoration: none;
+  padding: 10px 4px;
+  border-bottom: 2px solid transparent;
+}
+.top-link:hover { color: var(--color-ink); border-bottom-color: var(--brass-shade); }
+
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 var(--space-6) 120px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.vise {
+  background: var(--cast);
+  color: var(--on-cast);
+  border-radius: var(--radius-md);
+  padding: var(--space-8) var(--space-8) var(--space-6);
+  box-shadow: inset 0 2px 0 var(--cast-hi), inset 0 -10px 0 var(--cast-deep), 0 1px 0 rgb(255 255 255 / 0.4);
+  display: grid;
+  gap: var(--space-6);
+}
+.vise-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+.lede { max-width: 46ch; font-size: 1.0625rem; color: var(--on-cast); }
+
+.lever {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  background: var(--cast-deep);
+  color: var(--on-cast);
+  border: 1.5px solid var(--cast-hi);
+  border-radius: 22px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.lever:hover { background: #22332c; }
+.lever svg { width: 20px; height: 20px; transition: transform 0.35s var(--spring); }
+.lever[aria-pressed="true"] { background: var(--manila); color: var(--color-ink); border-color: var(--manila); }
+.lever[aria-pressed="true"] svg { transform: rotate(-24deg); }
+
+.key {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  filter: drop-shadow(0 6px 0 rgb(0 0 0 / 0.18));
+}
+.bow {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: 136px;
+  height: 136px;
+  margin: -20px -22px -20px 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, var(--brass-hi), var(--brass) 55%, var(--brass-shade));
+  color: var(--brass-ink);
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  padding-bottom: 18px;
+}
+.bow-hole {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  border-radius: 50%;
+  background: var(--cast);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.28);
+}
+.stamp {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.8125rem;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  text-align: center;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  padding: 3px 7px;
+  transform: rotate(-4deg);
+}
+.stamp b { display: block; font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.1em; }
+
+.blade {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 108px;
+  padding: 10px 18px 0 36px;
+  background: linear-gradient(180deg, var(--brass-hi), var(--brass) 38%, var(--brass) 80%, var(--brass-shade));
+  border-radius: 0 18px 18px 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
-
-.nav-left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.nav-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-}
-.nav-wordmark span { color: var(--color-accent); }
-
-.nav-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-
-.nav-back {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-  transition: color 0.15s ease;
-  border-radius: 3px;
-}
-.nav-back:hover { color: var(--color-ink); }
-.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.nav-crumb {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.nav-right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  justify-content: flex-end;
-}
-
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  flex-shrink: 0;
-}
-
-.status-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-}
-
-
-
-/* ── Split layout ── */
-.split {
-  display: flex;
-  margin-top: var(--nav-h);
-  height: calc(100dvh - var(--nav-h));
-}
-
-.split-left {
-  width: 42%;
-  flex-shrink: 0;
-  background: var(--color-paper-2);
-  border-right: 1px solid var(--color-border);
-  overflow-y: auto;
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.split-right {
-  flex: 1;
-  background: var(--color-paper);
-  overflow-y: auto;
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-/* ── Eyebrow ── */
-.eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-
-/* ── Section labels ── */
-.section-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-  margin-bottom: var(--space-3);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.section-label svg { color: var(--color-accent); flex-shrink: 0; }
-
-/* ── Privacy notice ── */
-.privacy-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.55;
-}
-.privacy-notice svg { flex-shrink: 0; color: var(--color-accent); margin-top: 1px; }
-
-/* ── Input wrapper ── */
-.input-wrapper { position: relative; }
+.blade:focus-within { box-shadow: 0 0 0 3px var(--cast-deep), 0 0 0 5px var(--on-cast); }
 
 .pw-input {
   width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-lg);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1.5px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-4) 52px var(--space-4) var(--space-4);
-  outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  letter-spacing: 0.04em;
-}
-.pw-input:focus {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-glow);
-}
-.pw-input::placeholder { color: var(--color-ink-muted); letter-spacing: 0; }
-
-.btn-toggle-vis {
-  position: absolute;
-  right: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--color-ink-muted);
-  display: flex;
-  align-items: center;
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
-  transition: color 0.15s ease;
-}
-.btn-toggle-vis:hover { color: var(--color-ink); }
-.btn-toggle-vis:active { transform: translateY(-50%) scale(0.95); }
-
-/* ── Strength meter ── */
-.meter-wrap { margin-top: var(--space-3); }
-
-.meter-label-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-2);
-}
-
-.meter-label {
-  font-size: var(--text-sm);
+  min-height: 52px;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
   font-weight: 600;
-  color: var(--color-ink-muted);
-  transition: color 0.3s ease;
+  letter-spacing: 0.06em;
+  color: var(--color-ink);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.38);
 }
-
-.meter-score-text {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
+.pw-input::placeholder {
+  font-family: var(--font-body);
+  font-size: 1.125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--brass-ink);
+  opacity: 0.9;
+  text-shadow: none;
 }
-
-.meter-segs {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
+.tip {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--brass-ink);
+  background: rgb(255 255 255 / 0.22);
+  border-radius: 10px;
+  padding: 1px 8px;
+  display: none;
 }
+.has-results .tip { display: block; }
 
-.meter-seg {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--color-border);
-  transition: background 0.35s ease, transform 0.2s ease;
+.cuts {
+  position: relative;
+  margin-top: auto;
+  height: 44px;
 }
-.meter-seg.lit { transform: scaleY(1.35); }
-
-.score-0 .meter-seg.lit { background: var(--color-score-0); }
-.score-1 .meter-seg.lit { background: var(--color-score-1); }
-.score-2 .meter-seg.lit { background: var(--color-score-2); }
-.score-3 .meter-seg.lit { background: var(--color-score-3); }
-.score-4 .meter-seg.lit { background: var(--color-score-4); }
-
-/* ── Quick generate ── */
-.generate-quick {
-  margin-top: var(--space-2);
+.ghost-cuts {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 22px;
+  background: repeating-linear-gradient(90deg, transparent 0 10px, rgb(34 38 42 / 0.22) 10px 17px);
+  clip-path: polygon(0 100%, 0 40%, 6% 40%, 6% 100%, 12% 100%, 12% 0, 20% 0, 20% 100%, 100% 100%);
+  opacity: 0.5;
+}
+.has-results .ghost-cuts { display: none; }
+.bitting {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 100%;
   display: flex;
-  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 4px;
 }
+.notch {
+  flex: 1 1 0;
+  max-width: 15px;
+  min-width: 2px;
+  height: calc(var(--d) * 100%);
+  background: var(--cast);
+  transform-origin: bottom;
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.25);
+}
+.notch.fresh { animation: cut 0.09s ease-out both; animation-delay: var(--delay, 0ms); }
+.n-lower  { --d: 0.28; }
+.n-upper  { --d: 0.5; }
+.n-digit  { --d: 0.74; }
+.n-symbol { --d: 1; }
+@keyframes cut { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
-/* ── Buttons ── */
+.privacy-line { font-size: 0.9375rem; color: var(--on-cast); display: flex; gap: var(--space-2); align-items: baseline; }
+.privacy-line svg { flex-shrink: 0; width: 14px; height: 14px; translate: 0 2px; color: var(--brass-hi); }
+
+h2.h {
+  font-size: 1.375rem;
+  letter-spacing: -0.005em;
+  margin-bottom: var(--space-1);
+}
+.h-sub { color: var(--color-ink-muted); font-size: 0.9375rem; max-width: 52ch; }
+
+.bench-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: stretch;
+}
+.lock-col { display: grid; gap: var(--space-6); min-width: 0; }
+.lock { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+
+.cylinder-wrap { display: grid; gap: var(--space-2); }
+.cylinder {
+  position: relative;
+  height: 292px;
+  background: var(--cast);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 2px 0 var(--cast-hi), inset 0 -6px 0 var(--cast-deep);
+  overflow: hidden;
+}
+.plug {
+  position: absolute;
+  left: 10px; right: 10px;
+  top: 164px; bottom: 16px;
+  background: linear-gradient(180deg, var(--cast-hi), #4a6c5e);
+  border-radius: 0 0 40px 40px / 0 0 20px 20px;
+  transition: transform 0.5s var(--spring);
+}
+.plug::after {
+  content: '';
+  position: absolute;
+  left: 18px; right: 18px; bottom: 22px;
+  height: 7px;
+  background: var(--cast-deep);
+  border-radius: 4px;
+}
+.cylinder[data-score="4"] .plug { transform: rotate(5deg); }
+.shear {
+  position: absolute;
+  left: 0; right: 0; top: 163px;
+  height: 2px;
+  background: var(--on-cast);
+  opacity: 0.55;
+  z-index: 1;
+}
+.stacks {
+  position: absolute;
+  inset: 14px 22px auto;
+  display: grid;
+  grid-template-columns: repeat(4, 38px);
+  justify-content: space-between;
+  z-index: 2;
+}
+.stack {
+  position: relative;
+  height: 240px;
+  background: var(--cast-deep);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.spring {
+  position: absolute;
+  left: 11px; right: 11px; top: 0;
+  height: 136px;
+  background: repeating-linear-gradient(180deg, var(--nickel-shade) 0 2px, transparent 2px 6px);
+  transform-origin: top;
+  transition: transform 0.32s var(--spring);
+}
+.pair {
+  position: absolute;
+  inset: 0;
+  transform: translateY(58px);
+  transition: transform 0.32s var(--spring);
+}
+.driver {
+  position: absolute;
+  left: 4px; right: 4px; top: 104px; height: 46px;
+  background: linear-gradient(90deg, var(--nickel-shade), var(--nickel-hi), var(--nickel-shade));
+}
+.kpin {
+  position: absolute;
+  left: 4px; right: 4px; top: 150px; height: 46px;
+  background: linear-gradient(90deg, var(--brass-shade), var(--brass-hi), var(--brass-shade));
+  clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%);
+}
+.stack.set .pair { transform: none; }
+.stack.set .spring { transform: scaleY(0.765); }
+.stack:nth-child(2) .pair, .stack:nth-child(2) .spring { transition-delay: 40ms; }
+.stack:nth-child(3) .pair, .stack:nth-child(3) .spring { transition-delay: 80ms; }
+.stack:nth-child(4) .pair, .stack:nth-child(4) .spring { transition-delay: 120ms; }
+.pins-caption { font-size: 0.9375rem; color: var(--color-ink-muted); }
+
+.tag {
+  position: relative;
+  background: var(--manila);
+  padding: 44px var(--space-5) var(--space-5);
+  clip-path: polygon(0 22px, 22px 0, 100% 0, 100% 100%, 0 100%);
+  min-height: 290px;
+  box-shadow: inset 0 0 0 1px var(--manila-shade);
+}
+.tag::before {
+  content: '';
+  position: absolute;
+  top: 14px; left: 14px;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--color-paper);
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 0.25);
+}
+.verdict {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2rem, 4.2vw, 3.25rem);
+  line-height: 1.02;
+  margin-bottom: var(--space-3);
+  min-height: 2.04em;
+  overflow-wrap: anywhere;
+}
+.verdict small {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  margin-top: 6px;
+}
+.verdict.v4 { color: var(--verdigris-ink); }
+.tag p { margin-bottom: var(--space-3); }
+.tag b { font-weight: 700; }
+.tag .fine { font-size: 0.875rem; color: var(--color-ink-muted); margin: 0; padding-top: var(--space-3); border-top: 1px dashed var(--brass-shade); }
+.tag-results { display: none; }
+.has-results .tag-results { display: block; }
+.has-results .tag-intro { display: none; }
+.tag .tag-warm { color: var(--color-ink-muted); font-size: 0.9375rem; min-height: 1.5em; margin: 0; }
+
+.gauge {
+  border-top: 3px double var(--color-ink);
+  border-bottom: 1px solid var(--color-border-2);
+  padding: var(--space-4) 0 var(--space-4);
+}
+.gauge dl { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
+.g-row { display: grid; grid-template-columns: 30px 92px minmax(0, 1fr) 56px; align-items: center; gap: var(--space-3); }
+.g-row dt { display: contents; }
+.g-name { font-size: 0.9375rem; font-weight: 500; }
+.glyph {
+  position: relative;
+  width: 26px; height: 26px;
+  border: 1.5px solid var(--color-border-2);
+  border-radius: 3px;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.glyph::after {
+  content: '';
+  position: absolute;
+  left: 9px; width: 6px; bottom: 0;
+  height: calc(var(--d) * 100%);
+  background: var(--color-border-2);
+  transition: background-color 0.2s;
+}
+.glyph.present { border-color: var(--brass-shade); }
+.glyph.present::after { background: var(--brass-shade); }
+.g-bar { height: 10px; background: var(--color-paper-3); border-radius: 5px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--color-border); }
+.g-fill {
+  display: block; height: 100%; width: 100%;
+  background: var(--brass-shade);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s var(--ease-out);
+}
+.g-row dd { display: contents; }
+.g-count { font-size: 0.9375rem; text-align: right; color: var(--color-ink-muted); font-variant-numeric: tabular-nums; }
+
+.board {
+  position: relative;
+  background: var(--cast);
+  color: var(--on-cast);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+  box-shadow: inset 0 2px 0 var(--cast-hi), inset 0 -8px 0 var(--cast-deep);
+  background-image: radial-gradient(circle at 12px 12px, rgb(0 0 0 / 0.32) 2.5px, transparent 3px);
+  background-size: 28px 28px;
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+.board h2.h { color: var(--on-cast); }
+.board .h-sub { color: var(--on-cast); opacity: 0.92; }
+.board-rail { display: flex; gap: 10px; justify-content: space-between; height: 66px; overflow: hidden; margin: 0 -2px; }
+.ghost-key { width: 22px; flex-shrink: 0; color: var(--nickel-shade); opacity: 0.55; transform-origin: top center; }
+.ghost-key svg { width: 22px; height: 66px; }
+.stage { display: grid; min-height: 290px; }
+.bs { grid-area: 1 / 1; visibility: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
+.bs.visible { visibility: visible; }
+#empty-state { visibility: visible; }
+.has-results #empty-state { visibility: hidden; }
+
+.examples { display: flex; gap: var(--space-5); flex-wrap: wrap; }
+.hang {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 132px;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+  transform-origin: top center;
+}
+.hang:hover { animation: swing 0.9s ease-in-out both; }
+.hang svg { width: 44px; height: 132px; }
+.hang .hk { color: var(--nickel); }
+.hang.weak .hk { color: var(--brass); }
+.hang-tag {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  padding: 6px 10px;
+  border-radius: 3px;
+  color: var(--color-ink);
+  background: var(--manila);
+}
+.hang.weak .hang-tag { background: var(--red); color: #fff; }
+.hang small { display: block; font-size: 0.8125rem; font-weight: 500; opacity: 0.95; }
+@keyframes swing { 20% { transform: rotate(5deg); } 50% { transform: rotate(-3deg); } 80% { transform: rotate(1.5deg); } 100% { transform: none; } }
+
+.hookline { width: 100%; max-width: 280px; }
+.found-wrap { display: flex; gap: var(--space-5); align-items: flex-start; width: 100%; }
+.found-key { color: var(--brass); transform-origin: 50% 0; flex-shrink: 0; }
+.found-key svg { width: 54px; height: 162px; }
+.red-tag {
+  background: var(--red);
+  color: #fff;
+  padding: var(--space-4) var(--space-4) var(--space-4);
+  clip-path: polygon(0 14px, 14px 0, 100% 0, 100% 100%, 0 100%);
+  transform-origin: 0 0;
+  max-width: 230px;
+}
+.red-tag b { display: block; font-family: var(--font-display); font-size: 2.125rem; line-height: 1.05; font-weight: 700; overflow-wrap: anywhere; }
+.red-tag span { font-size: 0.9375rem; font-weight: 500; }
+.found-note { font-size: 0.9375rem; max-width: 34ch; }
+.board-stamp {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  color: var(--manila);
+  border: 3px double var(--manila);
+  border-radius: 6px;
+  padding: var(--space-3) var(--space-4);
+  transform: rotate(-4deg);
+  background: rgb(46 127 106 / 0.0);
+}
+.board-stamp-wrap { display: flex; flex-direction: column; gap: var(--space-4); align-items: flex-start; }
+.stamp-ok { background: var(--verdigris); border-color: var(--on-cast); color: #fff; }
+.err-card { background: var(--manila); color: var(--color-ink); padding: var(--space-4) var(--space-5); border-radius: 3px; display: grid; gap: var(--space-3); max-width: 300px; }
+.err-card strong { font-family: var(--font-display); font-size: 1.5rem; }
+.swing { animation: swing-loop 1.4s ease-in-out infinite; transform-origin: 50% 0; color: var(--brass); }
+.swing svg { width: 54px; height: 162px; }
+@keyframes swing-loop { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+.loading-wrap { display: flex; align-items: flex-start; gap: var(--space-5); }
+.loading-wrap p { padding-top: var(--space-6); }
+
 .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border-radius: var(--radius-md);
-  border: none;
-  cursor: pointer;
   min-height: 44px;
-  transition: transform 0.12s ease, opacity 0.12s ease;
+  padding: 0 var(--space-5);
+  font-size: 1rem;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-ink);
+  cursor: pointer;
+  transition: transform 0.12s, background-color 0.15s, color 0.15s;
   white-space: nowrap;
 }
-.btn:hover { opacity: 0.88; }
-.btn:active { transform: scale(0.97); }
-.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: var(--color-ink); color: var(--color-paper-2); }
+.btn-primary:not(:disabled):hover { background: #3a4046; }
+.btn-secondary { background: transparent; color: var(--color-ink); }
+.btn-secondary:not(:disabled):hover { background: var(--manila); }
+.btn-ghost { background: transparent; color: var(--color-ink-muted); border-color: var(--color-border-2); font-weight: 500; }
+.btn-ghost:not(:disabled):hover { background: var(--color-paper-3); color: var(--color-ink); }
+.btn svg { width: 16px; height: 16px; }
+.on-cast .btn-primary, .board .btn-primary { background: var(--manila); color: var(--color-ink); border-color: var(--manila); }
+.board .btn-primary:hover { background: #f3e9c6; }
+.btn-quick.hidden, .hidden { display: none !important; }
 
-.btn-primary {
-  padding: var(--space-3) var(--space-5);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  box-shadow: 0 2px 8px var(--color-accent-glow2);
-}
-.btn-primary:hover {
-  opacity: 1;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px var(--color-accent-dim-glow);
-}
-
-.btn-ghost {
-  padding: var(--space-2) var(--space-3);
-  background: transparent;
-  color: var(--color-ink-muted);
-  border: 1px solid var(--color-border);
-}
-.btn-ghost:hover {
-  opacity: 1;
-  color: var(--color-accent);
-  border-color: var(--color-accent-line);
-  background: var(--color-accent-subtle);
-}
-
-.btn-sm { padding: var(--space-2) var(--space-3); font-size: var(--text-xs); }
-
-/* ── Divider ── */
-.panel-divider {
-  border: none;
-  border-top: 1px solid var(--color-border);
-  margin: 0;
-}
-
-/* ── Generator ── */
-.gen-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-4);
-}
-
-.checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  user-select: none;
-  transition: color 0.15s ease;
-}
-.checkbox-label:hover { color: var(--color-ink); }
-
-.checkbox-label input[type="checkbox"] {
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--color-border);
-  border-radius: 4px;
-  background: var(--color-paper);
-  cursor: pointer;
-  position: relative;
-  flex-shrink: 0;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-.checkbox-label input[type="checkbox"]:checked {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-}
-.checkbox-label input[type="checkbox"]:checked::after {
-  content: '';
-  position: absolute;
-  left: 4px; top: 1px;
-  width: 5px; height: 9px;
-  border: 2px solid var(--color-paper);
-  border-top: none; border-left: none;
-  transform: rotate(45deg);
-}
-.checkbox-label input[type="checkbox"]:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.slider-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-.slider-row label {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  min-width: 48px;
-}
-.slider-row input[type="range"] {
-  flex: 1;
-  appearance: none;
-  height: 4px;
-  background: var(--color-border);
-  border-radius: 2px;
-  outline: none;
-  cursor: pointer;
-}
-.slider-row input[type="range"]::-webkit-slider-thumb {
-  appearance: none;
-  width: 18px; height: 18px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  cursor: pointer;
-  box-shadow: 0 1px 4px var(--color-accent-dim-glow);
-  transition: transform 0.12s ease;
-}
-.slider-row input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
-.slider-row input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); border-radius: 2px; }
-
-.slider-val {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-accent);
-  min-width: 28px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.gen-strength-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-  min-height: 20px;
-}
-.gen-strength-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  min-width: 68px;
-}
-.gen-meter-segs { display: flex; gap: 3px; flex: 1; }
-.gen-meter-seg {
-  flex: 1;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--color-border);
-  transition: background 0.25s ease;
-}
-
-.gen-output-row {
-  display: flex;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-.gen-output-input {
-  flex: 1;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
+.drawer {
+  background: var(--color-paper-2);
+  border: 2px solid var(--color-ink);
   border-radius: var(--radius-md);
-  padding: var(--space-3);
-  outline: none;
-  letter-spacing: 0.02em;
-  cursor: default;
+  box-shadow: 0 6px 0 var(--color-border-2);
+  overflow: hidden;
 }
-
-.gen-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-
-/* ── Embed card ── */
-.embed-card {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-.embed-card-head {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+.drawer-head {
+  background: var(--cast);
+  color: var(--on-cast);
+  padding: var(--space-4) var(--space-6);
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-.embed-card-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-.embed-code {
-  font-family: 'JetBrains Mono', 'Courier New', monospace;
-  font-size: 11px;
-  color: var(--color-ink);
-  background: transparent;
-  line-height: 1.7;
-  padding: var(--space-4);
-  overflow-x: auto;
-  white-space: pre;
-}
-.embed-note {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.55;
-}
-
-/* ── Empty state ── */
-.empty-state {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-10) var(--space-8);
-  text-align: center;
-}
-.empty-state svg { opacity: 0.18; color: var(--color-ink-muted); }
-.empty-state-title {
-  font-size: var(--text-base);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-}
-.empty-state-sub {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  max-width: 260px;
-  line-height: 1.6;
-}
-
-.results-content {
-  display: none;
-  flex-direction: column;
   gap: var(--space-5);
+  box-shadow: inset 0 2px 0 var(--cast-hi);
 }
-
-.split-right.has-results .empty-state { display: none; }
-.split-right.has-results .results-content { display: flex; }
-
-/* ── Stats grid ── */
-.stats-grid {
+.drawer-head h2.h { margin: 0; }
+.drawer-head .h-sub { color: var(--on-cast); }
+.drawer-pull { width: 120px; height: 12px; border-radius: 6px; background: var(--cast-deep); box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.35); flex-shrink: 0; }
+.drawer-body {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr) minmax(0, 1.4fr);
+  gap: var(--space-8);
+  padding: var(--space-6);
+  align-items: start;
 }
+.field-title { font-size: 1rem; font-weight: 600; margin-bottom: var(--space-3); display: flex; justify-content: space-between; align-items: baseline; }
+.field-title output { font-size: 1.5rem; font-weight: 700; line-height: 1; }
 
-.stat-box {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
+.lengthgauge { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: var(--space-2); align-items: center; }
+.step {
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  background: var(--color-paper-3);
+  border: 1.5px solid var(--color-ink);
   border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-}
-
-.stat-label {
-  font-size: var(--text-xs);
+  font-size: 1.375rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-1);
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--color-ink);
+  transition: transform 0.1s, box-shadow 0.1s;
 }
-
-.stat-value {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  word-break: break-word;
-}
-.stat-value.muted  { color: var(--color-ink-muted); }
-.stat-value.danger { color: var(--color-danger); }
-.stat-value.warn   { color: var(--color-warn); }
-.stat-value.success{ color: var(--color-success); }
-
-/* ── Length indicator ── */
-.length-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.length-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  width: 60px;
-  flex-shrink: 0;
-}
-
-.length-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 99px;
-  border: 1px solid var(--color-border);
-  transition: color 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
-}
-.length-pill.danger  { background: var(--color-danger-bg);  color: var(--color-danger);  border-color: var(--color-danger-line); }
-.length-pill.warn    { background: var(--color-warn-bg);    color: var(--color-warn);    border-color: var(--color-warn-line); }
-.length-pill.success { background: var(--color-success-bg); color: var(--color-success); border-color: var(--color-success-line); }
-
-/* ── Char composition ── */
-.char-rows { display: flex; flex-direction: column; gap: var(--space-3); }
-
-.char-row { display: flex; align-items: center; gap: var(--space-3); }
-
-.char-type-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  width: 68px;
-  flex-shrink: 0;
-}
-
-.char-check {
-  width: 17px; height: 17px;
+.step:active { transform: translateY(3px); box-shadow: 0 0 0 var(--color-ink); }
+.rail {
+  position: relative;
+  height: 44px;
+  touch-action: none;
+  cursor: ew-resize;
   border-radius: 4px;
-  border: 1.5px solid var(--color-border);
-  background: var(--color-paper-2);
-  flex-shrink: 0;
+}
+.ruler {
+  position: absolute;
+  inset: 8px 0 10px;
+  background:
+    repeating-linear-gradient(90deg, var(--color-ink) 0 1.5px, transparent 1.5px 12.5%) 0 100% / 100% 14px no-repeat,
+    repeating-linear-gradient(90deg, var(--color-ink-muted) 0 1px, transparent 1px 1.78%) 0 100% / 100% 7px no-repeat,
+    linear-gradient(var(--color-ink), var(--color-ink)) 0 100% / 100% 1.5px no-repeat;
+}
+.stop {
+  position: absolute;
+  top: 0; left: 0;
+  width: 18px; height: 44px;
+  background: var(--brass);
+  border: 1.5px solid var(--brass-ink);
+  border-radius: 3px 3px 9px 9px;
+  box-shadow: inset 0 3px 0 var(--brass-hi);
+  will-change: transform;
+  transition: transform 0.2s var(--ease-out);
+}
+.rail.dragging .stop { transition: none; }
+.rail:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+.rail:focus-visible .stop { background: var(--brass-hi); }
+.rail-ends { display: flex; justify-content: space-between; font-size: 0.8125rem; color: var(--color-ink-muted); margin: 2px 54px 0; }
+
+.chips { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.chip {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-.char-check.present { background: var(--color-accent); border-color: var(--color-accent); }
-.char-check svg { display: none; }
-.char-check.present svg { display: block; }
-
-.char-bar-bg {
-  flex: 1;
-  height: 5px;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3) 0 var(--space-2);
   background: var(--color-paper-2);
-  border-radius: 3px;
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-border-2);
+  border-radius: var(--radius-md);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--color-border-2);
+  transition: background-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.chip input { position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
+.chip-glyph {
+  width: 28px; height: 28px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-border-2);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.chip:has(input:checked) {
+  background: var(--color-paper-3);
+  border-color: var(--color-ink);
+  box-shadow: inset 0 3px 0 rgb(34 38 42 / 0.22);
+  transform: translateY(2px);
+}
+.chip:has(input:checked) .chip-glyph { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper-2); }
+.chip:has(input:focus-visible) { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+.note { min-height: 1.5em; margin-top: var(--space-2); font-size: 0.875rem; color: var(--color-ink-muted); }
+
+.nickel-slot {
+  background: var(--color-paper-3);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 4px 0 rgb(34 38 42 / 0.25);
+  padding: var(--space-4);
   overflow: hidden;
 }
-.char-bar-fill {
+.nickel-key { display: flex; align-items: stretch; min-width: 0; filter: drop-shadow(0 3px 0 rgb(34 38 42 / 0.25)); }
+.nbow {
+  flex-shrink: 0;
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, var(--nickel-hi), var(--nickel) 60%, var(--nickel-shade));
+  position: relative;
+  margin-right: -14px;
+  z-index: 1;
+}
+.nbow::after { content: ''; position: absolute; top: 15px; left: 19px; width: 14px; height: 14px; border-radius: 50%; background: var(--color-paper-3); box-shadow: inset 0 2px 0 rgb(0 0 0 / 0.3); }
+.nblade {
+  flex: 1;
+  min-width: 0;
+  background: linear-gradient(180deg, var(--nickel-hi), var(--nickel) 50%, var(--nickel-shade));
+  border-radius: 0 12px 12px 0;
+  padding: 0 14px 0 28px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+}
+.gen-output {
   width: 100%;
-  height: 100%;
-  border-radius: 3px;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-family: var(--font-mono);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-ink);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.45);
+  text-overflow: ellipsis;
 }
+.nblade:focus-within { box-shadow: 0 0 0 2px var(--color-ink); }
+.gen-meta { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-3) 0; min-height: 28px; }
+.gen-pins { display: flex; gap: 4px; align-items: flex-end; height: 22px; }
+.gen-pin { width: 8px; height: 22px; border-radius: 0 0 4px 4px; background: var(--color-border-2); transform-origin: bottom; transform: scaleY(0.55); transition: transform 0.3s var(--spring), background-color 0.2s; }
+.gen-pin.lit { background: var(--brass-shade); transform: scaleY(1); }
+.gen-strength-label { font-size: 0.9375rem; font-weight: 500; color: var(--color-ink-muted); }
+.gen-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
-.char-count {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  width: 20px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.ticket {
+  position: relative;
+  background:
+    radial-gradient(circle at 10px 0, var(--color-paper) 6px, transparent 6.5px) 0 0 / 20px 12px repeat-x,
+    var(--manila);
+  padding: var(--space-8) var(--space-8) var(--space-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: var(--space-8);
+  box-shadow: inset 0 -1px 0 var(--manila-shade);
 }
+.ticket-foot { grid-column: 1 / -1; border-top: 1px dashed var(--brass-shade); padding-top: var(--space-4); font-size: 0.9375rem; color: var(--color-ink-muted); display: flex; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.feedback-warning {
+  display: none;
+  font-weight: 600;
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--color-ink);
+  background: rgb(255 255 255 / 0.4);
+  margin: var(--space-3) 0;
+}
+.feedback-warning.visible { display: block; }
+.suggestions-list { list-style: none; counter-reset: note; display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.suggestion-item { counter-increment: note; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-2); font-size: 1rem; }
+.suggestion-item::before {
+  content: counter(note);
+  width: 24px; height: 24px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: var(--manila);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  margin-top: 2px;
+}
+#feedback-empty { margin-top: var(--space-3); color: var(--color-ink-muted); }
 
-/* ── Breach panel ── */
-.breach-state { display: none; flex-direction: column; gap: var(--space-3); }
-.breach-state.visible { display: flex; }
-
-.breach-loading {
+details.wire summary {
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-}
-
-.spinner {
-  width: 16px; height: 16px;
-  border: 2px solid var(--color-border);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-  flex-shrink: 0;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-
-.breach-result {
-  display: none;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-}
-.breach-result.visible { display: flex; }
-.breach-result.found {
-  background: var(--color-danger-bg);
-  border: 1px solid var(--color-danger-line);
-  color: var(--color-danger);
-}
-.breach-result.clean {
-  background: var(--color-success-bg);
-  border: 1px solid var(--color-success-line);
-  color: var(--color-success);
-}
-.breach-result.error {
-  background: var(--color-warn-bg);
-  border: 1px solid var(--color-warn-line);
-  color: var(--color-warn);
-}
-.breach-result svg { flex-shrink: 0; margin-top: 1px; }
-
-.breach-privacy-note {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.55;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-/* ── Feedback ── */
-.feedback-warning {
-  display: none;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-warn-bg);
-  border: 1px solid var(--color-warn-line);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  color: var(--color-warn);
-  line-height: 1.5;
-}
-.feedback-warning.visible { display: flex; }
-.feedback-warning svg { flex-shrink: 0; margin-top: 1px; }
-
-.suggestions-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
-.suggestion-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.5;
-}
-.suggestion-item::before {
-  content: '→';
-  color: var(--color-accent);
-  font-size: var(--text-xs);
+  cursor: pointer;
+  font-size: 1.125rem;
   font-weight: 600;
-  margin-top: 3px;
+  list-style: none;
+}
+details.wire summary::-webkit-details-marker { display: none; }
+details.wire summary::before {
+  content: '+';
+  width: 28px; height: 28px;
+  display: grid; place-items: center;
+  border: 1.5px solid var(--color-ink);
+  border-radius: 50%;
   flex-shrink: 0;
+  font-weight: 600;
+  transition: transform 0.2s var(--ease-out);
+}
+details.wire[open] summary::before { transform: rotate(45deg); }
+.wire p { margin: var(--space-2) 0 var(--space-3); color: var(--color-ink-muted); font-size: 0.9375rem; }
+.embed-code {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  background: var(--color-ink);
+  color: var(--manila);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4);
+  overflow-x: auto;
+  max-width: 100%;
+  white-space: pre;
 }
 
-/* ── Toast ── */
 .toast {
   position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
+  left: 50%;
+  bottom: 78px;
   z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
+  background: var(--manila);
+  color: var(--color-ink);
+  font-weight: 600;
   padding: var(--space-3) var(--space-5);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px color-mix(in oklch, var(--color-paper) 18%, transparent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  box-shadow: inset 0 0 0 1px var(--manila-shade);
   opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  translate: -50% 8px;
   pointer-events: none;
+  transition: opacity 0.2s, translate 0.2s var(--ease-out);
 }
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
+.toast.show { opacity: 1; translate: -50% 0; }
 
-/* ── Char bar fill colors (token-based) ── */
-#bar-upper  { background: var(--color-score-3); }
-#bar-lower  { background: var(--color-score-4); }
-#bar-digit  { background: var(--color-score-2); }
-#bar-symbol { background: var(--color-score-0); }
-
-/* ── Utilities ── */
-.hidden { display: none !important; }
-
-/* ── Mobile: stack ── */
+@media (max-width: 1020px) {
+  .bench-row { grid-template-columns: minmax(0, 1fr); }
+  .drawer-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .drawer-body .out { grid-column: 1 / -1; }
+}
 @media (max-width: 720px) {
-  .split {
-    flex-direction: column;
-    height: auto;
-  }
-  .split-left {
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .split-right {
-    min-height: 50vh;
-  }
-  .nav-crumb { display: none; }
-  .stats-grid { grid-template-columns: 1fr; }
-  .gen-options { gap: var(--space-2); }
+  .top, main { padding-left: var(--space-4); padding-right: var(--space-4); }
+  main { padding-bottom: 110px; gap: var(--space-6); }
+  .vise { padding: var(--space-5) var(--space-4) var(--space-4); }
+  .vise-head { flex-direction: column; }
+  .bow { width: 92px; height: 92px; margin: -10px -16px -10px 0; padding-bottom: 8px; }
+  .bow-hole { top: 14px; width: 20px; height: 20px; margin-left: -10px; }
+  .stamp { font-size: 0.8125rem; padding: 2px 5px; }
+  .stamp b { font-size: 0.875rem; letter-spacing: 0.06em; }
+  .blade { padding-left: 24px; padding-right: 10px; min-height: 100px; }
+  .pw-input { font-size: 1.25rem; letter-spacing: 0.03em; }
+  .lock { grid-template-columns: minmax(0, 1fr); }
+  .cylinder { max-width: 280px; }
+  .stage { min-height: 260px; }
+  .drawer-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .drawer-pull { display: none; }
+  .ticket { grid-template-columns: minmax(0, 1fr); padding: var(--space-6) var(--space-4) var(--space-5); }
+  .g-row { grid-template-columns: 28px 84px minmax(0, 1fr) 48px; gap: var(--space-2); }
+  .board { padding: var(--space-4); min-height: 0; }
+  .found-wrap { flex-wrap: wrap; }
+  .chips { grid-template-columns: 1fr 1fr; }
+  .chip { font-size: 0.875rem; padding-right: var(--space-2); }
 }
 
-/* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
-  .meter-seg, .char-bar-fill, .meter-label, .btn, .toast { transition: none; }
-  .spinner { animation: none; opacity: 0.6; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-
-:root { --nav-h: 56px !important; }
-.split-left, .split-right { padding-bottom: 72px; }
-@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.split-right.has-results .results-content > * { animation: rise-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.split-right.has-results .results-content > *:nth-child(2) { animation-delay: 40ms; }
-.split-right.has-results .results-content > *:nth-child(3) { animation-delay: 80ms; }
-.split-right.has-results .results-content > *:nth-child(n+4) { animation-delay: 120ms; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-@media (prefers-reduced-motion: reduce) { .split-right.has-results .results-content > * { animation: none; } }
-.embed-code { overflow-x: auto; max-width: 100%; }
-@media (max-width: 768px) {
-  .btn-toggle-vis { min-width: 44px; min-height: 44px; }
-  .checkbox-label { min-height: 44px; display: flex; align-items: center; }
-}
-#gen-output:focus-visible { outline: 2px solid var(--color-focus, var(--color-accent)); outline-offset: 2px; }
 </style>
 </head>
 <body>
 
-<!-- N12 Banner Nav -->
-<nav class="nav" id="site-nav" aria-label="Application navigation">
-  <div class="nav-left">
-    <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">
-      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
-        <polyline points="15 18 9 12 15 6"/>
-      </svg>
-      All Apps
-    </a>
-    <span class="nav-sep" aria-hidden="true"></span>
-    <span class="nav-wordmark">Passguard<span>.</span></span>
-  </div>
-  <div class="nav-crumb" aria-current="page">Password Strength Checker</div>
-  <div class="nav-right">
-    <span class="status-dot" aria-hidden="true"></span>
-    <span class="status-label">Ready</span>
-  </div>
-</nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="keyglyph" viewBox="0 0 40 128">
+    <path fill-rule="evenodd" fill="currentColor" d="M20 2a15 15 0 1 1 0 30 15 15 0 0 1 0-30zm0 8a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM16 32H24V40H30V48H24V60H28V70H24V84H30V92H24V104H27V112H24V122H16Z"/>
+  </symbol>
+  <symbol id="keymark" viewBox="0 0 56 24">
+    <path fill-rule="evenodd" fill="currentColor" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM21 10H55V14H50V19H46V14H41V17H37V14H21Z"/>
+  </symbol>
+</svg>
 
-<!-- Split layout -->
-<div class="split">
+<header class="top">
+  <a class="brand" href="#key" aria-label="Passguard, back to the key" style="text-decoration:none">
+    <svg viewBox="0 0 56 24" aria-hidden="true"><use href="#keymark"/></svg>
+    <h1><span class="wordmark">Passguard</span><span class="sr-only"> password strength checker</span></h1>
+  </a>
+  <a class="top-link" href="../00-homepage/">All apps</a>
+</header>
 
-  <!-- LEFT: Configure -->
-  <div class="split-left">
-    <p class="eyebrow">Configure</p>
+<main id="bench">
 
-    <!-- Privacy notice -->
-    <div class="privacy-notice" role="note">
-      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      </svg>
-      Your password never leaves this browser. All analysis runs locally, including the k-anonymity breach check.
-    </div>
-
-    <!-- Password input section -->
-    <div>
-      <div class="section-label">
-        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+  <section class="vise on-cast" aria-label="Key vise">
+    <div class="vise-head">
+      <p class="lede">Type a password. Each character cuts a notch into the key, and the lock below tells you how long it holds.</p>
+      <button class="lever" id="btn-toggle-vis" type="button" aria-pressed="false">
+        <svg id="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
         </svg>
-        Analyze Password
-      </div>
+        Show password
+      </button>
+    </div>
 
-      <div class="input-wrapper">
-        <input
-          type="password"
-          id="pw-input"
-          class="pw-input"
-          placeholder="Type or paste a password…"
-          autocomplete="new-password"
-          spellcheck="false"
-          aria-label="Password to analyze"
-        />
-        <button class="btn-toggle-vis" id="btn-toggle-vis" aria-label="Toggle password visibility">
-          <svg id="eye-icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-            <circle cx="12" cy="12" r="3"/>
-          </svg>
-        </button>
+    <div class="key" id="key">
+      <div class="bow" aria-hidden="true">
+        <span class="bow-hole"></span>
+        <span class="stamp">SHA-1<b id="hash-prefix">·····</b></span>
       </div>
-
-      <!-- Strength meter -->
-      <div class="meter-wrap" id="meter-wrap">
-        <div class="meter-label-row">
-          <span class="meter-label" id="meter-label">Enter a password to analyze</span>
-          <span class="meter-score-text" id="meter-score-text"></span>
+      <div class="blade">
+        <label for="pw-input" class="sr-only">Password to test</label>
+        <input type="password" id="pw-input" class="pw-input" placeholder="Type a password to cut the key" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-describedby="meter-label sr-verdict">
+        <span class="tip" id="length-pill">0 cuts</span>
+        <div class="cuts" aria-hidden="true">
+          <div class="ghost-cuts"></div>
+          <div class="bitting" id="bitting"></div>
         </div>
-        <div class="meter-segs" id="meter-segs" role="meter" aria-label="Password strength" aria-valuenow="0" aria-valuemin="0" aria-valuemax="5">
-          <div class="meter-seg" data-i="0"></div>
-          <div class="meter-seg" data-i="1"></div>
-          <div class="meter-seg" data-i="2"></div>
-          <div class="meter-seg" data-i="3"></div>
-          <div class="meter-seg" data-i="4"></div>
-        </div>
-      </div>
-
-      <!-- Quick generate -->
-      <div class="generate-quick">
-        <button class="btn btn-ghost btn-sm" id="btn-quick-gen" type="button">
-          <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-          </svg>
-          Generate strong password
-        </button>
       </div>
     </div>
 
-    <!-- Generator section -->
-    <hr class="panel-divider">
+    <p class="privacy-line">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>Only the five characters stamped on the bow are ever sent, never the password.</span>
+    </p>
+  </section>
+
+  <div class="bench-row">
+    <div class="lock-col">
+      <section class="lock" aria-label="The lock">
+        <div class="cylinder-wrap">
+          <div class="cylinder" id="meter-segs" role="meter" aria-label="Password strength" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" aria-valuetext="No key yet, 0 of 4 pins set" data-score="0">
+            <div class="shear"></div>
+            <div class="plug"></div>
+            <div class="stacks" aria-hidden="true">
+              <div class="stack meter-seg" data-i="0"><i class="spring"></i><div class="pair"><i class="driver"></i><i class="kpin"></i></div></div>
+              <div class="stack meter-seg" data-i="1"><i class="spring"></i><div class="pair"><i class="driver"></i><i class="kpin"></i></div></div>
+              <div class="stack meter-seg" data-i="2"><i class="spring"></i><div class="pair"><i class="driver"></i><i class="kpin"></i></div></div>
+              <div class="stack meter-seg" data-i="3"><i class="spring"></i><div class="pair"><i class="driver"></i><i class="kpin"></i></div></div>
+            </div>
+          </div>
+          <p class="pins-caption" id="meter-score-text">0 of 4 pins set</p>
+        </div>
+
+        <div class="tag" id="tag">
+          <p class="verdict" id="meter-label">No key cut yet</p>
+          <p class="tag-warm" id="tag-warm" role="status"></p>
+          <div class="tag-intro">
+            <p>The tag says how long a guesser needs, online and with the stolen hash in hand.</p>
+            <p>The pins lift one at a time as the password gets harder to guess.</p>
+          </div>
+          <div class="tag-results">
+            <p>A throttled guesser online needs <b id="stat-online">--</b>. An offline rig with the hash needs <b id="stat-offline">--</b>.</p>
+            <p class="fine"><span id="stat-entropy">0 bits</span> of entropy from a pool of <span id="stat-charset">0 characters</span>.</p>
+          </div>
+          <span class="sr-only" id="sr-verdict" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="gauge" aria-label="Depth gauge">
+        <h2 class="h">Depth gauge</h2>
+        <p class="h-sub">The deeper the cut, the rarer the character. Lowercase cuts shallow, symbols cut deepest.</p>
+        <dl>
+          <div class="g-row">
+            <dt><span class="glyph n-lower" id="check-lower"></span><span class="g-name">Lowercase</span></dt>
+            <dd><span class="g-bar"><span class="g-fill" id="bar-lower"></span></span><span class="g-count" id="cnt-lower">none</span></dd>
+          </div>
+          <div class="g-row">
+            <dt><span class="glyph n-upper" id="check-upper"></span><span class="g-name">Uppercase</span></dt>
+            <dd><span class="g-bar"><span class="g-fill" id="bar-upper"></span></span><span class="g-count" id="cnt-upper">none</span></dd>
+          </div>
+          <div class="g-row">
+            <dt><span class="glyph n-digit" id="check-digit"></span><span class="g-name">Digits</span></dt>
+            <dd><span class="g-bar"><span class="g-fill" id="bar-digit"></span></span><span class="g-count" id="cnt-digit">none</span></dd>
+          </div>
+          <div class="g-row">
+            <dt><span class="glyph n-symbol" id="check-symbol"></span><span class="g-name">Symbols</span></dt>
+            <dd><span class="g-bar"><span class="g-fill" id="bar-symbol"></span></span><span class="g-count" id="cnt-symbol">none</span></dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
+    <section class="board on-cast" id="breach-panel" aria-label="Known-keys board" aria-live="polite" aria-busy="false">
+      <div>
+        <h2 class="h">Known-keys board</h2>
+        <p class="h-sub">Every password copied in a public breach hangs here. Your key goes on a hook only if it matches.</p>
+      </div>
+      <div class="board-rail" aria-hidden="true"></div>
+
+      <div class="stage" id="split-right">
+        <div class="bs" id="empty-state">
+          <p>Two keys already hang here. Pick one to try it in the lock.</p>
+          <div class="examples">
+            <button class="hang weak" id="ex-weak" type="button">
+              <svg class="hk" viewBox="0 0 40 128" aria-hidden="true"><use href="#keyglyph"/></svg>
+              <span class="hang-tag">Try password1<small>Copied in breaches</small></span>
+            </button>
+            <button class="hang" id="ex-phrase" type="button">
+              <svg class="hk" viewBox="0 0 40 128" aria-hidden="true"><use href="#keyglyph"/></svg>
+              <span class="hang-tag">Try a four-word passphrase</span>
+            </button>
+          </div>
+          <button class="btn btn-primary btn-quick" id="btn-quick-gen" type="button">Cut me a strong one</button>
+        </div>
+
+        <div class="bs" id="breach-loading-state" role="status">
+          <div class="loading-wrap">
+            <div class="swing" aria-hidden="true"><svg viewBox="0 0 40 128"><use href="#keyglyph"/></svg></div>
+            <p>Looking for your key on the board</p>
+          </div>
+        </div>
+
+        <div class="bs" id="breach-result-found">
+          <div class="found-wrap">
+            <div class="found-key" id="found-key" aria-hidden="true"><svg viewBox="0 0 40 128"><use href="#keyglyph"/></svg></div>
+            <div class="red-tag" id="found-tag" aria-hidden="true"><b id="found-count">0</b><span>copies in breaches</span></div>
+          </div>
+          <p class="found-note" id="breach-found-text">Copied in breaches. Do not use this password.</p>
+        </div>
+
+        <div class="bs" id="breach-result-clean">
+          <div class="board-stamp-wrap">
+            <div class="board-stamp stamp-ok" id="clean-stamp">Not on the board</div>
+            <p>No breach list holds this hash. The hook stays empty.</p>
+          </div>
+        </div>
+
+        <div class="bs" id="breach-result-short">
+          <p>Keys shorter than four cuts are not looked up. Add a few more characters.</p>
+        </div>
+
+        <div class="bs" id="breach-result-error">
+          <div class="err-card">
+            <strong>Board unreachable</strong>
+            <span>The breach check could not connect. Your password was not sent anywhere.</span>
+            <button class="btn btn-secondary" id="btn-breach-retry" type="button">Try again</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="drawer" aria-label="Blank drawer">
+    <div class="drawer-head on-cast">
+      <div>
+        <h2 class="h">The blank drawer</h2>
+        <p class="h-sub">Pick a length and the keyways, then cut a key from the drawer.</p>
+      </div>
+      <span class="drawer-pull" aria-hidden="true"></span>
+    </div>
+    <div class="drawer-body">
+      <div>
+        <div class="field-title"><span id="len-label">Blank length</span><output id="gen-length-val" for="gen-length-slider">16</output></div>
+        <div class="lengthgauge">
+          <button class="step" id="len-minus" type="button" aria-label="Shorter by one" aria-controls="gen-length-slider">&minus;</button>
+          <div class="rail" id="gen-length-slider" role="slider" tabindex="0" aria-labelledby="len-label" aria-valuemin="8" aria-valuemax="64" aria-valuenow="16" aria-valuetext="16 characters">
+            <div class="ruler"></div>
+            <div class="stop" id="len-stop"></div>
+          </div>
+          <button class="step" id="len-plus" type="button" aria-label="Longer by one" aria-controls="gen-length-slider">+</button>
+        </div>
+        <div class="rail-ends" aria-hidden="true"><span>8</span><span>64</span></div>
+      </div>
+
+      <div>
+        <div class="field-title"><span id="keyway-label">Keyways</span></div>
+        <div class="chips" role="group" aria-labelledby="keyway-label">
+          <label class="chip"><input type="checkbox" id="gen-upper" checked><span class="chip-glyph" aria-hidden="true">A</span>Uppercase A to Z</label>
+          <label class="chip"><input type="checkbox" id="gen-lower" checked><span class="chip-glyph" aria-hidden="true">a</span>Lowercase a to z</label>
+          <label class="chip"><input type="checkbox" id="gen-digits" checked><span class="chip-glyph" aria-hidden="true">7</span>Digits 0 to 9</label>
+          <label class="chip"><input type="checkbox" id="gen-symbols" checked><span class="chip-glyph" aria-hidden="true">#</span>Symbols !@#</label>
+        </div>
+        <p class="note" id="gen-note" role="status"></p>
+      </div>
+
+      <div class="out">
+        <div class="nickel-slot">
+          <div class="nickel-key" id="nickel-key">
+            <div class="nbow" aria-hidden="true"></div>
+            <div class="nblade">
+              <input type="text" id="gen-output" class="gen-output" readonly aria-label="Generated password" spellcheck="false">
+            </div>
+          </div>
+        </div>
+        <div class="gen-meta">
+          <div class="gen-pins" id="gen-meter-segs" role="img" aria-label="No generated key yet">
+            <span class="gen-pin" data-gi="0"></span><span class="gen-pin" data-gi="1"></span><span class="gen-pin" data-gi="2"></span><span class="gen-pin" data-gi="3"></span>
+          </div>
+          <span class="gen-strength-label" id="gen-strength-label">Uncut blank</span>
+        </div>
+        <div class="gen-actions">
+          <button class="btn btn-primary" id="btn-generate" type="button">Cut a key</button>
+          <button class="btn btn-secondary" id="btn-use-gen" type="button" disabled>Try it in the lock</button>
+          <button class="btn btn-ghost" id="btn-copy-gen" type="button" disabled aria-label="Copy generated password">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ticket" id="feedback-panel" aria-label="Job ticket">
     <div>
-      <div class="section-label">
-        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-          <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-        </svg>
-        Password Generator
-      </div>
-
-      <div class="slider-row">
-        <label for="gen-length-slider">Length</label>
-        <input type="range" id="gen-length-slider" min="12" max="32" value="16" aria-label="Password length">
-        <span class="slider-val" id="gen-length-val">16</span>
-      </div>
-
-      <div class="gen-options">
-        <label class="checkbox-label">
-          <input type="checkbox" id="gen-upper" checked> Uppercase (A–Z)
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="gen-lower" checked> Lowercase (a–z)
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="gen-digits" checked> Digits (0–9)
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="gen-symbols" checked> Symbols (!@#…)
-        </label>
-      </div>
-
-      <div class="gen-strength-row">
-        <span class="gen-strength-label" id="gen-strength-label">—</span>
-        <div class="gen-meter-segs" id="gen-meter-segs" aria-hidden="true">
-          <div class="gen-meter-seg" data-gi="0"></div>
-          <div class="gen-meter-seg" data-gi="1"></div>
-          <div class="gen-meter-seg" data-gi="2"></div>
-          <div class="gen-meter-seg" data-gi="3"></div>
-          <div class="gen-meter-seg" data-gi="4"></div>
-        </div>
-      </div>
-
-      <div class="gen-output-row">
-        <input type="text" id="gen-output" class="gen-output-input" readonly aria-label="Generated password" placeholder="Click Generate…">
-        <button class="btn btn-ghost btn-sm" id="btn-copy-gen" type="button" aria-label="Copy generated password">
-          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-          </svg>
-          Copy
-        </button>
-      </div>
-
-      <div class="gen-actions">
-        <button class="btn btn-primary" id="btn-generate" type="button">
-          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-          </svg>
-          Generate
-        </button>
-        <button class="btn btn-ghost btn-sm" id="btn-use-gen" type="button">
-          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 12h14M12 5l7 7-7 7"/>
-          </svg>
-          Analyze This
-        </button>
-      </div>
+      <h2 class="h">Locksmith's notes</h2>
+      <div class="feedback-warning" id="feedback-warning"><span id="feedback-warning-text"></span></div>
+      <ol class="suggestions-list" id="suggestions-list" aria-label="Improvement suggestions"></ol>
+      <p id="feedback-empty">Notes appear once there is a key to read.</p>
     </div>
-
-    <!-- Embed snippet -->
-    <hr class="panel-divider">
     <div>
-      <div class="embed-card" aria-label="Embed snippet">
-        <div class="embed-card-head">
-          <span class="embed-card-title">Embed this widget</span>
-          <span style="font-size:var(--text-xs);color:var(--color-ink-muted)">cosmetic preview</span>
-        </div>
-        <pre class="embed-code" aria-label="Example embed code"><code>&lt;!-- Passguard · Password Strength Widget --&gt;
-&lt;script
-  src="https://cdn.passguard.io/v1/widget.min.js"
-  data-target="#password-field"
-  data-theme="terminal"
-  data-locale="en"
-  defer
-&gt;&lt;/script&gt;
-
-&lt;!-- Optionally listen for events --&gt;
-&lt;script&gt;
-  document.addEventListener('passguard:score', (e) =&gt; {
-    console.log('strength score:', e.detail.score);   // 0–4
-    console.log('breached:', e.detail.breached);       // true | false
-  });
-&lt;/script&gt;</code></pre>
-        <div class="embed-note">
-          Drop this into any sign-up form. The widget auto-attaches to your password field and enhances it with a real-time strength meter and breach check — no additional configuration required.
-        </div>
-      </div>
+      <details class="wire">
+        <summary>Wire the breach check into your sign-up form</summary>
+        <p>The same range lookup this page runs, as a function you can drop into a form handler.</p>
+<pre class="embed-code" tabindex="0" aria-label="Breach check example code"><code>async function isBreached(password) {
+  const bytes = new TextEncoder().encode(password);
+  const digest = await crypto.subtle.digest('SHA-1', bytes);
+  const hash = [...new Uint8Array(digest)]
+    .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const res = await fetch('https://api.pwnedpasswords.com/range/' + hash.slice(0, 5));
+  const rows = (await res.text()).split('\r\n');
+  return rows.some(row => row.startsWith(hash.slice(5) + ':') &amp;&amp; !row.endsWith(':0'));
+}</code></pre>
+      </details>
     </div>
+    <p class="ticket-foot"><span>Strength is scored in your browser with zxcvbn.</span><span>Breach counts come from Have I Been Pwned.</span></p>
+  </section>
 
-  </div><!-- /split-left -->
+</main>
 
-  <!-- RIGHT: Results -->
-  <div class="split-right" id="split-right">
-    <p class="eyebrow">Results</p>
-
-    <!-- Empty state -->
-    <div class="empty-state" id="empty-state">
-      <svg width="52" height="52" fill="none" stroke="currentColor" stroke-width="1.25" viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-      </svg>
-      <p class="empty-state-title">No password entered</p>
-      <p class="empty-state-sub">Type or paste a password on the left to see strength analysis, statistics, and breach check results.</p>
-    </div>
-
-    <!-- Results (visible once password is typed) -->
-    <div class="results-content" id="results-content" aria-label="Analysis results">
-
-      <!-- Statistics -->
-      <div id="stats-panel" aria-label="Password statistics">
-        <div class="section-label">
-          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
-          </svg>
-          Statistics
-        </div>
-
-        <div class="stats-grid">
-          <div class="stat-box">
-            <div class="stat-label">Crack time (online)</div>
-            <div class="stat-value muted" id="stat-online">—</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Crack time (offline)</div>
-            <div class="stat-value muted" id="stat-offline">—</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Entropy</div>
-            <div class="stat-value muted" id="stat-entropy">—</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Charset size</div>
-            <div class="stat-value muted" id="stat-charset">—</div>
-          </div>
-        </div>
-
-        <div class="length-row">
-          <span class="length-label">Length</span>
-          <span class="length-pill" id="length-pill">—</span>
-        </div>
-
-        <!-- Character composition -->
-        <div class="char-rows" style="margin-top: var(--space-4);">
-          <div class="char-row">
-            <span class="char-type-label">Uppercase</span>
-            <div class="char-check" id="check-upper" aria-label="Uppercase present">
-              <svg width="10" height="10" fill="none" stroke="white" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-            </div>
-            <div class="char-bar-bg"><div class="char-bar-fill" id="bar-upper" ></div></div>
-            <span class="char-count" id="cnt-upper">0</span>
-          </div>
-          <div class="char-row">
-            <span class="char-type-label">Lowercase</span>
-            <div class="char-check" id="check-lower" aria-label="Lowercase present">
-              <svg width="10" height="10" fill="none" stroke="white" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-            </div>
-            <div class="char-bar-bg"><div class="char-bar-fill" id="bar-lower" ></div></div>
-            <span class="char-count" id="cnt-lower">0</span>
-          </div>
-          <div class="char-row">
-            <span class="char-type-label">Digits</span>
-            <div class="char-check" id="check-digit" aria-label="Digits present">
-              <svg width="10" height="10" fill="none" stroke="white" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-            </div>
-            <div class="char-bar-bg"><div class="char-bar-fill" id="bar-digit" ></div></div>
-            <span class="char-count" id="cnt-digit">0</span>
-          </div>
-          <div class="char-row">
-            <span class="char-type-label">Symbols</span>
-            <div class="char-check" id="check-symbol" aria-label="Symbols present">
-              <svg width="10" height="10" fill="none" stroke="white" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-            </div>
-            <div class="char-bar-bg"><div class="char-bar-fill" id="bar-symbol" ></div></div>
-            <span class="char-count" id="cnt-symbol">0</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Breach check -->
-      <div id="breach-panel" aria-label="Breach check">
-        <div class="section-label">
-          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-            <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-          </svg>
-          Breach Database Check
-        </div>
-
-        <div class="breach-state" id="breach-loading-state">
-          <div class="breach-loading">
-            <div class="spinner"></div>
-            <span>Checking against 10+ billion breached passwords…</span>
-          </div>
-        </div>
-
-        <div class="breach-result" id="breach-result-found" role="alert">
-          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-            <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-          </svg>
-          <span id="breach-found-text">Found in breaches — do not use this password.</span>
-        </div>
-
-        <div class="breach-result" id="breach-result-clean" role="status">
-          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            <polyline points="9 12 11 14 15 10"/>
-          </svg>
-          <span>Not found in any known breach databases.</span>
-        </div>
-
-        <div class="breach-result error" id="breach-result-error" role="alert">
-          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="8" x2="12" y2="12"/>
-            <line x1="12" y1="16" x2="12.01" y2="16"/>
-          </svg>
-          <span>Breach check unavailable — network error. Your password was not sent anywhere.</span>
-        </div>
-
-        <div class="breach-privacy-note" style="margin-top: var(--space-3);">
-          <strong>How this works:</strong> We hash your password with SHA-1, send only the first 5 characters to Have&thinsp;I&thinsp;Been&thinsp;Pwned, and check if the rest of the hash appears in their response. Your actual password never leaves your browser.
-        </div>
-      </div>
-
-      <!-- Feedback -->
-      <div id="feedback-panel" aria-label="Password feedback" aria-live="polite">
-        <div class="section-label">
-          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="8" x2="12" y2="12"/>
-            <line x1="12" y1="16" x2="12.01" y2="16"/>
-          </svg>
-          Feedback
-        </div>
-
-        <div class="feedback-warning" id="feedback-warning">
-          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-            <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-          </svg>
-          <span id="feedback-warning-text"></span>
-        </div>
-
-        <ul class="suggestions-list" id="suggestions-list" aria-label="Improvement suggestions"></ul>
-
-        <p id="feedback-empty" class="hidden" style="font-size:var(--text-sm);color:var(--color-ink-muted);">
-          Enter a password above to see personalized feedback.
-        </p>
-      </div>
-
-    </div><!-- /results-content -->
-  </div><!-- /split-right -->
-
-</div><!-- /split -->
-
-<!-- Toast -->
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-<!-- N12 scroll retract -->
-<script>
-function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
-
-(function () {
-  var nav = document.getElementById('site-nav');
-  var root = document.documentElement;
-  window.addEventListener('scroll', function () {
-    var retracted = window.scrollY > 80;
-    nav.classList.toggle('is-retracted', retracted);
-    root.style.setProperty('--nav-h', retracted ? '40px' : '56px');
-  }, { passive: true });
-}());
-</script>
-
-<!-- Empty state toggle -->
-<script>
-(function () {
-  var splitRight = document.getElementById('split-right');
-  var pwInput = document.getElementById('pw-input');
-  pwInput.addEventListener('input', function () {
-    splitRight.classList.toggle('has-results', pwInput.value.length > 0);
-  });
-}());
-</script>
 
 <script>
 'use strict';
-/* Hallmark · macrostructure: Split-Screen · theme: Terminal · nav: N12 */
 
-// ── Secure random utility ──────────────────────────────────────
+const $ = id => document.getElementById(id);
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const spin = (el, frames, opts) => { if (el && !reduced() && el.animate) el.animate(frames, opts); };
+
 function secureRandInt(max) {
+  const limit = Math.floor(0x100000000 / max) * max;
   const arr = new Uint32Array(1);
-  crypto.getRandomValues(arr);
+  do { crypto.getRandomValues(arr); } while (arr[0] >= limit);
   return arr[0] % max;
 }
 
-// ── SHA-1 via Web Crypto (for HIBP k-anonymity) ────────────────
 async function sha1Hex(str) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(str);
+  const data = new TextEncoder().encode(str);
   const buf = await crypto.subtle.digest('SHA-1', data);
-  return Array.from(new Uint8Array(buf))
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('')
-    .toUpperCase();
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
-// ── HIBP k-anonymity breach check ─────────────────────────────
-async function checkBreach(password) {
-  const hash = await sha1Hex(password);
+async function checkBreach(hash, signal) {
   const prefix = hash.slice(0, 5);
   const suffix = hash.slice(5);
-
-  const res = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, { signal: AbortSignal.timeout(8000), headers: { 'Add-Padding': 'true' }
+  const res = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    headers: { 'Add-Padding': 'true' }
   });
   if (!res.ok) throw new Error(`HIBP API error: ${res.status}`);
-
   const text = await res.text();
-  const lines = text.split('\r\n');
-
-  for (const line of lines) {
+  for (const line of text.split('\r\n')) {
     const [lineSuffix, countStr] = line.split(':');
     if (lineSuffix === suffix) {
-      return { found: true, count: parseInt(countStr, 10) };
+      const count = parseInt(countStr, 10);
+      if (count > 0) return { found: true, count };
     }
   }
   return { found: false, count: 0 };
 }
 
-// ── Charset analysis ───────────────────────────────────────────
 function analyzeChars(pw) {
   const upper  = (pw.match(/[A-Z]/g) || []).length;
   const lower  = (pw.match(/[a-z]/g) || []).length;
@@ -1294,317 +1173,376 @@ function analyzeChars(pw) {
   return { upper, lower, digit, symbol, charsetSize: charsetSize || 1 };
 }
 
-// ── Entropy estimate ───────────────────────────────────────────
 function calcEntropy(pw) {
   const { charsetSize } = analyzeChars(pw);
   return (Math.log2(charsetSize) * pw.length).toFixed(1);
 }
 
-// ── Score colors (CSS token references — no hardcoded oklch in JS) ─
-const SCORE_VARS = [
-  'var(--color-score-0)',  // 0 Very Weak — red
-  'var(--color-score-1)',  // 1 Weak — orange
-  'var(--color-score-2)',  // 2 Fair — yellow
-  'var(--color-score-3)',  // 3 Strong — blue
-  'var(--color-score-4)',  // 4 Very Strong — green
-];
-const SCORE_LABELS = ['Very Weak', 'Weak', 'Fair', 'Strong', 'Very Strong'];
+const LOCK_LINES = ['Opens with a bump', 'Picks in minutes', 'Holds a while', 'Holds', 'Holds for good'];
+const PLAIN = ['very weak', 'weak', 'fair', 'strong', 'very strong'];
+const SCORE_LABELS = LOCK_LINES.map((line, i) => `${line} (${PLAIN[i]})`);
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-// ── DOM refs ───────────────────────────────────────────────────
-const pwInput        = document.getElementById('pw-input');
-const btnToggleVis   = document.getElementById('btn-toggle-vis');
-const eyeIcon        = document.getElementById('eye-icon');
-const meterSegsEl    = document.getElementById('meter-segs');
-const meterSegs      = meterSegsEl.querySelectorAll('.meter-seg');
-const meterLabel     = document.getElementById('meter-label');
-const meterScoreText = document.getElementById('meter-score-text');
+const bench = $('bench');
+const pwInput = $('pw-input');
+const btnToggleVis = $('btn-toggle-vis');
+const eyeIcon = $('eye-icon');
+const cylinder = $('meter-segs');
+const stacks = cylinder.querySelectorAll('.meter-seg');
+const meterLabel = $('meter-label');
+const meterScoreText = $('meter-score-text');
+const tagWarm = $('tag-warm');
+const srVerdict = $('sr-verdict');
+const bitting = $('bitting');
+const lengthPill = $('length-pill');
+const hashPrefix = $('hash-prefix');
 
-const statOnline  = document.getElementById('stat-online');
-const statOffline = document.getElementById('stat-offline');
-const statEntropy = document.getElementById('stat-entropy');
-const statCharset = document.getElementById('stat-charset');
-const lengthPill  = document.getElementById('length-pill');
+const statOnline = $('stat-online');
+const statOffline = $('stat-offline');
+const statEntropy = $('stat-entropy');
+const statCharset = $('stat-charset');
 
-const checkUpper  = document.getElementById('check-upper');
-const checkLower  = document.getElementById('check-lower');
-const checkDigit  = document.getElementById('check-digit');
-const checkSymbol = document.getElementById('check-symbol');
-const barUpper    = document.getElementById('bar-upper');
-const barLower    = document.getElementById('bar-lower');
-const barDigit    = document.getElementById('bar-digit');
-const barSymbol   = document.getElementById('bar-symbol');
-const cntUpper    = document.getElementById('cnt-upper');
-const cntLower    = document.getElementById('cnt-lower');
-const cntDigit    = document.getElementById('cnt-digit');
-const cntSymbol   = document.getElementById('cnt-symbol');
+const gaugeRows = ['upper', 'lower', 'digit', 'symbol'].map(k => ({
+  k, check: $('check-' + k), bar: $('bar-' + k), cnt: $('cnt-' + k)
+}));
 
-const breachLoadingState  = document.getElementById('breach-loading-state');
-const breachResultFound   = document.getElementById('breach-result-found');
-const breachFoundText     = document.getElementById('breach-found-text');
-const breachResultClean   = document.getElementById('breach-result-clean');
-const breachResultError   = document.getElementById('breach-result-error');
+const breachPanel = $('breach-panel');
+const breachStates = {
+  loading: $('breach-loading-state'),
+  found: $('breach-result-found'),
+  clean: $('breach-result-clean'),
+  short: $('breach-result-short'),
+  error: $('breach-result-error')
+};
+const breachFoundText = $('breach-found-text');
+const foundCount = $('found-count');
 
-const feedbackWarning     = document.getElementById('feedback-warning');
-const feedbackWarningText = document.getElementById('feedback-warning-text');
-const suggestionsList     = document.getElementById('suggestions-list');
-const feedbackEmpty       = __liveOrKept('feedback-empty');
+const feedbackWarning = $('feedback-warning');
+const feedbackWarningText = $('feedback-warning-text');
+const suggestionsList = $('suggestions-list');
+const feedbackEmpty = $('feedback-empty');
 
-const genLengthSlider = document.getElementById('gen-length-slider');
-const genLengthVal    = document.getElementById('gen-length-val');
-const genOutput       = document.getElementById('gen-output');
-const genStrengthLabel = document.getElementById('gen-strength-label');
-const genMeterSegs    = document.getElementById('gen-meter-segs').querySelectorAll('.gen-meter-seg');
+const genOutput = $('gen-output');
+const genStrengthLabel = $('gen-strength-label');
+const genPins = $('gen-meter-segs');
+const genPinEls = genPins.querySelectorAll('.gen-pin');
+const btnUseGen = $('btn-use-gen');
+const btnCopyGen = $('btn-copy-gen');
+const toastEl = $('toast');
 
-const toastEl = document.getElementById('toast');
+let zEngine = null;
+const zReady = new Promise((resolve, reject) => {
+  const el = $('zxcvbn-src');
+  if (typeof zxcvbn !== 'undefined') return resolve(zxcvbn);
+  el.addEventListener('load', () => resolve(zxcvbn), { once: true });
+  el.addEventListener('error', () => reject(new Error('zxcvbn failed to load')), { once: true });
+});
+zReady.then(fn => { zEngine = fn; }, () => {});
 
-// ── Toast ──────────────────────────────────────────────────────
 let toastTimer;
-function showToast(msg, type = '') {
+function showToast(msg) {
   toastEl.textContent = msg;
-  toastEl.className = 'toast show' + (type ? ' ' + type : '');
+  toastEl.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastEl.className = 'toast'; }, 2400);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
 }
 
-// ── Toggle visibility ──────────────────────────────────────────
-btnToggleVis.addEventListener('click', () => {
-  const isPass = pwInput.type === 'password';
-  pwInput.type = isPass ? 'text' : 'password';
-  eyeIcon.innerHTML = isPass
-    ? `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`
-    : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
-});
+function classOf(ch) {
+  if (/[a-z]/.test(ch)) return 'lower';
+  if (/[A-Z]/.test(ch)) return 'upper';
+  if (/[0-9]/.test(ch)) return 'digit';
+  return 'symbol';
+}
 
-// ── Reset UI ───────────────────────────────────────────────────
-function resetUI() {
-  meterSegsEl.className = 'meter-segs';
-  meterSegs.forEach(s => s.classList.remove('lit'));
-  meterLabel.textContent = 'Enter a password to analyze';
-  meterLabel.style.color = '';
-  meterScoreText.textContent = '';
-  meterSegsEl.setAttribute('aria-valuenow', '0');
-
-  const statEls = [statOnline, statOffline, statEntropy, statCharset];
-  statEls.forEach(el => {
-    el.textContent = '—';
-    el.className = 'stat-value muted';
+function renderNotches(pw) {
+  const chars = Array.from(pw);
+  const kids = bitting.children;
+  chars.forEach((ch, i) => {
+    const cls = classOf(ch);
+    let el = kids[i];
+    if (el) {
+      if (el.dataset.c !== cls) { el.dataset.c = cls; el.className = `notch n-${cls}`; }
+      return;
+    }
+    el = document.createElement('span');
+    el.dataset.c = cls;
+    el.className = `notch n-${cls}` + (reduced() ? '' : ' fresh');
+    if (chars.length - i > 1) el.style.setProperty('--delay', `${Math.min(i * 10, 300)}ms`);
+    bitting.appendChild(el);
   });
+  while (kids.length > chars.length) bitting.lastChild.remove();
+}
 
-  lengthPill.textContent = '—';
-  lengthPill.className = 'length-pill';
+function setBreach(state) {
+  Object.entries(breachStates).forEach(([k, el]) => el.classList.toggle('visible', k === state));
+  breachPanel.setAttribute('aria-busy', String(state === 'loading'));
+}
 
-  [checkUpper, checkLower, checkDigit, checkSymbol].forEach(el => el.classList.remove('present'));
-  [barUpper, barLower, barDigit, barSymbol].forEach(el => { el.style.transform = 'scaleX(0)'; });
-  [cntUpper, cntLower, cntDigit, cntSymbol].forEach(el => { el.textContent = '0'; });
-
-  breachLoadingState.classList.remove('visible');
-  breachResultFound.classList.remove('visible');
-  breachResultClean.classList.remove('visible');
-  breachResultError.classList.remove('visible');
-
+function resetUI() {
+  cylinder.dataset.score = '0';
+  stacks.forEach(s => s.classList.remove('set'));
+  cylinder.setAttribute('aria-valuenow', '0');
+  cylinder.setAttribute('aria-valuetext', 'No key yet, 0 of 4 pins set');
+  meterLabel.textContent = 'No key cut yet';
+  meterLabel.className = 'verdict';
+  meterScoreText.textContent = '0 of 4 pins set';
+  tagWarm.textContent = '';
+  srVerdict.textContent = '';
+  statOnline.textContent = '--';
+  statOffline.textContent = '--';
+  statEntropy.textContent = '0 bits';
+  statCharset.textContent = '0 characters';
+  lengthPill.textContent = '0 cuts';
+  gaugeRows.forEach(r => {
+    r.check.classList.remove('present');
+    r.bar.style.transform = 'scaleX(0)';
+    r.cnt.textContent = 'none';
+  });
+  hashPrefix.textContent = '·····';
+  setBreach(null);
   feedbackWarning.classList.remove('visible');
   feedbackWarningText.textContent = '';
   suggestionsList.innerHTML = '';
+  feedbackEmpty.textContent = 'Notes appear once there is a key to read.';
   feedbackEmpty.classList.remove('hidden');
 }
 
-// ── Update strength meter ──────────────────────────────────────
+let announceTimer;
 function updateMeter(score) {
-  meterSegsEl.className = `meter-segs score-${score}`;
-  meterSegs.forEach((seg, i) => {
-    seg.classList.toggle('lit', i <= score);
-  });
-  meterLabel.textContent = SCORE_LABELS[score];
-  meterLabel.style.color = SCORE_VARS[score];
-  meterScoreText.textContent = `Score ${score + 1}/5`;
-  meterSegsEl.setAttribute('aria-valuenow', String(score + 1));
+  cylinder.dataset.score = String(score);
+  stacks.forEach((s, i) => s.classList.toggle('set', i < score));
+  const label = SCORE_LABELS[score];
+  const line = LOCK_LINES[score];
+  meterLabel.className = `verdict v${score}`;
+  meterLabel.textContent = '';
+  meterLabel.append(line);
+  const small = document.createElement('small');
+  small.textContent = `(${PLAIN[score]})`;
+  meterLabel.appendChild(small);
+  meterScoreText.textContent = `${score} of 4 pins set`;
+  cylinder.setAttribute('aria-valuenow', String(score));
+  cylinder.setAttribute('aria-valuetext', `${score} of 4 pins set, ${PLAIN[score]}`);
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => { srVerdict.textContent = label; }, 700);
+  if (score === 4) spin(cylinder.querySelector('.plug'), [{ rotate: '0deg' }, { rotate: '3deg' }, { rotate: '0deg' }], { duration: 420, easing: 'ease-out' });
 }
 
-// ── Update stats panel ─────────────────────────────────────────
 function updateStats(pw, zResult) {
   const chars = analyzeChars(pw);
-  const entropy = calcEntropy(pw);
   const len = pw.length;
-
-  // Crack times from zxcvbn
   const crack = zResult.crack_times_display;
-  statOnline.textContent  = crack.online_throttling_100_per_hour ?? crack.online_no_throttling_10_per_second ?? '—';
-  statOffline.textContent = crack.offline_fast_hashing_1e10_per_second ?? '—';
-  statOnline.className  = 'stat-value';
-  statOffline.className = 'stat-value';
-
-  statEntropy.textContent = `${entropy} bits`;
-  statEntropy.className   = 'stat-value';
-
-  statCharset.textContent = `${chars.charsetSize} chars`;
-  statCharset.className   = 'stat-value';
-
-  // Length pill
-  if (len < 8) {
-    lengthPill.textContent = `${len} — Too short`;
-    lengthPill.className = 'length-pill danger';
-  } else if (len < 12) {
-    lengthPill.textContent = `${len} — Acceptable`;
-    lengthPill.className = 'length-pill warn';
-  } else {
-    lengthPill.textContent = `${len} — Good`;
-    lengthPill.className = 'length-pill success';
-  }
-
-  // Char composition
-  const total = len || 1;
-  const setCheck = (el, barEl, cntEl, count) => {
-    el.classList.toggle('present', count > 0);
-    barEl.style.transform = `scaleX(${Math.min(1, count / total)})`;
-    cntEl.textContent = count;
-  };
-  setCheck(checkUpper,  barUpper,  cntUpper,  chars.upper);
-  setCheck(checkLower,  barLower,  cntLower,  chars.lower);
-  setCheck(checkDigit,  barDigit,  cntDigit,  chars.digit);
-  setCheck(checkSymbol, barSymbol, cntSymbol, chars.symbol);
+  statOnline.textContent = crack.online_throttling_100_per_hour ?? crack.online_no_throttling_10_per_second ?? '--';
+  statOffline.textContent = crack.offline_fast_hashing_1e10_per_second ?? '--';
+  statEntropy.textContent = `${calcEntropy(pw)} bits`;
+  statCharset.textContent = `${chars.charsetSize} characters`;
+  lengthPill.textContent = `${len} cut${len === 1 ? '' : 's'}`;
+  gaugeRows.forEach(r => {
+    const count = chars[r.k];
+    r.check.classList.toggle('present', count > 0);
+    r.bar.style.transform = `scaleX(${Math.min(1, count / (len || 1))})`;
+    r.cnt.textContent = count > 0 ? String(count) : 'none';
+  });
 }
 
-// ── Update feedback section ────────────────────────────────────
-function updateFeedback(zResult) {
-  feedbackEmpty.classList.add('hidden');
+function updateFeedback(zResult, len) {
   const fb = zResult.feedback;
-
+  feedbackEmpty.classList.add('hidden');
   if (fb.warning) {
     feedbackWarningText.textContent = fb.warning;
     feedbackWarning.classList.add('visible');
   } else {
     feedbackWarning.classList.remove('visible');
   }
-
   suggestionsList.innerHTML = '';
-  if (fb.suggestions && fb.suggestions.length) {
-    fb.suggestions.forEach(sug => {
-      const li = document.createElement('li');
-      li.className = 'suggestion-item';
-      li.textContent = sug;
-      suggestionsList.appendChild(li);
-    });
-  } else if (!fb.warning) {
-    // No feedback at all — show generic success note
+  const notes = [...(fb.suggestions || [])];
+  if (len < 8) notes.push('Under eight cuts is short enough to try them all. Add more characters.');
+  notes.forEach(text => {
     const li = document.createElement('li');
     li.className = 'suggestion-item';
-    li.textContent = 'This password looks solid. Consider storing it in a password manager.';
+    li.textContent = text;
     suggestionsList.appendChild(li);
+  });
+  if (!notes.length && !fb.warning) {
+    feedbackEmpty.textContent = 'Nothing to note, this key holds.';
+    feedbackEmpty.classList.remove('hidden');
   }
 }
 
-// ── Breach check (debounced separately) ───────────────────────
 let breachController = null;
+let lastBreachPw = '';
 
 async function runBreachCheck(password) {
+  lastBreachPw = password;
   if (breachController) breachController.abort();
-  breachController = new AbortController();
-
-  breachLoadingState.classList.add('visible');
-  breachResultFound.classList.remove('visible');
-  breachResultClean.classList.remove('visible');
-
+  const controller = new AbortController();
+  breachController = controller;
+  setBreach('loading');
   try {
-    const result = await checkBreach(password);
-
-    breachLoadingState.classList.remove('visible');
-
+    const hash = await sha1Hex(password);
+    hashPrefix.textContent = hash.slice(0, 5);
+    const result = await checkBreach(hash, controller.signal);
+    if (controller !== breachController) return;
     if (result.found) {
-      breachFoundText.textContent = `Found in ${result.count.toLocaleString()} breach${result.count !== 1 ? 'es' : ''} — do not use this password.`;
-      breachResultFound.classList.add('visible');
+      foundCount.textContent = result.count.toLocaleString();
+      breachFoundText.textContent = `Copied ${result.count.toLocaleString()} time${result.count !== 1 ? 's' : ''} in breaches. Do not use this password.`;
+      setBreach('found');
+      spin($('found-key'), [
+        { transform: 'translateY(-40px) rotate(-28deg)', opacity: 0 },
+        { transform: 'translateY(0) rotate(10deg)', opacity: 1, offset: 0.6 },
+        { transform: 'rotate(-4deg)', offset: 0.82 },
+        { transform: 'rotate(0)' }
+      ], { duration: 520, easing: 'ease-out' });
+      spin($('found-tag'), [
+        { transform: 'translateY(-24px) rotate(-12deg)', opacity: 0 },
+        { transform: 'rotate(6deg)', opacity: 1, offset: 0.6 },
+        { transform: 'rotate(-2deg)', offset: 0.85 },
+        { transform: 'rotate(0)' }
+      ], { duration: 620, delay: 140, easing: 'ease-out', fill: 'backwards' });
     } else {
-      breachResultClean.classList.add('visible');
+      setBreach('clean');
+      spin($('clean-stamp'), [
+        { transform: 'rotate(-4deg) scale(1.15)', opacity: 0 },
+        { transform: 'rotate(-4deg) scale(1)', opacity: 1 }
+      ], { duration: 260, easing: 'ease-out' });
     }
   } catch (err) {
-    if (err.name === 'AbortError') return;
-    breachLoadingState.classList.remove('visible');
-    breachResultFound.classList.remove('visible');
-    breachResultClean.classList.remove('visible');
-    breachResultError.classList.add('visible');
+    if (controller !== breachController || err.name === 'AbortError') return;
+    setBreach('error');
   }
 }
 
-// ── Main analysis (debounced) ──────────────────────────────────
 let analysisTimer;
 let breachTimer;
 
-function analyzePassword(pw) {
-  if (!pw) {
-    resetUI();
+async function analyzePassword(pw) {
+  if (!pw) { resetUI(); return; }
+  if (!zEngine) {
+    meterLabel.className = 'verdict';
+    meterLabel.textContent = 'Warming up the lock';
+    tagWarm.textContent = 'Loading the strength engine.';
+  }
+  let engine;
+  try { engine = await zReady; } catch {
+    meterLabel.textContent = 'Lock unavailable';
+    tagWarm.textContent = 'The strength engine could not load. Check your connection and reload.';
     return;
   }
-
-  // zxcvbn analysis (sync, fast)
-  const zResult = zxcvbn(pw);
+  if (pwInput.value !== pw) return;
+  tagWarm.textContent = '';
+  const zResult = engine(pw);
   updateMeter(zResult.score);
   updateStats(pw, zResult);
-  updateFeedback(zResult);
+  updateFeedback(zResult, pw.length);
 }
 
-pwInput.addEventListener('input', () => {
-  const pw = pwInput.value;
-
+function cut(pw, immediate) {
+  renderNotches(pw);
+  bench.classList.toggle('has-results', pw.length > 0);
+  $('btn-quick-gen').classList.toggle('hidden', pw.length > 0);
   clearTimeout(analysisTimer);
   clearTimeout(breachTimer);
+  if (!pw) { if (breachController) breachController.abort(); resetUI(); return; }
+  lengthPill.textContent = `${Array.from(pw).length} cut${Array.from(pw).length === 1 ? '' : 's'}`;
+  const breach = () => { if (pw.length >= 4) runBreachCheck(pw); else { if (breachController) breachController.abort(); hashPrefix.textContent = '·····'; setBreach('short'); } };
+  if (immediate) { analyzePassword(pw); breach(); return; }
+  analysisTimer = setTimeout(() => analyzePassword(pw), 80);
+  breachTimer = setTimeout(breach, 600);
+}
 
-  if (!pw) {
-    resetUI();
-    return;
-  }
+pwInput.addEventListener('input', () => cut(pwInput.value, false));
 
-  // Analyze immediately (zxcvbn is sync + fast)
-  analysisTimer = setTimeout(() => {
-    analyzePassword(pw);
-  }, 80);
+function setPassword(pw) {
+  pwInput.value = pw;
+  cut(pw, true);
+}
 
-  // Breach check debounced longer (network call)
-  breachTimer = setTimeout(() => {
-    if (pw.length >= 4) runBreachCheck(pw);
-  }, 600);
+function setPeek(on) {
+  pwInput.type = on ? 'text' : 'password';
+  btnToggleVis.setAttribute('aria-pressed', String(on));
+  eyeIcon.innerHTML = on
+    ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>'
+    : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+}
+btnToggleVis.addEventListener('click', () => setPeek(pwInput.type === 'password'));
+
+$('btn-breach-retry').addEventListener('click', () => { if (lastBreachPw && pwInput.value === lastBreachPw) runBreachCheck(lastBreachPw); });
+
+$('ex-weak').addEventListener('click', () => { setPassword('password1'); setPeek(true); pwInput.focus(); });
+$('ex-phrase').addEventListener('click', () => { setPassword('tulip anchor mosaic quarry'); setPeek(true); pwInput.focus(); });
+
+const LEN_MIN = 8;
+const LEN_MAX = 64;
+const rail = $('gen-length-slider');
+const stop = $('len-stop');
+const lenVal = $('gen-length-val');
+let genLength = 16;
+
+function placeStop() {
+  const room = rail.clientWidth - stop.offsetWidth;
+  const p = (genLength - LEN_MIN) / (LEN_MAX - LEN_MIN);
+  stop.style.transform = `translateX(${Math.round(p * room)}px)`;
+}
+function setLength(v) {
+  genLength = Math.max(LEN_MIN, Math.min(LEN_MAX, Math.round(v)));
+  rail.setAttribute('aria-valuenow', String(genLength));
+  rail.setAttribute('aria-valuetext', `${genLength} characters`);
+  lenVal.textContent = String(genLength);
+  placeStop();
+}
+function lengthFromPointer(e) {
+  const box = rail.getBoundingClientRect();
+  const half = stop.offsetWidth / 2;
+  const p = (e.clientX - box.left - half) / (box.width - stop.offsetWidth);
+  setLength(LEN_MIN + Math.max(0, Math.min(1, p)) * (LEN_MAX - LEN_MIN));
+}
+rail.addEventListener('pointerdown', e => {
+  rail.setPointerCapture(e.pointerId);
+  rail.classList.add('dragging');
+  lengthFromPointer(e);
+  rail.focus();
 });
-
-// ── Generator ─────────────────────────────────────────────────
-genLengthSlider.addEventListener('input', () => {
-  genLengthVal.textContent = genLengthSlider.value;
+rail.addEventListener('pointermove', e => { if (rail.hasPointerCapture(e.pointerId)) lengthFromPointer(e); });
+['pointerup', 'pointercancel'].forEach(t => rail.addEventListener(t, () => rail.classList.remove('dragging')));
+rail.addEventListener('keydown', e => {
+  const steps = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 4, PageDown: -4 };
+  if (e.key in steps) { e.preventDefault(); setLength(genLength + steps[e.key]); }
+  else if (e.key === 'Home') { e.preventDefault(); setLength(LEN_MIN); }
+  else if (e.key === 'End') { e.preventDefault(); setLength(LEN_MAX); }
 });
+$('len-minus').addEventListener('click', () => setLength(genLength - 1));
+$('len-plus').addEventListener('click', () => setLength(genLength + 1));
+new ResizeObserver(placeStop).observe(rail);
+
+const keyways = ['gen-upper', 'gen-lower', 'gen-digits', 'gen-symbols'].map($);
+let noteTimer;
+keyways.forEach(box => box.addEventListener('change', () => {
+  if (keyways.some(b => b.checked)) return;
+  box.checked = true;
+  $('gen-note').textContent = 'One keyway has to stay on, so this one stays.';
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { $('gen-note').textContent = ''; }, 2600);
+}));
 
 function generatePassword() {
-  const len      = parseInt(genLengthSlider.value, 10);
-  const useUpper = document.getElementById('gen-upper').checked;
-  const useLower = document.getElementById('gen-lower').checked;
-  const useDigits = document.getElementById('gen-digits').checked;
-  const useSymbols = document.getElementById('gen-symbols').checked;
-
-  let pool = '';
-  const upperChars  = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const lowerChars  = 'abcdefghijklmnopqrstuvwxyz';
-  const digitChars  = '0123456789';
+  const useUpper = $('gen-upper').checked;
+  const useLower = $('gen-lower').checked;
+  const useDigits = $('gen-digits').checked;
+  const useSymbols = $('gen-symbols').checked;
+  const upperChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const lowerChars = 'abcdefghijklmnopqrstuvwxyz';
+  const digitChars = '0123456789';
   const symbolChars = '!@#$%^&*()-_=+[]{}|;:,.<>?';
 
-  if (useUpper)   pool += upperChars;
-  if (useLower)   pool += lowerChars;
-  if (useDigits)  pool += digitChars;
-  if (useSymbols) pool += symbolChars;
+  const sets = [];
+  if (useUpper) sets.push(upperChars);
+  if (useLower) sets.push(lowerChars);
+  if (useDigits) sets.push(digitChars);
+  if (useSymbols) sets.push(symbolChars);
+  if (!sets.length) sets.push(lowerChars);
+  const pool = sets.join('');
 
-  if (!pool) pool = lowerChars; // fallback
-
-  // Generate base password
-  const arr = Array.from({ length: len }, () => pool[secureRandInt(pool.length)]);
-
-  // Guarantee at least one char from each selected set
-  const requirements = [];
-  if (useUpper)   requirements.push(upperChars);
-  if (useLower)   requirements.push(lowerChars);
-  if (useDigits)  requirements.push(digitChars);
-  if (useSymbols) requirements.push(symbolChars);
-
-  requirements.forEach((charSet, idx) => {
-    if (idx < arr.length) {
-      arr[idx] = charSet[secureRandInt(charSet.length)];
-    }
-  });
-
-  // Shuffle
+  const arr = Array.from({ length: genLength }, () => pool[secureRandInt(pool.length)]);
+  sets.forEach((charSet, idx) => { if (idx < arr.length) arr[idx] = charSet[secureRandInt(charSet.length)]; });
   for (let i = arr.length - 1; i > 0; i--) {
     const j = secureRandInt(i + 1);
     [arr[i], arr[j]] = [arr[j], arr[i]];
@@ -1612,54 +1550,49 @@ function generatePassword() {
 
   const password = arr.join('');
   genOutput.value = password;
+  btnUseGen.disabled = false;
+  btnCopyGen.disabled = false;
+  spin($('nickel-key'), [{ transform: 'translateX(-28px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'ease-out' });
 
-  // Show strength of generated password
-  if (typeof zxcvbn !== 'undefined') {
-    const zResult = zxcvbn(password);
-    const score = zResult.score;
-    genStrengthLabel.textContent = SCORE_LABELS[score];
-    genStrengthLabel.style.color = SCORE_VARS[score];
-    genMeterSegs.forEach((seg, i) => {
-      seg.style.background = i <= score ? SCORE_VARS[score] : 'var(--color-border)';
-    });
-  }
+  zReady.then(engine => {
+    if (genOutput.value !== password) return;
+    const score = engine(password).score;
+    genStrengthLabel.textContent = cap(PLAIN[score]);
+    genPins.setAttribute('aria-label', `Strength of the generated key: ${PLAIN[score]}`);
+    genPinEls.forEach((p, i) => p.classList.toggle('lit', i < score));
+  }, () => {
+    genStrengthLabel.textContent = 'Strength unavailable';
+  });
+  return password;
 }
 
-document.getElementById('btn-generate').addEventListener('click', generatePassword);
+$('btn-generate').addEventListener('click', generatePassword);
 
-document.getElementById('btn-copy-gen').addEventListener('click', () => {
+btnCopyGen.addEventListener('click', () => {
   if (!genOutput.value) return;
   navigator.clipboard.writeText(genOutput.value)
-    .then(() => showToast('Password copied!', 'success'))
-    .catch(() => showToast('Copy failed — please select manually.'));
+    .then(() => showToast('Copied, paste it into your manager'))
+    .catch(() => showToast('Copy failed, select the key text and copy it by hand'));
 });
 
-document.getElementById('btn-use-gen').addEventListener('click', () => {
+btnUseGen.addEventListener('click', () => {
   const pw = genOutput.value;
   if (!pw) return;
-  pwInput.value = pw;
-  pwInput.type = 'password';
-  eyeIcon.innerHTML = `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
-  analyzePassword(pw);
-  if (pw.length >= 4) runBreachCheck(pw);
-  pwInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setPeek(false);
+  setPassword(pw);
+  $('key').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' });
 });
 
-// Quick generate from checker card
-document.getElementById('btn-quick-gen').addEventListener('click', () => {
-  generatePassword();
-  const pw = genOutput.value;
-  if (pw) {
-    pwInput.value = pw;
-    pwInput.type = 'password';
-    analyzePassword(pw);
-    if (pw.length >= 4) runBreachCheck(pw);
-  }
+$('btn-quick-gen').addEventListener('click', () => {
+  const pw = generatePassword();
+  if (pw) { setPeek(false); setPassword(pw); }
 });
 
-// ── Init ───────────────────────────────────────────────────────
+$('breach-panel').querySelector('.board-rail').innerHTML = Array.from({ length: 12 }, (_, i) =>
+  `<span class="ghost-key" style="margin-top:${(i * 7) % 15}px"><svg viewBox="0 0 40 128"><use href="#keyglyph"/></svg></span>`).join('');
+
+setLength(16);
 resetUI();
-generatePassword();
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>
