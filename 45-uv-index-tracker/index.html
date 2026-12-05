@@ -247,6 +247,9 @@ ol, ul { list-style: none; }
 #pointer { transform-box: view-box; transform-origin: 170px 160px; transform: rotate(-90deg); transition: transform 0.9s cubic-bezier(0.34, 1.4, 0.64, 1); }
 #clip { transition: transform 0.35s cubic-bezier(0.3, 0.9, 0.3, 1); }
 .clip-ring { position: absolute; inset: 0; }
+.clip-ring.dragging #clip { transition-duration: 0.08s; }
+.clip-ring.dragging, .clip-ring.dragging .tick { cursor: grabbing; }
+.tick { touch-action: none; cursor: grab; }
 .tick {
   position: absolute;
   width: 28px;
@@ -446,6 +449,10 @@ ol, ul { list-style: none; }
   transition: background-color 600ms ease;
 }
 .blank .strip i { display: none; }
+.rows.printing .strip i { transform-origin: left center; animation: ink 0.5s var(--ease-out) both; animation-delay: calc(0.2s + var(--n, 0) * 28ms); }
+@keyframes ink { from { transform: scaleX(0); } }
+.stamp.fresh { animation: thunk 0.28s var(--ease-out) both; }
+@keyframes thunk { from { transform: scale(1.4); opacity: 0; } 60% { opacity: 1; } }
 .blank .hour, .blank .uv { color: oklch(45% 0.012 260); }
 .empty-prompt { margin-top: 22px; display: grid; gap: 14px; }
 .empty-prompt p { font-family: var(--font-display); font-weight: 600; font-size: 1.6rem; line-height: 1.1; max-width: 26ch; }
@@ -1037,6 +1044,8 @@ ol, ul { list-style: none; }
 
   async function stampBreachRows() {
     if (reduceMotion.matches) return;
+    chartBars.classList.add('printing');
+    setTimeout(() => chartBars.classList.remove('printing'), 1600);
     await Promise.race([loadMotion(), new Promise(r => setTimeout(r, 1200))]);
     if (!motionLib) return;
     const { animate, stagger } = motionLib;
@@ -1086,6 +1095,35 @@ ol, ul { list-style: none; }
     setThreshold(next);
     $(`tick-${threshold}`).focus();
   });
+
+  let dragging = false;
+  clipRing.addEventListener('pointerdown', e => {
+    const tick = e.target.closest('.tick');
+    if (!tick || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    setThreshold(Number(tick.dataset.n));
+    dragging = true;
+    clipRing.setPointerCapture(e.pointerId);
+    clipRing.classList.add('dragging');
+  });
+  clipRing.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const r = clipRing.getBoundingClientRect();
+    const x = e.clientX - (r.left + r.width * CX / 340);
+    const y = (r.top + r.height * CY / 230) - e.clientY;
+    const uv = Math.round((1 - Math.atan2(y, x) / Math.PI) * UV_SCALE);
+    const n = Math.max(1, Math.min(UV_SCALE, uv));
+    if (n === threshold) return;
+    setThreshold(n);
+    if (navigator.vibrate) navigator.vibrate(4);
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    clipRing.classList.remove('dragging');
+    $(`tick-${threshold}`).focus({ preventScroll: true });
+  };
+  clipRing.addEventListener('pointerup', endDrag);
+  clipRing.addEventListener('pointercancel', endDrag);
 
   function setRadioGroup(buttons, checkedBtn) {
     buttons.forEach(b => {
@@ -1597,7 +1635,7 @@ ol, ul { list-style: none; }
     ruleNote.textContent = breach.length
       ? `Strip colour follows the sign. ${breach.length} stamped hour${breach.length === 1 ? '' : 's'} at UV ${threshold} or more.`
       : `Strip colour follows the sign. No hour reaches UV ${threshold} today.`;
-    if (!initial) renderHourlyRows();
+    if (!initial) renderHourlyRows(true);
   }
 
   function buildTips(uv) {
@@ -1631,14 +1669,19 @@ ol, ul { list-style: none; }
     ];
   }
 
-  function renderHourlyRows() {
+  let prevBreach = new Set();
+
+  function renderHourlyRows(freshStamps) {
     if (!view) return;
     const rows = view.rows;
     if (!rows.length) {
       chartBars.innerHTML = '<li class="row"><span class="hour">No hourly data available.</span></li>';
       return;
     }
-    chartBars.innerHTML = rows.map(h => {
+    const breachNow = new Set(rows.filter(h => h.uv >= threshold).map(h => h.t));
+    const wasBreach = prevBreach;
+    prevBreach = breachNow;
+    chartBars.innerHTML = rows.map((h, i) => {
       const hh = hourOf(h.t);
       const cat = uvInfo(h.uv);
       const breach = h.uv >= threshold;
@@ -1646,12 +1689,12 @@ ol, ul { list-style: none; }
       const width = Math.min(h.uv / UV_SCALE * 100, 100);
       const uvTxt = h.uv;
       const full = `${fmtH(hh)}, UV ${uvTxt}${breach ? ', shade 15 min and reapply SPF' : ''}`;
-      return `<li class="row${breach ? ' breach' : ''}${isCur ? ' current' : ''}"${isCur ? ' aria-current="time"' : ''}>
+      return `<li class="row${breach ? ' breach' : ''}${isCur ? ' current' : ''}" style="--n:${i}"${isCur ? ' aria-current="time"' : ''}>
         <span class="sr-only">${esc(full)}</span>
         <span class="hour" aria-hidden="true">${fmtH(hh)}</span>
         <span class="uv" aria-hidden="true">${uvTxt}</span>
         <span class="strip" aria-hidden="true"><i style="width:${width.toFixed(1)}%;background:${cat.color}"></i></span>
-        ${breach ? '<span class="stamp" aria-hidden="true">Shade 15 min, reapply SPF</span>' : ''}
+        ${breach ? `<span class="stamp${freshStamps && !wasBreach.has(h.t) ? ' fresh' : ''}" aria-hidden="true">Shade 15 min, reapply SPF</span>` : ''}
       </li>`;
     }).join('');
   }
