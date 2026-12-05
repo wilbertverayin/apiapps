@@ -1,1588 +1,750 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="travel">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RunwayWatch — Airport Delay Notifier</title>
+<title>Runway watch: airport delay notifier</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Mohave:wght@500;600&family=Encode+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <style>
-/* Hallmark · macrostructure: Split-Screen · nav: N12 */
-
-/* ── Reset ── */
+@font-face { font-family: 'Mohave fallback'; src: local('Arial'), local('Liberation Sans'), local('Arimo'); font-weight: 500 600; size-adjust: 78.2%; }
+@font-face { font-family: 'Encode fallback'; src: local('Arial'), local('Liberation Sans'), local('Arimo'); size-adjust: 99.6%; }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-html {
-  overflow-x: clip;
-}
-
+html { overflow-x: clip; }
 body {
   overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--floor);
+  background-image: linear-gradient(180deg, var(--floor) 0, var(--floor-deep) 100%);
+  background-attachment: fixed;
+  color: var(--paint-text);
   font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
+  font-size: 16px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+button:disabled { cursor: default; }
+ul, ol { list-style: none; }
+h1, h2, h3 { font-weight: 600; text-wrap: balance; }
 :focus-visible {
-  outline: 2px solid var(--color-focus);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--floor-deep);
 }
+.sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.skip {
+  position: absolute; left: 12px; top: -60px; z-index: 50;
+  padding: 10px 14px; background: var(--tag); color: var(--ink); font-weight: 600;
+}
+.skip:focus { top: 12px; }
 
-/* ── Extend token palette for components ── */
-:root {
-  --color-badge-success-bg: var(--color-success-bg);
-  --color-badge-warn-bg:    var(--color-warn-bg);
-  --color-badge-danger-bg:  var(--color-danger-bg);
-  --color-overlay-warn-bg:  var(--color-warn-subtle);
-  --color-overlay-warn-border: var(--color-warn-line);
-  --color-overlay-clear-bg: var(--color-success-bg);
-  --color-overlay-clear-border: color-mix(in oklab, var(--color-success) 35%, var(--color-paper-2));
-  --color-danger-hover-bg:  color-mix(in oklab, var(--color-danger) 10%, transparent);
-  --color-shadow-sm:        var(--color-shadow-card);
-  --color-shadow-lg:        var(--color-shadow);
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 20px;
+  background: var(--strap); color: var(--tag);
+  border-radius: 4px; font-weight: 600; white-space: nowrap;
+  transition: background-color 120ms;
+}
+.btn:hover:not(:disabled) { background: var(--strap-hover); }
+.btn:disabled { opacity: 0.6; }
+.btn-2 {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 40px; padding: 0 16px;
+  border: 2px solid var(--ink); border-radius: 4px;
+  color: var(--ink); font-weight: 600; white-space: nowrap;
+}
+.btn-2:hover:not(:disabled) { background: var(--wall-deep); }
+.btn-2:disabled { opacity: 0.55; }
+.btn-quiet {
+  min-height: 28px; padding: 0 8px; border-radius: 3px;
+  color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; font-size: 14px;
+}
+.btn-quiet:hover { color: var(--ink); }
+.btn-quiet.on-floor { color: var(--paint-text); }
+.btn-link {
+  min-height: 28px; padding: 0 6px; border-radius: 3px;
+  color: var(--ink); font-weight: 600; font-size: 14px;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.btn-link:disabled { color: var(--ink-2); text-decoration: none; }
 
-  /* ── Map ── */
-  --color-map-land:         var(--color-paper-3);
-  --color-map-stroke:       var(--color-border);
-  --color-map-dot-unknown:  var(--color-neutral);
+.fld {
+  min-width: 0; padding: 4px 2px;
+  border: 0; border-bottom: 2px solid var(--ink); border-radius: 0;
+  background: transparent; color: var(--ink);
+}
+.fld::placeholder { color: oklch(48% 0.02 250); opacity: 1; }
 
-  /* ── Alert / danger variants ── */
-  --color-danger-bg-2:     var(--color-danger-bg);
-  --color-danger-border-2: color-mix(in oklab, var(--color-danger) 40%, var(--color-paper-2));
-  --color-modal-overlay:   var(--color-overlay);
-}
+.mk { display: inline-block; width: 12px; height: 12px; flex: none; vertical-align: -1px; }
+.mk-stop { background: var(--stop); }
+.mk-hold { background: var(--hold); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.mk-slow { background: var(--slow); border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.mk-clear { background: var(--clear); border-radius: 50%; }
+.mk-unread { border: 2px solid var(--unread-ink); border-radius: 50%; }
 
-/* ── N12 Banner nav ── */
-.nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 200;
-  height: 56px;
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-6);
-  gap: var(--space-4);
-  overflow: hidden;
-}
-
-.nav.is-retracted {
-  height: 40px;
-}
-
-.nav-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.nav-wordmark span { color: var(--color-accent); }
-
-.nav-breadcrumb {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  min-width: 0;
-}
-
-.nav-back-link {
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
-}
-.nav-back-link:hover { color: var(--color-ink); }
-.nav-back-link:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-
-.nav-crumb-sep {
-  color: var(--color-border);
-  flex-shrink: 0;
-}
-
-.nav-crumb-current {
-  color: var(--color-ink-muted);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.nav-status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  flex-shrink: 0;
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-3);
-  white-space: nowrap;
-}
-
-.live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-success);
-  flex-shrink: 0;
-  animation: pulse-dot 2.4s ease-in-out infinite;
-}
-
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
-}
-
-/* ── Split-Screen shell ── */
-.split-screen {
-  margin-top: 56px;
-  display: flex;
-  height: calc(100dvh - 56px);
-}
-
-/* ── Panels ── */
-.panel {
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  overflow-x: clip;
-}
-
-.panel-left {
-  width: 42%;
-  flex-shrink: 0;
-  background: var(--color-paper-2);
-  border-right: 1px solid var(--color-border);
-  padding: var(--space-6);
-  gap: var(--space-5);
-}
-
-.panel-right {
-  flex: 1;
-  background: var(--color-paper);
-  padding: var(--space-6);
-  gap: var(--space-6);
-  display: flex;
-  flex-direction: column;
-}
-
-.panel-eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  margin-bottom: var(--space-4);
-  flex-shrink: 0;
-}
-
-/* ── Left panel sections ── */
-.config-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.config-section + .config-section {
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--color-border);
-}
-
-.section-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-}
-
-/* ── Airport search ── */
-.input-search {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-search:focus { outline: none; border-color: var(--color-accent); }
-.input-search::placeholder { color: var(--color-ink-muted); }
-.input-search:hover { border-color: var(--color-ink-muted); }
-
-/* Airport directory list */
-.airport-dir {
-  max-height: 180px;
-  overflow-y: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-paper);
-}
-
-.count-badge {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-left: auto;
-}
-
-.section-title-row {
-  display: flex;
-  align-items: center;
-}
-
-.airport-dir-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  transition: background 0.1s var(--ease-out);
-  border-left: 2px solid transparent;
-}
-.airport-dir-item:hover { background: var(--color-paper-2); }
-.airport-dir-item.in-watchlist {
-  color: var(--color-ink-muted);
-  cursor: default;
-}
-.airport-dir-item.in-watchlist:hover { background: transparent; }
-.airport-dir-item:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-}
-
-.dir-iata {
-  font-weight: 600;
-  font-size: var(--text-xs);
-  letter-spacing: 0.04em;
-  color: var(--color-ink);
-  min-width: 34px;
-}
-.dir-city {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.dir-add {
-  font-size: var(--text-xs);
-  color: var(--color-accent);
-  font-weight: 600;
-  flex-shrink: 0;
-}
-.in-watchlist .dir-add {
-  color: var(--color-ink-muted);
-  font-weight: 400;
-}
-
-/* Watched airports */
-.watched-list {
-  max-height: 200px;
-  overflow-y: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-paper);
-}
-
-.watched-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-.watched-item:last-child { border-bottom: none; }
-
-.watched-iata {
-  font-weight: 600;
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  min-width: 36px;
-}
-.watched-city {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.watched-status {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.status-green  { background: var(--color-success); }
-.status-amber  { background: var(--color-warn); }
-.status-red    { background: var(--color-danger); }
-.status-grey   { background: var(--color-border); }
-
-.btn-remove-watch {
-  background: transparent;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: var(--text-lg);
-  line-height: 1;
-  padding: 0;
-  width: 20px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  transition: color 0.12s ease, background 0.12s var(--ease-out);
-  flex-shrink: 0;
-}
-.btn-remove-watch:hover { color: var(--color-danger); background: var(--color-danger-hover-bg); }
-.btn-remove-watch:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.watched-empty {
-  padding: var(--space-4);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  text-align: center;
-  line-height: 1.6;
-}
-
-/* Auto-refresh controls */
-.refresh-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.toggle-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  flex: 1;
-}
-
-.toggle {
+.shell {
   position: relative;
-  width: 32px;
-  height: 18px;
-  flex-shrink: 0;
-}
-.toggle input { opacity: 0; width: 0; height: 0; }
-.toggle-track {
-  position: absolute;
-  inset: 0;
-  background: var(--color-border);
-  border-radius: 9px;
-  cursor: pointer;
-  transition: background 0.2s var(--ease-out);
-}
-.toggle input:checked + .toggle-track { background: var(--color-accent); }
-.toggle-thumb {
-  position: absolute;
-  top: 2px; left: 2px;
-  width: 14px; height: 14px;
-  background: var(--color-white);
-  border-radius: 50%;
-  transition: transform 0.2s var(--ease-out);
-  pointer-events: none;
-}
-.toggle input:checked ~ .toggle-thumb { transform: translateX(14px); }
-
-.select-interval {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: border-color 0.15s var(--ease-out);
-}
-.select-interval:hover { border-color: var(--color-ink-muted); }
-.select-interval:focus { outline: none; border-color: var(--color-accent); }
-.select-interval:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-/* Severity filter */
-.filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.filter-pill {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-family: var(--font-body);
-  transition: color 0.12s var(--ease-out), background-color 0.12s var(--ease-out), border-color 0.12s var(--ease-out), transform 0.12s var(--ease-out);
-}
-.filter-pill:active { transform: scale(0.96); }
-.filter-pill.active {
-  background: var(--color-ink);
-  color: var(--color-paper);
-  border-color: var(--color-ink);
-}
-.filter-pill:hover:not(.active) { border-color: var(--color-ink-muted); color: var(--color-ink); }
-.filter-pill:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.filter-pill:active { opacity: 0.8; }
-
-/* Shipment tracker */
-.shipment-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.input-xs {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-xs:focus { outline: none; border-color: var(--color-accent); }
-.input-xs:hover { border-color: var(--color-ink-muted); }
-.input-xs::placeholder { color: var(--color-ink-muted); }
-.input-xs:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.shipment-row { display: flex; gap: var(--space-2); }
-.shipment-row .input-xs { flex: 1; }
-
-.btn-add-shipment {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  background: transparent;
-  border: 1px dashed var(--color-accent-line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2);
-  cursor: pointer;
-  text-align: center;
-  transition: background 0.12s var(--ease-out);
-}
-.btn-add-shipment:hover { background: var(--color-accent-subtle); }
-.btn-add-shipment:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.btn-add-shipment:active { opacity: 0.8; }
-
-.shipment-list {
-  max-height: 110px;
-  overflow-y: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-paper);
-}
-
-.shipment-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  font-size: var(--text-xs);
-}
-.shipment-item:last-child { border-bottom: none; }
-
-.shipment-flight {
-  font-weight: 600;
-  color: var(--color-ink);
-  min-width: 60px;
-}
-.shipment-route {
-  color: var(--color-ink-muted);
-  flex: 1;
-}
-.btn-remove-shipment {
-  background: transparent;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: var(--text-base);
-  line-height: 1;
-  padding: 0;
-  flex-shrink: 0;
-  transition: color 0.12s var(--ease-out);
-}
-.btn-remove-shipment:hover { color: var(--color-danger); }
-.btn-remove-shipment:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-/* ── Right panel components ── */
-
-/* Overview banner */
-.overview-banner {
-  border-radius: var(--radius-lg);
-  padding: var(--space-4) var(--space-6);
-  border: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  background: var(--color-paper-2);
-  transition: background 0.3s ease, border-color 0.3s var(--ease-out);
-  flex-shrink: 0;
-}
-.overview-banner.has-delays {
-  background: var(--color-overlay-warn-bg);
-  border-color: var(--color-overlay-warn-border);
-}
-.overview-banner.clear {
-  background: var(--color-overlay-clear-bg);
-  border-color: var(--color-overlay-clear-border);
-}
-
-.overview-icon {
-  font-size: 1.4rem;
-  flex-shrink: 0;
-}
-.overview-text { flex: 1; }
-.overview-headline {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-}
-.overview-sub {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  margin-top: 2px;
-}
-
-/* Section head */
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-4);
-  flex-shrink: 0;
-}
-
-.section-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-  color: var(--color-ink-muted);
-}
-
-/* Quick search */
-.quick-search-wrap {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-}
-
-.input-quick {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-4);
-  flex: 1;
-  max-width: 260px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-quick:focus { outline: none; border-color: var(--color-accent); }
-.input-quick:hover { border-color: var(--color-ink-muted); }
-.input-quick::placeholder { text-transform: none; letter-spacing: normal; color: var(--color-ink-muted); }
-.input-quick:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.btn-check {
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: opacity 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-check:hover { opacity: 0.85; }
-.btn-check:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.btn-check:active { opacity: 0.7; }
-.btn-check:disabled { opacity: 0.4; cursor: not-allowed; }
-
-.quick-result {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-}
-
-/* Airport status cards grid */
-.cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-areas: "wall map" "floor bench" "rail rail" "paper paper";
+  grid-template-rows: 262px auto auto auto;
+  column-gap: 40px;
+  padding-inline: max(20px, calc((100% - 1280px) / 2));
+}
+.shell::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 262px;
+  background: linear-gradient(var(--wall) calc(100% - 10px), var(--ink) 0);
 }
 
-.airport-card {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-paper);
-  overflow: hidden;
-  transition: border-color 0.15s var(--ease-out);
+.wall {
+  grid-area: wall; position: relative; z-index: 1;
+  display: flex; flex-direction: column; justify-content: center; gap: 10px;
+  min-height: 262px; padding: 26px 0 28px; color: var(--ink);
 }
-.airport-card:hover {
-  border-color: var(--color-accent-line);
+.wordmark { display: flex; align-items: center; gap: 14px; }
+.wm-mark { width: 52px; height: 37px; color: var(--ink); flex: none; }
+h1 {
+  font-family: var(--font-display); font-weight: 600;
+  font-size: 64px; line-height: 0.95; color: var(--ink);
+}
+.overview { min-height: 56px; }
+.overview-headline { font-size: 20px; font-weight: 600; line-height: 1.3; }
+.overview-sub { font-size: 15px; color: var(--ink-2); }
+.checkline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.check-state { font-size: 15px; color: var(--ink-2); min-width: 210px; }
+.auto { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 15px; }
+.rocker {
+  position: relative; width: 66px; height: 30px; flex: none;
+  border: 2px solid var(--ink); border-radius: 4px; background: var(--tag);
+  font-size: 12px; font-weight: 600; color: var(--ink);
+}
+.rocker .rk-word { position: absolute; top: 50%; translate: 0 -50%; right: 8px; }
+.rocker .rk-knob {
+  position: absolute; top: 2px; left: 2px; width: 28px; height: 22px;
+  background: var(--ink); border-radius: 2px;
+  transition: translate 160ms var(--ease-out);
+}
+.rocker[aria-checked="true"] { background: var(--ink); color: var(--tag); }
+.rocker[aria-checked="true"] .rk-word { right: auto; left: 9px; }
+.rocker[aria-checked="true"] .rk-knob { translate: 32px 0; background: var(--tag); }
+.seg { display: inline-flex; border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; }
+.seg button {
+  min-width: 44px; min-height: 32px; padding: 0 10px;
+  font-weight: 600; color: var(--ink);
+}
+.seg button + button { border-left: 2px solid var(--ink); }
+.seg button[aria-checked="true"] { background: var(--strap); color: var(--tag); }
+.seg button:focus-visible { outline-offset: -4px; }
+
+.mapcard {
+  grid-area: map; position: relative; z-index: 1; align-self: center;
+  height: 222px; padding: 10px 12px 8px;
+  background: var(--tag); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 4px;
+  display: grid; grid-template-rows: auto 1fr; gap: 6px;
+}
+.mapcard::before {
+  content: ""; position: absolute; top: -9px; left: 50%; width: 16px; height: 16px;
+  margin-left: -8px; border-radius: 50%; background: var(--skin-deep);
+  border: 2px solid var(--ink);
+}
+.legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; line-height: 1.4; color: var(--ink); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+#map-wrap svg { display: block; width: 100%; height: auto; aspect-ratio: 960 / 520; }
+.map-land { fill: var(--wall); stroke: var(--skin-deep); stroke-width: 2; }
+.map-code { font-family: var(--font-body); font-size: 30px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--tag); stroke-width: 7px; }
+
+.floor { grid-area: floor; min-width: 0; padding: 30px 0 48px; outline: 0; }
+.floor-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px 20px; min-height: 44px;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  min-height: 36px; padding: 0 14px;
+  border: 2px solid var(--paint); border-radius: 2px;
+  color: var(--paint-text); font-weight: 500; font-size: 15px;
+}
+.chip:hover { background: oklch(44% 0.025 235); }
+.chip[aria-checked="true"] { background: var(--paint); color: var(--ink); border-color: var(--paint); font-weight: 600; }
+#delay-filter-label { font-size: 14px; color: var(--paint-text); }
+
+.lane { position: relative; min-height: 330px; margin-top: 26px; padding-top: 20px; }
+.lane::before {
+  content: ""; position: absolute; inset: 0 0 auto 0;
+  border-top: 5px dashed var(--paint); opacity: 0.9;
+}
+.lane-head { min-height: 92px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 16px; }
+.lane-name {
+  font-family: var(--font-display); font-size: 56px; line-height: 1; color: var(--paint);
+}
+.lane-count { font-family: var(--font-display); font-weight: 600; font-size: 30px; color: var(--paint); }
+.lane-hint { flex-basis: 100%; min-height: 21px; font-size: 14px; color: var(--paint-text); }
+.lane-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 28px 26px;
 }
 
-.card-head {
-  padding: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
+.uld { position: relative; min-width: 0; }
+.uld-body {
+  position: relative; display: flex; flex-direction: column;
+  min-height: 176px; padding: 12px 12px 12px 54px;
+  background: repeating-linear-gradient(90deg, var(--skin) 0 14px, oklch(79% 0.008 240) 14px 16px);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 38px 100%, 0 calc(100% - 46px));
+}
+.uld-body::before {
+  content: ""; position: absolute; inset: 5px;
+  border: 2px dotted var(--skin-deep); pointer-events: none;
+}
+.tag {
+  position: relative; display: flex; flex-direction: column; flex: 1;
+  padding: 18px 12px 8px; background: var(--tag); color: var(--ink);
+  border-radius: 2px; box-shadow: 0 2px 0 oklch(15% 0.03 235 / 0.35);
+}
+.tag::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 8px;
+  border-radius: 2px 2px 0 0; background: var(--band, transparent);
+}
+.tag::after {
+  content: ""; position: absolute; top: 12px; left: 8px; width: 7px; height: 7px;
+  border-radius: 50%; background: var(--skin-deep);
+}
+.tag-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding-left: 10px; }
+.tag-head { min-width: 0; }
+.tag-code {
+  display: block; font-family: var(--font-display); font-weight: 600;
+  font-size: 56px; line-height: 0.9;
+}
+.tag-city { display: block; font-size: 14px; font-weight: 500; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stamp {
+  flex: none; margin-top: 2px;
+  padding: 2px 9px; border: 3px solid var(--stamp, var(--ink)); border-radius: 3px;
+  background: var(--stamp-bg, transparent); color: var(--stamp-ink, var(--stamp, var(--ink)));
+  font-family: var(--font-display); font-weight: 600; font-size: 17px; line-height: 1.2;
+  letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+  rotate: -4deg;
+}
+.tag-mid { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 8px; min-height: 40px; }
+.tag-status { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.tag-reason {
+  font-size: 12px; font-weight: 400; color: var(--ink-2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.tag-min { flex: none; font-family: var(--font-display); font-weight: 600; font-size: 30px; line-height: 1; }
+.tag-min small { font-family: var(--font-body); font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.tag-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 6px; border-top: 1px dashed var(--skin-deep);
+  font-size: 13px; color: var(--ink-2);
+}
+.tag-foot { margin-top: 8px; }
+
+.uld[data-kind="stop"] { --band: var(--stop); --stamp: var(--stop); }
+.uld[data-kind="hold"] {
+  --band: repeating-linear-gradient(135deg, var(--hold) 0 7px, var(--tag) 7px 12px);
+  --stamp: var(--ink); --stamp-bg: var(--hold);
+}
+.uld[data-kind="slow"] { --band: var(--slow); --stamp: var(--skin-deep); --stamp-ink: var(--ink); --stamp-bg: var(--slow); }
+.uld[data-kind="clear"] { --stamp: var(--clear-ink); }
+.uld[data-kind="clear"] .stamp::before { content: "\2713\00a0"; }
+.uld[data-kind="slow"] .tag::before { height: 4px; }
+.uld[data-kind="unread"] { --stamp: var(--unread-ink); --band: repeating-linear-gradient(135deg, var(--unread) 0 6px, var(--tag) 6px 11px); }
+.uld[data-kind="unread"] .stamp { border-style: dashed; }
+.uld[data-kind="unread"] .tag {
+  background: repeating-linear-gradient(135deg, oklch(94% 0.006 250) 0 7px, oklch(90% 0.006 250) 7px 14px);
 }
 
-.card-name-group { flex: 1; min-width: 0; }
-.card-iata {
-  font-size: var(--text-xl);
-  font-weight: 600;
-  font-family: var(--font-display);
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
+.strap {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin: 12px -12px -12px -54px; padding: 8px 12px 8px 54px;
+  background: repeating-linear-gradient(135deg, var(--strap-a) 0 10px, var(--strap-b) 10px 20px);
+  animation: strap-drop 220ms var(--ease-out) both;
 }
-.card-city {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 2px;
+.uld[data-kind="hold"] { --strap-a: var(--hold); --strap-b: oklch(64% 0.14 68); }
+.uld[data-kind="stop"] { --strap-a: var(--stop); --strap-b: oklch(42% 0.16 28); }
+.strap button {
+  min-height: 30px; padding: 0 10px; border: 2px solid var(--ink); border-radius: 3px;
+  background: var(--tag); color: var(--ink); font-size: 13px; font-weight: 600;
 }
-.card-fullname {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
+.strap button:hover { background: var(--wall); }
+.strap-note { padding: 2px 8px; background: var(--tag); color: var(--ink); font-size: 13px; font-weight: 500; border-radius: 3px; }
+
+.dolly { position: relative; height: 10px; margin: 0 6px 16px; background: var(--ink); border-radius: 2px; }
+.wheel {
+  position: absolute; top: 2px; width: 18px; height: 18px; border-radius: 50%;
+  border: 3px solid oklch(14% 0.02 250);
+  background: conic-gradient(oklch(14% 0.02 250) 0 25%, oklch(52% 0.02 250) 0 50%, oklch(14% 0.02 250) 0 75%, oklch(52% 0.02 250) 0);
+}
+.wheel:first-child { left: 26px; }
+.wheel:last-child { right: 26px; }
+.uld-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; font-size: 13px; color: var(--paint-text); }
+.pouches { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.pouch-mini {
+  padding: 1px 8px; background: var(--tag); color: var(--ink);
+  border: 1.5px solid var(--skin-deep); border-radius: 2px; font-size: 12px; font-weight: 600;
 }
 
-.status-badge {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.badge-none        { background: var(--color-badge-success-bg); color: var(--color-success); }
-.badge-ground-stop { background: var(--color-badge-danger-bg);  color: var(--color-danger); }
-.badge-ground-delay { background: var(--color-badge-warn-bg);   color: var(--color-warn); }
-.badge-en-route    { background: var(--color-badge-warn-bg);    color: var(--color-warn); }
-.badge-closure     { background: var(--color-badge-danger-bg);  color: var(--color-danger); }
-.badge-checking    { background: var(--color-paper-2);          color: var(--color-ink-muted); }
-.badge-unavail     { background: var(--color-paper-2);          color: var(--color-ink-muted); }
+.roll-in { animation: roll-in 280ms var(--ease-out) both; }
+.stamp.press { animation: stamp-press 160ms var(--ease-out); }
+.moved { animation: crossfade 120ms linear; }
+@keyframes roll-in { from { transform: translateX(40px); opacity: 0; } }
+@keyframes stamp-press { from { scale: 1.15; } }
+@keyframes strap-drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes crossfade { from { opacity: 0.2; } }
 
-.card-body {
-  padding: var(--space-3) var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+.chalk {
+  position: relative; display: grid; place-items: center; min-height: 232px;
+  padding: 0 34px 56px; text-align: center; color: var(--paint);
 }
+.chalk svg { position: absolute; left: 0; top: 0; width: 100%; height: 176px; opacity: 0.7; }
+.chalk::after {
+  content: ""; position: absolute; left: 6px; right: 6px; top: 184px;
+  border-top: 4px dashed var(--paint); opacity: 0.45;
+}
+.chalk .btn-link { color: var(--paint-text); }
+.chalk p { position: relative; z-index: 1; max-width: 26ch; margin-top: 56px; font-size: 15px; color: var(--paint-text); }
 
-.delay-row {
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
+.bench-col { grid-area: bench; min-width: 0; padding: 30px 0 48px; }
+.bench {
+  position: sticky; top: 16px;
+  max-height: calc(100dvh - 32px); overflow: auto;
+  padding: 20px 18px 24px;
+  background: var(--wall); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 4px;
+  box-shadow: 6px 6px 0 oklch(15% 0.03 235 / 0.45);
 }
-.delay-label {
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  min-width: 60px;
-  flex-shrink: 0;
+.region-name { font-family: var(--font-display); font-weight: 600; font-size: 34px; line-height: 1; }
+.bench h3 { font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1; margin-bottom: 10px; }
+.bench-sec { margin-top: 22px; padding-top: 18px; border-top: 2px dashed var(--skin-deep); }
+.writer { position: relative; margin-top: 14px; padding: 18px 14px 14px; background: var(--tag); border-top: 8px solid var(--skin-deep); }
+.writer::before { content: ""; position: absolute; top: 4px; left: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--skin-deep); }
+.writer label { display: block; font-size: 14px; color: var(--ink-2); }
+#airport-search {
+  width: 100%; margin-top: 2px;
+  font-family: var(--font-display); font-weight: 600; font-size: 40px; line-height: 1.1;
 }
-.delay-value { flex: 1; }
+.writer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+#watch-count-badge { font-size: 14px; color: var(--ink-2); }
+.dir {
+  margin-top: 8px; max-height: 248px; overflow-y: auto;
+  background: var(--tag); border: 2px solid var(--ink);
+}
+.opt {
+  display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 8px;
+  padding: 7px 10px; border-bottom: 1px dashed var(--skin-deep); cursor: pointer;
+}
+.opt:last-child { border-bottom: 0; }
+.opt:hover { background: var(--wall); }
+.opt[aria-selected="true"] { background: var(--wall-deep); box-shadow: inset 4px 0 0 var(--ink); }
+.opt[aria-disabled="true"] { cursor: default; color: var(--ink-2); }
+.opt-code { font-family: var(--font-display); font-weight: 600; font-size: 28px; line-height: 1; }
+.opt-name { display: flex; flex-direction: column; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.25; }
+.opt-name small { font-size: 12px; font-weight: 400; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opt-state { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+#airport-none { margin-top: 8px; font-size: 14px; color: var(--ink-2); }
 
-.card-foot {
-  padding: var(--space-2) var(--space-4) var(--space-3);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.sentence { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; font-size: 16px; }
+.sentence .fld { font-weight: 600; font-size: 18px; }
+#quick-iata { width: 5ch; text-align: center; }
+#quick-result {
+  margin-top: 10px; padding: 8px 10px; border-left: 8px solid var(--skin-deep);
+  background: var(--tag); font-size: 14px; font-weight: 500; min-height: 40px;
 }
+#quick-result:empty { display: none; }
+#quick-result[data-tone="stop"] { border-color: var(--stop); }
+#quick-result[data-tone="hold"] { border-color: var(--hold); }
+#quick-result[data-tone="slow"] { border-color: var(--slow); }
+#quick-result[data-tone="clear"] { border-color: var(--clear); }
+#quick-result[data-tone="unread"] { border-color: var(--unread); border-left-style: dashed; }
 
-.card-timestamp {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
+.stepper { display: inline-flex; align-items: center; border: 2px solid var(--ink); border-radius: 4px; background: var(--tag); }
+.stepper button { width: 36px; height: 36px; font-size: 22px; line-height: 1; font-weight: 600; }
+.stepper button:hover { background: var(--wall-deep); }
+#threshold-mins {
+  min-width: 70px; padding: 0 6px; text-align: center;
+  font-family: var(--font-display); font-weight: 600; font-size: 26px; line-height: 36px;
+  border-inline: 2px solid var(--ink);
 }
+.hint { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.relay-row { margin-top: 10px; }
+.relay-row label { display: block; font-size: 15px; }
+.relay-row .fld { width: 100%; font-size: 15px; }
+.relay-foot { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+#relay-msg { font-size: 13px; color: var(--ink-2); }
 
-.btn-refresh-card {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  background: transparent;
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-sm);
-  padding: 2px var(--space-3);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out);
+.rail { grid-area: rail; padding-top: 18px; position: relative; }
+.rail::before { content: ""; position: absolute; inset: 0 0 auto 0; border-top: 5px dashed var(--paint); }
+.region-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 18px 0 16px; }
+.region-head h2 { font-family: var(--font-display); font-size: 56px; line-height: 1; color: var(--paint); }
+.region-head p { font-size: 14px; color: var(--paint-text); }
+.awb {
+  position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 12px;
+  padding: 22px 24px 22px; background: var(--tag); color: var(--ink);
+  border-top: 8px solid var(--skin-deep); font-size: 20px;
+  background-image: repeating-linear-gradient(transparent 0 43px, oklch(88% 0.01 95) 43px 44px);
 }
-.btn-refresh-card:hover { background: var(--color-accent-subtle); }
-.btn-refresh-card:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+.awb .fld { font-weight: 600; font-size: 22px; }
+.awb-word { color: var(--ink-2); }
+#ship-flight { width: 8.5ch; }
+#ship-origin, #ship-dest { width: 4ch; text-align: center; }
+#ship-eta { width: 8ch; }
+.awb .btn { margin-left: auto; align-self: center; }
+#awb-msg { flex-basis: 100%; font-size: 14px; color: var(--ink-2); }
+#awb-msg:empty { position: absolute; }
+.pouch-rail { margin-top: 22px; position: relative; padding-top: 14px; }
+.pouch-rail::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--ink); border-radius: 2px; opacity: 0.85; }
+.pouch-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 22px 22px; min-height: 190px; }
+.pouch {
+  position: relative; display: flex; flex-direction: column; gap: 8px;
+  padding: 22px 12px 10px;
+  background: linear-gradient(160deg, oklch(98% 0.006 240 / 0.38), oklch(98% 0.006 240 / 0.12));
+  border: 2px solid oklch(82% 0.01 240 / 0.8); border-radius: 4px 4px 12px 12px;
 }
-.btn-refresh-card:active { opacity: 0.8; }
-.btn-refresh-card:disabled { opacity: 0.4; cursor: not-allowed; }
-
-/* Empty watched state */
-.watched-empty-main {
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-12) var(--space-8);
-  text-align: center;
+.pouch::before {
+  content: ""; position: absolute; top: -18px; left: 50%; width: 22px; height: 26px; margin-left: -11px;
+  border: 3px solid var(--paint); border-bottom: 0; border-radius: 8px 8px 0 0;
+}
+.pouch::after {
+  content: ""; position: absolute; top: 12px; left: 10px; right: 10px;
+  border-top: 2px dotted oklch(82% 0.01 240 / 0.9);
+}
+.slip { padding: 10px 12px; background: var(--tag); color: var(--ink); box-shadow: 0 1px 0 oklch(15% 0.03 235 / 0.3); }
+.slip-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.slip-flight { font-family: var(--font-display); font-weight: 600; font-size: 34px; line-height: 1; }
+.slip-eta { font-size: 14px; font-weight: 600; }
+.slip-route { font-size: 15px; font-weight: 500; }
+.slip-impact { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--skin-deep); font-size: 14px; line-height: 1.35; }
+.slip-impact .mk { margin-top: 4px; }
+.slip-impact b { font-weight: 600; }
+.pouch-foot { display: flex; justify-content: flex-end; }
+.pouch-foot .btn-quiet { color: var(--paint-text); }
+.pouch-empty {
+  display: grid; place-items: center; min-height: 170px; padding: 20px;
+  border: 3px dashed var(--paint); border-radius: 4px 4px 12px 12px;
+  text-align: center; font-size: 15px; color: var(--paint-text);
   grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
-}
-.watched-empty-main svg {
-  color: var(--color-border);
-}
-.watched-empty-main-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-}
-.watched-empty-main-sub {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.65;
 }
 
-/* US Map */
-.map-wrap-outer {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  background: var(--color-paper-2);
-  flex-shrink: 0;
+.paper {
+  grid-area: paper; display: grid; grid-template-columns: 7fr 5fr; gap: 36px;
+  margin: 56px 0 56px; align-items: start;
 }
+.sheet {
+  position: relative; background: var(--wall); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 4px; padding: 22px 24px 24px;
+  box-shadow: 6px 6px 0 oklch(15% 0.03 235 / 0.45);
+}
+.sheet-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet h2 { font-family: var(--font-display); font-weight: 600; font-size: 40px; line-height: 1; }
+.ruled {
+  min-height: 300px; margin-top: 16px;
+  background-image: repeating-linear-gradient(transparent 0 35px, oklch(76% 0.02 240 / 0.7) 35px 36px);
+}
+.ruled-note { padding-top: 8px; max-width: 44ch; font-size: 15px; color: var(--ink-2); line-height: 36px; }
+.manifest { width: 100%; border-collapse: collapse; font-size: 14px; }
+.manifest th { text-align: left; font-weight: 600; padding: 0 10px 0 0; line-height: 36px; border-bottom: 2px solid var(--ink); }
+.manifest td { padding: 6px 10px 6px 0; vertical-align: top; line-height: 1.35; border-bottom: 1px solid oklch(76% 0.02 240 / 0.7); }
+.manifest .m-code { font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1; }
+.manifest small { display: block; color: var(--ink-2); font-size: 12px; }
+.manifest .m-lane { white-space: nowrap; }
+.bin-list { margin-top: 16px; max-height: 420px; min-height: 300px; overflow-y: auto; padding: 2px 6px 6px 2px; }
+.pulled {
+  position: relative; margin-bottom: 10px; padding: 8px 12px 8px 14px;
+  background: var(--tag); border-left: 8px solid var(--band-c, var(--skin-deep));
+  box-shadow: 0 2px 0 oklch(15% 0.03 235 / 0.3);
+}
+.pulled:nth-child(even) { margin-left: 14px; }
+.pulled-top { display: flex; align-items: baseline; gap: 10px; }
+.pulled-code { font-family: var(--font-display); font-weight: 600; font-size: 28px; line-height: 1; }
+.pulled-type { font-size: 14px; font-weight: 600; }
+.pulled-reason { margin-top: 2px; font-size: 13px; color: var(--ink-2); }
+.pulled-times { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 12px; color: var(--ink-2); }
+.pulled[data-kind="stop"] { --band-c: var(--stop); }
+.pulled[data-kind="hold"] { --band-c: var(--hold); }
+.pulled[data-kind="slow"] { --band-c: var(--slow); }
+.bin-empty { padding-top: 24px; text-align: center; font-size: 15px; color: var(--ink-2); }
+.bin-empty .lone { display: inline-block; margin-bottom: 12px; padding: 14px 18px 14px 26px; border: 2px dashed var(--skin-deep); font-family: var(--font-display); font-weight: 600; font-size: 24px; color: var(--ink-2); }
 
-.map-head {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+.edge { margin-top: 8px; padding-bottom: 96px; text-align: center; }
+.bumper { height: 30px; background: repeating-linear-gradient(90deg, var(--ink) 0 22px, oklch(30% 0.02 250) 22px 24px); }
+.door {
+  height: 96px; margin-inline: auto; max-width: 560px;
+  background:
+    repeating-linear-gradient(180deg, var(--skin) 0 20px, var(--skin-deep) 20px 22px) top / 100% 44px no-repeat,
+    linear-gradient(180deg, oklch(20% 0.02 250) 44px, oklch(32% 0.04 225) 100%);
+  border-inline: 8px solid var(--skin-deep);
 }
+.edge p { max-width: 62ch; margin: 18px auto 0; padding-inline: 20px; font-size: 14px; color: var(--paint-text); }
 
-.map-legend {
-  display: flex;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-}
-
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
-.legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.map-svg-wrap {
-  padding: var(--space-4);
-  position: relative;
-}
-.map-svg-wrap svg { width: 100%; height: auto; }
-
-.map-dot { cursor: pointer; transition: r 0.15s var(--ease-out); }
-.map-dot:hover { r: 7; }
-
-.map-tooltip {
-  position: absolute;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  pointer-events: none;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translateY(-4px);
-  transition: opacity 0.15s ease, transform 0.15s var(--ease-out);
-  z-index: 10;
-}
-.map-tooltip.show { opacity: 1; transform: translateY(0); }
-
-/* Shipment impact */
-.impact-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.impact-card {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-start;
-}
-
-.impact-flight {
-  font-weight: 600;
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  min-width: 70px;
-}
-.impact-route {
-  flex: 1;
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.5;
-}
-
-.impact-badge {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-}
-.impact-ok     { background: var(--color-badge-success-bg); color: var(--color-success); }
-.impact-risk   { background: var(--color-badge-warn-bg);    color: var(--color-warn); }
-.impact-severe { background: var(--color-badge-danger-bg);  color: var(--color-danger); }
-
-.impact-empty {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  text-align: center;
-  padding: var(--space-4);
-}
-
-/* Delay log */
-.log-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
-}
-.log-table th {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  text-align: left;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-paper-2);
-}
-.log-table td {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-ink);
-  vertical-align: middle;
-}
-.log-table tr:last-child td { border-bottom: none; }
-.log-table tbody tr:hover td { background: var(--color-paper-2); }
-
-.log-cleared { color: var(--color-success); font-weight: 600; }
-.log-active  { color: var(--color-warn);    font-weight: 600; }
-
-.log-wrap {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  overflow-x: auto;
-}
-
-.log-empty {
-  padding: var(--space-4);
-  text-align: center;
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-}
-
-.btn-clear-log {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 2px var(--space-3);
-  cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s var(--ease-out);
-}
-.btn-clear-log:hover { color: var(--color-danger); border-color: var(--color-danger); }
-.btn-clear-log:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.btn-clear-log:active { opacity: 0.8; }
-
-/* Toast */
 .toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow-lg);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s ease, transform 0.2s var(--ease-out);
-  pointer-events: none;
+  position: fixed; top: 14px; left: 50%; z-index: 2147482000;
+  display: flex; align-items: center; gap: 14px;
+  max-width: min(440px, calc(100vw - 24px)); padding: 10px 16px;
+  background: var(--wall); color: var(--ink);
+  border: 2px solid var(--ink); border-left: 10px solid var(--toast-c, var(--skin-deep)); border-radius: 4px;
+  box-shadow: 4px 4px 0 oklch(15% 0.03 235 / 0.45);
+  font-size: 15px; font-weight: 500;
+  translate: -50% calc(-100% - 30px);
+  transition: translate 320ms var(--ease-out);
 }
-.toast.show  { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.warn    { background: var(--color-warn); color: var(--color-ink); }
-.toast.error   { background: var(--color-danger); }
+.toast.show { translate: -50% 0; }
+.toast.success { --toast-c: var(--clear); }
+.toast.error { --toast-c: var(--stop); }
 
-/* ── Mobile: stack vertically ── */
-@media (max-width: 768px) {
-  .split-screen {
-    flex-direction: column;
-    height: auto;
-    min-height: calc(100dvh - 56px);
+@media (max-width: 959px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "wall" "floor" "map" "bench" "rail" "paper";
+    column-gap: 0;
+    padding-inline: 20px;
   }
-
-  .panel-left {
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
+  .shell::before { display: none; }
+  .shell { grid-template-rows: none; }
+  .wall {
+    min-height: 0; padding: 22px 0 24px;
+    background: var(--wall); box-shadow: 0 0 0 100vmax var(--wall);
+    clip-path: inset(0 -100vmax);
+    border-bottom: 10px solid var(--ink);
   }
-
-  .panel-right {
-    flex: none;
-    min-height: 60vh;
-  }
-
-  .nav-status { display: none; }
-  .input-quick { max-width: 100%; }
+  .shell.is-empty { grid-template-areas: "wall" "bench" "floor" "map" "rail" "paper"; }
+  h1 { font-size: 48px; }
+  .wm-mark { width: 44px; height: 31px; }
+  .overview { min-height: 52px; }
+  .check-state { min-width: 0; flex-basis: 100%; }
+  .checkline .btn { width: 100%; }
+  .mapcard { height: auto; align-self: start; margin: 8px 0 32px; }
+  .bench-col { padding: 10px 0 48px; }
+  .bench { position: static; max-height: none; overflow: visible; }
+  .lane-name { font-size: 42px; }
+  .lane-list { grid-template-columns: minmax(0, 1fr); }
+  .region-head h2 { font-size: 42px; }
+  .paper { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .awb .btn { margin-left: 0; width: 100%; }
+  .sheet h2 { font-size: 34px; }
+  .manifest .m-reason { display: none; }
+}
+@media (max-width: 420px) {
+  .tag-code { font-size: 44px; }
+  .uld-body { padding-left: 38px; }
+  .strap { margin-left: -38px; padding-left: 38px; }
+  .uld-body { clip-path: polygon(0 0, 100% 0, 100% 100%, 26px 100%, 0 calc(100% - 34px)); }
 }
 
-/* ── Threshold & Notifications config ── */
-.threshold-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-}
-
-.input-threshold {
-  width: 56px;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-  text-align: right;
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-threshold:focus { outline: none; border-color: var(--color-accent); }
-.input-threshold:hover { border-color: var(--color-ink-muted); }
-
-.config-hint {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.5;
-}
-
-.btn-save-notif {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-paper);
-  background: var(--color-accent);
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-3);
-  cursor: pointer;
-  transition: opacity 0.15s var(--ease-out);
-  white-space: nowrap;
-  align-self: flex-start;
-}
-.btn-save-notif:hover { opacity: 0.85; }
-.btn-save-notif:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-save-notif:active { opacity: 0.7; }
-
-.btn-digest {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  background: transparent;
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2);
-  cursor: pointer;
-  text-align: center;
-  transition: background 0.12s var(--ease-out);
-}
-.btn-digest:hover { background: var(--color-accent-subtle); }
-.btn-digest:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-digest:active { opacity: 0.8; }
-
-/* ── Alerts strip ── */
-.alerts-strip {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-
-.alert-item {
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-overlay-warn-border);
-  background: var(--color-overlay-warn-bg);
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-.alert-item.severe {
-  border-color: var(--color-danger-border-2);
-  background: var(--color-danger-bg-2);
-}
-
-.alert-item-icon {
-  font-size: var(--text-md);
-  flex-shrink: 0;
-  line-height: 1;
-  margin-top: 2px;
-}
-.alert-item-body { flex: 1; min-width: 0; }
-.alert-item-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  font-family: var(--font-display);
-  font-style: normal;
-}
-.alert-item-detail {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 2px;
-  line-height: 1.5;
-}
-.alert-item-actions {
-  display: flex;
-  gap: var(--space-2);
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.btn-alert-action {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: opacity 0.12s var(--ease-out);
-  border: 1px solid transparent;
-}
-.btn-alert-email {
-  color: var(--color-accent);
-  background: var(--color-accent-bg);
-  border-color: var(--color-accent-line);
-}
-.btn-alert-slack {
-  color: var(--color-warn);
-  background: var(--color-badge-warn-bg);
-  border-color: var(--color-overlay-warn-border);
-}
-.btn-alert-dismiss {
-  color: var(--color-ink-muted);
-  background: transparent;
-  border-color: var(--color-border);
-}
-.btn-alert-action:hover { opacity: 0.78; }
-.btn-alert-action:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-alert-action:active { opacity: 0.6; }
-
-/* ── Digest modal ── */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 800;
-  background: var(--color-modal-overlay);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-6);
-}
-
-.modal-overlay[hidden] { display: none; }
-.modal-box {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  width: 100%;
-  max-width: 600px;
-  max-height: 80dvh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  box-shadow: 0 24px 80px var(--color-shadow);
-}
-
-.modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  font-weight: 600;
-  font-style: normal;
-  color: var(--color-ink);
-  flex-shrink: 0;
-}
-.modal-close {
-  background: transparent;
-  border: none;
-  color: var(--color-ink-muted);
-  font-size: var(--text-lg);
-  cursor: pointer;
-  padding: 0;
-  line-height: 1;
-  transition: color 0.12s var(--ease-out);
-}
-.modal-close:hover { color: var(--color-ink); }
-.modal-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
-
-.digest-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-5) var(--space-6);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  white-space: pre-wrap;
-  line-height: 1.7;
-  background: var(--color-paper);
-  margin: var(--space-4) var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.modal-foot {
-  display: flex;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-6);
-  border-top: 1px solid var(--color-border);
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-.btn-modal-action {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: opacity 0.15s var(--ease-out);
-  border: none;
-}
-.btn-modal-copy  { background: var(--color-ink); color: var(--color-paper); }
-.btn-modal-email { background: var(--color-accent-bg); color: var(--color-accent); border: 1px solid var(--color-accent-line) !important; }
-.btn-modal-action:hover { opacity: 0.85; }
-.btn-modal-action:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-modal-action:active { opacity: 0.7; }
-
-body { padding-bottom: 72px; }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.airport-card, .overview-banner { animation: rise 260ms var(--ease-out) both; }
-.airport-card:nth-child(2) { animation-delay: 40ms; }
-.airport-card:nth-child(3) { animation-delay: 80ms; }
-.airport-card:nth-child(n+4) { animation-delay: 120ms; }
-.filter-pill { min-height: 36px; }
-@media (max-width: 640px) { .filter-pill { min-height: 44px; padding: var(--space-1) var(--space-3); } }
-
-/* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
-  .live-dot { animation: none; }
-  .airport-card { transition: none; }
-  .toast { transition: opacity 0.1s var(--ease-out); transform: translateY(0); }
-  .nav  { transition: none; }
-  .airport-card, .overview-banner { animation: none; }
+  .roll-in, .stamp.press, .strap { animation: none !important; }
+  .moved { animation-duration: 120ms !important; animation-iteration-count: 1 !important; }
+  .rocker .rk-knob, .toast { transition: none !important; }
 }
-@media (max-width: 768px) {
-  .nav-back-link, .input-search, .select-interval, .filter-pill, .btn-modal-action { min-height: 44px; }
-  .nav-back-link { display: inline-flex; align-items: center; }
-}
-@media (max-width: 768px) {
-  .input-xs, .btn-add-shipment, .input-threshold, .btn-save-notif, .btn-digest, .nav-wordmark { min-height: 44px; }
-  .nav-wordmark { display: inline-flex; align-items: center; }
-}
-.btn-modal-email { color: color-mix(in oklch, var(--color-accent) 72%, var(--color-ink)); }
 </style>
 </head>
 <body>
 
-<!-- N12 Banner nav -->
-<nav class="nav" id="site-nav" aria-label="Application navigation">
-  <a class="nav-wordmark" href="#">Runway<span>Watch</span></a>
-  <div class="nav-breadcrumb">
-    <a href="../00-homepage/" class="nav-back-link">&#8592; All Apps</a>
-    <span class="nav-crumb-sep" aria-hidden="true">/</span>
-    <span class="nav-crumb-current">Airport Delay Notifier</span>
-  </div>
-  <div class="nav-status" id="refresh-badge" aria-live="polite">
-    <span class="live-dot" aria-hidden="true"></span>
-    <span id="refresh-label">Auto-refresh off</span>
-  </div>
-</nav>
+<a class="skip" href="#floor">Skip to the floor</a>
 
-<div class="split-screen">
+<main class="shell" id="main">
 
-  <!-- Left panel: Configure -->
-  <aside class="panel panel-left" id="left-panel" aria-label="Configure airports and alerts">
-    <p class="panel-eyebrow">Configure</p>
+  <section class="wall" aria-label="Shed wall">
+    <div class="wordmark">
+      <svg class="wm-mark" viewBox="0 0 52 37" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M2 2h48v33H16L2 23z"/><path d="M16 12h28M16 20h28" stroke-width="2"/></svg>
+      <h1>Runway watch</h1>
+    </div>
+    <div class="overview" id="overview-banner" role="status" aria-live="polite">
+      <p class="overview-headline" id="overview-headline">Nothing on the floor yet.</p>
+      <p class="overview-sub" id="overview-sub">Load an airport at the tag writer and its container rolls out.</p>
+    </div>
+    <div class="checkline">
+      <span class="check-state" id="refresh-badge"><span id="refresh-label">Floor not checked yet</span><span id="refresh-next"></span></span>
+      <span class="auto">
+        <span id="auto-label">Auto check</span>
+        <button type="button" class="rocker" id="auto-refresh-toggle" role="switch" aria-checked="false" aria-labelledby="auto-label"><span class="rk-word">Off</span><span class="rk-knob"></span></button>
+        <span>every</span>
+        <span class="seg" id="refresh-interval" role="radiogroup" aria-label="Check every">
+          <button type="button" role="radio" aria-checked="true" aria-label="5 minutes" data-value="300">5</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="15 minutes" data-value="900">15</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="30 minutes" data-value="1800">30</button>
+        </span>
+        <span>min</span>
+      </span>
+      <button type="button" class="btn" id="btn-check-all">Check the floor now</button>
+    </div>
+  </section>
 
-    <!-- Add Airport -->
-    <div class="config-section">
-      <div class="section-title-row">
-        <span class="section-title">Add Airport</span>
-        <span class="count-badge" id="watch-count-badge">0 / 10</span>
+  <section class="mapcard" aria-label="Network map">
+    <h2 class="sr">Network map</h2>
+    <div class="legend" aria-hidden="true">
+      <span><i class="mk mk-stop"></i>Stop</span>
+      <span><i class="mk mk-hold"></i>Hold</span>
+      <span><i class="mk mk-slow"></i>Slow</span>
+      <span><i class="mk mk-clear"></i>Clear</span>
+      <span><i class="mk mk-unread"></i>No reading</span>
+    </div>
+    <div id="map-wrap"></div>
+  </section>
+
+  <section class="floor" id="floor" tabindex="-1" aria-label="The floor">
+    <div class="floor-head">
+      <div class="chips" id="filter-chips" role="radiogroup" aria-label="Show on the floor">
+        <button type="button" class="chip" role="radio" aria-checked="true" data-filter="all">Everything</button>
+        <button type="button" class="chip" role="radio" aria-checked="false" tabindex="-1" data-filter="ground-stop">Ground stops</button>
+        <button type="button" class="chip" role="radio" aria-checked="false" tabindex="-1" data-filter="ground-delay">Ground delays</button>
+        <button type="button" class="chip" role="radio" aria-checked="false" tabindex="-1" data-filter="en-route">En route</button>
+        <button type="button" class="chip" role="radio" aria-checked="false" tabindex="-1" data-filter="closure">Closures</button>
       </div>
-      <input
-        type="text"
-        class="input-search"
-        id="airport-search"
-        placeholder="Search by name or IATA…"
-        autocomplete="off"
-        aria-label="Search airports to add"
-      >
-      <div class="airport-dir" id="airport-dir" role="list" aria-label="Airport directory"></div>
+      <span id="delay-filter-label">Showing everything</span>
     </div>
 
-    <!-- Watched Airports -->
-    <div class="config-section">
-      <span class="section-title">Watched Airports</span>
-      <div class="watched-list" id="watched-list" role="list" aria-label="Watched airports"></div>
-    </div>
+    <section class="lane" aria-labelledby="h-held">
+      <div class="lane-head">
+        <h2 class="lane-name" id="h-held">Held at the door</h2>
+        <span class="lane-count" id="count-held">0</span>
+        <p class="lane-hint" id="hint-held"></p>
+      </div>
+      <ul class="lane-list" id="lane-held" role="list"></ul>
+    </section>
+    <section class="lane" aria-labelledby="h-ready">
+      <div class="lane-head">
+        <h2 class="lane-name" id="h-ready">Ready to fly</h2>
+        <span class="lane-count" id="count-ready">0</span>
+        <p class="lane-hint">Clear, or delayed by less than your hold rule.</p>
+      </div>
+      <ul class="lane-list" id="lane-ready" role="list"></ul>
+    </section>
+    <section class="lane" aria-labelledby="h-unread">
+      <div class="lane-head">
+        <h2 class="lane-name" id="h-unread">Tag unreadable</h2>
+        <span class="lane-count" id="count-unread">0</span>
+        <p class="lane-hint">The FAA feed did not answer. Read again to try.</p>
+      </div>
+      <ul class="lane-list" id="lane-unread" role="list"></ul>
+    </section>
+    <div class="sr" id="alerts-strip" aria-live="polite" aria-label="Active delay alerts"></div>
+  </section>
 
-    <!-- Auto-Refresh -->
-    <div class="config-section">
-      <span class="section-title">Auto-Refresh</span>
-      <div class="refresh-row">
-        <span class="toggle-label">Enable auto-refresh</span>
-        <label class="toggle" aria-label="Toggle auto-refresh">
-          <input type="checkbox" id="auto-refresh-toggle">
-          <span class="toggle-track"></span>
-          <span class="toggle-thumb"></span>
-        </label>
-        <select class="select-interval" id="refresh-interval" aria-label="Refresh interval">
-          <option value="300">5 min</option>
-          <option value="900">15 min</option>
-          <option value="1800">30 min</option>
-        </select>
+  <div class="bench-col">
+<aside class="bench" aria-label="Bench">
+    <h2 class="region-name">Tag writer</h2>
+    <div class="writer">
+      <label for="airport-search">Load a container for</label>
+      <input type="text" class="fld" id="airport-search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="airport-dir" placeholder="JFK or New York" autocomplete="off" spellcheck="false">
+      <div class="writer-foot">
+        <span id="watch-count-badge">0 of 10 on the floor</span>
+        <button type="button" class="btn" id="btn-load">Load container</button>
       </div>
     </div>
+    <div class="dir" id="airport-dir" role="listbox" tabindex="-1" aria-label="Airports" hidden></div>
+    <p id="airport-none" role="status" hidden>No airport matches that. This list covers major US airports the FAA reports on.</p>
 
-    <!-- Filter by Severity -->
-    <div class="config-section">
-      <span class="section-title">Filter by Severity</span>
-      <div class="filter-row" role="group" aria-label="Delay severity filter">
-        <button class="filter-pill active" data-filter="all">All</button>
-        <button class="filter-pill" data-filter="ground-stop">Ground Stop</button>
-        <button class="filter-pill" data-filter="ground-delay">Ground Delay</button>
-        <button class="filter-pill" data-filter="en-route">En Route</button>
-        <button class="filter-pill" data-filter="closure">Closure</button>
+    <div class="bench-sec">
+      <h3>Quick read</h3>
+      <div class="sentence">
+        <label>Read <input type="text" class="fld" id="quick-iata" maxlength="3" placeholder="JFK" autocomplete="off" spellcheck="false"> without loading it</label>
+        <button type="button" class="btn-2" id="btn-quick-check">Read</button>
       </div>
+      <p id="quick-result" aria-live="polite"></p>
     </div>
 
-    <!-- Shipment Tracker -->
-    <div class="config-section">
-      <span class="section-title">Shipment Tracker</span>
-      <div class="shipment-form">
-        <input type="text" class="input-xs" id="ship-flight" placeholder="Flight # (e.g. AA2341)" maxlength="10" aria-label="Flight number">
-        <div class="shipment-row">
-          <input type="text" class="input-xs" id="ship-origin" placeholder="Origin (IATA)" maxlength="3" style="text-transform:uppercase" aria-label="Origin airport IATA">
-          <input type="text" class="input-xs" id="ship-dest" placeholder="Dest (IATA)" maxlength="3" style="text-transform:uppercase" aria-label="Destination airport IATA">
-        </div>
-        <input type="text" class="input-xs" id="ship-eta" placeholder="Expected arrival (e.g. 14:30)" maxlength="20" aria-label="Expected arrival time">
-        <button class="btn-add-shipment" id="btn-add-shipment">+ Add Shipment</button>
+    <div class="bench-sec">
+      <h3>Hold rule</h3>
+      <div class="sentence">
+        <span id="hold-label">Hold any container delayed more than</span>
+        <span class="stepper">
+          <button type="button" data-step="-5" aria-label="Decrease by 5 minutes">&minus;</button>
+          <span id="threshold-mins" role="spinbutton" tabindex="0" aria-labelledby="hold-label" aria-valuemin="0" aria-valuemax="180" aria-valuenow="30" aria-valuetext="30 minutes">30 min</span>
+          <button type="button" data-step="5" aria-label="Increase by 5 minutes">+</button>
+        </span>
       </div>
-      <div class="shipment-list" id="shipment-list" role="list" aria-label="Tracked shipments"></div>
+      <p class="hint">Ground stops and closures are always held.</p>
     </div>
 
-    <!-- Alert Thresholds -->
-    <div class="config-section">
-      <span class="section-title">Alert Threshold</span>
-      <div class="threshold-row">
-        <span class="toggle-label">Alert when delay exceeds</span>
-        <input
-          type="number"
-          class="input-threshold"
-          id="threshold-mins"
-          min="0"
-          max="999"
-          value="30"
-          aria-label="Delay threshold in minutes"
-        >
-        <span style="font-size:var(--text-xs);color:var(--color-ink-muted)">min</span>
+    <div class="bench-sec">
+      <h3>Relay</h3>
+      <div class="relay-row">
+        <label for="notif-email">Send held notices to</label>
+        <input type="email" class="fld" id="notif-email" placeholder="ops@yourfirm.com" autocomplete="email">
       </div>
-      <p class="config-hint">Ground stops and closures always alert regardless of threshold.</p>
+      <div class="relay-row">
+        <label for="notif-slack">and post to Slack at</label>
+        <input type="url" class="fld" id="notif-slack" placeholder="https://hooks.slack.com/services/..." autocomplete="off">
+      </div>
+      <div class="relay-foot">
+        <button type="button" class="btn-2" id="btn-save-notif">Save relay</button>
+        <span id="relay-msg" role="status"></span>
+      </div>
+      <p class="hint">Email opens your mail client. Slack posts straight to your webhook.</p>
     </div>
-
-    <!-- Notifications -->
-    <div class="config-section">
-      <span class="section-title">Notifications</span>
-      <input type="email" class="input-xs" id="notif-email" placeholder="Alert email address" autocomplete="email" aria-label="Notification email address">
-      <input type="url" class="input-xs" id="notif-slack" placeholder="Slack incoming webhook URL" autocomplete="off" aria-label="Slack webhook URL">
-      <button class="btn-save-notif" id="btn-save-notif">Save Settings</button>
-      <p class="config-hint">Alerts appear above the dashboard when thresholds are breached. Email opens your mail client; Slack posts directly to your webhook.</p>
-    </div>
-
-    <!-- Daily Digest -->
-    <div class="config-section">
-      <span class="section-title">Daily Digest</span>
-      <button class="btn-digest" id="btn-digest">Generate Digest Report</button>
-      <p class="config-hint">Summarizes delay status across all watched airports and tracked shipments.</p>
-    </div>
-
   </aside>
-
-  <!-- Right panel: Results -->
-  <main class="panel panel-right" id="right-panel" aria-label="Airport status results">
-    <p class="panel-eyebrow">Results</p>
-
-    <!-- System overview banner -->
-    <div class="overview-banner" id="overview-banner" role="status" aria-live="polite">
-      <span class="overview-icon" id="overview-icon">&#9992;</span>
-      <div class="overview-text">
-        <div class="overview-headline" id="overview-headline">No airports watched yet</div>
-        <div class="overview-sub" id="overview-sub">Add airports from the left panel to start monitoring delays.</div>
-      </div>
-    </div>
-
-    <!-- Active alerts strip -->
-    <div class="alerts-strip" id="alerts-strip" style="display:none" aria-live="polite" aria-label="Active delay alerts"></div>
-
-    <!-- Quick IATA search -->
-    <div>
-      <div class="section-head">
-        <span class="section-label">Quick Status Check</span>
-      </div>
-      <div class="quick-search-wrap">
-        <input
-          type="text"
-          class="input-quick"
-          id="quick-iata"
-          placeholder="Enter IATA code (e.g. JFK)"
-          maxlength="3"
-          autocomplete="off"
-          aria-label="Quick airport status check by IATA code"
-        >
-        <button class="btn-check" id="btn-quick-check">Check Status</button>
-        <span class="quick-result" id="quick-result" aria-live="polite"></span>
-      </div>
-    </div>
-
-    <!-- Airport status cards -->
-    <div>
-      <div class="section-head">
-        <span class="section-label">Watched Airport Status</span>
-        <span id="delay-filter-label" style="font-size:var(--text-xs);color:var(--color-ink-muted)">All delays</span>
-      </div>
-      <div class="cards-grid" id="cards-grid" role="region" aria-label="Airport status cards" aria-live="polite">
-        <div class="watched-empty-main">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-            <path d="M2 17l10 5 10-5"/>
-            <path d="M2 12l10 5 10-5"/>
-          </svg>
-          <div class="watched-empty-main-title">No airports watched</div>
-          <div class="watched-empty-main-sub">Search for airports in the left panel and click to add them to your watchlist.</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- US Map -->
-    <div class="map-wrap-outer">
-      <div class="map-head">
-        <span class="section-label">US Airport Map</span>
-        <div class="map-legend" aria-label="Map legend">
-          <div class="legend-item"><span class="legend-dot" style="background:var(--color-success)"></span> No delays</div>
-          <div class="legend-item"><span class="legend-dot" style="background:var(--color-warn)"></span> Delays</div>
-          <div class="legend-item"><span class="legend-dot" style="background:var(--color-danger)"></span> Severe</div>
-          <div class="legend-item"><span class="legend-dot" style="background:var(--color-border)"></span> Unknown</div>
-        </div>
-      </div>
-      <div class="map-svg-wrap" id="map-wrap">
-        <!-- SVG map built by JS -->
-      </div>
-    </div>
-
-    <!-- Shipment impact -->
-    <div>
-      <div class="section-head">
-        <span class="section-label">Shipment Impact</span>
-      </div>
-      <div class="impact-list" id="impact-list" role="region" aria-label="Shipment delay impact" aria-live="polite">
-        <div class="impact-empty">Add shipments in the left panel to see delay impact.</div>
-      </div>
-    </div>
-
-    <!-- Historical delay log -->
-    <div>
-      <div class="section-head">
-        <span class="section-label">Historical Delay Log</span>
-        <button class="btn-clear-log" id="btn-clear-log">Clear log</button>
-      </div>
-      <div class="log-wrap">
-        <div class="log-empty" id="log-empty">No delays recorded yet. Delays detected on watched airports will be logged here.</div>
-        <table class="log-table" id="log-table" style="display:none" aria-label="Historical delay log">
-          <thead>
-            <tr>
-              <th>Airport</th>
-              <th>Type</th>
-              <th>Reason</th>
-              <th>Detected</th>
-              <th>Cleared</th>
-            </tr>
-          </thead>
-          <tbody id="log-body"></tbody>
-        </table>
-      </div>
-    </div>
-
-  </main>
-</div>
-
-<!-- Digest modal -->
-<div class="modal-overlay" id="digest-modal" hidden role="dialog" aria-modal="true" aria-labelledby="digest-modal-title">
-  <div class="modal-box">
-    <div class="modal-head">
-      <span id="digest-modal-title">Daily Digest Report</span>
-      <button class="modal-close" id="modal-close" aria-label="Close digest report">&#215;</button>
-    </div>
-    <pre class="digest-content" id="digest-content" tabindex="0"></pre>
-    <div class="modal-foot">
-      <button class="btn-modal-action btn-modal-copy" id="btn-copy-digest">Copy to Clipboard</button>
-      <button class="btn-modal-action btn-modal-email" id="btn-email-digest">Open in Email</button>
-    </div>
   </div>
+
+  <section class="rail" aria-labelledby="h-rail">
+    <div class="region-head">
+      <h2 id="h-rail">Waybill rail</h2>
+      <p>Each waybill clips to the container at its origin or destination.</p>
+    </div>
+    <div class="awb">
+      <span class="awb-word">Flight</span>
+      <input type="text" class="fld" id="ship-flight" placeholder="AA2341" maxlength="10" aria-label="Flight number" autocomplete="off">
+      <span class="awb-word">from</span>
+      <input type="text" class="fld" id="ship-origin" placeholder="JFK" maxlength="3" aria-label="Origin airport code" autocomplete="off">
+      <span class="awb-word">to</span>
+      <input type="text" class="fld" id="ship-dest" placeholder="SFO" maxlength="3" aria-label="Destination airport code" autocomplete="off">
+      <span class="awb-word">due</span>
+      <input type="text" class="fld" id="ship-eta" placeholder="14:30" maxlength="20" aria-label="Expected arrival time" autocomplete="off">
+      <button type="button" class="btn" id="btn-add-shipment">Clip waybill</button>
+      <p id="awb-msg" role="status"></p>
+    </div>
+    <div class="pouch-rail">
+      <ul class="pouch-list" id="shipment-list" role="list" aria-label="Waybills on the rail"></ul>
+    </div>
+  </section>
+
+  <div class="paper">
+    <section class="sheet" aria-labelledby="h-manifest">
+      <div class="sheet-head">
+        <h2 id="h-manifest">Load manifest</h2>
+        <div class="sheet-actions">
+          <button type="button" class="btn" id="btn-digest">Write manifest</button>
+          <button type="button" class="btn-2" id="btn-copy-digest" disabled>Copy</button>
+          <button type="button" class="btn-2" id="btn-email-digest" disabled>Open in email</button>
+        </div>
+      </div>
+      <div class="ruled" id="digest-content" aria-live="polite"></div>
+    </section>
+    <section class="sheet" aria-labelledby="h-bin">
+      <div class="sheet-head">
+        <h2 id="h-bin">Tag bin</h2>
+        <button type="button" class="btn-quiet" id="btn-clear-log">Empty the bin</button>
+      </div>
+      <div class="bin-list" id="log-wrap" tabindex="0" role="region" aria-label="Pulled tags">
+        <div class="bin-empty" id="log-empty"><span class="lone">No tags pulled yet</span><p>A tag lands here when a container is held. Its cleared time is written when the container is ready again.</p></div>
+        <ol id="log-body" role="list"></ol>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="edge">
+  <div class="bumper"></div>
+  <div class="door" aria-hidden="true"></div>
+  <p>Dock edge. Delay readings come from the FAA airport status feed. Your floor, waybills and relay settings stay in this browser.</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true">
+  <span id="toast-msg"></span>
+  <button type="button" class="btn-link" id="toast-undo" hidden>Undo</button>
 </div>
-
-<!-- Toast -->
-<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
-
-<!-- N12 scroll retract -->
-<script>
-function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
-
-(function() {
-  var nav = document.getElementById('site-nav');
-  function retract(scrollTop) {
-    nav.classList.toggle('is-retracted', scrollTop > 80);
-  }
-  window.addEventListener('scroll', function() { retract(window.scrollY); }, { passive: true });
-  var lp = document.getElementById('left-panel');
-  var rp = document.getElementById('right-panel');
-  if (lp) lp.addEventListener('scroll', function() { retract(this.scrollTop); }, { passive: true });
-  if (rp) rp.addEventListener('scroll', function() { retract(this.scrollTop); }, { passive: true });
-})();
-</script>
 
 <script>
 'use strict';
 
-// ── Airport data ──────────────────────────────────────────────────────────────
 const AIRPORTS = [
   { iata:'JFK', icao:'KJFK', name:'John F. Kennedy Intl',       city:'New York',        lat:40.6413, lon:-73.7781 },
   { iata:'LAX', icao:'KLAX', name:'Los Angeles Intl',            city:'Los Angeles',     lat:33.9425, lon:-118.4081 },
@@ -1636,42 +798,60 @@ const AIRPORTS = [
   { iata:'BDL', icao:'KBDL', name:'Bradley International',       city:'Hartford',        lat:41.9388, lon:-72.6832 },
 ];
 
-// ── Storage helpers ───────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
 const ls = {
   get: (k, fallback) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch { return fallback; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-// ── App state ─────────────────────────────────────────────────────────────────
+const MAX_WATCH = 10;
+const HOLD_MAX = 180;
+const clampHold = v => Math.min(HOLD_MAX, Math.max(0, Math.round(Number(v) || 0)));
+
 const state = {
-  watchedIatas:      ls.get('rw_watched', []),    // array of IATA strings, ordered
-  statuses:          ls.get('rw_statuses', {}),   // iata -> status object
-  shipments:         ls.get('rw_shipments', []),  // array of shipment objects
-  delayLog:          ls.get('rw_delaylog', []),   // array of log entries
-  searchQuery:       '',
-  severityFilter:    'all',
-  autoRefresh:       false,
-  refreshInterval:   300,
-  refreshTimer:      null,
-  nextRefreshAt:     null,
-  alertThresholdMins: ls.get('rw_threshold', 30), // minutes
+  watchedIatas:       ls.get('rw_watched', []),
+  statuses:           ls.get('rw_statuses', {}),
+  shipments:          ls.get('rw_shipments', []),
+  delayLog:           ls.get('rw_delaylog', []),
+  severityFilter:     'all',
+  autoRefresh:        false,
+  refreshInterval:    300,
+  refreshTimer:       null,
+  nextRefreshAt:      null,
+  lastCheckedAt:      null,
+  alertThresholdMins: clampHold(ls.get('rw_threshold', 30)),
   emailAddr:          ls.get('rw_email', ''),
   slackWebhook:       ls.get('rw_slack', ''),
+  checking:           new Set(),
+  dir:                { query: '', open: false, active: 0, matches: [] },
+  digest:             null,
 };
 
-// In-memory alert tracking (session only — intentionally not persisted)
 const activeAlerts = new Map();
 
-// Status type constants
-const STATUS_NONE        = 'none';
-const STATUS_GROUND_STOP = 'ground-stop';
-const STATUS_GROUND_DELAY= 'ground-delay';
-const STATUS_EN_ROUTE    = 'en-route';
-const STATUS_CLOSURE     = 'closure';
-const STATUS_CHECKING    = 'checking';
-const STATUS_UNAVAIL     = 'unavail';
+const STATUS_NONE         = 'none';
+const STATUS_GROUND_STOP  = 'ground-stop';
+const STATUS_GROUND_DELAY = 'ground-delay';
+const STATUS_EN_ROUTE     = 'en-route';
+const STATUS_CLOSURE      = 'closure';
+const STATUS_UNAVAIL      = 'unavail';
 
-// ── FAA API ───────────────────────────────────────────────────────────────────
+const LANES = {
+  held:   'Held at the door',
+  ready:  'Ready to fly',
+  unread: 'Tag unreadable',
+};
+
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const fmtTime = ts => ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const airportOf = iata => AIRPORTS.find(a => a.iata === iata);
+
+let motionLib = null;
+let hydrated = false;
+
 async function fetchAirportStatus(airport) {
   const url = `https://soa.smext.faa.gov/asws/api/airport/status/${airport.icao}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
@@ -1679,614 +859,6 @@ async function fetchAirportStatus(airport) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return { type: 'raw', data: await res.json(), airport };
 }
-
-function parseStatus(result) {
-  if (result.type === STATUS_UNAVAIL) {
-    return { status: STATUS_UNAVAIL, reason: 'Status not available via FAA — international airport', duration: null, departure: null, arrival: null };
-  }
-  const d = result.data;
-
-  // No delay
-  if (!d.Status || (!d.GroundDelay?.length && !d.GroundStop?.length && !d.ArriveDepartDelay?.length && !d.Closure?.length)) {
-    return { status: STATUS_NONE, reason: null, duration: null, departure: null, arrival: null };
-  }
-
-  const detail = { status: STATUS_NONE, reason: null, duration: null, departure: null, arrival: null };
-
-  if (d.Closure?.length) {
-    detail.status = STATUS_CLOSURE;
-    detail.reason = d.Closure[0]?.Reason ?? 'Closure';
-  } else if (d.GroundStop?.length) {
-    detail.status = STATUS_GROUND_STOP;
-    const gs = d.GroundStop[0];
-    detail.reason = gs?.Reason ?? 'Ground Stop';
-    detail.duration = gs?.EndTime ?? null;
-  } else if (d.GroundDelay?.length) {
-    detail.status = STATUS_GROUND_DELAY;
-    const gd = d.GroundDelay[0];
-    detail.reason = gd?.Reason ?? 'Ground Delay';
-    detail.duration = gd?.AvgDelay ?? null;
-  } else if (d.ArriveDepartDelay?.length) {
-    detail.status = STATUS_EN_ROUTE;
-    const arr = d.ArriveDepartDelay.find(x => x.Type?.toLowerCase().includes('arr')) ?? null;
-    const dep = d.ArriveDepartDelay.find(x => x.Type?.toLowerCase().includes('dep')) ?? null;
-    detail.arrival = arr ? `Avg ${arr.Avg ?? '?'} — ${arr.Reason ?? ''}` : null;
-    detail.departure = dep ? `Avg ${dep.Avg ?? '?'} — ${dep.Reason ?? ''}` : null;
-    detail.reason = detail.arrival || detail.departure || 'En Route Delay';
-  }
-
-  return detail;
-}
-
-// ── Check a single airport and update state ───────────────────────────────────
-async function checkAirport(iata, silent = false) {
-  const airport = AIRPORTS.find(a => a.iata === iata);
-  if (!airport) return;
-
-  const prev = state.statuses[iata];
-
-  // Mark checking
-  state.statuses[iata] = { ...prev, status: STATUS_CHECKING, lastUpdated: Date.now() };
-  renderCards();
-
-  try {
-    const result = await fetchAirportStatus(airport);
-    const parsed = parseStatus(result);
-    parsed.lastUpdated = Date.now();
-    state.statuses[iata] = parsed;
-
-    // Detect new delay for log
-    if (parsed.status !== STATUS_NONE && parsed.status !== STATUS_CHECKING && parsed.status !== STATUS_UNAVAIL) {
-      const prevStatus = prev?.status;
-      if (prevStatus !== parsed.status) {
-        logDelay(iata, parsed);
-      }
-    }
-    // Clear log entry if resolved
-    if (parsed.status === STATUS_NONE && prev?.status && prev.status !== STATUS_NONE && prev.status !== STATUS_CHECKING && prev.status !== STATUS_UNAVAIL) {
-      clearLogEntry(iata);
-    }
-
-    ls.set('rw_statuses', state.statuses);
-    checkThreshold(iata, parsed);
-    if (!silent) toast(`${iata} status updated`, 'success');
-  } catch {
-    state.statuses[iata] = { status: STATUS_UNAVAIL, reason: 'Check your connection — FAA API may be unavailable', lastUpdated: Date.now() };
-    activeAlerts.delete(iata);
-    renderAlertsStrip();
-    if (!silent) toast(`Failed to fetch ${iata} status`, 'error');
-  }
-
-  renderCards();
-  renderOverview();
-  renderWatchedList();
-  renderMap();
-  renderImpact();
-}
-
-async function checkAll(silent = false) {
-  await Promise.all(state.watchedIatas.map(iata => checkAirport(iata, silent)));
-  if (!silent) toast(`All airports refreshed`, 'success');
-}
-
-// ── Delay log ─────────────────────────────────────────────────────────────────
-function logDelay(iata, parsed) {
-  // Don't duplicate active entry
-  const existing = state.delayLog.find(e => e.iata === iata && !e.cleared);
-  if (existing) return;
-
-  state.delayLog.unshift({
-    id: Date.now(),
-    iata,
-    type: parsed.status,
-    reason: parsed.reason ?? '—',
-    detectedAt: new Date().toLocaleString(),
-    cleared: null,
-  });
-  if (state.delayLog.length > 200) state.delayLog.pop();
-  ls.set('rw_delaylog', state.delayLog);
-  renderLog();
-}
-
-function clearLogEntry(iata) {
-  const entry = state.delayLog.find(e => e.iata === iata && !e.cleared);
-  if (entry) {
-    entry.cleared = new Date().toLocaleString();
-    ls.set('rw_delaylog', state.delayLog);
-    renderLog();
-  }
-}
-
-// ── Watchlist management ──────────────────────────────────────────────────────
-function addToWatchlist(iata) {
-  if (state.watchedIatas.includes(iata)) return;
-  if (state.watchedIatas.length >= 10) { toast('Watchlist full (max 10 airports)', 'error'); return; }
-  state.watchedIatas.push(iata);
-  ls.set('rw_watched', state.watchedIatas);
-  renderDir();
-  renderWatchedList();
-  renderCountBadge();
-  checkAirport(iata);
-}
-
-function removeFromWatchlist(iata) {
-  state.watchedIatas = state.watchedIatas.filter(i => i !== iata);
-  ls.set('rw_watched', state.watchedIatas);
-  activeAlerts.delete(iata);
-  renderDir();
-  renderWatchedList();
-  renderCountBadge();
-  renderCards();
-  renderOverview();
-  renderMap();
-  renderImpact();
-  renderAlertsStrip();
-}
-
-// ── Rendering ─────────────────────────────────────────────────────────────────
-
-// Status → badge class + label
-function badgeInfo(status) {
-  switch (status) {
-    case STATUS_NONE:         return { cls: 'badge-none',       label: 'NO DELAYS' };
-    case STATUS_GROUND_STOP:  return { cls: 'badge-ground-stop',label: 'GROUND STOP' };
-    case STATUS_GROUND_DELAY: return { cls: 'badge-ground-delay',label: 'GROUND DELAY' };
-    case STATUS_EN_ROUTE:     return { cls: 'badge-en-route',   label: 'EN ROUTE DELAY' };
-    case STATUS_CLOSURE:      return { cls: 'badge-closure',    label: 'CLOSURE' };
-    case STATUS_CHECKING:     return { cls: 'badge-checking',   label: 'CHECKING…' };
-    default:                  return { cls: 'badge-unavail',    label: 'UNAVAILABLE' };
-  }
-}
-
-function statusDotClass(status) {
-  switch (status) {
-    case STATUS_NONE:         return 'status-green';
-    case STATUS_GROUND_STOP:
-    case STATUS_CLOSURE:      return 'status-red';
-    case STATUS_GROUND_DELAY:
-    case STATUS_EN_ROUTE:     return 'status-amber';
-    case STATUS_CHECKING:     return 'status-grey';
-    default:                  return 'status-grey';
-  }
-}
-
-function fmtTime(ts) {
-  if (!ts) return '—';
-  const d = new Date(ts);
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
-
-function esc(s) {
-  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-// Severity filter matches
-function statusMatchesFilter(status) {
-  if (state.severityFilter === 'all') return true;
-  return status === state.severityFilter;
-}
-
-// Airport directory
-function renderDir() {
-  const el = document.getElementById('airport-dir');
-  const q = state.searchQuery.toLowerCase();
-  const filtered = AIRPORTS.filter(a =>
-    a.iata.toLowerCase().includes(q) ||
-    a.name.toLowerCase().includes(q) ||
-    a.city.toLowerCase().includes(q)
-  );
-
-  if (!filtered.length) {
-    el.innerHTML = '<div style="padding:var(--space-3) var(--space-4);font-size:var(--text-xs);color:var(--color-ink-muted)">No airports match. This list covers major US airports tracked by the FAA.</div>';
-    return;
-  }
-
-  el.innerHTML = filtered.slice(0, 40).map(a => {
-    const watched = state.watchedIatas.includes(a.iata);
-    return `
-      <div class="airport-dir-item ${watched ? 'in-watchlist' : ''}"
-           role="listitem"
-           ${watched ? '' : `data-add="${a.iata}" tabindex="0"`}
-           aria-label="${watched ? 'Already watching' : 'Add'} ${a.iata} — ${a.name}">
-        <span class="dir-iata">${a.iata}</span>
-        <span class="dir-city">${esc(a.city)}</span>
-        <span class="dir-add">${watched ? '✓ Watching' : '+ Add'}</span>
-      </div>`;
-  }).join('');
-}
-
-// Watched sidebar list
-function renderWatchedList() {
-  const el = document.getElementById('watched-list');
-  if (!state.watchedIatas.length) {
-    el.innerHTML = '<div class="watched-empty">No airports watched yet.<br>Search above to add one.</div>';
-    return;
-  }
-  el.innerHTML = state.watchedIatas.map(iata => {
-    const a = AIRPORTS.find(x => x.iata === iata);
-    const s = state.statuses[iata];
-    return `
-      <div class="watched-item" role="listitem">
-        <span class="watched-iata">${iata}</span>
-        <span class="watched-city">${esc(a?.city ?? '—')}</span>
-        <span class="watched-status ${statusDotClass(s?.status)}" title="${s?.status ?? 'unknown'}" aria-hidden="true"></span>
-        <button class="btn-remove-watch" data-remove="${iata}" aria-label="Remove ${iata} from watchlist" title="Remove">&#215;</button>
-      </div>`;
-  }).join('');
-}
-
-function renderCountBadge() {
-  document.getElementById('watch-count-badge').textContent = `${state.watchedIatas.length} / 10`;
-}
-
-// Overview banner
-function renderOverview() {
-  const banner = document.getElementById('overview-banner');
-  const icon   = document.getElementById('overview-icon');
-  const hl     = document.getElementById('overview-headline');
-  const sub    = document.getElementById('overview-sub');
-
-  if (!state.watchedIatas.length) {
-    banner.className = 'overview-banner';
-    icon.textContent = '✈';
-    hl.textContent = 'No airports watched yet';
-    sub.textContent = 'Add airports from the left panel to start monitoring delays.';
-    return;
-  }
-
-  const total = state.watchedIatas.length;
-  const delayed = state.watchedIatas.filter(iata => {
-    const s = state.statuses[iata]?.status;
-    return s && s !== STATUS_NONE && s !== STATUS_CHECKING && s !== STATUS_UNAVAIL;
-  }).length;
-
-  const unknown = state.watchedIatas.filter(iata => [STATUS_UNAVAIL, STATUS_CHECKING, undefined].includes(state.statuses[iata]?.status)).length;
-
-  if (delayed === 0 && unknown > 0) {
-    banner.className = 'overview-banner';
-    icon.textContent = '?';
-    hl.textContent = `Status unknown for ${unknown} of ${total} watched airport${total > 1 ? 's' : ''}`;
-    sub.textContent = 'The FAA status feed could not be reached. Try Check Now again shortly.';
-  } else if (delayed === 0) {
-    banner.className = 'overview-banner clear';
-    icon.textContent = '✔';
-    hl.textContent = `All ${total} watched airport${total > 1 ? 's' : ''} — no delays`;
-    sub.textContent = 'All systems operating normally.';
-  } else {
-    banner.className = 'overview-banner has-delays';
-    icon.textContent = '⚠';
-    hl.textContent = `${delayed} of ${total} watched airport${total > 1 ? 's' : ''} ${delayed > 1 ? 'have' : 'has'} delays`;
-    sub.textContent = 'Check individual cards below for details.';
-  }
-}
-
-// Main airport cards
-function renderCards() {
-  const grid = document.getElementById('cards-grid');
-
-  if (!state.watchedIatas.length) {
-    grid.innerHTML = `
-      <div class="watched-empty-main">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-          <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-          <path d="M2 17l10 5 10-5"/>
-          <path d="M2 12l10 5 10-5"/>
-        </svg>
-        <div class="watched-empty-main-title">No airports watched</div>
-        <div class="watched-empty-main-sub">Search for airports in the left panel<br>and click to add them to your watchlist.</div>
-      </div>`;
-    return;
-  }
-
-  const filtered = state.watchedIatas.filter(iata => {
-    if (state.severityFilter === 'all') return true;
-    const s = state.statuses[iata]?.status;
-    return s === state.severityFilter;
-  });
-
-  if (!filtered.length) {
-    grid.innerHTML = '<div style="padding:var(--space-8);text-align:center;font-size:var(--text-sm);color:var(--color-ink-muted)">No airports match the current severity filter.</div>';
-    return;
-  }
-
-  grid.innerHTML = filtered.map(iata => {
-    const a = AIRPORTS.find(x => x.iata === iata);
-    const s = state.statuses[iata] ?? { status: STATUS_CHECKING };
-    const { cls, label } = badgeInfo(s.status);
-    const isChecking = s.status === STATUS_CHECKING;
-
-    const delayLines = [];
-    if (s.reason)    delayLines.push(`<div class="delay-row"><span class="delay-label">Reason</span><span class="delay-value">${esc(s.reason)}</span></div>`);
-    if (s.duration)  delayLines.push(`<div class="delay-row"><span class="delay-label">Duration</span><span class="delay-value">${esc(s.duration)}</span></div>`);
-    if (s.departure) delayLines.push(`<div class="delay-row"><span class="delay-label">Departure</span><span class="delay-value">${esc(s.departure)}</span></div>`);
-    if (s.arrival)   delayLines.push(`<div class="delay-row"><span class="delay-label">Arrival</span><span class="delay-value">${esc(s.arrival)}</span></div>`);
-    if (s.status === STATUS_UNAVAIL && !s.reason) delayLines.push(`<div class="delay-row"><span class="delay-label">Note</span><span class="delay-value">Status not available via FAA — check airline directly</span></div>`);
-
-    return `
-      <div class="airport-card" role="article" aria-label="${iata} status card">
-        <div class="card-head">
-          <div class="card-name-group">
-            <div class="card-iata">${iata}</div>
-            <div class="card-city">${esc(a?.city ?? '—')}</div>
-            <div class="card-fullname">${esc(a?.name ?? '—')}</div>
-          </div>
-          <span class="status-badge ${cls}" aria-label="Status: ${label}">${label}</span>
-        </div>
-        <div class="card-body">
-          ${delayLines.length ? delayLines.join('') : `<div style="font-size:var(--text-xs);color:var(--color-ink-muted)">No active delays reported.</div>`}
-        </div>
-        <div class="card-foot">
-          <span class="card-timestamp">Updated ${s.lastUpdated ? fmtTime(s.lastUpdated) : '—'}</span>
-          <button class="btn-refresh-card" data-refresh="${iata}" ${isChecking ? 'disabled' : ''} aria-label="Refresh ${iata} status">
-            ${isChecking ? 'Checking…' : 'Check Now'}
-          </button>
-        </div>
-      </div>`;
-  }).join('');
-}
-
-// US Map (SVG)
-const MAP_W = 960;
-const MAP_H = 520;
-
-// Project lat/lon to rough SVG x/y for continental US and territories
-function project(lat, lon) {
-  // Special cases: Hawaii, Anchorage — we'll place them in inset areas
-  if (lat < 30 && lon < -140) { // Hawaii
-    return { x: 200 + (lon + 160) * 5, y: MAP_H - 60 + (25 - lat) * 4 };
-  }
-  if (lat > 55) { // Alaska
-    return { x: 60 + (lon + 155) * 2, y: MAP_H - 40 + (65 - lat) * 3 };
-  }
-  // Continental US: lon -125 to -65, lat 24 to 50
-  const x = (lon - (-125)) / ((-65) - (-125)) * (MAP_W - 80) + 40;
-  const y = (1 - (lat - 24) / (50 - 24)) * (MAP_H - 80) + 40;
-  return { x, y };
-}
-
-function dotColor(status) {
-  switch (status) {
-    case STATUS_NONE:         return 'var(--color-success)';
-    case STATUS_GROUND_STOP:
-    case STATUS_CLOSURE:      return 'var(--color-danger)';
-    case STATUS_GROUND_DELAY:
-    case STATUS_EN_ROUTE:     return 'var(--color-warn)';
-    default:                  return 'var(--color-map-dot-unknown)';
-  }
-}
-
-function renderMap() {
-  const wrap = document.getElementById('map-wrap');
-  // US outline path (simplified)
-  const usPath = `M 60,120 L 80,100 L 130,80 L 180,65 L 240,60 L 300,55 L 370,52 L 440,55 L 510,50 L 580,48 L 640,55 L 700,60 L 760,70 L 810,75 L 850,80 L 880,95 L 900,115 L 910,145 L 900,175 L 885,200 L 870,225 L 855,255 L 840,285 L 830,315 L 820,345 L 810,370 L 790,390 L 765,405 L 740,415 L 710,425 L 680,430 L 645,435 L 610,440 L 580,438 L 545,440 L 510,445 L 480,448 L 450,445 L 420,440 L 390,435 L 355,430 L 320,420 L 285,410 L 255,400 L 225,390 L 200,375 L 180,360 L 165,340 L 155,318 L 145,295 L 130,270 L 115,245 L 100,220 L 85,195 L 72,170 L 62,148 Z`;
-
-  const dots = AIRPORTS.map(a => {
-    const { x, y } = project(a.lat, a.lon);
-    const s = state.statuses[a.iata];
-    const color = dotColor(s?.status);
-    const isWatched = state.watchedIatas.includes(a.iata);
-    return `<circle class="map-dot"
-      cx="${x.toFixed(1)}" cy="${y.toFixed(1)}"
-      r="${isWatched ? 6 : 4}"
-      style="fill:${color};stroke:${isWatched ? 'var(--color-ink)' : 'transparent'};stroke-width:${isWatched ? 1.5 : 0};opacity:${isWatched ? 1 : 0.65}"
-      data-iata="${a.iata}"
-      aria-label="${a.iata} — ${a.city}"
-    />`;
-  }).join('');
-
-  wrap.innerHTML = `
-    <svg viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-label="US airport delay map" style="width:100%;height:auto">
-      <path d="${usPath}" style="fill:var(--color-map-land);stroke:var(--color-map-stroke)" stroke-width="1.5" />
-      ${dots}
-    </svg>
-    <div class="map-tooltip" id="map-tooltip"></div>`;
-
-  // Tooltip on hover
-  const svg = wrap.querySelector('svg');
-  const tooltip = wrap.querySelector('#map-tooltip');
-  svg.addEventListener('mouseover', e => {
-    const dot = e.target.closest('circle[data-iata]');
-    if (!dot) return;
-    const iata = dot.dataset.iata;
-    const a = AIRPORTS.find(x => x.iata === iata);
-    const s = state.statuses[iata];
-    const { label } = badgeInfo(s?.status ?? STATUS_UNAVAIL);
-    tooltip.textContent = `${iata} · ${a?.city ?? ''} · ${label}`;
-    const rect = wrap.getBoundingClientRect();
-    const dotRect = dot.getBoundingClientRect();
-    tooltip.style.left = (dotRect.left - rect.left + 8) + 'px';
-    tooltip.style.top  = (dotRect.top  - rect.top  - 28) + 'px';
-    tooltip.classList.add('show');
-  });
-  svg.addEventListener('mouseout', e => {
-    if (!e.target.closest('circle[data-iata]')) tooltip.classList.remove('show');
-  });
-}
-
-// Shipment impact
-function renderImpact() {
-  const el = document.getElementById('impact-list');
-  if (!state.shipments.length) {
-    el.innerHTML = '<div class="impact-empty">Add shipments in the left panel to see delay impact.</div>';
-    return;
-  }
-
-  el.innerHTML = state.shipments.map(sh => {
-    const originStatus  = state.statuses[sh.origin]?.status;
-    const destStatus    = state.statuses[sh.dest]?.status;
-    const originDelay   = originStatus && originStatus !== STATUS_NONE && originStatus !== STATUS_UNAVAIL;
-    const destDelay     = destStatus   && destStatus   !== STATUS_NONE && destStatus   !== STATUS_UNAVAIL;
-    const severe        = [STATUS_GROUND_STOP, STATUS_CLOSURE].includes(originStatus) || [STATUS_GROUND_STOP, STATUS_CLOSURE].includes(destStatus);
-
-    let impactCls   = 'impact-ok';
-    let impactLabel = 'On Track';
-    let impactDetail = 'No delays at origin or destination.';
-
-    if (severe) {
-      impactCls   = 'impact-severe';
-      impactLabel = 'At Risk';
-      impactDetail = `Severe disruption at ${originDelay && severe ? sh.origin : sh.dest}. Contact carrier immediately.`;
-    } else if (originDelay || destDelay) {
-      impactCls   = 'impact-risk';
-      impactLabel = 'Possible Delay';
-      const affected = [originDelay ? `origin ${sh.origin}` : '', destDelay ? `dest ${sh.dest}` : ''].filter(Boolean).join(' and ');
-      impactDetail = `Delays at ${affected}. Expected arrival ${sh.eta ? sh.eta : 'may be impacted'}.`;
-    } else if (!state.watchedIatas.includes(sh.origin) && !state.watchedIatas.includes(sh.dest)) {
-      impactCls   = 'impact-ok';
-      impactLabel = 'Not Monitored';
-      impactDetail = 'Add origin/destination to watchlist for live delay info.';
-    }
-
-    return `
-      <div class="impact-card" role="listitem">
-        <span class="impact-flight">${esc(sh.flight)}</span>
-        <div class="impact-route">
-          <strong>${esc(sh.origin)} &#8594; ${esc(sh.dest)}</strong><br>
-          ETA: ${esc(sh.eta || '—')}<br>
-          <span style="color:var(--color-ink-muted)">${esc(impactDetail)}</span>
-        </div>
-        <span class="impact-badge ${impactCls}">${esc(impactLabel)}</span>
-      </div>`;
-  }).join('');
-}
-
-// Historical delay log
-function renderLog() {
-  const empty = __liveOrKept('log-empty');
-  const table = document.getElementById('log-table');
-  const tbody = document.getElementById('log-body');
-
-  if (!state.delayLog.length) {
-    empty.style.display = '';
-    table.style.display = 'none';
-    return;
-  }
-
-  empty.style.display = 'none';
-  table.style.display = '';
-  tbody.innerHTML = state.delayLog.map(e => {
-    const { label } = badgeInfo(e.type);
-    return `
-      <tr>
-        <td><strong>${esc(e.iata)}</strong></td>
-        <td>${esc(label)}</td>
-        <td style="max-width:240px;white-space:normal">${esc(e.reason)}</td>
-        <td style="white-space:nowrap">${esc(e.detectedAt)}</td>
-        <td style="white-space:nowrap">${e.cleared
-          ? `<span class="log-cleared">${esc(e.cleared)}</span>`
-          : `<span class="log-active">Active</span>`
-        }</td>
-      </tr>`;
-  }).join('');
-}
-
-// Shipment list
-function renderShipments() {
-  const el = document.getElementById('shipment-list');
-  if (!state.shipments.length) {
-    el.innerHTML = '';
-    return;
-  }
-  el.innerHTML = state.shipments.map(sh => `
-    <div class="shipment-item" role="listitem">
-      <span class="shipment-flight">${esc(sh.flight)}</span>
-      <span class="shipment-route">${esc(sh.origin)} &#8594; ${esc(sh.dest)}</span>
-      <button class="btn-remove-shipment" data-remove-ship="${sh.id}" aria-label="Remove shipment ${sh.flight}">&#215;</button>
-    </div>`).join('');
-}
-
-// Auto-refresh countdown
-function startAutoRefresh() {
-  stopAutoRefresh();
-  const interval = parseInt(state.refreshInterval) * 1000;
-  state.nextRefreshAt = Date.now() + interval;
-
-  function tick() {
-    if (!state.autoRefresh) return;
-    const remaining = Math.max(0, Math.ceil((state.nextRefreshAt - Date.now()) / 1000));
-    const el = document.getElementById('refresh-label');
-    if (el) el.textContent = `Refresh in ${remaining}s`;
-    if (remaining <= 0) {
-      state.nextRefreshAt = Date.now() + interval;
-      checkAll(true);
-    }
-  }
-
-  state.refreshTimer = setInterval(tick, 1000);
-  tick();
-}
-
-function stopAutoRefresh() {
-  if (state.refreshTimer) { clearInterval(state.refreshTimer); state.refreshTimer = null; }
-  const el = document.getElementById('refresh-label');
-  if (el) el.textContent = 'Auto-refresh off';
-}
-
-// ── Toast ─────────────────────────────────────────────────────────────────────
-let toastTimer;
-function toast(msg, type = '') {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.className = 'toast show' + (type ? ' ' + type : '');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
-}
-
-// ── Quick IATA check ──────────────────────────────────────────────────────────
-async function quickCheck() {
-  const input = document.getElementById('quick-iata');
-  const result = document.getElementById('quick-result');
-  const btn = document.getElementById('btn-quick-check');
-  const iata = input.value.trim().toUpperCase().slice(0, 3);
-  if (!iata || iata.length < 2) { toast('Enter a valid IATA code', 'error'); return; }
-
-  // Is it in our list?
-  const known = AIRPORTS.find(a => a.iata === iata);
-  if (!known) {
-    // Build a synthetic airport to try the FAA API with "K" + iata
-    const icao = 'K' + iata;
-    result.textContent = 'Checking…';
-    btn.disabled = true;
-    try {
-      const res = await fetch(`https://soa.smext.faa.gov/asws/api/airport/status/${icao}`, { signal: AbortSignal.timeout(8000) });
-      if (res.status === 404) {
-        result.textContent = `${iata}: Status not available via FAA — international airport`;
-      } else if (res.ok) {
-        const data = await res.json();
-        const d = data;
-        if (!d.GroundDelay?.length && !d.GroundStop?.length && !d.ArriveDepartDelay?.length && !d.Closure?.length) {
-          result.textContent = `${iata}: No delays reported`;
-        } else {
-          result.textContent = `${iata}: Delays detected — add to watchlist for details`;
-        }
-      } else {
-        result.textContent = `${iata}: FAA API error (${res.status})`;
-      }
-    } catch {
-      result.textContent = `${iata}: Network error`;
-    } finally {
-      btn.disabled = false;
-    }
-    return;
-  }
-
-  result.textContent = 'Checking…';
-  btn.disabled = true;
-  try {
-    const res = await fetchAirportStatus(known);
-    const parsed = parseStatus(res);
-    const { label } = badgeInfo(parsed.status);
-    let txt = `${iata} (${known.city}): ${label}`;
-    if (parsed.reason) txt += ` — ${parsed.reason}`;
-    result.textContent = txt;
-  } catch {
-    result.textContent = `${iata}: Unable to fetch status`;
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-// ── Threshold alerting ────────────────────────────────────────────────────────
 
 function parseDelayMinutes(avgDelayStr) {
   if (!avgDelayStr) return 0;
@@ -2303,76 +875,531 @@ function parseDelayMinutes(avgDelayStr) {
   return total;
 }
 
-function checkThreshold(iata, parsed) {
-  const threshold = state.alertThresholdMins;
-  const severe = [STATUS_GROUND_STOP, STATUS_CLOSURE].includes(parsed.status);
-  let shouldAlert = false;
+function parseStatus(result) {
+  if (result.type === STATUS_UNAVAIL) {
+    return { status: STATUS_UNAVAIL, reason: 'The FAA does not report this airport.', duration: null, departure: null, arrival: null, minutes: 0 };
+  }
+  const d = result.data;
+  const detail = { status: STATUS_NONE, reason: null, duration: null, departure: null, arrival: null, minutes: 0 };
 
-  if (severe) {
-    shouldAlert = true;
-  } else if (parsed.status === STATUS_GROUND_DELAY) {
-    const delayMins = parseDelayMinutes(parsed.duration);
-    shouldAlert = delayMins >= threshold;
-  } else if (parsed.status === STATUS_EN_ROUTE) {
-    shouldAlert = true;
+  if (!d.Status || (!d.GroundDelay?.length && !d.GroundStop?.length && !d.ArriveDepartDelay?.length && !d.Closure?.length)) {
+    return detail;
   }
 
+  if (d.Closure?.length) {
+    detail.status = STATUS_CLOSURE;
+    detail.reason = d.Closure[0]?.Reason ?? 'Closure';
+  } else if (d.GroundStop?.length) {
+    detail.status = STATUS_GROUND_STOP;
+    const gs = d.GroundStop[0];
+    detail.reason = gs?.Reason ?? 'Ground stop';
+    detail.duration = gs?.EndTime ?? null;
+  } else if (d.GroundDelay?.length) {
+    detail.status = STATUS_GROUND_DELAY;
+    const gd = d.GroundDelay[0];
+    detail.reason = gd?.Reason ?? 'Ground delay';
+    detail.duration = gd?.AvgDelay ?? null;
+    detail.minutes = parseDelayMinutes(gd?.AvgDelay);
+  } else if (d.ArriveDepartDelay?.length) {
+    detail.status = STATUS_EN_ROUTE;
+    const arr = d.ArriveDepartDelay.find(x => x.Type?.toLowerCase().includes('arr')) ?? null;
+    const dep = d.ArriveDepartDelay.find(x => x.Type?.toLowerCase().includes('dep')) ?? null;
+    detail.arrival = arr ? `Arrivals average ${arr.Avg ?? 'unknown'}${arr.Reason ? ', ' + arr.Reason : ''}` : null;
+    detail.departure = dep ? `Departures average ${dep.Avg ?? 'unknown'}${dep.Reason ? ', ' + dep.Reason : ''}` : null;
+    detail.reason = detail.arrival || detail.departure || 'En route delay';
+    detail.minutes = Math.max(parseDelayMinutes(arr?.Avg), parseDelayMinutes(dep?.Avg));
+  }
+  return detail;
+}
+
+function kindOf(s) {
+  if (!s || s.status === STATUS_UNAVAIL) return 'unread';
+  switch (s.status) {
+    case STATUS_NONE:         return 'clear';
+    case STATUS_GROUND_STOP:
+    case STATUS_CLOSURE:      return 'stop';
+    case STATUS_GROUND_DELAY: return 'hold';
+    case STATUS_EN_ROUTE:     return !s.minutes || s.minutes >= state.alertThresholdMins ? 'hold' : 'slow';
+    default:                  return 'unread';
+  }
+}
+
+const isHeld = s => ['stop', 'hold'].includes(kindOf(s));
+const laneOf = iata => {
+  const k = kindOf(state.statuses[iata]);
+  return k === 'stop' || k === 'hold' ? 'held' : k === 'unread' ? 'unread' : 'ready';
+};
+
+function stampOf(s, busy) {
+  switch (kindOf(s)) {
+    case 'stop':  return s.status === STATUS_CLOSURE ? 'Closed' : 'Stop';
+    case 'hold':  return 'Hold';
+    case 'slow':  return 'Slow';
+    case 'clear': return 'Clear';
+    default:      return busy && !s ? 'Reading' : 'No reading';
+  }
+}
+
+function statusLine(s) {
+  const k = kindOf(s);
+  const lead = k === 'stop' || k === 'hold' ? 'Held' : 'Slow';
+  switch (s?.status) {
+    case STATUS_GROUND_STOP:  return `Held: ground stop${s.duration ? ', until ' + s.duration : ''}`;
+    case STATUS_CLOSURE:      return 'Held: airport closed';
+    case STATUS_GROUND_DELAY: return 'Held: ground delay programme';
+    case STATUS_EN_ROUTE:     return `${lead}: ${s.arrival ? 'arrivals' : 'departures'} delayed`;
+    case STATUS_NONE:         return 'Clear, no delays reported';
+    default:                  return s?.lastUpdated ? `No reading at ${fmtTime(s.lastUpdated)}` : 'Reading the tag';
+  }
+}
+
+function reasonWord(s) {
+  switch (s?.status) {
+    case STATUS_GROUND_STOP:  return 'ground stop';
+    case STATUS_CLOSURE:      return 'closed';
+    case STATUS_GROUND_DELAY: return 'ground delay';
+    case STATUS_EN_ROUTE:     return 'delays';
+    default:                  return 'delayed';
+  }
+}
+
+async function checkAirport(iata, silent = false) {
+  const airport = airportOf(iata);
+  if (!airport) return;
+  const prev = state.statuses[iata];
+
+  state.checking.add(iata);
+  renderFloor();
+
+  try {
+    const parsed = parseStatus(await fetchAirportStatus(airport));
+    parsed.lastUpdated = Date.now();
+    state.statuses[iata] = parsed;
+
+    if (parsed.status !== STATUS_NONE && parsed.status !== STATUS_UNAVAIL && prev?.status !== parsed.status) {
+      logDelay(iata, parsed);
+    }
+    if (parsed.status === STATUS_NONE && prev?.status && prev.status !== STATUS_NONE && prev.status !== STATUS_UNAVAIL) {
+      clearLogEntry(iata);
+    }
+
+    ls.set('rw_statuses', state.statuses);
+    checkThreshold(iata, parsed);
+    if (!silent) toast(`${iata} read at ${fmtTime(Date.now())}`, 'success');
+  } catch {
+    state.statuses[iata] = { status: STATUS_UNAVAIL, reason: 'The FAA feed did not answer.', lastUpdated: Date.now() };
+    activeAlerts.delete(iata);
+    if (!silent) toast(`No reading for ${iata}. Try again shortly.`, 'error');
+  }
+
+  state.checking.delete(iata);
+  state.lastCheckedAt = Date.now();
+  renderAll();
+}
+
+async function checkAll(silent = false) {
+  if (!state.watchedIatas.length) {
+    if (!silent) toast('The floor is empty. Load an airport first.', 'error');
+    return;
+  }
+  const btn = $('btn-check-all');
+  btn.disabled = true;
+  await Promise.all(state.watchedIatas.map(iata => checkAirport(iata, true)));
+  btn.disabled = false;
+  if (!silent) toast('Floor checked', 'success');
+}
+
+function logDelay(iata, parsed) {
+  if (state.delayLog.find(e => e.iata === iata && !e.cleared)) return;
+  state.delayLog.unshift({
+    id: Date.now(),
+    iata,
+    type: parsed.status,
+    reason: parsed.reason ?? 'No reason given',
+    detectedAt: new Date().toLocaleString(),
+    cleared: null,
+  });
+  if (state.delayLog.length > 200) state.delayLog.pop();
+  ls.set('rw_delaylog', state.delayLog);
+  renderLog();
+}
+
+function clearLogEntry(iata) {
+  const entry = state.delayLog.find(e => e.iata === iata && !e.cleared);
+  if (!entry) return;
+  entry.cleared = new Date().toLocaleString();
+  ls.set('rw_delaylog', state.delayLog);
+  renderLog();
+}
+
+function addToWatchlist(iata) {
+  if (state.watchedIatas.includes(iata)) return;
+  if (state.watchedIatas.length >= MAX_WATCH) { toast(`The floor is full. ${MAX_WATCH} containers is the limit.`, 'error'); return; }
+  state.watchedIatas.push(iata);
+  ls.set('rw_watched', state.watchedIatas);
+  state.dir.query = '';
+  state.dir.open = false;
+  $('airport-search').value = '';
+  renderAll();
+  checkAirport(iata);
+}
+
+function removeFromWatchlist(iata) {
+  state.watchedIatas = state.watchedIatas.filter(i => i !== iata);
+  ls.set('rw_watched', state.watchedIatas);
+  activeAlerts.delete(iata);
+  renderAll();
+  toast(`${iata} unloaded`);
+}
+
+function passesFilter(iata) {
+  return state.severityFilter === 'all' || state.statuses[iata]?.status === state.severityFilter;
+}
+
+const FOOTPRINT = '<svg viewBox="0 0 300 176" preserveAspectRatio="none" aria-hidden="true"><polygon points="2,2 298,2 298,174 38,174 2,130" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="9 8" vector-effect="non-scaling-stroke"/></svg>';
+
+function chalk(message, extra = '') {
+  return `<li class="chalk">${FOOTPRINT}<p>${message}${extra}</p></li>`;
+}
+
+function emptyMessage(lane) {
+  if (!state.watchedIatas.length) {
+    if (lane === 'held')  return chalk('Held containers stop here.');
+    if (lane === 'ready') return chalk('The floor is empty. Load an airport and its container rolls out here.', ' <button type="button" class="btn-link" data-load-first>Load the first container</button>');
+    return chalk('Containers with no reading wait here.');
+  }
+  if (state.severityFilter !== 'all') return chalk('Nothing here matches the filter.');
+  if (lane === 'held')  return chalk('Nothing is held at the door.');
+  if (lane === 'ready') return chalk('Nothing is ready to fly yet.');
+  return chalk('Every tag was readable.');
+}
+
+function uldHtml(iata) {
+  const a = airportOf(iata);
+  const s = state.statuses[iata];
+  const busy = state.checking.has(iata);
+  const k = kindOf(s);
+  const held = k === 'stop' || k === 'hold';
+  const minutes = s?.minutes || (s?.status === STATUS_GROUND_DELAY ? parseDelayMinutes(s.duration) : 0);
+  const alert = activeAlerts.get(iata);
+  const waybills = state.shipments.filter(sh => sh.origin === iata || sh.dest === iata);
+  const reason = s?.reason && k !== 'clear' ? s.reason : '';
+  const readLabel = busy ? 'Reading…' : k === 'unread' ? 'Try again' : 'Read again';
+
+  const strap = held ? `
+    <div class="strap">${alert ? `
+      <button type="button" data-alert-email="${iata}" data-fk="e-${iata}">Draft email</button>
+      ${state.slackWebhook ? `<button type="button" data-alert-slack="${iata}" data-fk="s-${iata}">Post to Slack</button>` : ''}
+      <button type="button" data-alert-dismiss="${iata}" data-fk="d-${iata}">Let it go</button>` : '<span class="strap-note">Notice let go</span>'}
+    </div>` : '';
+
+  return `
+    <li class="uld" data-iata="${iata}" data-kind="${k}" data-stamp="${stampOf(s, busy)}">
+      <div class="uld-body">
+        <div class="tag">
+          <div class="tag-top">
+            <h3 class="tag-head"><span class="tag-code">${iata}</span><span class="tag-city">${esc(a?.city ?? '')}</span></h3>
+            <span class="stamp">${stampOf(s, busy)}</span>
+          </div>
+          <div class="tag-mid">
+            <p class="tag-status">${esc(statusLine(s))}${reason ? `<span class="tag-reason" title="${esc(reason)}">${esc(reason)}</span>` : ''}</p>
+            ${minutes ? `<p class="tag-min">${minutes}<small> min</small></p>` : ''}
+          </div>
+          <div class="tag-foot">
+            <span>${s?.lastUpdated ? `Read ${fmtTime(s.lastUpdated)}` : 'Not read yet'}</span>
+            <button type="button" class="btn-link" data-refresh="${iata}" data-fk="r-${iata}" aria-label="${k === 'unread' ? 'Try' : 'Read'} ${iata} again" ${busy ? 'disabled aria-disabled="true"' : ''}>${readLabel}</button>
+          </div>
+        </div>
+        ${strap}
+      </div>
+      <div class="dolly" aria-hidden="true"><i class="wheel"></i><i class="wheel"></i></div>
+      <div class="uld-meta">
+        <span class="pouches">${waybills.map(sh => `<span class="pouch-mini">${esc(sh.flight)}</span>`).join('')}</span>
+        <button type="button" class="btn-quiet on-floor" data-unload="${iata}" aria-label="Unload ${iata}">Unload</button>
+      </div>
+    </li>`;
+}
+
+function moveContainer(el, dx, dy) {
+  if (reducedMotion()) { el.classList.add('moved'); return; }
+  if (!motionLib) return;
+  motionLib.animate(el, { x: [dx, 0], y: [dy, 0] }, { type: 'spring', stiffness: 260, damping: 28 });
+  const dist = -(Math.abs(dx) > Math.abs(dy) ? dx : dy);
+  motionLib.animate(Array.from(el.querySelectorAll('.wheel')), { rotate: [0, dist / 56.5 * 360] }, { duration: 0.7, ease: 'easeOut' });
+}
+
+function renderFloor() {
+  const floor = $('floor');
+  const before = new Map();
+  floor.querySelectorAll('.uld').forEach(el => before.set(el.dataset.iata, { rect: el.getBoundingClientRect(), stamp: el.dataset.stamp }));
+  const focusKey = document.activeElement?.dataset?.fk;
+
+  const by = { held: [], ready: [], unread: [] };
+  state.watchedIatas.filter(passesFilter).forEach(iata => by[laneOf(iata)].push(iata));
+
+  Object.keys(LANES).forEach(lane => {
+    $(`lane-${lane}`).innerHTML = by[lane].length ? by[lane].map(uldHtml).join('') : emptyMessage(lane);
+    $(`count-${lane}`).textContent = by[lane].length;
+  });
+  $('hint-held').textContent = `Ground stops, closures, ground delay programmes and any delay over ${state.alertThresholdMins} min.`;
+  document.querySelector('.shell').classList.toggle('is-empty', !state.watchedIatas.length);
+
+  floor.querySelectorAll('.uld').forEach(el => {
+    const prev = before.get(el.dataset.iata);
+    if (!prev) { if (hydrated) el.classList.add('roll-in'); return; }
+    if (prev.stamp !== el.dataset.stamp && !reducedMotion()) el.querySelector('.stamp').classList.add('press');
+    const r = el.getBoundingClientRect();
+    const dx = prev.rect.left - r.left;
+    const dy = prev.rect.top - r.top;
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moveContainer(el, dx, dy);
+  });
+
+  if (focusKey) floor.querySelector(`[data-fk="${focusKey}"]`)?.focus({ preventScroll: true });
+}
+
+function renderOverview() {
+  const hl = $('overview-headline');
+  const sub = $('overview-sub');
+  const total = state.watchedIatas.length;
+  if (!total) {
+    hl.textContent = 'Nothing on the floor yet.';
+    sub.textContent = 'Load an airport at the tag writer and its container rolls out.';
+    return;
+  }
+  const n = { held: 0, ready: 0, unread: 0 };
+  state.watchedIatas.forEach(i => n[laneOf(i)]++);
+  hl.textContent = [
+    n.held   && `${plural(n.held, 'container', 'containers')} held`,
+    n.unread && `${plural(n.unread, 'tag', 'tags')} unreadable`,
+    n.ready  && `${n.ready} ready to fly`,
+  ].filter(Boolean).join(', ');
+  sub.textContent = n.held
+    ? 'Relay actions are on the straps of held containers.'
+    : n.unread === total
+      ? 'The FAA feed did not answer. Check the floor again shortly.'
+      : 'Nothing is waiting at the door.';
+}
+
+function renderCountBadge() {
+  $('watch-count-badge').textContent = `${state.watchedIatas.length} of ${MAX_WATCH} on the floor`;
+}
+
+const MAP_W = 960;
+const MAP_H = 520;
+
+function project(lat, lon) {
+  if (lat < 30 && lon < -140) return { x: 200 + (lon + 160) * 5, y: MAP_H - 60 + (25 - lat) * 4 };
+  if (lat > 55) return { x: 60 + (lon + 155) * 2, y: MAP_H - 40 + (65 - lat) * 3 };
+  return {
+    x: (lon - (-125)) / ((-65) - (-125)) * (MAP_W - 80) + 40,
+    y: (1 - (lat - 24) / (50 - 24)) * (MAP_H - 80) + 40,
+  };
+}
+
+function markerSvg(kind, x, y) {
+  switch (kind) {
+    case 'stop':   return `<rect x="${x - 9}" y="${y - 9}" width="18" height="18" fill="var(--stop)" stroke="var(--ink)" stroke-width="2"/>`;
+    case 'hold':   return `<polygon points="${x},${y - 11} ${x + 11},${y + 9} ${x - 11},${y + 9}" fill="var(--hold)" stroke="var(--ink)" stroke-width="2"/>`;
+    case 'slow':   return `<circle cx="${x}" cy="${y}" r="9" fill="var(--slow)" stroke="var(--ink-2)" stroke-width="2.5"/>`;
+    case 'clear':  return `<circle cx="${x}" cy="${y}" r="9" fill="var(--clear)" stroke="var(--ink)" stroke-width="2"/>`;
+    default:       return `<circle cx="${x}" cy="${y}" r="8" fill="none" stroke="var(--unread-ink)" stroke-width="3.5"/>`;
+  }
+}
+
+function renderMap() {
+  const usPath = 'M 60,120 L 80,100 L 130,80 L 180,65 L 240,60 L 300,55 L 370,52 L 440,55 L 510,50 L 580,48 L 640,55 L 700,60 L 760,70 L 810,75 L 850,80 L 880,95 L 900,115 L 910,145 L 900,175 L 885,200 L 870,225 L 855,255 L 840,285 L 830,315 L 820,345 L 810,370 L 790,390 L 765,405 L 740,415 L 710,425 L 680,430 L 645,435 L 610,440 L 580,438 L 545,440 L 510,445 L 480,448 L 450,445 L 420,440 L 390,435 L 355,430 L 320,420 L 285,410 L 255,400 L 225,390 L 200,375 L 180,360 L 165,340 L 155,318 L 145,295 L 130,270 L 115,245 L 100,220 L 85,195 L 72,170 L 62,148 Z';
+
+  const idle = AIRPORTS.filter(a => !state.watchedIatas.includes(a.iata)).map(a => {
+    const { x, y } = project(a.lat, a.lon);
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="var(--skin-deep)"/>`;
+  }).join('');
+
+  const summary = [];
+  const watched = state.watchedIatas.map((iata, i) => {
+    const a = airportOf(iata);
+    const s = state.statuses[iata];
+    const k = kindOf(s);
+    const { x, y } = project(a.lat, a.lon);
+    summary.push(`${iata} ${k === 'unread' ? 'no reading' : k === 'stop' ? 'stopped' : k === 'hold' ? 'held' : k}`);
+    const left = i % 2 === 1;
+    return `<g><title>${iata}, ${esc(a.city)}: ${esc(statusLine(s))}</title>${markerSvg(k, +x.toFixed(1), +y.toFixed(1))}
+      <text class="map-code" x="${(x + (left ? -15 : 15)).toFixed(1)}" y="${(y + 10).toFixed(1)}" text-anchor="${left ? 'end' : 'start'}">${iata}</text></g>`;
+  }).join('');
+
+  $('map-wrap').innerHTML = `
+    <svg viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-label="Network map. ${summary.length ? esc(summary.join(', ')) : 'No airports on the floor'}.">
+      <path class="map-land" d="${usPath}"/>${idle}${watched}
+    </svg>`;
+}
+
+function impactOf(sh) {
+  const o = state.statuses[sh.origin];
+  const d = state.statuses[sh.dest];
+  const stopped = [[sh.origin, o], [sh.dest, d]].find(([, s]) => kindOf(s) === 'stop');
+  const delayed = [[sh.origin, o], [sh.dest, d]].filter(([, s]) => ['hold', 'slow'].includes(kindOf(s)));
+  if (stopped) return { mk: 'stop', label: 'At risk', detail: `${stopped[0]} ${reasonWord(stopped[1])}. Contact the carrier now.` };
+  if (delayed.length) return { mk: 'hold', label: 'Possible delay', detail: `${delayed.map(([c, s]) => `${c} ${reasonWord(s)}`).join(' and ')}. Due ${sh.eta || 'time not given'}.` };
+  if (!state.watchedIatas.includes(sh.origin) && !state.watchedIatas.includes(sh.dest)) return { mk: 'unread', label: 'Not monitored', detail: 'Load its origin or destination onto the floor to watch it.' };
+  if (kindOf(o) === 'unread' && kindOf(d) === 'unread') return { mk: 'unread', label: 'No reading', detail: 'The FAA feed did not answer for its origin or destination. Read again to try.' };
+  return { mk: 'clear', label: 'On track', detail: 'No delays at origin or destination.' };
+}
+
+function renderRail() {
+  const el = $('shipment-list');
+  if (!state.shipments.length) {
+    el.innerHTML = '<li class="pouch-empty">No waybills on the rail. Write one on the slip above and it clips to its container.</li>';
+    return;
+  }
+  el.innerHTML = state.shipments.map(sh => {
+    const im = impactOf(sh);
+    return `
+      <li class="pouch">
+        <div class="slip">
+          <div class="slip-top"><span class="slip-flight">${esc(sh.flight)}</span><span class="slip-eta">${sh.eta ? 'Due ' + esc(sh.eta) : 'No due time'}</span></div>
+          <p class="slip-route">${esc(sh.origin)} to ${esc(sh.dest)}</p>
+          <p class="slip-impact"><i class="mk mk-${im.mk}" aria-hidden="true"></i><span><b>${im.label}:</b> ${esc(im.detail)}</span></p>
+        </div>
+        <div class="pouch-foot"><button type="button" class="btn-quiet" data-remove-ship="${sh.id}" aria-label="Unclip ${esc(sh.flight)}">Unclip</button></div>
+      </li>`;
+  }).join('');
+}
+
+function renderLog() {
+  const empty = $('log-empty');
+  const body = $('log-body');
+  empty.hidden = state.delayLog.length > 0;
+  body.hidden = !state.delayLog.length;
+  body.innerHTML = state.delayLog.map(e => {
+    const kind = e.type === STATUS_GROUND_STOP || e.type === STATUS_CLOSURE ? 'stop' : e.type === STATUS_EN_ROUTE ? 'slow' : 'hold';
+    return `
+      <li class="pulled" data-kind="${kind}">
+        <div class="pulled-top"><span class="pulled-code">${esc(e.iata)}</span><span class="pulled-type">${esc(typeLabel(e.type))}</span></div>
+        <p class="pulled-reason">${esc(e.reason)}</p>
+        <p class="pulled-times"><span>Detected ${esc(e.detectedAt)}</span><span>${e.cleared ? 'Cleared ' + esc(e.cleared) : 'Still active'}</span></p>
+      </li>`;
+  }).join('');
+}
+
+function typeLabel(type) {
+  switch (type) {
+    case STATUS_GROUND_STOP:  return 'Ground stop';
+    case STATUS_GROUND_DELAY: return 'Ground delay';
+    case STATUS_EN_ROUTE:     return 'En route delay';
+    case STATUS_CLOSURE:      return 'Closure';
+    case STATUS_NONE:         return 'Clear';
+    default:                  return 'No reading';
+  }
+}
+
+function renderCheckLabel() {
+  const next = $('refresh-next');
+  $('refresh-label').textContent = state.lastCheckedAt ? `Floor checked ${fmtTime(state.lastCheckedAt)}` : 'Floor not checked yet';
+  if (state.autoRefresh && state.nextRefreshAt) {
+    const secs = Math.max(0, Math.ceil((state.nextRefreshAt - Date.now()) / 1000));
+    next.textContent = `, next check in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  } else {
+    next.textContent = '';
+  }
+}
+
+function startAutoRefresh() {
+  stopAutoRefresh();
+  const interval = state.refreshInterval * 1000;
+  state.nextRefreshAt = Date.now() + interval;
+  const tick = () => {
+    if (!state.autoRefresh) return;
+    if (state.nextRefreshAt - Date.now() <= 0) {
+      state.nextRefreshAt = Date.now() + interval;
+      checkAll(true);
+    }
+    renderCheckLabel();
+  };
+  state.refreshTimer = setInterval(tick, 1000);
+  tick();
+}
+
+function stopAutoRefresh() {
+  if (state.refreshTimer) { clearInterval(state.refreshTimer); state.refreshTimer = null; }
+  state.nextRefreshAt = null;
+  renderCheckLabel();
+}
+
+let toastTimer;
+const armToast = () => { clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 4000); };
+function hideToast() {
+  $('toast').classList.remove('show');
+  $('toast-undo').hidden = true;
+}
+function toast(msg, type = '', undo = null) {
+  const el = $('toast');
+  $('toast-msg').textContent = msg;
+  const btn = $('toast-undo');
+  btn.hidden = !undo;
+  btn.onclick = undo ? () => { undo(); hideToast(); } : null;
+  el.className = 'toast show' + (type ? ' ' + type : '');
+  armToast();
+}
+$('toast').addEventListener('mouseenter', () => clearTimeout(toastTimer));
+$('toast').addEventListener('focusin', () => clearTimeout(toastTimer));
+$('toast').addEventListener('mouseleave', armToast);
+$('toast').addEventListener('focusout', armToast);
+
+function setQuick(text, tone) {
+  const el = $('quick-result');
+  el.textContent = text;
+  el.dataset.tone = tone;
+}
+
+async function quickCheck() {
+  const iata = $('quick-iata').value.trim().toUpperCase().slice(0, 3);
+  if (iata.length < 2) { toast('Enter an airport code to read.', 'error'); return; }
+  const airport = airportOf(iata) ?? { iata, icao: 'K' + iata, city: '' };
+  const btn = $('btn-quick-check');
+  setQuick('Reading…', '');
+  btn.disabled = true;
+  try {
+    const parsed = parseStatus(await fetchAirportStatus(airport));
+    const where = airport.city ? `${iata} (${airport.city})` : iata;
+    setQuick(`${where}: ${statusLine(parsed)}${parsed.reason && parsed.status !== STATUS_NONE ? `. ${parsed.reason}` : ''}`, kindOf(parsed));
+  } catch {
+    setQuick(`${iata}: no reading, the FAA feed did not answer.`, 'unread');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function checkThreshold(iata, parsed) {
+  const shouldAlert = isHeld(parsed);
   if (shouldAlert && !activeAlerts.has(iata)) {
-    activeAlerts.set(iata, { iata, parsed, severe });
-    renderAlertsStrip();
+    activeAlerts.set(iata, { iata, parsed, severe: kindOf(parsed) === 'stop' });
   } else if (!shouldAlert && activeAlerts.has(iata)) {
     activeAlerts.delete(iata);
-    renderAlertsStrip();
   }
 }
 
 function renderAlertsStrip() {
-  const strip = document.getElementById('alerts-strip');
-  if (!strip) return;
-  if (!activeAlerts.size) {
-    strip.style.display = 'none';
-    strip.innerHTML = '';
-    return;
-  }
-  strip.style.display = 'flex';
-  strip.innerHTML = Array.from(activeAlerts.values()).map(({ iata, parsed, severe }) => {
-    const a = AIRPORTS.find(x => x.iata === iata);
-    const { label } = badgeInfo(parsed.status);
-    const hasEmail = !!state.emailAddr;
-    const hasSlack = !!state.slackWebhook;
-    return `
-      <div class="alert-item${severe ? ' severe' : ''}" role="alert">
-        <span class="alert-item-icon" aria-hidden="true">${severe ? '&#9888;' : '&#9888;'}</span>
-        <div class="alert-item-body">
-          <div class="alert-item-title">${esc(iata)} &#8212; ${esc(label)}</div>
-          <div class="alert-item-detail">${esc(a?.city ?? '')}${parsed.reason ? ' &middot; ' + esc(parsed.reason) : ''}</div>
-        </div>
-        <div class="alert-item-actions">
-          ${hasEmail ? `<button class="btn-alert-action btn-alert-email" data-alert-email="${esc(iata)}">Email</button>` : ''}
-          ${hasSlack ? `<button class="btn-alert-action btn-alert-slack" data-alert-slack="${esc(iata)}">Slack</button>` : ''}
-          <button class="btn-alert-action btn-alert-dismiss" data-alert-dismiss="${esc(iata)}">Dismiss</button>
-        </div>
-      </div>`;
-  }).join('');
+  $('alerts-strip').textContent = [...activeAlerts.keys()]
+    .map(iata => `${iata} held: ${statusLine(state.statuses[iata]).replace(/^Held: /, '')}`)
+    .join('. ');
 }
 
 async function sendSlackAlert(iata) {
   const alert = activeAlerts.get(iata);
-  if (!alert || !state.slackWebhook) { toast('No Slack webhook configured', 'error'); return; }
+  if (!alert || !state.slackWebhook) { toast('No Slack webhook saved in the relay.', 'error'); return; }
   const { parsed } = alert;
-  const a = AIRPORTS.find(x => x.iata === iata);
-  const { label } = badgeInfo(parsed.status);
-  const text = `*RunwayWatch Alert* — ${iata} (${a?.city ?? ''}) · ${label}` +
+  const a = airportOf(iata);
+  const text = `*Runway watch*: ${iata} (${a?.city ?? ''}) ${statusLine(parsed)}` +
     (parsed.reason ? `\n${parsed.reason}` : '') +
-    (parsed.duration ? `\nDuration: ${parsed.duration}` : '');
+    (parsed.duration && parsed.status === STATUS_GROUND_DELAY ? `\nAverage delay: ${parsed.duration}` : '');
   try {
-    await fetch(state.slackWebhook, { signal: AbortSignal.timeout(8000), method: 'POST',
+    await fetch(state.slackWebhook, {
+      signal: AbortSignal.timeout(8000), method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
     });
-    toast(`Slack alert sent for ${iata}`, 'success');
+    toast(`Slack notice posted for ${iata}`, 'success');
   } catch {
-    toast(`Slack send failed — check webhook URL`, 'error');
+    toast('Slack post failed. Check the webhook address.', 'error');
   }
 }
 
@@ -2380,293 +1407,357 @@ function sendEmailAlert(iata) {
   const alert = activeAlerts.get(iata);
   if (!alert) return;
   const { parsed } = alert;
-  const a = AIRPORTS.find(x => x.iata === iata);
-  const { label } = badgeInfo(parsed.status);
-  const subject = encodeURIComponent(`RunwayWatch Alert: ${iata} — ${label}`);
+  const a = airportOf(iata);
+  const subject = encodeURIComponent(`Runway watch: ${iata} ${statusLine(parsed)}`);
   const body = encodeURIComponent(
-    `Airport Delay Alert\n\nAirport: ${iata} — ${a?.name ?? ''} (${a?.city ?? ''})\nStatus: ${label}` +
+    `Airport delay notice\n\nAirport: ${iata}, ${a?.name ?? ''} (${a?.city ?? ''})\nStatus: ${statusLine(parsed)}` +
     (parsed.reason ? `\nReason: ${parsed.reason}` : '') +
-    (parsed.duration ? `\nDuration: ${parsed.duration}` : '') +
-    `\n\nDetected: ${new Date().toLocaleString()}\n\n— RunwayWatch`
+    (parsed.duration ? `\nDetail: ${parsed.duration}` : '') +
+    `\n\nDetected: ${new Date().toLocaleString()}\n\nSent from Runway watch`
   );
   const to = state.emailAddr ? encodeURIComponent(state.emailAddr) : '';
   window.open(`mailto:${to}?subject=${subject}&body=${body}`);
 }
 
-// ── Daily digest ──────────────────────────────────────────────────────────────
+function manifestRows() {
+  return state.watchedIatas.map(iata => {
+    const a = airportOf(iata);
+    const s = state.statuses[iata];
+    const waybills = state.shipments.filter(sh => sh.origin === iata || sh.dest === iata).map(sh => sh.flight);
+    return { iata, city: a?.city ?? '', name: a?.name ?? '', lane: LANES[laneOf(iata)], reading: statusLine(s), reason: s?.reason ?? '', waybills };
+  });
+}
 
-function generateDigest() {
-  const now = new Date().toLocaleString();
-  const sep = '─'.repeat(50);
-  const lines = [
-    'RUNWAYWATCH — DAILY DIGEST REPORT',
-    `Generated: ${now}`,
-    sep,
-    '',
-    `WATCHED AIRPORTS: ${state.watchedIatas.length}`,
-    '',
-  ];
-
-  if (!state.watchedIatas.length) {
-    lines.push('No airports in watchlist.');
-    lines.push('');
-  } else {
-    state.watchedIatas.forEach(iata => {
-      const a = AIRPORTS.find(x => x.iata === iata);
-      const s = state.statuses[iata];
-      const { label } = badgeInfo(s?.status ?? STATUS_UNAVAIL);
-      lines.push(`▸ ${iata} — ${a?.city ?? '—'} (${a?.name ?? '—'})`);
-      lines.push(`  Status: ${label}`);
-      if (s?.reason)    lines.push(`  Reason: ${s.reason}`);
-      if (s?.duration)  lines.push(`  Duration: ${s.duration}`);
-      if (s?.departure) lines.push(`  Departure: ${s.departure}`);
-      if (s?.arrival)   lines.push(`  Arrival: ${s.arrival}`);
-      if (s?.lastUpdated) lines.push(`  Updated: ${fmtTime(s.lastUpdated)}`);
-      lines.push('');
-    });
-  }
-
-  lines.push(sep);
-  const activeLogEntries = state.delayLog.filter(e => !e.cleared);
-  lines.push(`ACTIVE DELAYS: ${activeLogEntries.length}`);
-  if (activeLogEntries.length) {
-    activeLogEntries.forEach(e => {
-      const { label } = badgeInfo(e.type);
-      lines.push(`  ${e.iata} — ${label}: ${e.reason} (since ${e.detectedAt})`);
-    });
-  } else {
-    lines.push('  No active delays.');
-  }
-  lines.push('');
-
-  lines.push(`TRACKED SHIPMENTS: ${state.shipments.length}`);
-  if (state.shipments.length) {
-    state.shipments.forEach(sh => {
-      const oSt = state.statuses[sh.origin]?.status;
-      const dSt = state.statuses[sh.dest]?.status;
-      const atRisk = [oSt, dSt].some(s => s && s !== STATUS_NONE && s !== STATUS_UNAVAIL);
-      lines.push(`  ${sh.flight}: ${sh.origin} → ${sh.dest}${sh.eta ? ` ETA ${sh.eta}` : ''}  [${atRisk ? 'AT RISK' : 'OK'}]`);
-    });
-  } else {
-    lines.push('  No shipments tracked.');
-  }
-  lines.push('');
-
-  lines.push(sep);
-  lines.push('RunwayWatch · Airport Delay Notifier for Logistics Firms');
-
+function generateDigest(rows) {
+  const rule = '-'.repeat(48);
+  const lines = ['Runway watch load manifest', `Written ${new Date().toLocaleString()}`, rule, '', `Containers on the floor: ${rows.length}`, ''];
+  if (!rows.length) lines.push('The floor is empty.', '');
+  rows.forEach(r => {
+    lines.push(`${r.iata}, ${r.city} (${r.name})`, `  Lane: ${r.lane}`, `  Reading: ${r.reading}`);
+    if (r.reason) lines.push(`  Reason: ${r.reason}`);
+    lines.push(`  Waybills affected: ${r.waybills.length ? r.waybills.join(', ') : 'none'}`, '');
+  });
+  lines.push(rule, 'Waybills on the rail: ' + state.shipments.length);
+  state.shipments.forEach(sh => {
+    const im = impactOf(sh);
+    lines.push(`  ${sh.flight}: ${sh.origin} to ${sh.dest}${sh.eta ? ', due ' + sh.eta : ''} (${im.label.toLowerCase()})`);
+  });
   return lines.join('\n');
 }
 
-function showDigestModal() {
-  const content = generateDigest();
-  document.getElementById('digest-content').textContent = content;
-  const modal = document.getElementById('digest-modal');
-  modal.removeAttribute('hidden');
-  document.getElementById('modal-close').focus();
+function renderManifest() {
+  const box = $('digest-content');
+  $('btn-copy-digest').disabled = !state.digest;
+  $('btn-email-digest').disabled = !state.digest;
+  if (!state.digest) {
+    box.innerHTML = '<p class="ruled-note">No manifest written yet. Write one to list every container, the lane it stands in and the waybills it affects.</p>';
+    return;
+  }
+  const rows = state.digest.rows;
+  box.innerHTML = rows.length ? `
+    <table class="manifest">
+      <caption class="sr">Load manifest written at ${esc(fmtTime(state.digest.at))}</caption>
+      <thead><tr><th scope="col">Container</th><th scope="col">Lane</th><th scope="col" class="m-reason">Reading</th><th scope="col">Waybills</th></tr></thead>
+      <tbody>${rows.map(r => `
+        <tr>
+          <td><span class="m-code">${r.iata}</span><small>${esc(r.city)}</small></td>
+          <td class="m-lane">${esc(r.lane)}</td>
+          <td class="m-reason">${esc(r.reading)}${r.reason ? `<small>${esc(r.reason)}</small>` : ''}</td>
+          <td>${r.waybills.length ? esc(r.waybills.join(', ')) : 'None'}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>` : '<p class="ruled-note">The floor is empty, so this manifest lists no containers.</p>';
 }
 
-function closeDigestModal() {
-  document.getElementById('digest-modal').setAttribute('hidden', '');
+function renderAll() {
+  renderFloor();
+  renderOverview();
+  renderCountBadge();
+  renderMap();
+  renderRail();
+  renderAlertsStrip();
+  renderCheckLabel();
 }
 
-// ── Event wiring ──────────────────────────────────────────────────────────────
+function radioGroup(group, onSelect) {
+  const radios = [...group.querySelectorAll('[role="radio"]')];
+  const select = (radio, focus) => {
+    radios.forEach(r => { const on = r === radio; r.setAttribute('aria-checked', on); r.tabIndex = on ? 0 : -1; });
+    if (focus) radio.focus();
+    onSelect(radio);
+  };
+  group.addEventListener('click', e => { const r = e.target.closest('[role="radio"]'); if (r) select(r); });
+  group.addEventListener('keydown', e => {
+    const i = radios.indexOf(document.activeElement);
+    if (i < 0) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    let next;
+    if (step) next = (i + step + radios.length) % radios.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = radios.length - 1;
+    else return;
+    e.preventDefault();
+    select(radios[next], true);
+  });
+}
 
-// Airport directory: add
-document.getElementById('airport-dir').addEventListener('click', e => {
+function dirMatches() {
+  const q = state.dir.query.trim().toLowerCase();
+  if (!q) return AIRPORTS.slice(0, 40);
+  const rank = a => a.iata.toLowerCase() === q ? 0 : a.iata.toLowerCase().startsWith(q) ? 1 : 2;
+  return AIRPORTS
+    .filter(a => a.iata.toLowerCase().includes(q) || a.name.toLowerCase().includes(q) || a.city.toLowerCase().includes(q))
+    .sort((x, y) => rank(x) - rank(y))
+    .slice(0, 40);
+}
+
+function renderDir() {
+  const list = $('airport-dir');
+  const input = $('airport-search');
+  const matches = dirMatches();
+  state.dir.matches = matches;
+  state.dir.active = Math.min(state.dir.active, Math.max(0, matches.length - 1));
+  list.innerHTML = matches.map((a, i) => {
+    const watched = state.watchedIatas.includes(a.iata);
+    return `
+      <div class="opt" role="option" id="opt-${a.iata}" aria-selected="${i === state.dir.active}" ${watched ? 'aria-disabled="true"' : `data-add="${a.iata}"`}>
+        <span class="opt-code">${a.iata}</span>
+        <span class="opt-name">${esc(a.city)}<small>${esc(a.name)}</small></span>
+        <span class="opt-state">${watched ? 'On the floor' : ''}</span>
+      </div>`;
+  }).join('');
+  const show = state.dir.open && matches.length > 0;
+  list.hidden = !show;
+  $('airport-none').hidden = !(state.dir.open && !matches.length);
+  input.setAttribute('aria-expanded', show);
+  const active = matches[state.dir.active];
+  if (show && active) input.setAttribute('aria-activedescendant', `opt-${active.iata}`);
+  else input.removeAttribute('aria-activedescendant');
+}
+
+function openDir(open) {
+  state.dir.open = open;
+  renderDir();
+}
+
+function loadActive() {
+  const q = state.dir.query.trim().toUpperCase();
+  const exact = state.dir.matches.find(a => a.iata === q);
+  const pick = state.dir.open && state.dir.matches[state.dir.active] && !state.watchedIatas.includes(state.dir.matches[state.dir.active].iata)
+    ? state.dir.matches[state.dir.active]
+    : exact;
+  if (!pick || state.watchedIatas.includes(pick.iata)) { toast('Pick an airport from the list first.', 'error'); return; }
+  addToWatchlist(pick.iata);
+}
+
+function moveActive(delta) {
+  if (!state.dir.open) { openDir(true); return; }
+  const n = state.dir.matches.length;
+  if (!n) return;
+  state.dir.active = (state.dir.active + delta + n) % n;
+  renderDir();
+  $('airport-dir').children[state.dir.active]?.scrollIntoView({ block: 'nearest' });
+}
+
+$('airport-search').addEventListener('input', e => {
+  state.dir.query = e.target.value;
+  state.dir.active = 0;
+  openDir(true);
+});
+$('airport-search').addEventListener('focus', () => openDir(true));
+$('airport-search').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); moveActive(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); moveActive(-1); }
+  else if (e.key === 'Enter') { e.preventDefault(); loadActive(); }
+  else if (e.key === 'Escape' && state.dir.open) { e.preventDefault(); openDir(false); }
+});
+$('airport-dir').addEventListener('mousedown', e => e.preventDefault());
+$('airport-dir').addEventListener('click', e => {
   const item = e.target.closest('[data-add]');
   if (item) addToWatchlist(item.dataset.add);
 });
-document.getElementById('airport-dir').addEventListener('keydown', e => {
-  if (e.key === 'Enter' || e.key === ' ') {
-    const item = e.target.closest('[data-add]');
-    if (item) { e.preventDefault(); addToWatchlist(item.dataset.add); }
-  }
+document.addEventListener('click', e => {
+  if (state.dir.open && !e.target.closest('.writer, #airport-dir')) openDir(false);
+});
+$('btn-load').addEventListener('click', loadActive);
+
+$('floor').addEventListener('click', async e => {
+  const t = e.target;
+  const refresh = t.closest('[data-refresh]');
+  const unload = t.closest('[data-unload]');
+  const email = t.closest('[data-alert-email]');
+  const slack = t.closest('[data-alert-slack]');
+  const dismiss = t.closest('[data-alert-dismiss]');
+  if (refresh) checkAirport(refresh.dataset.refresh);
+  else if (unload) { removeFromWatchlist(unload.dataset.unload); $('floor').focus({ preventScroll: true }); }
+  else if (email) sendEmailAlert(email.dataset.alertEmail);
+  else if (slack) await sendSlackAlert(slack.dataset.alertSlack);
+  else if (dismiss) { activeAlerts.delete(dismiss.dataset.alertDismiss); renderAll(); }
+  else if (t.closest('[data-load-first]')) $('airport-search').focus();
 });
 
-// Airport search
-document.getElementById('airport-search').addEventListener('input', e => {
-  state.searchQuery = e.target.value;
-  renderDir();
+radioGroup($('filter-chips'), chip => {
+  state.severityFilter = chip.dataset.filter;
+  $('delay-filter-label').textContent = chip.dataset.filter === 'all' ? 'Showing everything' : `Showing ${chip.textContent.toLowerCase()} only`;
+  renderFloor();
 });
 
-// Watched list: remove
-document.getElementById('watched-list').addEventListener('click', e => {
-  const btn = e.target.closest('[data-remove]');
-  if (btn) removeFromWatchlist(btn.dataset.remove);
-});
-
-// Cards: refresh individual
-document.getElementById('cards-grid').addEventListener('click', e => {
-  const btn = e.target.closest('[data-refresh]');
-  if (btn) checkAirport(btn.dataset.refresh);
-});
-
-// Severity filter pills
-document.querySelectorAll('.filter-pill').forEach(pill => {
-  pill.addEventListener('click', () => {
-    document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
-    pill.classList.add('active');
-    state.severityFilter = pill.dataset.filter;
-    document.getElementById('delay-filter-label').textContent =
-      pill.dataset.filter === 'all' ? 'All delays' : pill.textContent + ' only';
-    renderCards();
-  });
-});
-
-// Auto-refresh toggle
-document.getElementById('auto-refresh-toggle').addEventListener('change', e => {
-  state.autoRefresh = e.target.checked;
-  if (state.autoRefresh) {
-    startAutoRefresh();
-  } else {
-    stopAutoRefresh();
-  }
-});
-
-document.getElementById('refresh-interval').addEventListener('change', e => {
-  state.refreshInterval = parseInt(e.target.value);
+radioGroup($('refresh-interval'), seg => {
+  state.refreshInterval = parseInt(seg.dataset.value);
   if (state.autoRefresh) startAutoRefresh();
 });
 
-// Quick check
-document.getElementById('btn-quick-check').addEventListener('click', quickCheck);
-document.getElementById('quick-iata').addEventListener('keydown', e => {
-  if (e.key === 'Enter') quickCheck();
-});
-document.getElementById('quick-iata').addEventListener('input', e => {
-  e.target.value = e.target.value.toUpperCase();
+$('auto-refresh-toggle').addEventListener('click', e => {
+  state.autoRefresh = !state.autoRefresh;
+  e.currentTarget.setAttribute('aria-checked', state.autoRefresh);
+  e.currentTarget.querySelector('.rk-word').textContent = state.autoRefresh ? 'On' : 'Off';
+  if (state.autoRefresh) startAutoRefresh(); else stopAutoRefresh();
 });
 
-// Shipment form
-document.getElementById('btn-add-shipment').addEventListener('click', () => {
-  const flight = document.getElementById('ship-flight').value.trim();
-  const origin = document.getElementById('ship-origin').value.trim().toUpperCase().slice(0,3);
-  const dest   = document.getElementById('ship-dest').value.trim().toUpperCase().slice(0,3);
-  const eta    = document.getElementById('ship-eta').value.trim();
+$('btn-check-all').addEventListener('click', () => checkAll(false));
 
-  if (!flight || !origin || !dest) { toast('Enter flight #, origin and destination', 'error'); return; }
+$('btn-quick-check').addEventListener('click', quickCheck);
+$('quick-iata').addEventListener('keydown', e => { if (e.key === 'Enter') quickCheck(); });
 
+['quick-iata', 'ship-flight', 'ship-origin', 'ship-dest'].forEach(id =>
+  $(id).addEventListener('input', e => { e.target.value = e.target.value.toUpperCase(); }));
+
+function addShipment() {
+  const flight = $('ship-flight').value.trim();
+  const origin = $('ship-origin').value.trim().toUpperCase().slice(0, 3);
+  const dest   = $('ship-dest').value.trim().toUpperCase().slice(0, 3);
+  const eta    = $('ship-eta').value.trim();
+  const msg = $('awb-msg');
+  if (!flight || !origin || !dest) {
+    msg.textContent = 'The slip needs a flight number, an origin and a destination.';
+    toast('The slip is incomplete.', 'error');
+    return;
+  }
+  msg.textContent = '';
   state.shipments.push({ id: Date.now(), flight, origin, dest, eta });
   ls.set('rw_shipments', state.shipments);
-  document.getElementById('ship-flight').value = '';
-  document.getElementById('ship-origin').value = '';
-  document.getElementById('ship-dest').value   = '';
-  document.getElementById('ship-eta').value    = '';
-  renderShipments();
-  renderImpact();
-  toast(`Shipment ${flight} added`, 'success');
+  ['ship-flight', 'ship-origin', 'ship-dest', 'ship-eta'].forEach(id => { $(id).value = ''; });
+  renderFloor();
+  renderRail();
+  toast(`Waybill ${flight} clipped`, 'success');
+}
+$('btn-add-shipment').addEventListener('click', addShipment);
+document.querySelector('.awb').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') addShipment();
 });
 
-// Remove shipment
-document.getElementById('shipment-list').addEventListener('click', e => {
+$('shipment-list').addEventListener('click', e => {
   const btn = e.target.closest('[data-remove-ship]');
-  if (btn) {
-    const id = parseInt(btn.dataset.removeShip);
-    state.shipments = state.shipments.filter(s => s.id !== id);
-    ls.set('rw_shipments', state.shipments);
-    renderShipments();
-    renderImpact();
-  }
+  if (!btn) return;
+  const id = parseInt(btn.dataset.removeShip);
+  const removed = state.shipments.find(s => s.id === id);
+  state.shipments = state.shipments.filter(s => s.id !== id);
+  ls.set('rw_shipments', state.shipments);
+  renderFloor();
+  renderRail();
+  toast(`Waybill ${removed?.flight ?? ''} unclipped`);
 });
 
-// Clear delay log
-document.getElementById('btn-clear-log').addEventListener('click', () => {
-  if (!state.delayLog.length) return;
-  if (!confirm('Clear all historical delay log entries?')) return;
+$('btn-clear-log').addEventListener('click', () => {
+  if (!state.delayLog.length) { toast('The bin is already empty.'); return; }
+  const stash = state.delayLog;
   state.delayLog = [];
   ls.set('rw_delaylog', []);
   renderLog();
-  toast('Delay log cleared');
+  toast('Bin emptied', '', () => {
+    state.delayLog = stash;
+    ls.set('rw_delaylog', stash);
+    renderLog();
+  });
 });
 
-// Threshold input
-document.getElementById('threshold-mins').addEventListener('change', e => {
-  const v = parseInt(e.target.value);
-  if (!isNaN(v) && v >= 0) {
-    state.alertThresholdMins = v;
-    ls.set('rw_threshold', v);
+const hold = $('threshold-mins');
+function setHold(v) {
+  v = clampHold(v);
+  state.alertThresholdMins = v;
+  hold.setAttribute('aria-valuenow', v);
+  hold.setAttribute('aria-valuetext', `${v} minutes`);
+  hold.textContent = `${v} min`;
+}
+function changeHold(v) {
+  setHold(v);
+  ls.set('rw_threshold', state.alertThresholdMins);
+  state.watchedIatas.forEach(iata => { if (state.statuses[iata]) checkThreshold(iata, state.statuses[iata]); });
+  renderAll();
+}
+hold.addEventListener('keydown', e => {
+  const cur = state.alertThresholdMins;
+  const next = { ArrowUp: cur + 5, ArrowRight: cur + 5, ArrowDown: cur - 5, ArrowLeft: cur - 5, PageUp: cur + 15, PageDown: cur - 15, Home: 0, End: HOLD_MAX }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  changeHold(next);
+});
+document.querySelectorAll('[data-step]').forEach(btn =>
+  btn.addEventListener('click', () => changeHold(state.alertThresholdMins + parseInt(btn.dataset.step))));
+
+$('btn-save-notif').addEventListener('click', () => {
+  const email = $('notif-email');
+  const slack = $('notif-slack');
+  const msg = $('relay-msg');
+  [email, slack].forEach(f => f.removeAttribute('aria-invalid'));
+  if (email.value.trim() && !email.checkValidity()) {
+    email.setAttribute('aria-invalid', 'true');
+    msg.textContent = 'That email address looks incomplete.';
+    email.focus();
+    return;
   }
-});
-
-// Save notification settings
-document.getElementById('btn-save-notif').addEventListener('click', () => {
-  const email = document.getElementById('notif-email').value.trim();
-  const slack  = document.getElementById('notif-slack').value.trim();
-  state.emailAddr   = email;
-  state.slackWebhook = slack;
-  ls.set('rw_email', email);
-  ls.set('rw_slack', slack);
-  toast('Notification settings saved', 'success');
-});
-
-// Digest button
-document.getElementById('btn-digest').addEventListener('click', showDigestModal);
-
-// Modal close
-document.getElementById('modal-close').addEventListener('click', closeDigestModal);
-document.getElementById('digest-modal').addEventListener('click', e => {
-  if (e.target === e.currentTarget) closeDigestModal();
-});
-document.getElementById('digest-modal').addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeDigestModal();
-});
-
-// Copy digest
-document.getElementById('btn-copy-digest').addEventListener('click', () => {
-  const text = document.getElementById('digest-content').textContent;
-  navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard', 'success')).catch(() => toast('Copy failed', 'error'));
-});
-
-// Email digest
-document.getElementById('btn-email-digest').addEventListener('click', () => {
-  const text = document.getElementById('digest-content').textContent;
-  const subject = encodeURIComponent('RunwayWatch Daily Digest');
-  const body    = encodeURIComponent(text);
-  const to      = state.emailAddr ? encodeURIComponent(state.emailAddr) : '';
-  window.open(`mailto:${to}?subject=${subject}&body=${body}`);
-});
-
-// Alerts strip delegation
-document.getElementById('alerts-strip').addEventListener('click', async e => {
-  const emailBtn   = e.target.closest('[data-alert-email]');
-  const slackBtn   = e.target.closest('[data-alert-slack]');
-  const dismissBtn = e.target.closest('[data-alert-dismiss]');
-
-  if (emailBtn)   { sendEmailAlert(emailBtn.dataset.alertEmail); return; }
-  if (slackBtn)   { await sendSlackAlert(slackBtn.dataset.alertSlack); return; }
-  if (dismissBtn) {
-    activeAlerts.delete(dismissBtn.dataset.alertDismiss);
-    renderAlertsStrip();
+  if (slack.value.trim() && (!slack.checkValidity() || !/^https:\/\//.test(slack.value.trim()))) {
+    slack.setAttribute('aria-invalid', 'true');
+    msg.textContent = 'The Slack webhook must be a full https address.';
+    slack.focus();
+    return;
   }
+  state.emailAddr = email.value.trim();
+  state.slackWebhook = slack.value.trim();
+  ls.set('rw_email', state.emailAddr);
+  ls.set('rw_slack', state.slackWebhook);
+  msg.textContent = 'Relay saved.';
+  renderFloor();
+  toast('Relay saved', 'success');
 });
 
-// ── Init ──────────────────────────────────────────────────────────────────────
+$('btn-digest').addEventListener('click', () => {
+  const rows = manifestRows();
+  state.digest = { at: Date.now(), rows, text: generateDigest(rows) };
+  renderManifest();
+  toast('Manifest written', 'success');
+});
+$('btn-copy-digest').addEventListener('click', () => {
+  navigator.clipboard.writeText(state.digest.text)
+    .then(() => toast('Manifest copied', 'success'))
+    .catch(() => toast('Copy failed. Select the text and copy it by hand.', 'error'));
+});
+$('btn-email-digest').addEventListener('click', () => {
+  const to = state.emailAddr ? encodeURIComponent(state.emailAddr) : '';
+  window.open(`mailto:${to}?subject=${encodeURIComponent('Runway watch load manifest')}&body=${encodeURIComponent(state.digest.text)}`);
+});
+
 function init() {
-  // Restore persisted settings to inputs
-  document.getElementById('threshold-mins').value = state.alertThresholdMins;
-  document.getElementById('notif-email').value    = state.emailAddr;
-  document.getElementById('notif-slack').value    = state.slackWebhook;
+  setHold(state.alertThresholdMins);
+  $('notif-email').value = state.emailAddr;
+  $('notif-slack').value = state.slackWebhook;
+  state.watchedIatas = state.watchedIatas.filter(i => airportOf(i));
+  state.watchedIatas.forEach(iata => { if (state.statuses[iata]) checkThreshold(iata, state.statuses[iata]); });
 
   renderDir();
-  renderWatchedList();
-  renderCountBadge();
-  renderOverview();
-  renderCards();
-  renderMap();
-  renderImpact();
-  renderShipments();
+  renderAll();
   renderLog();
-  renderAlertsStrip();
+  renderManifest();
+  hydrated = true;
 
-  // Fetch statuses for existing watchlist
-  if (state.watchedIatas.length) {
-    checkAll(true);
-  }
+  addEventListener('load', () => setTimeout(() => {
+    import('https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm').then(m => { motionLib = m; }).catch(() => {});
+  }, 800));
+
+  if (state.watchedIatas.length) checkAll(true);
 }
 
 init();
-document.getElementById('ship-eta').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-add-shipment').click(); });
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>

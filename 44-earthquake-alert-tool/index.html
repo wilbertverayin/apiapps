@@ -1,2209 +1,658 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="weather">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Seismiq — Earthquake Monitor</title>
+<title>Groundline: earthquake section for construction sites</title>
+<meta name="description" content="A cross-section drawing of live USGS earthquakes under your construction sites, with post-quake inspection placards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@300..700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <style>
-/* Hallmark · macrostructure: Workbench · nav: N5 */
-
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { height: 100%; overflow-x: clip; }
+html { overflow-x: clip; }
 body {
-  height: 100%;
-  overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  min-height: 100vh;
+  padding-bottom: 96px;
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-body);
-  font-size: var(--text-base);
+  font-size: 1rem;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+svg { display: block; }
+a { color: inherit; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+:focus-visible { outline: 2px solid var(--chalk); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.2; }
 
-/* ── Design tokens for oklch values (anti-slop: no raw colors outside :root) ── */
-:root {
-  --mag-grey:     oklch(46% 0.02 230);
-  --mag-amber:    oklch(50% 0.12 72);
-  --mag-orange:   oklch(50% 0.16 45);
-  --mag-red:      oklch(48% 0.20 25);
-  --mag-deep-red: oklch(38% 0.18 18);
-
-  --mag-grey-bg:     color-mix(in oklab, var(--mag-grey) 12%, var(--color-paper-2));
-  --mag-amber-bg:    color-mix(in oklab, var(--mag-amber) 14%, var(--color-paper-2));
-  --mag-orange-bg:   color-mix(in oklab, var(--mag-orange) 14%, var(--color-paper-2));
-  --mag-red-bg:      color-mix(in oklab, var(--mag-red) 13%, var(--color-paper-2));
-  --mag-deep-red-bg: color-mix(in oklab, var(--mag-deep-red) 14%, var(--color-paper-2));
-
-  --color-live-bg:        color-mix(in oklab, var(--color-success) 9%, var(--color-paper-2));
-  --color-live-border:    color-mix(in oklab, var(--color-success) 25%, transparent);
-  --color-row-hover:      var(--color-paper-3);
-  --color-site-badge-bg:  color-mix(in oklab, var(--color-warn) 14%, var(--color-paper-2));
-  --color-site-badge-bdr: var(--color-warn-line);
-  --color-overlay-bg:     var(--color-overlay);
-  --color-nearby-bg:      color-mix(in oklab, var(--color-warn) 9%, var(--color-paper-2));
-  --color-nearby-bdr: var(--color-warn-line);
-  --color-toast-shadow:   var(--color-shadow);
+.masthead {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  height: 48px; padding: 0 20px;
+  border-bottom: 1.5px solid var(--ink);
 }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 600; font-size: 1.1rem; }
+.sheet-line { color: var(--muted); font-size: 0.85rem; text-align: right; }
+.masthead-right { display: flex; align-items: center; gap: 20px; min-width: 0; }
+.back { font-weight: 500; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 
-/* ── N5 Floating pill nav ── */
-.pill-nav {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 200;
-  height: 40px;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-4);
-  box-shadow: 0 2px 8px var(--color-shadow-card);
-}
-
-.pill-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-.pill-wordmark-dot { color: var(--color-accent); }
-
-.pill-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-
-.pill-live {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-success);
-  background: var(--color-live-bg);
-  border: 1px solid var(--color-live-border);
-  border-radius: 20px;
-  padding: 2px var(--space-2);
-  white-space: nowrap;
-}
-
-.pill-live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-success);
-  animation: pulse-dot 2s ease-in-out infinite;
-  flex-shrink: 0;
-}
-
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50%       { opacity: 0.5; transform: scale(0.75); }
-}
-
-.pill-updated {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-}
-
-.pill-back {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
-}
-.pill-back:hover { color: var(--color-ink); }
-.pill-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
-
-/* ── App shell ── */
-.app-shell {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  height: 100vh;
-  overflow: hidden;
-}
-
-/* ── Sidebar ── */
-.sidebar {
-  border-right: 2px solid var(--color-border);
-  background: var(--color-paper-2);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.sidebar-brand {
-  padding: var(--space-4) var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-
-.sidebar-app-name {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  letter-spacing: 0.03em;
-}
-
-.sidebar-section {
-  border-bottom: 1px solid var(--color-border);
-  padding: var(--space-4);
-  flex-shrink: 0;
-}
-
-.sidebar-section-title {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  border-left: 3px solid var(--color-accent);
-  padding-left: var(--space-2);
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-3);
-}
-
-/* ── Filter controls ── */
-.filter-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.filter-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.filter-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.filter-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  letter-spacing: 0.03em;
-}
-
-.filter-val {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--color-accent);
-  font-variant-numeric: tabular-nums;
-}
-
-.input-select {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.input-select:hover { border-color: var(--color-accent); }
-.input-select option { background: var(--color-paper); color: var(--color-ink); }
-
-input[type="range"] {
-  width: 100%;
-  accent-color: var(--color-accent);
-  cursor: pointer;
-}
-
-.input-text {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-text:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.input-text:hover { border-color: var(--color-accent); }
-.input-text::placeholder { color: var(--color-ink-muted); }
-
-.btn-apply {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: opacity 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-  margin-top: var(--space-2);
-  white-space: nowrap;
-}
-.btn-apply:hover { opacity: 0.88; transform: translateY(-1px); }
-.btn-apply:active { transform: translateY(0); }
-.btn-apply:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Stats panel ── */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-2);
-}
-
-.stat-card {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-2);
-  text-align: center;
-}
-
-.stat-value {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-label {
-  font-size: 0.65rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: var(--color-ink-muted);
-  margin-top: 3px;
-}
-
-/* ── My Sites ── */
-.sites-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  max-height: 140px;
-  overflow-y: auto;
-  margin-bottom: var(--space-3);
-}
-
-.site-chip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-xs);
-  transition: border-color 0.12s var(--ease-out);
-}
-.site-chip:hover { border-color: var(--color-accent); }
-
-.site-chip-name {
-  font-weight: 600;
-  color: var(--color-ink);
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.site-chip-meta {
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-}
-
-.site-chip-remove {
-  background: none;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: var(--text-base);
-  line-height: 1;
-  padding: 0;
-  transition: color 0.12s var(--ease-out);
-  flex-shrink: 0;
-}
-.site-chip-remove:hover { color: var(--color-danger); }
-.site-chip-remove:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 3px; }
-
-.add-site-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.add-site-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-}
-
-.btn-add-site {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  background: transparent;
-  color: var(--color-accent);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: 1px dashed var(--color-accent-line);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background-color 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-add-site:hover { background: var(--color-accent-subtle); border-style: solid; }
-.btn-add-site:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Main panel ── */
-.main {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--color-paper);
-}
-
-/* ── Page title bar ── */
-.page-title-bar {
-  padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.page-title-icon {
-  width: 36px;
-  height: 36px;
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: var(--color-ink-muted);
-}
-
-.page-title-text {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-}
-
-/* ── Table toolbar ── */
-.table-toolbar {
-  padding: var(--space-3) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-shrink: 0;
-}
-
-.table-summary {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  flex: 1;
-}
-.table-summary strong { color: var(--color-ink); font-weight: 600; }
-
-.btn-refresh {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.btn-refresh:hover { border-color: var(--color-accent); color: var(--color-accent); }
-.btn-refresh:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.btn-refresh svg { transition: transform 0.4s var(--ease-out); }
-.btn-refresh.spinning svg { animation: spin-icon 0.8s linear infinite; }
-@keyframes spin-icon { to { transform: rotate(360deg); } }
-
-/* ── Mag legend ── */
-.mag-legend {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-2) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.mag-legend::-webkit-scrollbar { display: none; }
-
-.legend-label {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.legend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.legend-text {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
-/* ── Table area ── */
-.table-wrap {
-  flex: 1;
-  overflow: auto;
+.section-wrap {
   position: relative;
-}
-.table-wrap::-webkit-scrollbar { width: 5px; height: 5px; }
-.table-wrap::-webkit-scrollbar-track { background: transparent; }
-.table-wrap::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 4px; }
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-
-thead {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  background: var(--color-paper-2);
-}
-
-th {
-  padding: var(--space-3) var(--space-4);
-  text-align: left;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--color-ink-muted);
-  border-bottom: 1px solid var(--color-border);
-  white-space: nowrap;
-  user-select: none;
-}
-
-th[aria-sort] { cursor: pointer; }
-th[aria-sort]:hover { color: var(--color-ink); }
-th[aria-sort]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-
-.th-sort-icon {
-  display: inline-block;
-  margin-left: var(--space-1);
-  opacity: 0.4;
-  font-size: 0.65rem;
-}
-th[aria-sort="ascending"]  .th-sort-icon,
-th[aria-sort="descending"] .th-sort-icon { opacity: 1; color: var(--color-accent); }
-
-th.right, td.right { text-align: right; }
-
-tbody tr {
-  border-bottom: 1px solid var(--color-border);
-  cursor: pointer;
-  transition: background-color 0.1s var(--ease-out);
-}
-tbody tr:last-child { border-bottom: none; }
-tbody tr:hover { background: var(--color-row-hover); }
-tbody tr.selected { background: var(--color-accent-subtle); }
-tbody tr:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-
-td {
-  padding: var(--space-3) var(--space-4);
-  color: var(--color-ink);
-  vertical-align: middle;
-}
-
-.td-time {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-}
-
-.td-place {
-  max-width: 260px;
+  height: clamp(320px, 58vh, 560px);
+  background: var(--paper);
+  border-bottom: 1.5px solid var(--ink);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
+#section-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#section-svg text { font-family: var(--font-body); font-size: 13px; font-weight: 500; fill: var(--sepia); }
+#section-svg .halo { paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+.sk { fill: var(--sky); }
+.hp { fill: none; stroke: var(--sepia); stroke-width: 0.9; opacity: 0.4; }
+.hp-fill { fill: var(--sepia); opacity: 0.45; }
+.frame { fill: none; stroke: var(--ink); stroke-width: 1; }
+.ground { stroke: var(--ink); stroke-width: 2.5; }
+.bound { stroke: var(--sepia); stroke-width: 0.8; opacity: 0.55; }
+.moho { stroke: var(--sepia); stroke-width: 1.6; }
+.grid { stroke: var(--sepia); stroke-width: 0.8; stroke-dasharray: 2 5; opacity: 0.7; }
+.tick { stroke: var(--sepia); stroke-width: 1; }
+.dim { stroke: var(--ink); stroke-width: 1.6; }
+.ext { stroke: var(--sepia); stroke-width: 1; stroke-dasharray: 1 4; }
+#section-svg .dim-label { fill: var(--ink); font-weight: 600; }
+.staff { fill: var(--paper-deep); stroke: var(--ink); stroke-width: 1; }
+.staff-off { fill: var(--sepia); opacity: 0.22; }
+.staff-mark { stroke: var(--ink); stroke-width: 1.2; }
+#section-svg .staff-num { fill: var(--ink); font-size: 12.8px; }
+.reticle { fill: var(--ink); }
+#section-svg .reticle-text { fill: var(--on-ink); font-weight: 600; font-size: 12.8px; text-anchor: middle; }
+.pole { stroke: var(--ink); stroke-width: 2; }
+.pole.sel { stroke-width: 3.5; }
+.flag { fill: var(--ink); transform-box: fill-box; transform-origin: left center; }
+.flag.alert { fill: var(--hivis); stroke: var(--ink); stroke-width: 1; }
+.off-tag { fill: var(--ink); }
+#section-svg .off-text { fill: var(--ink); font-weight: 600; }
+.dot { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.ring { fill: none; stroke: var(--ink); stroke-width: 1; }
+.ev { cursor: pointer; }
+.ev.in .dot { fill: var(--hivis); }
+.ev.sel .dot { stroke-width: 3; }
+.ev:hover .dot { stroke-width: 3; }
+.wave { display: none; fill: none; stroke: var(--hivis); stroke-width: 2.5; transform-box: fill-box; transform-origin: center; }
+.leader { stroke: var(--ink); stroke-width: 1.2; }
+.animate .evi.d { animation: drop 420ms var(--ease-out) both; animation-delay: calc(var(--i) * 12ms); }
+.animate .wave { display: block; animation: wave 1.2s ease-out 2 both; }
+.animate .wave.w2 { animation-delay: 0.5s; }
+.animate .flag.alert { animation: shiver 0.5s ease-in-out 1 0.6s both; }
+.loading .ground { stroke-dasharray: var(--len); animation: draw 1.2s ease-out both; }
+@keyframes drop { from { transform: translateY(var(--dy)); opacity: 0; } }
+@keyframes wave { from { transform: scale(0.05); opacity: 0.9; } to { transform: scale(1); opacity: 0; } }
+@keyframes shiver { 0%, 100% { transform: skewY(0); } 25% { transform: skewY(-14deg); } 60% { transform: skewY(10deg); } }
+@keyframes draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+@keyframes swing { from { transform: rotate(-8deg); } to { transform: rotate(0); } }
 
-.mag-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 48px;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.staff-hit, .peg-hit { position: absolute; background: none; }
+.staff-hit { touch-action: none; cursor: ns-resize; }
+.peg-hit { touch-action: none; cursor: ew-resize; width: 28px; height: 44px; margin-left: -14px; }
+.staff-hit:focus-visible, .peg-hit:focus-visible { outline-offset: 0; }
+
+#sites-list { position: absolute; left: 0; right: 0; top: 0; height: var(--gy, 96px); pointer-events: none; }
+.stake {
+  position: absolute; left: var(--x); top: 0; width: 30px; height: 100%; margin-left: -15px;
+  pointer-events: auto; text-align: left;
 }
-
-.td-depth {
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
+.stake:focus-visible { outline: none; }
+.stake:focus-visible .tag { outline: 2px solid var(--chalk); outline-offset: 2px; }
+.tag {
+  position: absolute; left: 20px; top: calc(var(--pole, 60px) * -1 + var(--gy, 96px) - 4px);
+  display: block; white-space: nowrap; padding: 2px 8px;
+  border-left: 3px solid var(--ink); background: var(--sky);
+  font-family: var(--font-display); font-weight: 500; font-size: 0.85rem; line-height: 1.35;
 }
-
-.usgs-row-link {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  opacity: 0.7;
-  transition: opacity 0.12s var(--ease-out);
+.stake[aria-checked="true"] .tag { background: var(--ink); color: var(--on-ink); border-left-color: var(--ink); }
+.stake.alert .tag { border-left-color: var(--hivis); border-left-width: 6px; }
+.stake.alert[aria-checked="true"] .tag { border-left-color: var(--hivis); }
+.stake.flip .tag { left: auto; right: 20px; border-left: 0; border-right: 3px solid var(--ink); }
+.stake.flip.alert .tag { border-right-color: var(--hivis); border-right-width: 6px; }
+.plate-wrap { position: absolute; left: 8px; top: calc(var(--gy, 96px) - var(--pole, 60px) + 26px); transform-origin: 0 0; }
+.stake.flip .plate-wrap { left: auto; right: 8px; transform-origin: 100% 0; }
+.plate-wrap.fresh { animation: swing 300ms var(--ease-out) both; }
+.slot { display: block; padding: 2px 8px; border: 1.5px dashed var(--hivis); background: var(--sky); font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.plate {
+  display: inline-block; padding: 2px 8px; border: 1.5px solid var(--ink);
+  font-family: var(--font-display); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase;
+  white-space: nowrap; line-height: 1.4;
 }
-.usgs-row-link:hover { opacity: 1; }
-.usgs-row-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 3px; }
+.plate-inspected { background: var(--green); color: oklch(18% 0.03 150); }
+.plate-restricted { background: var(--yellow); color: oklch(22% 0.03 90); }
+.plate-unsafe { background: var(--red); color: var(--on-red); }
+#sites-ghost { position: absolute; left: 50%; top: 0; height: var(--gy, 96px); transform: translateX(-50%); pointer-events: none; width: max-content; max-width: 90%; }
+#sites-ghost svg { position: absolute; left: -8px; bottom: 0; }
+#sites-ghost p { position: absolute; left: 26px; top: calc(var(--gy, 96px) - var(--pole, 60px) - 2px); font-size: 0.85rem; font-weight: 500; color: var(--muted); background: var(--sky); padding: 0 6px; white-space: nowrap; }
 
-/* ── Near-site alert badge ── */
-.site-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--color-warn);
-  background: var(--color-site-badge-bg);
-  border: 1px solid var(--color-site-badge-bdr);
-  border-radius: var(--radius-sm);
-  padding: 2px var(--space-2);
-  white-space: nowrap;
+#section-loading, #section-note {
+  position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%);
+  max-width: min(440px, 86%); text-align: center; pointer-events: none;
+  background: color-mix(in oklab, var(--paper) 92%, transparent); padding: 14px 22px; border: 1px solid var(--rule);
 }
+#section-note p:first-child, #section-loading p { font-family: var(--font-display); font-weight: 500; font-size: 1.05rem; line-height: 1.3; }
+#section-note p + p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
 
-/* ── Loading / empty states ── */
-.state-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  padding: var(--space-16);
-  color: var(--color-ink-muted);
-  text-align: center;
+.caption-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 32px; padding: 18px 20px 14px; align-items: start; }
+.caption { min-height: 2.6em; font-family: var(--font-display); font-weight: 400; font-size: 1.4rem; line-height: 1.3; max-width: 62ch; }
+.caption strong { font-weight: 600; }
+.caption .cap-note { color: var(--muted); font-size: 0.95rem; }
+.legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); padding-top: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.site-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 0.95rem; border-top: 1px solid var(--rule); padding-top: 10px; min-height: 56px; }
+.site-line strong { font-family: var(--font-display); font-weight: 600; }
+.site-line .meta { color: var(--muted); }
+
+.btn-primary {
+  background: var(--ink); color: var(--on-ink); padding: 9px 18px; min-height: 40px;
+  font-weight: 600; border: 1.5px solid var(--ink);
 }
+.btn-primary:hover:not(:disabled) { background: color-mix(in oklab, var(--ink) 88%, var(--paper)); }
+.btn-primary:disabled { background: transparent; color: var(--muted); border-color: var(--rule); cursor: not-allowed; }
+.btn-line { border: 1.5px solid var(--ink); padding: 5px 12px; min-height: 36px; font-weight: 500; font-size: 0.9rem; }
+.btn-line:hover { background: var(--paper-deep); }
+.btn-strike { color: var(--muted); text-decoration: line-through; text-underline-offset: 3px; font-size: 0.9rem; padding: 6px 4px; min-height: 36px; }
+.btn-strike:hover { color: var(--red-text); }
+.btn-text { text-decoration: underline; text-underline-offset: 3px; font-weight: 500; padding: 6px 4px; min-height: 36px; }
+.confirm-row { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.confirm-row .q { color: var(--red-text); font-weight: 600; }
+.btn-danger { background: var(--red); color: var(--on-red); padding: 5px 12px; min-height: 36px; font-weight: 600; font-size: 0.9rem; }
 
-.spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid var(--color-border);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin-icon 0.7s linear infinite;
-}
-
-.state-icon {
-  color: var(--color-ink-muted);
-  opacity: 0.5;
-}
-.state-title { font-size: var(--text-base); font-weight: 600; color: var(--color-ink); }
-.state-sub { font-size: var(--text-sm); max-width: 280px; line-height: 1.6; }
-
-/* ── Detail slide-in ── */
-.detail-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay-bg);
-  z-index: 300;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.22s var(--ease-out);
-}
-.detail-overlay.open {
-  opacity: 1;
-  pointer-events: all;
-}
-
-.detail-panel {
-  background: var(--color-paper);
-  border-left: 1px solid var(--color-border);
-  width: 440px;
-  max-width: 100vw;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transform: translateX(100%);
-  transition: transform 0.25s var(--ease-out);
-}
-.detail-overlay.open .detail-panel {
-  transform: translateX(0);
-}
-
-.detail-head {
-  padding: var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-}
-
-.detail-mag-block {
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-lg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.detail-mag-num {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
-.detail-mag-lbl {
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  opacity: 0.7;
-  margin-top: 2px;
-}
-
-.detail-head-info { flex: 1; min-width: 0; }
-
-.detail-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
-  line-height: 1.3;
-  margin-bottom: var(--space-1);
-}
-
-.detail-sub {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.5;
-}
-
-.detail-close {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  color: var(--color-ink-muted);
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-lg);
-  line-height: 1;
-  flex-shrink: 0;
-  transition: color 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
-}
-.detail-close:hover { color: var(--color-ink); border-color: var(--color-accent); }
-.detail-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.detail-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-
-.detail-stat {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-}
-
-.detail-stat-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-1);
-}
-
-.detail-stat-value {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.detail-sig-bar {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-}
-
-.sig-track {
-  height: 6px;
-  background: var(--color-border);
-  border-radius: 3px;
-  overflow: hidden;
-  margin-top: var(--space-2);
-}
-
-.sig-fill {
-  height: 100%;
-  border-radius: 3px;
-  background: var(--color-accent);
-  transform-origin: left;
-  animation: grow-x 500ms var(--ease-out) both;
-}
-@keyframes grow-x { from { transform: scaleX(0); } to { transform: none; } }
-
-.detail-nearby-sites {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.nearby-site-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  background: var(--color-nearby-bg);
-  border: 1px solid var(--color-nearby-bdr);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-}
-
-.nearby-site-icon { font-size: var(--text-base); flex-shrink: 0; }
-
-.nearby-site-name { font-weight: 600; color: var(--color-ink); }
-.nearby-site-dist { font-size: var(--text-xs); color: var(--color-ink-muted); }
-
-.detail-footer {
-  padding: var(--space-4) var(--space-6);
-  border-top: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-
-.btn-usgs {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-5);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  text-decoration: none;
-  transition: opacity 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-usgs:hover { opacity: 0.88; transform: translateY(-1px); }
-.btn-usgs:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Section heading in detail body ── */
-.detail-section-head {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-  color: var(--color-ink-muted);
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-  margin-bottom: var(--space-2);
-}
-
-/* ── Toast ── */
-.toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-5);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-toast-shadow);
-  opacity: 0;
-  transform: translateY(6px);
-  pointer-events: none;
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-}
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error   { background: var(--color-danger); }
-.toast.warn    { background: var(--color-warn); }
-
-/* ── Mobile ── */
-@media (max-width: 767px) {
-  html, body { overflow: auto; height: auto; }
-
-  .pill-nav { right: 50%; transform: translateX(50%); }
-
-  .app-shell {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-    overflow: visible;
-    padding-top: 56px;
-  }
-  .sidebar, .main { min-width: 0; }
-
-  .sidebar {
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-    overflow: visible;
-  }
-
-  .main { overflow: visible; }
-
-  .table-wrap {
-    overflow: auto;
-    height: auto;
-    max-height: 70vh;
-  }
-  .input-select, .input-text, .btn-apply, .btn-add-site, .tab-btn, .detail-close, .btn-signoff { min-height: 44px; }
-  .detail-close { min-width: 44px; }
-  .legend-item { min-width: 0; flex-wrap: wrap; }
-
-  table { min-width: 640px; }
-
-  .detail-panel {
-    width: 100vw;
-    height: 90vh;
-  }
-
-  .detail-overlay {
-    align-items: flex-end;
-    justify-content: center;
-  }
-
-  .detail-panel {
-    transform: translateY(100%);
-  }
-  .detail-overlay.open .detail-panel {
-    transform: translateY(0);
-  }
-
-  .pill-live { display: none; }
-  .pill-updated { display: none; }
-}
-
-/* ── Reduced motion ── */
-@media (prefers-reduced-motion: reduce) {
-  .detail-panel { transition: none; }
-  .detail-overlay { transition: opacity 0.1s; }
-  .spinner { animation-duration: 1.5s; }
-  .pill-live-dot { animation: none; opacity: 1; }
-  .sig-fill, .checklist-progress-fill, tbody tr { animation: none !important; }
-}
-
-/* ── Tab bar ── */
-.tab-bar {
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-  background: var(--color-paper);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tab-bar::-webkit-scrollbar { display: none; }
+.tabs-row { margin: 8px 20px 0; display: flex; align-items: flex-end; gap: 0; position: relative; z-index: 1; }
 .tab-btn {
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  padding: var(--space-3) var(--space-4);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  margin-bottom: -1px;
-  transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+  padding: 9px 20px 8px; border: 1.5px solid var(--ink); border-bottom: 0; margin-right: -1.5px;
+  background: var(--paper-deep); font-weight: 500; font-size: 0.95rem; color: var(--muted); display: inline-flex; align-items: center; gap: 8px;
 }
-.tab-btn:hover { color: var(--color-ink); }
-.tab-btn[aria-selected="true"] { color: var(--color-accent); border-bottom-color: var(--color-accent); }
-.tab-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.tab-btn[aria-selected="true"] { background: var(--paper); color: var(--ink); font-weight: 600; margin-bottom: -1.5px; padding-bottom: 10px; }
+.tab-btn:focus-visible { outline-offset: -4px; }
+.tab-badge { background: var(--ink); color: var(--on-ink); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; font-size: 0.8rem; line-height: 20px; text-align: center; font-weight: 600; }
 
-.tab-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  background: var(--color-danger);
-  color: var(--color-paper);
-  font-size: 0.6rem;
-  font-weight: 700;
-  border-radius: 9px;
-  line-height: 1;
-}
+.lower { min-height: 880px; margin: 0 20px; border: 1.5px solid var(--ink); display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr); background: var(--paper); }
+.col { padding: 16px 18px 18px; min-width: 0; }
+.col + .col { border-left: 1px solid var(--ink); }
+.col-notes { display: flex; flex-direction: column; gap: 20px; }
+.col h2 { font-size: 1.15rem; margin-bottom: 4px; }
+.col-sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; }
+.tab-panel[hidden] { display: none; }
 
-/* ── Tab panels ── */
-.tab-panel { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
-.tab-panel[hidden] { display: none !important; }
+.log-scroll { max-height: 820px; overflow: auto; margin: 0 -18px; padding: 0 18px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th { text-align: left; font-weight: 600; padding: 8px 8px 8px 0; border-bottom: 1.5px solid var(--ink); position: sticky; top: 0; background: var(--paper); z-index: 1; white-space: nowrap; font-size: 0.85rem; }
+th[data-col] { cursor: pointer; }
+th[data-col]:hover { background: var(--paper-deep); }
+th .th-sort-icon { display: inline-block; min-width: 1em; }
+td { white-space: nowrap; padding: 9px 8px 9px 0; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+th.right, td.right { text-align: right; padding-right: 12px; }
+#eq-tbody tr { cursor: pointer; }
+#eq-tbody tr:hover { background: var(--paper-deep); }
+#eq-tbody tr.selected { background: var(--paper-deep); }
+#eq-tbody tr.inside td:first-child { box-shadow: inset 4px 0 0 var(--hivis); padding-left: 10px; }
+.td-place { max-width: 220px; }
+.place-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inside-note { display: block; font-size: 0.8rem; font-weight: 600; color: var(--ink); }
+.mag-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; font-weight: 600; font-family: var(--font-display); min-width: 64px; }
+.mag-cell svg { flex: none; }
+.depth-cell { display: inline-flex; align-items: center; gap: 8px; }
+.depth-bar { position: relative; width: 36px; height: 1.5px; background: var(--sepia); flex: none; }
+.depth-bar i { position: absolute; top: -4px; width: 2px; height: 9.5px; background: var(--ink); }
+.site-cell small { display: block; color: var(--muted); font-size: 0.8rem; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usgs-link { text-decoration: underline; text-underline-offset: 3px; font-weight: 500; white-space: nowrap; }
+.muted { color: var(--muted); }
+.log-end { margin-top: 14px; padding-top: 10px; border-top: 1.5px solid var(--ink); color: var(--muted); font-size: 0.9rem; position: relative; }
+.log-end::before { content: ""; position: absolute; left: 0; right: 0; top: 2px; border-top: 1px solid var(--ink); }
+.log-end p { padding-top: 6px; }
 
-.history-wrap, .inspections-wrap {
-  flex: 1;
-  overflow: auto;
-  padding: var(--space-6);
-}
+.state-wrap { padding: 28px 8px 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.state-wrap svg { margin-bottom: 8px; width: 100%; max-width: 360px; }
+.state-title { font-family: var(--font-display); font-weight: 500; font-size: 1.1rem; }
+.state-sub { color: var(--muted); font-size: 0.95rem; max-width: 46ch; }
+.pencil { width: 180px; height: 6px; margin-top: 6px; }
+.pencil line { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 180; animation: draw2 1.4s ease-in-out infinite; }
+@keyframes draw2 { from { stroke-dashoffset: 180; } 60%, to { stroke-dashoffset: 0; } }
 
-.panel-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-16);
-  color: var(--color-ink-muted);
-  text-align: center;
-}
-.panel-empty svg { opacity: 0.35; }
-.panel-empty-title { font-size: var(--text-base); font-weight: 600; color: var(--color-ink); }
-.panel-empty-sub { font-size: var(--text-sm); max-width: 260px; line-height: 1.6; }
+.board-idle .state-title { margin-top: 4px; }
+.pending-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: 0.9rem; }
+.pending-row strong { font-family: var(--font-display); font-weight: 600; display: block; }
+.board-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.progress { margin: 10px 0 8px; font-size: 0.9rem; font-weight: 500; }
+.progress-track { height: 3px; background: var(--rule); margin-top: 6px; }
+.progress-fill { height: 100%; background: var(--ink); width: 0; transition: width 200ms var(--ease-out); }
+.checks { list-style: none; border-top: 1.5px solid var(--ink); }
+.checks li { border-bottom: 1px solid var(--rule); }
+.chk { display: grid; grid-template-columns: 24px 1fr; gap: 10px; text-align: left; width: 100%; padding: 9px 0; font-size: 0.9rem; line-height: 1.4; align-items: start; }
+.chk svg { margin-top: 1px; }
+.chk .box { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.chk .tickmark { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 26; stroke-dashoffset: 26; transition: stroke-dashoffset 220ms var(--ease-out); }
+.chk[aria-checked="true"] .tickmark { stroke-dashoffset: 0; }
+.chk[aria-checked="true"] span { color: var(--muted); }
+.chk:focus-visible { outline-offset: -2px; }
+.signoff { margin-top: 14px; display: grid; gap: 12px; }
+.field-label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 2px; }
+.uline { width: 100%; background: transparent; border: 0; border-bottom: 1.5px solid var(--ink); padding: 6px 2px; border-radius: 0; }
+.uline::placeholder { color: var(--muted); opacity: 1; }
+.uline:focus-visible { outline-offset: 1px; }
+.plates { display: flex; flex-wrap: wrap; gap: 8px; }
+.plate-pick { padding: 0; }
+.plate-pick .plate { padding: 6px 10px; }
+.plate-pick[aria-checked="true"] .plate { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
+.plate-pick:focus-visible { outline-offset: 5px; }
+.plate-hint { font-size: 0.85rem; color: var(--muted); min-height: 1.4em; }
 
-/* ── History & Inspections tables ── */
-.hist-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-.hist-table th {
-  text-align: left;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--color-ink-muted);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  white-space: nowrap;
-  position: sticky;
-  top: 0;
-  background: var(--color-paper-2);
-  z-index: 5;
-}
-.hist-table th.right, .hist-table td.right { text-align: right; }
-.hist-table td {
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-ink);
-  vertical-align: middle;
-}
-.hist-table tr:last-child td { border-bottom: none; }
-.hist-table tbody tr:hover td { background: var(--color-row-hover); }
-.hist-table td.muted { color: var(--color-ink-muted); font-size: var(--text-xs); white-space: nowrap; }
-.hist-table .td-place { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes-list { list-style: none; counter-reset: note; border-top: 1.5px solid var(--ink); }
+.notes-list > li { counter-increment: note; position: relative; padding: 10px 0 10px 26px; border-bottom: 1px solid var(--rule); font-size: 0.9rem; line-height: 1.6; }
+.notes-list > li:nth-child(n+2) { line-height: 2.1; }
+.nw { white-space: nowrap; }
+.notes-list > li::before { content: counter(note) "."; position: absolute; left: 0; top: 10px; font-family: var(--font-display); font-weight: 600; line-height: 2; }
+.note-input { display: inline-block; width: 9.5em; max-width: 100%; background: transparent; border: 0; border-bottom: 1.5px solid var(--ink); border-radius: 0; padding: 0 2px; font-size: 0.9rem; line-height: 1.5; }
+.note-input::placeholder { color: var(--muted); opacity: 1; }
+.note-input:focus-visible { outline-offset: 2px; }
+.entries { display: inline; }
+.entry { display: inline-flex; align-items: center; gap: 2px; margin-right: 8px; }
+.entry span { text-decoration: underline; text-underline-offset: 3px; }
+.entry .btn-strike { padding: 0 4px; min-height: 28px; font-size: 0.8rem; }
+.chips { display: inline-flex; gap: 0; vertical-align: middle; }
+.chip { border: 1.5px solid var(--ink); margin-left: -1.5px; padding: 0 9px; min-height: 28px; font-weight: 600; font-size: 0.85rem; line-height: 1.5; }
+.chip:first-child { margin-left: 0; }
+.chip[aria-checked="true"] { background: var(--ink); color: var(--on-ink); }
+.chip:focus-visible { outline-offset: 1px; position: relative; z-index: 1; }
+.spin { display: inline-flex; align-items: center; vertical-align: middle; border-bottom: 1.5px solid var(--ink); }
+.spin [role="spinbutton"] { padding: 0 6px; min-width: 4.4em; text-align: center; font-weight: 600; line-height: 1.5; }
+.spin button { width: 26px; height: 26px; font-weight: 600; line-height: 1; }
+.spin button:hover { background: var(--paper-deep); }
+.margin-note { color: var(--red-text); font-size: 0.85rem; font-weight: 500; line-height: 1.4; min-height: 0; padding: 6px 0 0 26px; font-family: var(--font-body); }
+.margin-note:empty { display: none; }
 
-.btn-inspect {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-3);
-  background: transparent;
-  color: var(--color-accent);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-inspect:hover { background: var(--color-accent-subtle); }
-.btn-inspect:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-inspect[data-signed="true"] {
-  color: var(--color-success);
-  border-color: var(--color-success);
-  opacity: 0.7;
-  pointer-events: none;
-  cursor: default;
-}
+.titleblock { margin-top: auto; border: 1.5px solid var(--ink); display: grid; grid-template-columns: 1fr; }
+.tb-cell { padding: 8px 12px 10px; border-top: 1px solid var(--ink); min-width: 0; }
+.tb-cell:first-child { border-top: 0; }
+.tb-head { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.tb-title { font-family: var(--font-display); }
+.tb-title strong { font-weight: 600; font-size: 1.05rem; display: block; line-height: 1.3; }
+.tb-title span { font-size: 0.85rem; color: var(--muted); font-family: var(--font-body); }
+.tb-pair { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
+.tb-pair > .tb-cell { border-top: 0; padding: 8px 12px 10px; }
+.tb-pair > .tb-cell + .tb-cell { border-left: 1px solid var(--ink); }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); border: 1.5px solid var(--ink); }
+.seg button { padding: 6px 2px; font-size: 0.85rem; font-weight: 500; min-height: 36px; }
+.seg button + button { border-left: 1px solid var(--ink); }
+.seg button[aria-checked="true"] { background: var(--ink); color: var(--on-ink); font-weight: 600; }
+.seg button:focus-visible { outline-offset: -4px; }
+.tb-value { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; }
+.tb-hint { color: var(--muted); font-size: 0.8rem; display: block; }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 500; text-align: left; min-height: 36px; }
+.lamp .lens { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.lamp .base { fill: var(--ink); }
+.switch[aria-checked="true"] .lens { fill: var(--hivis); }
+.switch[aria-checked="true"] .lamp-rays { display: block; }
+.lamp-rays { display: none; stroke: var(--hivis); stroke-width: 2; stroke-linecap: round; }
+.tb-action { display: flex; flex-direction: column; gap: 6px; }
+.tb-action .btn-primary { width: 100%; }
+#feed-status { font-size: 0.8rem; color: var(--muted); }
+.readout { font-size: 0.8rem; color: var(--muted); display: block; margin-top: 2px; min-height: 1.2em; }
 
-/* ── Alert contacts section ── */
-.contacts-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-.contact-chip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-xs);
-}
-.contact-chip-email {
-  flex: 1;
-  color: var(--color-ink);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.contact-chip-remove {
-  background: none;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: var(--text-base);
-  line-height: 1;
-  padding: 0;
-  transition: color 0.12s var(--ease-out);
-  flex-shrink: 0;
-}
-.contact-chip-remove:hover { color: var(--color-danger); }
-.contact-chip-remove:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 3px; }
+.closure { margin: 14px 20px 0; padding-top: 8px; border-top: 1.5px solid var(--ink); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); position: relative; }
+.closure::before { content: ""; position: absolute; left: 0; right: 0; top: 2px; border-top: 1px solid var(--ink); }
+.closure span { padding-top: 4px; }
 
-.notif-toggle-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
+#detail-overlay {
+  position: absolute; z-index: 5; width: 300px; max-height: calc(100% - 16px); overflow: auto;
+  background: var(--paper); border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--ink);
+  padding: 14px 16px 12px;
 }
-.toggle-check { accent-color: var(--color-accent); cursor: pointer; }
+#detail-overlay[hidden] { display: none; }
+.detail-head { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; }
+#detail-mag-block { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 40px; }
+#detail-mag-num { font-family: var(--font-display); font-weight: 600; font-size: 1.6rem; line-height: 1; }
+.detail-title { font-family: var(--font-display); font-weight: 500; font-size: 1rem; line-height: 1.3; }
+.detail-sub { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.detail-close { font-size: 0.85rem; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; padding: 6px 4px; min-height: 36px; }
+.detail-rows { margin: 12px 0 10px; border-top: 1.5px solid var(--ink); }
+.detail-rows div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--rule); font-size: 0.85rem; }
+.detail-rows dt { color: var(--muted); }
+.detail-rows dd { text-align: right; font-weight: 500; }
+.sig { font-size: 0.85rem; }
+.sig-track { height: 4px; background: var(--rule); margin-top: 4px; }
+.sig-fill { height: 100%; background: var(--ink); }
+#d-nearby-wrap { margin-top: 12px; }
+#d-nearby-wrap h3 { font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; }
+.nearby-item { font-size: 0.85rem; padding: 4px 0 4px 10px; border-left: 4px solid var(--hivis); margin-bottom: 4px; }
+.nearby-item strong { font-family: var(--font-display); font-weight: 600; }
+.btn-usgs { display: inline-block; margin-top: 12px; font-weight: 600; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; }
 
-/* ── Inspection checklist modal ── */
-.checklist-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay-bg);
-  z-index: 500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.22s var(--ease-out);
-  padding: var(--space-4);
+.toast {
+  position: fixed; left: 20px; bottom: 76px; z-index: 2147482000; max-width: min(420px, calc(100vw - 40px));
+  background: var(--ink); color: var(--on-ink); padding: 10px 16px; font-size: 0.9rem; font-weight: 500;
+  display: none; align-items: center; gap: 14px;
 }
-.checklist-overlay.open { opacity: 1; pointer-events: all; }
-.checklist-modal {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  width: 100%;
-  max-width: 520px;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transform: scale(0.96) translateY(8px);
-  transition: transform 0.25s var(--ease-out);
-  box-shadow: 0 16px 48px var(--color-shadow);
-}
-.checklist-overlay.open .checklist-modal { transform: scale(1) translateY(0); }
-.checklist-modal-head {
-  padding: var(--space-5) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-}
-.checklist-modal-title {
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  font-weight: 400;
-  font-style: normal;
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
-  line-height: 1.3;
-  flex: 1;
-}
-.checklist-modal-sub {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: var(--space-1);
-  line-height: 1.5;
-}
-.checklist-progress {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-.checklist-progress-track {
-  flex: 1;
-  height: 4px;
-  background: var(--color-border);
-  border-radius: 2px;
-  overflow: hidden;
-}
-.checklist-progress-fill {
-  height: 100%;
-  background: var(--color-accent);
-  border-radius: 2px;
-  transform-origin: left;
-  animation: grow-x 400ms var(--ease-out) both;
-}
-.checklist-modal-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4) var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.checklist-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: border-color 0.12s var(--ease-out);
-}
-.checklist-item:hover { border-color: var(--color-accent-line); }
-.checklist-item input[type="checkbox"] {
-  margin-top: 2px;
-  accent-color: var(--color-accent);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.checklist-item-label {
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  line-height: 1.5;
-  user-select: none;
-}
-.checklist-item.done .checklist-item-label {
-  text-decoration: line-through;
-  color: var(--color-ink-muted);
-}
-.checklist-signoff {
-  padding: var(--space-4) var(--space-6);
-  border-top: 1px solid var(--color-border);
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.checklist-signoff-row {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-end;
-}
-.btn-signoff {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-2) var(--space-5);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: opacity 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.btn-signoff:hover { opacity: 0.88; transform: translateY(-1px); }
-.btn-signoff:active { transform: translateY(0); }
-.btn-signoff:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-signoff:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.toast.show { display: flex; }
+.toast.error { background: var(--red); color: var(--on-red); }
+.toast-undo { color: inherit; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; padding: 4px; }
 
-@media (max-width: 767px) {
-  .checklist-modal { max-height: 95vh; }
-  .tab-bar { padding: 0 var(--space-3); }
-  .tab-btn { padding: var(--space-3) var(--space-3); }
-  .history-wrap, .inspections-wrap { padding: var(--space-4); }
+@media (max-width: 1250px) { .col-site { display: none; } }
+@media (max-width: 1100px) {
+  .lower { grid-template-columns: minmax(0, 1fr); }
+  .col + .col { border-left: 0; border-top: 1px solid var(--ink); }
+  .log-scroll { max-height: 520px; }
+  .tb-pair { grid-template-columns: 1fr 1fr 1fr; }
 }
-
+@media (max-width: 720px) {
+  .masthead { padding: 0 14px; }
+  .sheet-line { display: none; }
+  .section-wrap { height: 280px; }
+  .caption-row { grid-template-columns: minmax(0, 1fr); padding: 14px 14px 12px; }
+  .caption { font-size: 1.15rem; min-height: 8em; }
+  .site-line { min-height: 124px; }
+  .lower { min-height: 0; }
+  .tabs-row { margin: 8px 14px 0; overflow-x: auto; }
+  .tab-btn { padding: 9px 12px 8px; font-size: 0.85rem; white-space: nowrap; }
+  .lower, .closure { margin-left: 14px; margin-right: 14px; }
+  .col { padding: 14px 14px 16px; }
+  .log-scroll { margin: 0 -14px; padding: 0 14px; }
+  .tb-pair { grid-template-columns: 1fr; }
+  .tb-pair > .tb-cell + .tb-cell { border-left: 0; border-top: 1px solid var(--ink); }
+  .col-site { display: block; }
+  th.col-site, #th-usgs { display: none; }
+  #eq-table, #eq-table tbody { display: block; }
+  #eq-table thead tr { display: flex; flex-wrap: wrap; gap: 0 16px; border-bottom: 1.5px solid var(--ink); }
+  #eq-table thead th { border-bottom: 0; padding-right: 0; position: static; }
+  #eq-tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  #eq-tbody td { border-bottom: 0; padding: 2px 0; white-space: normal; min-width: 0; }
+  #eq-tbody td:nth-child(1) { grid-column: 1; grid-row: 1; color: var(--muted); font-size: 0.85rem; }
+  #eq-tbody td:nth-child(2) { grid-column: 1; grid-row: 2; max-width: none; }
+  #eq-tbody td:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+  #eq-tbody td:nth-child(4) { grid-column: 1; grid-row: 3; }
+  #eq-tbody td:nth-child(5) { grid-column: 1; grid-row: 4; }
+  #eq-tbody td:nth-child(5) small { display: inline; margin-left: 6px; max-width: none; }
+  #eq-tbody td:nth-child(6) { grid-column: 2; grid-row: 3 / span 2; align-self: end; }
+  #eq-tbody tr.inside { box-shadow: inset 4px 0 0 var(--hivis); padding-left: 10px; }
+  #eq-tbody tr.inside td:first-child { box-shadow: none; padding-left: 0; }
+  .td-place { max-width: 150px; }
+  .depth-bar { width: 28px; }
+  #sites-list {
+    top: 4px; height: auto; pointer-events: none; display: flex; gap: 8px; overflow: visible; padding: 0 8px;
+  }
+  .stake { position: relative; left: auto; top: auto; width: auto; height: auto; margin: 0; display: flex; flex-direction: row; align-items: center; gap: 6px; flex: none; pointer-events: auto; }
+  .tag, .stake.flip .tag { position: static; left: auto; right: auto; top: auto; border-right: 0; border-left: 3px solid var(--ink); }
+  .stake.flip.alert .tag { border-left: 6px solid var(--hivis); }
+  .plate-wrap, .stake.flip .plate-wrap { position: static; }
+  #sites-ghost { position: static; transform: none; height: auto; width: auto; max-width: none; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+  #sites-ghost svg { display: none; }
+  #sites-ghost p { position: static; padding: 0; background: none; white-space: normal; }
+  #detail-overlay {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 70vh; border-width: 1.5px 0 0; box-shadow: none; padding-bottom: 84px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .checklist-modal { transition: none; }
-  .checklist-overlay { transition: opacity 0.1s; }
+  .animate .evi.d, .animate .flag.alert, .loading .ground, .plate-wrap.fresh, .pencil line { animation: none; }
+  .animate .wave { display: none; }
+  .progress-fill, .chk .tickmark { transition: none; }
 }
-body { padding-bottom: 72px; }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-tbody tr:nth-child(-n+8) { animation: rise 240ms var(--ease-out) both; }
-tbody tr:nth-child(2) { animation-delay: 30ms; }
-tbody tr:nth-child(3) { animation-delay: 60ms; }
-tbody tr:nth-child(n+4) { animation-delay: 90ms; }
-.btn-refresh:active { transform: scale(0.97); }
-@media (max-width: 640px) { .btn-refresh { min-height: 44px; } .toast { bottom: 64px; } }
 </style>
 </head>
 <body>
 
-<!-- N5 Floating pill nav -->
-<nav class="pill-nav" aria-label="Application navigation">
-  <span class="pill-wordmark">Seismiq<span class="pill-wordmark-dot">.</span></span>
-  <span class="pill-sep" aria-hidden="true"></span>
-  <span class="pill-live" aria-label="Live data">
-    <span class="pill-live-dot" aria-hidden="true"></span>
-    LIVE
-  </span>
-  <span class="pill-updated" id="nav-updated" aria-live="polite"></span>
-  <a href="../00-homepage/" class="pill-back" aria-label="All Apps">&#8592; All Apps</a>
-</nav>
-
-<div class="app-shell">
-
-  <!-- ── Sidebar ── -->
-  <aside class="sidebar" aria-label="Filters and site monitoring">
-
-    <!-- Brand -->
-    <div class="sidebar-brand">
-      <span class="sidebar-app-name">Earthquake Alert Tool</span>
-    </div>
-
-    <!-- Filters -->
-    <div class="sidebar-section">
-      <div class="sidebar-section-title">Filters</div>
-      <div class="filter-group">
-
-        <div class="filter-row">
-          <label class="filter-label" for="filter-timerange">Time range</label>
-          <select class="input-select" id="filter-timerange" aria-label="Time range">
-            <option value="1">Past 24 hours</option>
-            <option value="7" selected>Past 7 days</option>
-            <option value="30">Past 30 days</option>
-          </select>
-        </div>
-
-        <div class="filter-row">
-          <div class="filter-label-row">
-            <label class="filter-label" for="filter-mag">Min. magnitude</label>
-            <span class="filter-val" id="filter-mag-val" aria-live="polite">2.5</span>
-          </div>
-          <input
-            type="range"
-            id="filter-mag"
-            min="2.5" max="8.0" step="0.5" value="2.5"
-            aria-label="Minimum magnitude"
-            aria-valuemin="2.5" aria-valuemax="8.0" aria-valuenow="2.5"
-          >
-        </div>
-
-        <div class="filter-row">
-          <label class="filter-label" for="filter-region">Region search</label>
-          <input
-            type="text"
-            class="input-text"
-            id="filter-region"
-            placeholder="e.g. California, Japan, Turkey…"
-            aria-label="Filter by region or place name"
-          >
-        </div>
-
-        <button class="btn-apply" id="btn-apply-filters" aria-label="Apply filters and fetch data">
-          Apply filters
-        </button>
-      </div>
-    </div>
-
-    <!-- Stats -->
-    <div class="sidebar-section">
-      <div class="sidebar-section-title">Summary</div>
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-value" id="stat-total" aria-label="Total events">—</div>
-          <div class="stat-label">Total</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value" id="stat-max" style="color:var(--mag-red)" aria-label="Maximum magnitude">—</div>
-          <div class="stat-label">Max Mag</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value" id="stat-avg" aria-label="Average magnitude">—</div>
-          <div class="stat-label">Avg Mag</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- My Sites -->
-    <div class="sidebar-section" style="flex:1;overflow:hidden;display:flex;flex-direction:column;gap:var(--space-3);">
-      <div class="sidebar-section-title">My Sites</div>
-
-      <div class="sites-list" id="sites-list" aria-label="Monitored construction sites" aria-live="polite">
-        <!-- populated by JS -->
-      </div>
-
-      <!-- Alert contacts section -->
-      <div class="sidebar-section">
-        <div class="sidebar-section-title">Alert Contacts</div>
-        <div class="contacts-list" id="contacts-list" aria-label="Alert email contacts" aria-live="polite"></div>
-        <div class="filter-row">
-          <label class="filter-label" for="contact-email">Email address</label>
-          <input type="email" class="input-text" id="contact-email" placeholder="manager@company.com" aria-label="Alert contact email address" autocomplete="email">
-        </div>
-        <button class="btn-add-site" id="btn-add-contact" style="margin-top:var(--space-2)" aria-label="Add alert contact email">+ Add contact</button>
-        <div class="notif-toggle-row">
-          <input type="checkbox" class="toggle-check" id="browser-notif-toggle" aria-label="Enable browser push notifications for nearby earthquakes">
-          <label for="browser-notif-toggle" class="filter-label" style="cursor:pointer">Browser notifications</label>
-        </div>
-      </div>
-
-      <div class="add-site-form" aria-label="Add a new site">
-        <div class="filter-row">
-          <label class="filter-label" for="site-name">Site name</label>
-          <input type="text" class="input-text" id="site-name" placeholder="e.g. Downtown Tower" aria-label="Site name">
-        </div>
-        <div class="filter-row">
-          <label class="filter-label" for="site-location">City or coordinates</label>
-          <input type="text" class="input-text" id="site-location" placeholder="e.g. San Francisco or 37.77,-122.41" aria-label="Site city or lat,lng coordinates">
-        </div>
-        <div class="add-site-row">
-          <div class="filter-row">
-            <div class="filter-label-row">
-              <label class="filter-label" for="site-radius">Radius (km)</label>
-              <span class="filter-val" id="site-radius-val" aria-live="polite">100</span>
-            </div>
-            <input type="range" id="site-radius" min="50" max="500" step="50" value="100" aria-label="Alert radius in kilometres">
-          </div>
-          <div class="filter-row">
-            <label class="filter-label" for="site-threshold">Alert threshold</label>
-            <select class="input-select" id="site-threshold" aria-label="Minimum magnitude for site alert">
-              <option value="3.0">M3.0+</option>
-              <option value="4.0" selected>M4.0+</option>
-              <option value="5.0">M5.0+</option>
-            </select>
-          </div>
-        </div>
-        <button class="btn-add-site" id="btn-add-site" aria-label="Add this site to monitoring">
-          + Add site
-        </button>
-      </div>
-    </div>
-
-  </aside>
-
-  <!-- ── Main panel ── -->
-  <main class="main" aria-label="Earthquake feed">
-
-    <!-- Page title -->
-    <div class="page-title-bar">
-      <div class="page-title-icon" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-        </svg>
-      </div>
-      <h1 class="page-title-text">Earthquake Feed</h1>
-    </div>
-
-    <!-- Tab bar -->
-    <div class="tab-bar" role="tablist" aria-label="View sections">
-      <button class="tab-btn" id="tab-feed" role="tab" aria-selected="true" aria-controls="panel-feed">Feed</button>
-      <button class="tab-btn" id="tab-history" role="tab" aria-selected="false" aria-controls="panel-history">
-        History
-        <span class="tab-badge" id="history-badge" style="display:none" aria-label="unacknowledged alerts">0</span>
-      </button>
-      <button class="tab-btn" id="tab-inspections" role="tab" aria-selected="false" aria-controls="panel-inspections">Inspections</button>
-    </div>
-
-    <!-- Feed panel -->
-    <div class="tab-panel" id="panel-feed" role="tabpanel" aria-labelledby="tab-feed">
-
-    <!-- Toolbar -->
-    <div class="table-toolbar">
-      <p class="table-summary" id="table-summary" aria-live="polite">Loading&hellip;</p>
-      <button class="btn-refresh" id="btn-refresh" aria-label="Refresh earthquake data">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 12a9 9 0 11-6.22-8.56"/>
-          <path d="M21 3v5h-5"/>
-        </svg>
-        Refresh
-      </button>
-    </div>
-
-    <!-- Magnitude legend -->
-    <div class="mag-legend" aria-label="Magnitude severity scale" role="note">
-      <span class="legend-label">Scale</span>
-      <div class="legend-item">
-        <span class="legend-dot" style="background:var(--mag-grey)"></span>
-        <span class="legend-text">&lt;3 Minor</span>
-      </div>
-      <div class="legend-item">
-        <span class="legend-dot" style="background:var(--mag-amber)"></span>
-        <span class="legend-text">3–4 Light</span>
-      </div>
-      <div class="legend-item">
-        <span class="legend-dot" style="background:var(--mag-orange)"></span>
-        <span class="legend-text">4–5 Moderate</span>
-      </div>
-      <div class="legend-item">
-        <span class="legend-dot" style="background:var(--mag-red)"></span>
-        <span class="legend-text">5–6 Strong</span>
-      </div>
-      <div class="legend-item">
-        <span class="legend-dot" style="background:var(--mag-deep-red)"></span>
-        <span class="legend-text">6+ Major</span>
-      </div>
-    </div>
-
-    <!-- Table -->
-    <div class="table-wrap" id="table-wrap">
-      <div class="state-wrap" id="loading-state" aria-live="polite">
-        <div class="spinner" role="status" aria-label="Loading earthquake data"></div>
-        <p class="state-title">Fetching earthquake data</p>
-        <p class="state-sub">Connecting to USGS Earthquake Hazards Program&hellip;</p>
-      </div>
-
-      <table id="eq-table" style="display:none" aria-label="Earthquake events">
-        <thead>
-          <tr>
-            <th scope="col" id="th-time" aria-sort="descending" data-col="time" tabindex="0">
-              Time (local) <span class="th-sort-icon" aria-hidden="true">&#x25BC;</span>
-            </th>
-            <th scope="col" id="th-place" data-col="place" tabindex="0">
-              Location <span class="th-sort-icon" aria-hidden="true">&#x25BA;</span>
-            </th>
-            <th scope="col" class="right" id="th-mag" data-col="mag" tabindex="0">
-              Mag <span class="th-sort-icon" aria-hidden="true">&#x25BA;</span>
-            </th>
-            <th scope="col" class="right" id="th-depth" data-col="depth" tabindex="0">
-              Depth (km) <span class="th-sort-icon" aria-hidden="true">&#x25BA;</span>
-            </th>
-            <th scope="col">Alert</th>
-            <th scope="col">USGS</th>
-          </tr>
-        </thead>
-        <tbody id="eq-tbody">
-        </tbody>
-      </table>
-
-      <div class="state-wrap" id="empty-state" style="display:none">
-        <div class="state-icon" aria-hidden="true">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-          </svg>
-        </div>
-        <p class="state-title">No earthquakes found</p>
-        <p class="state-sub">Try widening your filters or expanding the time range.</p>
-      </div>
-    </div>
-    </div><!-- /panel-feed -->
-
-    <!-- History panel -->
-    <div class="tab-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
-      <div class="history-wrap">
-        <div id="history-content"></div>
-      </div>
-    </div>
-
-    <!-- Inspections panel -->
-    <div class="tab-panel" id="panel-inspections" role="tabpanel" aria-labelledby="tab-inspections" hidden>
-      <div class="inspections-wrap">
-        <div id="inspections-content"></div>
-      </div>
-    </div>
-
-  </main>
-</div>
-
-<!-- ── Detail slide-in panel ── -->
-<div class="detail-overlay" id="detail-overlay" role="dialog" aria-modal="true" aria-labelledby="detail-title-text">
-  <div class="detail-panel" id="detail-panel">
-
-    <div class="detail-head">
-      <div class="detail-mag-block" id="detail-mag-block" aria-hidden="true">
-        <span class="detail-mag-num" id="detail-mag-num">—</span>
-        <span class="detail-mag-lbl">Mag</span>
-      </div>
-      <div class="detail-head-info">
-        <div class="detail-title" id="detail-title-text">—</div>
-        <div class="detail-sub" id="detail-sub">—</div>
-      </div>
-      <button class="detail-close" id="detail-close" aria-label="Close event detail">&#10005;</button>
-    </div>
-
-    <div class="detail-body" id="detail-body">
-
-      <!-- Key stats grid -->
-      <div>
-        <div class="detail-section-head">Event details</div>
-        <div class="detail-grid">
-          <div class="detail-stat">
-            <div class="detail-stat-label">Time (local)</div>
-            <div class="detail-stat-value" id="d-time" style="font-size:var(--text-sm)">—</div>
-          </div>
-          <div class="detail-stat">
-            <div class="detail-stat-label">Magnitude</div>
-            <div class="detail-stat-value" id="d-mag">—</div>
-          </div>
-          <div class="detail-stat">
-            <div class="detail-stat-label">Depth</div>
-            <div class="detail-stat-value" id="d-depth">—</div>
-          </div>
-          <div class="detail-stat">
-            <div class="detail-stat-label">Coordinates</div>
-            <div class="detail-stat-value" id="d-coords" style="font-size:var(--text-xs)">—</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Significance -->
-      <div class="detail-sig-bar">
-        <div class="detail-stat-label">Significance score (USGS)</div>
-        <div class="detail-stat-value" id="d-sig">—</div>
-        <div class="sig-track" aria-hidden="true">
-          <div class="sig-fill" id="d-sig-fill" style="width:0%"></div>
-        </div>
-      </div>
-
-      <!-- Nearby sites -->
-      <div id="d-nearby-wrap" style="display:none">
-        <div class="detail-section-head">&#9888; Near your sites</div>
-        <div class="detail-nearby-sites" id="d-nearby-list"></div>
-      </div>
-
-    </div>
-
-    <div class="detail-footer">
-      <a class="btn-usgs" id="d-usgs-link" href="#" target="_blank" rel="noopener noreferrer">
-        &#x2197; View on USGS
-      </a>
-    </div>
-
+<header class="masthead">
+  <div class="brand">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M9 20V5"/><path d="M9 5l9 3.5L9 12"/><path d="M6 20l3-4 3 4" /></svg>
+    Groundline
   </div>
-</div>
-
-<!-- Inspection checklist modal -->
-<div class="checklist-overlay" id="checklist-overlay" role="dialog" aria-modal="true" aria-labelledby="checklist-modal-title">
-  <div class="checklist-modal">
-    <div class="checklist-modal-head">
-      <div style="flex:1;min-width:0">
-        <div class="checklist-modal-title" id="checklist-modal-title">Post-Earthquake Inspection</div>
-        <div class="checklist-modal-sub" id="checklist-modal-sub">Site inspection checklist</div>
-      </div>
-      <button class="detail-close" id="checklist-close" aria-label="Close checklist">&#10005;</button>
-    </div>
-    <div class="checklist-progress" aria-live="polite">
-      <span id="checklist-progress-text">0 / 12 items</span>
-      <div class="checklist-progress-track" aria-hidden="true">
-        <div class="checklist-progress-fill" id="checklist-progress-fill" style="width:0%"></div>
-      </div>
-    </div>
-    <div class="checklist-modal-body" id="checklist-items" role="group" aria-label="Inspection checklist items"></div>
-    <div class="checklist-signoff">
-      <div class="checklist-signoff-row">
-        <div style="flex:1;min-width:0">
-          <label class="filter-label" for="signoff-name" style="display:block;margin-bottom:var(--space-1)">Inspector name</label>
-          <input type="text" class="input-text" id="signoff-name" placeholder="Your full name" aria-label="Inspector name for sign-off" autocomplete="name">
-        </div>
-        <button class="btn-signoff" id="btn-signoff" disabled aria-label="Submit inspection sign-off">Sign off</button>
-      </div>
-    </div>
+  <div class="masthead-right">
+    <p class="sheet-line" id="nav-updated" aria-live="polite">Sheet 1 of 1, USGS feed</p>
+    <a class="back" href="../00-homepage/">All apps</a>
   </div>
-</div>
+</header>
 
-<!-- Toast -->
-<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
+<main>
+  <h1 class="sr-only">Groundline, a cross-section of live earthquakes under your construction sites</h1>
+
+  <section class="section-wrap" id="section-wrap" aria-label="Cross-section of the ground under the selected site" aria-busy="true">
+    <svg id="section-svg" role="img" aria-label="Earthquake cross-section"></svg>
+    <div class="staff-hit" id="filter-mag" role="spinbutton" tabindex="0" aria-label="Minimum magnitude" aria-valuemin="1" aria-valuemax="7" aria-valuenow="2.5" aria-valuetext="M2.5 and up"></div>
+    <div class="peg-hit" id="radius-peg" role="slider" tabindex="0" aria-label="Alert radius of the selected site" aria-valuemin="50" aria-valuemax="500" aria-valuenow="100" aria-valuetext="100 kilometres" hidden></div>
+    <div id="sites-list"></div>
+    <div id="sites-ghost">
+      <svg width="40" height="64" viewBox="0 0 40 64" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" aria-hidden="true"><path d="M10 62V6"/><path d="M10 6l16 6-16 6"/></svg>
+      <p>Stake out your first site in general notes</p>
+    </div>
+    <div id="section-loading" aria-hidden="true"><p>Reading the USGS feed</p></div>
+    <div id="section-note" role="status" hidden></div>
+
+    <div id="detail-overlay" role="dialog" aria-labelledby="detail-title-text" hidden>
+      <div class="detail-head">
+        <div id="detail-mag-block" aria-hidden="true"><span id="detail-mag-svg"></span><span id="detail-mag-num">-</span></div>
+        <div>
+          <div class="detail-title" id="detail-title-text">-</div>
+          <div class="detail-sub" id="detail-sub">-</div>
+        </div>
+        <button class="detail-close" id="detail-close" type="button" aria-label="Close event detail">Close</button>
+      </div>
+      <dl class="detail-rows">
+        <div><dt>Time</dt><dd id="d-time">-</dd></div>
+        <div><dt>Magnitude</dt><dd id="d-mag">-</dd></div>
+        <div><dt>Depth</dt><dd id="d-depth">-</dd></div>
+        <div><dt>Coordinates</dt><dd id="d-coords">-</dd></div>
+        <div><dt>On the sheet</dt><dd id="d-pos">-</dd></div>
+      </dl>
+      <div class="sig">
+        <div>USGS significance <strong id="d-sig">-</strong></div>
+        <div class="sig-track" aria-hidden="true"><div class="sig-fill" id="d-sig-fill" style="width:0%"></div></div>
+      </div>
+      <div id="d-nearby-wrap" hidden>
+        <h3>Inside your site radius</h3>
+        <div id="d-nearby-list"></div>
+      </div>
+      <a class="btn-usgs" id="d-usgs-link" href="#" target="_blank" rel="noopener noreferrer">Open the USGS event page<span class="sr-only"> (opens in a new tab)</span></a>
+    </div>
+  </section>
+
+  <div class="caption-row">
+    <p class="caption" id="table-summary" aria-live="polite">Reading the USGS feed.</p>
+    <div class="legend" id="legend" role="note" aria-label="Magnitude legend: size and rings give magnitude"></div>
+    <div class="site-line" id="site-line"></div>
+  </div>
+
+  <div class="tabs-row" role="tablist" aria-label="Sheet sections">
+    <button class="tab-btn" id="tab-feed" type="button" role="tab" aria-selected="true" aria-controls="panel-feed">Event log</button>
+    <button class="tab-btn" id="tab-history" type="button" role="tab" aria-selected="false" aria-controls="panel-history" tabindex="-1">Site history <span class="tab-badge" id="history-badge" hidden>0</span></button>
+    <button class="tab-btn" id="tab-inspections" type="button" role="tab" aria-selected="false" aria-controls="panel-inspections" tabindex="-1">Placards posted</button>
+  </div>
+
+  <div class="lower">
+    <section class="col col-log" aria-label="Logs">
+      <div class="tab-panel" id="panel-feed" role="tabpanel" aria-labelledby="tab-feed">
+        <div class="log-scroll" id="table-wrap" tabindex="0" role="region" aria-label="Earthquake event log">
+          <div class="state-wrap" id="loading-state" role="status">
+            <p class="state-title">Reading the USGS feed</p>
+            <svg class="pencil" viewBox="0 0 180 6" aria-hidden="true"><line x1="0" y1="3" x2="180" y2="3"/></svg>
+          </div>
+          <table id="eq-table" style="display:none" aria-label="Earthquake events">
+            <thead>
+              <tr>
+                <th scope="col" id="th-time" aria-sort="descending" data-col="time" tabindex="0">Time <span class="th-sort-icon" aria-hidden="true"></span></th>
+                <th scope="col" id="th-place" data-col="place" tabindex="0">Place <span class="th-sort-icon" aria-hidden="true"></span></th>
+                <th scope="col" class="right" id="th-mag" data-col="mag" tabindex="0">Magnitude <span class="th-sort-icon" aria-hidden="true"></span></th>
+                <th scope="col" id="th-depth" data-col="depth" tabindex="0">Depth <span class="th-sort-icon" aria-hidden="true"></span></th>
+                <th scope="col" class="col-site" id="th-site">Nearest site</th>
+                <th scope="col" id="th-usgs"><span class="sr-only">USGS event page</span></th>
+              </tr>
+            </thead>
+            <tbody id="eq-tbody"></tbody>
+          </table>
+          <div class="state-wrap" id="empty-state" role="status" style="display:none">
+            <svg viewBox="0 0 360 90" fill="none" aria-hidden="true">
+              <line x1="0" y1="24" x2="360" y2="24" stroke="currentColor" stroke-width="2.5"/>
+              <g stroke="currentColor" stroke-width="1" opacity="0.55">
+                <path d="M0 40h60M80 40h60M160 40h60M240 40h60M320 40h40M20 56h60M100 56h60M180 56h60M260 56h60M340 56h20M0 72h60M80 72h60M160 72h60M240 72h60M320 72h40"/>
+              </g>
+            </svg>
+            <p class="state-title" id="empty-title">No events in this period</p>
+            <p class="state-sub" id="empty-sub">The ground under your sites is quiet.</p>
+          </div>
+          <div class="log-end" id="log-end" hidden>
+            <p id="log-end-text">End of log.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+        <div class="log-scroll" tabindex="0" role="region" aria-label="Site history">
+          <div id="history-content"></div>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="panel-inspections" role="tabpanel" aria-labelledby="tab-inspections" hidden>
+        <div class="log-scroll" tabindex="0" role="region" aria-label="Placards posted">
+          <div id="inspections-content"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="col col-board" id="checklist-overlay" aria-labelledby="checklist-modal-title">
+      <div id="board-idle" class="board-idle"></div>
+      <div id="board-form" hidden>
+        <div class="board-head">
+          <div>
+            <h2 id="checklist-modal-title">Post-quake inspection</h2>
+            <p class="col-sub" id="checklist-modal-sub">-</p>
+          </div>
+          <button class="btn-strike" id="checklist-close" type="button" aria-label="Close inspection without posting">cancel</button>
+        </div>
+        <div class="progress" aria-live="polite">
+          <span id="checklist-progress-text">0 of 12 ticked</span>
+          <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="checklist-progress-fill"></div></div>
+        </div>
+        <ul class="checks" id="checklist-items" aria-label="Inspection items"></ul>
+        <div class="signoff">
+          <div>
+            <label class="field-label" for="signoff-name">Inspector name</label>
+            <input class="uline" id="signoff-name" type="text" placeholder="Full name" autocomplete="name">
+          </div>
+          <div>
+            <span class="field-label" id="plate-label">Placard to post</span>
+            <div class="plates" id="plate-picks" role="radiogroup" aria-labelledby="plate-label"></div>
+            <p class="plate-hint" id="plate-hint"></p>
+          </div>
+          <button class="btn-primary" id="btn-signoff" type="button" disabled>Post placard</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="col col-notes" aria-label="General notes and sheet controls">
+      <section aria-labelledby="notes-h">
+        <h2 id="notes-h">General notes</h2>
+        <ol class="notes-list">
+          <li>Hypocentres are drawn at true depth below the ground line. Deeper than 100 km sits on the sheet edge. Size and rings give magnitude.</li>
+          <li>
+            Call out:
+            <span class="entries" id="contacts-list" aria-live="polite"></span>
+            <input class="note-input" id="contact-email" type="email" placeholder="name@company.com" aria-label="Alert contact email address" autocomplete="email" style="width:11.5em">
+            <button class="btn-text" id="btn-add-contact" type="button">Add</button>
+          </li>
+          <li>
+            Stake out
+            <input class="note-input" id="site-name" type="text" placeholder="site name" aria-label="Site name" autocomplete="off">
+            <span class="nw">at
+            <input class="note-input" id="site-location" type="text" placeholder="place or lat,lng" aria-label="City or latitude and longitude" autocomplete="off">,</span>
+            watch
+            <span class="spin">
+              <button type="button" id="radius-down" tabindex="-1" aria-hidden="true">&minus;</button>
+              <span id="site-radius" role="spinbutton" tabindex="0" aria-label="Alert radius in kilometres" aria-valuemin="50" aria-valuemax="500" aria-valuenow="100" aria-valuetext="100 kilometres">100 km</span>
+              <button type="button" id="radius-up" tabindex="-1" aria-hidden="true">+</button>
+            </span>
+            for
+            <span class="chips" id="site-threshold" role="radiogroup" aria-label="Minimum magnitude for a site alert">
+              <button class="chip" type="button" role="radio" aria-checked="false" tabindex="-1" data-v="3">M3</button><button class="chip" type="button" role="radio" aria-checked="true" tabindex="0" data-v="4">M4</button><button class="chip" type="button" role="radio" aria-checked="false" tabindex="-1" data-v="5">M5</button><button class="chip" type="button" role="radio" aria-checked="false" tabindex="-1" data-v="6">M6</button>
+            </span>
+            <span class="nw">and up. <button class="btn-line" id="btn-add-site" type="button">Add note</button></span>
+          </li>
+        </ol>
+        <p class="margin-note" id="site-error" role="alert"></p>
+      </section>
+
+      <section class="titleblock" aria-label="Sheet controls">
+        <div class="tb-cell tb-title">
+          <strong>Site section</strong>
+          <span>Groundline, sheet 1 of 1</span>
+        </div>
+        <div class="tb-cell">
+          <span class="tb-head" id="period-h">Period</span>
+          <div class="seg" id="filter-timerange" role="radiogroup" aria-labelledby="period-h"></div>
+        </div>
+        <div class="tb-cell">
+          <label class="tb-head" for="filter-region">Location</label>
+          <input class="uline" id="filter-region" type="text" placeholder="California, Japan, Turkey" aria-describedby="region-count" autocomplete="off">
+          <span class="readout" id="region-count"></span>
+        </div>
+        <div class="tb-pair">
+          <div class="tb-cell">
+            <span class="tb-head">Min. magnitude</span>
+            <span class="tb-value" id="filter-mag-val">M2.5</span>
+            <span class="tb-hint">Set on the staff</span>
+          </div>
+          <div class="tb-cell">
+            <span class="tb-head" id="beacon-h">Site beacon</span>
+            <button class="switch" id="browser-notif-toggle" type="button" role="switch" aria-checked="false" aria-labelledby="beacon-h beacon-state">
+              <svg class="lamp" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+                <path class="lamp-rays" d="M13 1v3M3 5l2 2M23 5l-2 2M1 12h3M22 12h3"/>
+                <path class="lens" d="M7 16a6 6 0 0112 0z"/>
+                <rect class="base" x="5" y="17" width="16" height="4" />
+              </svg>
+              <span id="beacon-state">Off</span>
+            </button>
+          </div>
+        </div>
+        <div class="tb-cell tb-action">
+          <button class="btn-primary" id="btn-refresh" type="button" aria-busy="false">Redraw section</button>
+          <span id="feed-status" role="status">Feed not read yet</span>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="closure">
+    <span>Groundline, sheet 1 of 1. Events from the USGS Earthquake Hazards Program.</span>
+    <span>Notes and placards are saved in this browser.</span>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script>
-function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
-
 'use strict';
 
-/* ── Hallmark · macrostructure: Workbench · theme: Garden · nav: N9 ── */
-
-// ── Constants ──────────────────────────────────────────────────────────
 const USGS_BASE = 'https://earthquake.usgs.gov/fdsnws/event/1/query';
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const STORAGE_KEY = 'seismiq_sites';
-
-// ── State ──────────────────────────────────────────────────────────────
-let allQuakes = [];      // raw from API
-let displayQuakes = [];  // after client-side region filter
-let sites = [];          // localStorage
-let sortCol = 'time';
-let sortAsc = false;
-let selectedId = null;
-let lastFetch = null;
-let updaterInterval = null;
-
-// ── DOM refs ───────────────────────────────────────────────────────────
-const tableWrap    = document.getElementById('table-wrap');
-const loadingState = document.getElementById('loading-state');
-const emptyState   = __liveOrKept('empty-state');
-const eqTable      = document.getElementById('eq-table');
-const eqTbody      = document.getElementById('eq-tbody');
-const tableSummary = document.getElementById('table-summary');
-const statTotal    = document.getElementById('stat-total');
-const statMax      = document.getElementById('stat-max');
-const statAvg      = document.getElementById('stat-avg');
-const navUpdated   = document.getElementById('nav-updated');
-const sitesList    = document.getElementById('sites-list');
-const btnRefresh   = document.getElementById('btn-refresh');
-const detailOverlay = document.getElementById('detail-overlay');
-const detailClose   = document.getElementById('detail-close');
-
-// ── Magnitude helpers ──────────────────────────────────────────────────
-function magColor(m) {
-  if (m >= 6)   return 'var(--mag-deep-red)';
-  if (m >= 5)   return 'var(--mag-red)';
-  if (m >= 4)   return 'var(--mag-orange)';
-  if (m >= 3)   return 'var(--mag-amber)';
-  return 'var(--mag-grey)';
-}
-
-function magBg(m) {
-  if (m >= 6)   return 'var(--mag-deep-red-bg)';
-  if (m >= 5)   return 'var(--mag-red-bg)';
-  if (m >= 4)   return 'var(--mag-orange-bg)';
-  if (m >= 3)   return 'var(--mag-amber-bg)';
-  return 'var(--mag-grey-bg)';
-}
-
-function magLabel(m) {
-  if (m >= 6) return 'Major';
-  if (m >= 5) return 'Strong';
-  if (m >= 4) return 'Moderate';
-  if (m >= 3) return 'Light';
-  return 'Minor';
-}
-
-// ── Haversine distance (km) ────────────────────────────────────────────
-function haversine(lat1, lon1, lat2, lon2) {
-  const R = 6371;
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-    Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-// ── Near-site detection ────────────────────────────────────────────────
-function nearSites(qLat, qLon, mag) {
-  return sites.filter(s =>
-    s.lat != null &&
-    mag >= s.threshold &&
-    haversine(qLat, qLon, s.lat, s.lng) <= s.radius
-  ).map(s => ({
-    name: s.name,
-    dist: Math.round(haversine(qLat, qLon, s.lat, s.lng))
-  }));
-}
-
-// ── Format helpers ─────────────────────────────────────────────────────
-function fmtLocal(ts) {
-  return new Date(ts).toLocaleString(undefined, {
-    month: 'short', day: 'numeric',
-    hour: '2-digit', minute: '2-digit'
-  });
-}
-
-function fmtFull(ts) {
-  return new Date(ts).toLocaleString(undefined, {
-    year: 'numeric', month: 'short', day: 'numeric',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-    timeZoneName: 'short'
-  });
-}
-
-function timeAgo(ts) {
-  const diff = Date.now() - ts;
-  const m = Math.floor(diff / 60000);
-  if (m < 60) return m + 'm ago';
-  const h = Math.floor(m / 60);
-  if (h < 24) return h + 'h ago';
-  return Math.floor(h / 24) + 'd ago';
-}
-
-function esc(s) {
-  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-// ── USGS fetch ─────────────────────────────────────────────────────────
-async function fetchQuakes() {
-  btnRefresh.classList.add('spinning');
-  btnRefresh.disabled = true;
-  showLoading();
-
-  const days = parseInt(document.getElementById('filter-timerange').value, 10);
-  const minMag = parseFloat(document.getElementById('filter-mag').value);
-
-  const startDate = new Date(Date.now() - days * 24 * 3600 * 1000);
-  const startStr = startDate.toISOString().slice(0, 10);
-
-  const url = `${USGS_BASE}?format=geojson&starttime=${startStr}&minmagnitude=${minMag}&orderby=time&limit=200`;
-
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error(`USGS API error ${res.status}`);
-    const data = await res.json();
-    allQuakes = (data.features || []).map(f => ({
-      id:     f.id,
-      time:   f.properties.time,
-      place:  f.properties.place || 'Unknown location',
-      mag:    f.properties.mag ?? 0,
-      depth:  f.geometry.coordinates[2] ?? 0,
-      lat:    f.geometry.coordinates[1],
-      lon:    f.geometry.coordinates[0],
-      sig:    f.properties.sig ?? 0,
-      url:    f.properties.url || `https://earthquake.usgs.gov/earthquakes/eventpage/${f.id}`,
-      type:   f.properties.type || 'earthquake',
-    }));
-    lastFetch = Date.now();
-    applyClientFilters();
-    processAlerts();
-    toast(`Loaded ${allQuakes.length} earthquakes`, 'success');
-    startUpdater();
-  } catch (err) {
-    showEmpty();
-    toast('Failed to load data: ' + err.message, 'error');
-    tableSummary.innerHTML = 'Could not load earthquake data.';
-  } finally {
-    btnRefresh.classList.remove('spinning');
-    btnRefresh.disabled = false;
-  }
-}
-
-// ── Client-side region filter ──────────────────────────────────────────
-function applyClientFilters() {
-  const regionQ = document.getElementById('filter-region').value.trim().toLowerCase();
-  displayQuakes = regionQ
-    ? allQuakes.filter(q => q.place.toLowerCase().includes(regionQ))
-    : allQuakes.slice();
-  applySortAndRender();
-}
-
-// ── Sort ───────────────────────────────────────────────────────────────
-function applySortAndRender() {
-  displayQuakes.sort((a, b) => {
-    let va = a[sortCol], vb = b[sortCol];
-    if (sortCol === 'place') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
-    if (va < vb) return sortAsc ? -1 : 1;
-    if (va > vb) return sortAsc ?  1 : -1;
-    return 0;
-  });
-  renderTable();
-  updateStats();
-  updateNavTimestamp();
-}
-
-// ── Stats ──────────────────────────────────────────────────────────────
-function updateStats() {
-  const n = displayQuakes.length;
-  statTotal.textContent = n;
-  if (n === 0) {
-    statMax.textContent = '—';
-    statAvg.textContent = '—';
-    return;
-  }
-  const mags = displayQuakes.map(q => q.mag);
-  statMax.textContent = Math.max(...mags).toFixed(1);
-  statAvg.textContent = (mags.reduce((s, m) => s + m, 0) / n).toFixed(1);
-}
-
-// ── Render table ───────────────────────────────────────────────────────
-function renderTable() {
-  if (displayQuakes.length === 0) {
-    showEmpty();
-    return;
-  }
-
-  eqTable.style.display = '';
-  loadingState.style.display = 'none';
-  emptyState.style.display = 'none';
-
-  const days = parseInt(document.getElementById('filter-timerange').value, 10);
-  const label = days === 1 ? 'past 24 hours' : days === 7 ? 'past 7 days' : 'past 30 days';
-  tableSummary.innerHTML = `<strong>${displayQuakes.length}</strong> earthquakes in the ${label}`;
-
-  // Update column sort icons
-  ['time','place','mag','depth'].forEach(col => {
-    const th = document.getElementById('th-' + col);
-    if (!th) return;
-    const icon = th.querySelector('.th-sort-icon');
-    if (col === sortCol) {
-      th.setAttribute('aria-sort', sortAsc ? 'ascending' : 'descending');
-      icon.textContent = sortAsc ? '▲' : '▼';
-    } else {
-      th.setAttribute('aria-sort', 'none');
-      icon.textContent = '►';
-    }
-  });
-
-  eqTbody.innerHTML = '';
-
-  displayQuakes.forEach(q => {
-    const nearby = nearSites(q.lat, q.lon, q.mag);
-    const hasAlert = nearby.length > 0;
-    const color = magColor(q.mag);
-    const bg = magBg(q.mag);
-
-    const tr = document.createElement('tr');
-    tr.dataset.id = q.id;
-    if (q.id === selectedId) tr.classList.add('selected');
-    tr.setAttribute('tabindex', '0');
-    tr.setAttribute('aria-label', `M${q.mag.toFixed(1)} earthquake, ${q.place}, ${fmtLocal(q.time)}`);
-
-    // Alert badge HTML
-    const alertHtml = hasAlert
-      ? nearby.map(s =>
-          `<span class="site-badge" title="${esc(s.name)} is ${s.dist} km away">&#9888; ${esc(s.name)}: ${s.dist}&nbsp;km</span>`
-        ).join(' ')
-      : '';
-
-    tr.innerHTML = `
-      <td class="td-time" headers="th-time">${esc(fmtLocal(q.time))}</td>
-      <td class="td-place" headers="th-place" title="${esc(q.place)}">
-        ${esc(q.place)}
-        ${alertHtml}
-      </td>
-      <td class="right" headers="th-mag">
-        <span class="mag-badge" style="color:${color};background:${bg};">${q.mag.toFixed(1)}</span>
-      </td>
-      <td class="right td-depth" headers="th-depth">${q.depth.toFixed(0)}&nbsp;km</td>
-      <td>${hasAlert ? '<span class="site-badge">&#9888; Near site</span>' : '<span style="color:var(--color-ink-muted);font-size:var(--text-xs)">—</span>'}</td>
-      <td>
-        <a class="usgs-row-link" href="${esc(q.url)}" target="_blank" rel="noopener noreferrer" aria-label="View on USGS (opens in new tab)" onclick="event.stopPropagation()">
-          &#x2197; USGS
-        </a>
-      </td>
-    `;
-
-    tr.addEventListener('click', () => openDetail(q.id));
-    tr.addEventListener('keydown', e => {
-      if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(q.id); }
-    });
-
-    eqTbody.appendChild(tr);
-  });
-}
-
-// ── State views ────────────────────────────────────────────────────────
-function showLoading() {
-  loadingState.style.display = '';
-  emptyState.style.display = 'none';
-  eqTable.style.display = 'none';
-  tableSummary.innerHTML = 'Loading&hellip;';
-}
-
-function showEmpty() {
-  loadingState.style.display = 'none';
-  emptyState.style.display = '';
-  eqTable.style.display = 'none';
-  tableSummary.innerHTML = 'No earthquakes match the current filters.';
-}
-
-// ── Column sort ────────────────────────────────────────────────────────
-['time','place','mag','depth'].forEach(col => {
-  const th = document.getElementById('th-' + col);
-  if (!th) return;
-  th.addEventListener('click', () => {
-    if (sortCol === col) { sortAsc = !sortAsc; }
-    else { sortCol = col; sortAsc = col === 'place'; }
-    applySortAndRender();
-  });
-  th.addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); th.click(); }
-  });
-});
-
-// ── Detail panel ───────────────────────────────────────────────────────
-function openDetail(id) {
-  const q = displayQuakes.find(x => x.id === id);
-  if (!q) return;
-  selectedId = id;
-
-  const color = magColor(q.mag);
-  const bg = magBg(q.mag);
-  const nearby = nearSites(q.lat, q.lon, q.mag);
-
-  document.getElementById('detail-mag-block').style.background = bg;
-  document.getElementById('detail-mag-block').style.color = color;
-  document.getElementById('detail-mag-num').textContent = q.mag.toFixed(1);
-  document.getElementById('detail-title-text').textContent = q.place;
-  document.getElementById('detail-sub').textContent =
-    `${magLabel(q.mag)} earthquake · ${fmtFull(q.time)}`;
-
-  document.getElementById('d-time').textContent = fmtFull(q.time);
-  document.getElementById('d-mag').textContent = `M${q.mag.toFixed(1)} ${magLabel(q.mag)}`;
-  document.getElementById('d-depth').textContent = `${q.depth.toFixed(1)} km`;
-  document.getElementById('d-coords').textContent = `${q.lat.toFixed(4)}, ${q.lon.toFixed(4)}`;
-
-  const sigPct = Math.min(100, Math.round(q.sig / 10));
-  document.getElementById('d-sig').textContent = `${q.sig} / 1000`;
-  document.getElementById('d-sig-fill').style.width = `${sigPct}%`;
-  document.getElementById('d-sig-fill').style.background = color;
-
-  const nearbyWrap = document.getElementById('d-nearby-wrap');
-  const nearbyList = document.getElementById('d-nearby-list');
-  if (nearby.length > 0) {
-    nearbyWrap.style.display = '';
-    nearbyList.innerHTML = nearby.map(s => `
-      <div class="nearby-site-item">
-        <span class="nearby-site-icon" aria-hidden="true">&#128205;</span>
-        <div>
-          <div class="nearby-site-name">${esc(s.name)}</div>
-          <div class="nearby-site-dist">${s.dist}&nbsp;km from epicentre</div>
-        </div>
-      </div>
-    `).join('');
-  } else {
-    nearbyWrap.style.display = 'none';
-  }
-
-  document.getElementById('d-usgs-link').href = q.url;
-
-  detailOverlay.classList.add('open');
-  detailClose.focus();
-
-  // Highlight row
-  eqTbody.querySelectorAll('tr').forEach(tr => {
-    tr.classList.toggle('selected', tr.dataset.id === id);
-  });
-}
-
-function closeDetail() {
-  detailOverlay.classList.remove('open');
-  selectedId = null;
-  eqTbody.querySelectorAll('tr.selected').forEach(tr => tr.classList.remove('selected'));
-}
-
-detailClose.addEventListener('click', closeDetail);
-detailOverlay.addEventListener('click', e => { if (e.target === detailOverlay) closeDetail(); });
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && detailOverlay.classList.contains('open')) closeDetail();
-});
-
-// ── Sites management ───────────────────────────────────────────────────
-function loadSites() {
-  try { sites = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
-  catch { sites = []; }
-}
-
-function saveSites() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(sites));
-}
-
-function renderSites() {
-  if (sites.length === 0) {
-    sitesList.innerHTML = '<p style="font-size:var(--text-xs);color:var(--color-ink-muted);">No sites configured yet.</p>';
-    return;
-  }
-  sitesList.innerHTML = sites.map((s, i) => `
-    <div class="site-chip" role="listitem">
-      <span class="site-chip-name" title="${esc(s.name)}">${esc(s.name)}</span>
-      <span class="site-chip-meta">≤${s.radius}&nbsp;km · M${s.threshold}+</span>
-      <button class="site-chip-remove" data-i="${i}" aria-label="Remove site ${esc(s.name)}" title="Remove">&#x00D7;</button>
-    </div>
-  `).join('');
-
-  sitesList.querySelectorAll('.site-chip-remove').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const idx = parseInt(btn.dataset.i, 10);
-      const name = sites[idx].name;
-      sites.splice(idx, 1);
-      saveSites();
-      renderSites();
-      toast(`Removed "${name}"`, '');
-      // Re-render table to update near-site badges
-      if (displayQuakes.length > 0) renderTable();
-    });
-  });
-}
-
-// Geocode via Nominatim
-async function geocodeLocation(query) {
-  const url = `${NOMINATIM}?q=${encodeURIComponent(query)}&format=json&limit=1`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'Accept-Language': 'en' } });
-  if (!res.ok) throw new Error('Geocoding failed');
-  const data = await res.json();
-  if (!data.length) throw new Error(`Could not find "${query}"`);
-  return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
-}
-
-document.getElementById('site-radius').addEventListener('input', function () {
-  document.getElementById('site-radius-val').textContent = this.value;
-});
-
-document.getElementById('btn-add-site').addEventListener('click', async () => {
-  const nameEl      = document.getElementById('site-name');
-  const locationEl  = document.getElementById('site-location');
-  const radiusEl    = document.getElementById('site-radius');
-  const thresholdEl = document.getElementById('site-threshold');
-
-  const name     = nameEl.value.trim();
-  const location = locationEl.value.trim();
-  const radius   = parseInt(radiusEl.value, 10);
-  const threshold = parseFloat(thresholdEl.value);
-
-  if (!name) { toast('Enter a site name', 'error'); nameEl.focus(); return; }
-  if (!location) { toast('Enter a city or coordinates', 'error'); locationEl.focus(); return; }
-
-  const btn = document.getElementById('btn-add-site');
-  btn.disabled = true;
-  btn.textContent = 'Locating…';
-
-  try {
-    let lat, lng;
-
-    // Check if it's lat,lng format
-    const latLngMatch = location.match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/);
-    if (latLngMatch) {
-      lat = parseFloat(latLngMatch[1]);
-      lng = parseFloat(latLngMatch[2]);
-    } else {
-      const coords = await geocodeLocation(location);
-      lat = coords.lat;
-      lng = coords.lng;
-    }
-
-    const site = { name, lat, lng, radius, threshold };
-    sites.push(site);
-    saveSites();
-    renderSites();
-
-    nameEl.value = '';
-    locationEl.value = '';
-
-    toast(`Added "${name}" (${lat.toFixed(3)}, ${lng.toFixed(3)})`, 'success');
-    if (displayQuakes.length > 0) renderTable();
-
-  } catch (err) {
-    toast('Could not locate site: ' + err.message, 'error');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '+ Add site';
-  }
-});
-
-// ── Filter application ─────────────────────────────────────────────────
-document.getElementById('filter-mag').addEventListener('input', function () {
-  const v = parseFloat(this.value);
-  document.getElementById('filter-mag-val').textContent = v.toFixed(1);
-  this.setAttribute('aria-valuenow', v);
-});
-
-document.getElementById('btn-apply-filters').addEventListener('click', fetchQuakes);
-btnRefresh.addEventListener('click', fetchQuakes);
-
-// ── Last-updated counter ───────────────────────────────────────────────
-function updateNavTimestamp() {
-  if (!lastFetch) { navUpdated.textContent = ''; return; }
-  navUpdated.textContent = 'Updated ' + timeAgo(lastFetch);
-}
-
-function startUpdater() {
-  if (updaterInterval) clearInterval(updaterInterval);
-  updaterInterval = setInterval(updateNavTimestamp, 30000);
-}
-
-// ── Toast ──────────────────────────────────────────────────────────────
-let toastTimer;
-function toast(msg, type) {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.className = 'toast show' + (type ? ' ' + type : '');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
-}
-
-// ── New feature constants ──────────────────────────────────────────────
-const STORAGE_KEY_CONTACTS    = 'seismiq_contacts';
-const STORAGE_KEY_HISTORY     = 'seismiq_history';
+const STORAGE_KEY_CONTACTS = 'seismiq_contacts';
+const STORAGE_KEY_HISTORY = 'seismiq_history';
 const STORAGE_KEY_INSPECTIONS = 'seismiq_inspections';
-
+const STORAGE_KEY_SELECTED = 'seismiq_selected';
+const FEED_INTERVAL = 5 * 60 * 1000;
+const MAG_MIN = 1, MAG_MAX = 7;
+const PERIODS = [
+  { h: 1, label: 'Hour', phrase: 'past hour' },
+  { h: 24, label: 'Day', phrase: 'past 24 hours' },
+  { h: 168, label: '7 days', phrase: 'past 7 days' },
+  { h: 720, label: '30 days', phrase: 'past 30 days' },
+];
+const PLACARDS = [
+  { id: 'inspected', word: 'Inspected', hint: 'Site checked, safe to re-enter.' },
+  { id: 'restricted', word: 'Restricted use', hint: 'Entry only for named work and people.' },
+  { id: 'unsafe', word: 'Unsafe', hint: 'No entry until a structural engineer clears it.' },
+];
 const INSPECTION_ITEMS = [
   'Check for visible structural cracks in walls, columns, and beams',
   'Inspect foundation for settling, cracking, or displacement',
-  'Check for gas leaks — evacuate immediately if detected',
+  'Check for gas leaks and evacuate immediately if detected',
   'Inspect utility connections (water, electricity, gas) for damage',
   'Check scaffolding and all temporary structures for stability',
   'Inspect stored materials and equipment for shifted or fallen loads',
@@ -2215,379 +664,1043 @@ const INSPECTION_ITEMS = [
   'Confirm site is cleared as safe before permitting workers to re-enter',
 ];
 
-// ── New state ──────────────────────────────────────────────────────────
-let contacts    = [];
-let siteHistory = [];
-let inspections = [];
-let activeChecklistHistId = null;
+const $ = id => document.getElementById(id);
+const sectionWrap = $('section-wrap');
+const sectionSvg = $('section-svg');
+const sitesList = $('sites-list');
+const eqTbody = $('eq-tbody');
+const eqTable = $('eq-table');
+const loadingState = $('loading-state');
+const emptyState = $('empty-state');
+const tableSummary = $('table-summary');
+const navUpdated = $('nav-updated');
+const btnRefresh = $('btn-refresh');
+const detailOverlay = $('detail-overlay');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// ── Contacts ───────────────────────────────────────────────────────────
-function loadContacts() {
-  try { contacts = JSON.parse(localStorage.getItem(STORAGE_KEY_CONTACTS) || '[]'); }
-  catch { contacts = []; }
+let allQuakes = [], displayQuakes = [], sites = [], contacts = [], siteHistory = [], inspections = [];
+let sortCol = 'time', sortAsc = false;
+let periodHours = 168, minMag = 2.5;
+let selSite = -1, selectedId = null, detailOpener = null;
+let lastFetch = null, fetchFailed = false, fetchTimer = null, fetchSeq = 0;
+let newRadius = 100, newThreshold = 4;
+let confirmRemove = false, freshPlacardSite = null, frozenHalf = null;
+let activeChecklistHistId = null, checks = [], placardChoice = null;
+let view = null, toastTimer = null;
+
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+const fmtLocal = ts => new Date(ts).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtFull = ts => new Date(ts).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
+const fmtClock = ts => new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const periodOf = h => PERIODS.find(p => p.h === h) || PERIODS[2];
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
-function saveContacts() { localStorage.setItem(STORAGE_KEY_CONTACTS, JSON.stringify(contacts)); }
 
-function renderContacts() {
-  const list = document.getElementById('contacts-list');
-  if (!list) return;
-  if (!contacts.length) {
-    list.innerHTML = '<p style="font-size:var(--text-xs);color:var(--color-ink-muted);margin-bottom:var(--space-2)">No contacts yet. Alerts will appear as browser notifications.</p>';
+function signedDistance(lat1, lon1, lat2, lon2) {
+  const dl = ((lon2 - lon1 + 540) % 360) - 180;
+  return (dl < 0 ? -1 : 1) * haversine(lat1, lon1, lat2, lon2);
+}
+
+const center = () => sites[selSite] || null;
+const insideSite = (q, s) => s.lat != null && q.mag >= s.threshold && haversine(q.lat, q.lon, s.lat, s.lng) <= s.radius;
+
+function nearSites(qLat, qLon, mag) {
+  return sites
+    .filter(s => s.lat != null && mag >= s.threshold && haversine(qLat, qLon, s.lat, s.lng) <= s.radius)
+    .map(s => ({ name: s.name, dist: Math.round(haversine(qLat, qLon, s.lat, s.lng)) }));
+}
+
+function magRadius(m) { return Math.max(3.5, 2.6 + (m - 1) * 1.55); }
+function magRings(m) { return clamp(Math.floor(m) - 2, 0, 4); }
+
+function dotSvg(m, forceHi) {
+  const r = magRadius(m), n = magRings(m), R = r + n * 3 + 2, S = Math.ceil(R * 2);
+  const rings = Array.from({ length: n }, (_, k) => `<circle class="ring" cx="${R}" cy="${R}" r="${r + 3 * (k + 1)}"/>`).join('');
+  return `<svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}" aria-hidden="true">${rings}<circle class="dot" ${forceHi ? 'style="fill:var(--hivis)"' : ''} cx="${R}" cy="${R}" r="${r}"/></svg>`;
+}
+
+function loadJSON(key) {
+  try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
+}
+
+function toast(msg, type, undo) {
+  const el = $('toast');
+  el.className = 'toast show' + (type === 'error' ? ' error' : '');
+  el.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button class="toast-undo" type="button">Undo</button>' : ''}`;
+  if (undo) el.querySelector('button').addEventListener('click', () => { undo(); el.className = 'toast'; });
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, undo ? 6000 : 3500);
+}
+
+function geom() {
+  const W = sectionWrap.clientWidth || 1000, H = sectionWrap.clientHeight || 520;
+  const mobile = W < 720;
+  const skyH = mobile ? 56 : 96;
+  const padL = mobile ? 76 : 100, padR = mobile ? 10 : 24;
+  const bottom = mobile ? 32 : 40;
+  return { W, H, mobile, skyH, padL, padR, gY: skyH, bY: H - bottom, plotW: W - padL - padR, plotH: H - bottom - skyH, pole: mobile ? 38 : 60 };
+}
+
+function sheetHalf(g) {
+  const c = center();
+  if (!c) return 180;
+  if (frozenHalf) return frozenHalf;
+  return Math.max(g.mobile ? 100 : 150, c.radius * (g.mobile ? 1.5 : 3));
+}
+
+function quakeDx(q) {
+  const c = center();
+  return c ? signedDistance(c.lat, c.lng, q.lat, q.lon) : q.lon;
+}
+
+function siteInfo(i) {
+  const s = sites[i];
+  return {
+    inside: allQuakes.filter(q => insideSite(q, s)).length,
+    pending: siteHistory.filter(h => h.siteName === s.name && !h.inspected),
+    last: inspections.find(x => x.siteName === s.name),
+  };
+}
+
+const PATTERNS = `
+<pattern id="p-soil" width="6" height="6" patternUnits="userSpaceOnUse"><circle class="hp-fill" cx="1.5" cy="1.5" r="0.6"/><circle class="hp-fill" cx="4.5" cy="4" r="0.6"/><circle class="hp-fill" cx="3" cy="5.6" r="0.5"/></pattern>
+<pattern id="p-clay" width="10" height="6" patternUnits="userSpaceOnUse"><path class="hp" d="M0 2h5M6 5h4"/></pattern>
+<pattern id="p-sand" width="8" height="8" patternUnits="userSpaceOnUse"><circle class="hp" cx="2" cy="2" r="1"/><circle class="hp" cx="6" cy="6" r="1"/></pattern>
+<pattern id="p-crust" width="10" height="8" patternUnits="userSpaceOnUse"><path class="hp" d="M1 2l4 4 4-4"/></pattern>
+<pattern id="p-mantle" width="10" height="10" patternUnits="userSpaceOnUse"><path class="hp" style="opacity:.3;stroke-width:.6" d="M0 0l10 10M10 0L0 10"/></pattern>`;
+
+function renderSection(animate) {
+  const g = geom();
+  const half = sheetHalf(g), c = center();
+  const X = dx => g.padL + (dx + half) / (2 * half) * g.plotW;
+  const Y = d => g.gY + clamp(d, 0, 100) / 100 * g.plotH;
+  const sy = v => g.gY + 14 + (MAG_MAX - v) / (MAG_MAX - MAG_MIN) * (g.plotH - 28);
+  const sx0 = g.mobile ? 4 : 10, sw = g.mobile ? 24 : 34;
+  const out = [];
+
+  out.push(`<defs>${PATTERNS}</defs>`);
+  out.push(`<rect class="sk" x="0" y="0" width="${g.W}" height="${g.gY}"/>`);
+  [[0, 3, 'soil'], [3, 10, 'clay'], [10, 20, 'sand'], [20, 35, 'crust'], [35, 100, 'mantle']].forEach(([a, b, p]) => {
+    out.push(`<rect x="${g.padL}" y="${Y(a)}" width="${g.plotW}" height="${Y(b) - Y(a)}" fill="url(#p-${p})"/>`);
+    if (a > 0) out.push(`<line class="${a === 35 ? 'moho' : 'bound'}" x1="${g.padL}" x2="${g.W - g.padR}" y1="${Y(a)}" y2="${Y(a)}"/>`);
+  });
+  out.push(`<rect class="frame" x="${g.padL}" y="${g.gY}" width="${g.plotW}" height="${g.plotH}"/>`);
+  [10, 70].forEach(d => out.push(`<line class="grid" x1="${g.padL}" x2="${g.W - g.padR}" y1="${Y(d)}" y2="${Y(d)}"/>`));
+  out.push(`<line class="ground" x1="0" x2="${g.W}" y1="${g.gY}" y2="${g.gY}" style="--len:${g.W}"/>`);
+
+  if (!g.mobile) {
+    [[0, 3, 'Soil and clay'], [10, 20, 'Sandstone'], [20, 35, 'Crystalline crust'], [35, 100, 'Mantle']].forEach(([a, b, t]) => {
+      const mid = a === 0 ? (Y(0) + Y(10)) / 2 : (Y(a) + Y(b)) / 2;
+      out.push(`<text class="halo" x="${g.W - g.padR - 8}" y="${mid + 4}" text-anchor="end">${t}</text>`);
+    });
+    out.push(`<text class="halo" x="${g.padL + 8}" y="${Y(35) - 6}">Moho, typical</text>`);
+  }
+
+  [0, 10, 35, 70, 100].forEach(d => {
+    const y = Y(d);
+    out.push(`<line class="tick" x1="${g.padL - 8}" x2="${g.padL}" y1="${y}" y2="${y}"/>`);
+    out.push(`<text x="${g.padL - 11}" y="${d === 0 ? y + 14 : d === 100 ? y - 2 : y + 4}" text-anchor="end">${d}</text>`);
+  });
+  out.push(`<text x="${g.padL - 11}" y="${g.gY - 8}" text-anchor="end">km</text>`);
+
+  out.push(`<rect class="staff" x="${sx0}" y="${g.gY}" width="${sw}" height="${g.plotH}"/>`);
+  for (let v = MAG_MIN; v <= MAG_MAX + 0.01; v += 0.5) {
+    const whole = Number.isInteger(v), y = sy(v);
+    out.push(`<line class="staff-mark" x1="${sx0 + sw}" x2="${sx0 + sw - sw * (whole ? 0.5 : 0.28)}" y1="${y}" y2="${y}"/>`);
+    if (whole) out.push(`<text class="staff-num" x="${sx0 + 3}" y="${y + 4}">${v}</text>`);
+  }
+  const ry = sy(minMag);
+  out.push(`<rect class="staff-off" x="${sx0 + 1}" y="${ry}" width="${sw - 2}" height="${g.bY - ry}"/>`);
+  out.push(`<rect class="reticle" x="${sx0}" y="${ry - 9}" width="${sw}" height="18"/>`);
+  out.push(`<polygon class="reticle" points="${sx0 + sw},${ry - 5} ${sx0 + sw + 6},${ry} ${sx0 + sw},${ry + 5}"/>`);
+  out.push(`<text class="reticle-text" x="${sx0 + sw / 2}" y="${ry + 4}">${minMag.toFixed(1)}</text>`);
+  out.push(`<text x="${sx0}" y="${g.gY - 8}">Mag</text>`);
+
+  const dimY = g.gY - (g.mobile ? 8 : 12);
+  if (c) {
+    const xl = X(-c.radius), xr = X(c.radius);
+    out.push(`<line class="ext" x1="${xl}" x2="${xl}" y1="${g.gY}" y2="${g.bY}"/><line class="ext" x1="${xr}" x2="${xr}" y1="${g.gY}" y2="${g.bY}"/>`);
+    out.push(`<line class="dim" x1="${xl}" x2="${xr}" y1="${dimY}" y2="${dimY}"/>`);
+    out.push(`<line class="dim" x1="${xl}" x2="${xl}" y1="${dimY - 6}" y2="${dimY + 6}"/><line class="dim" x1="${xr}" x2="${xr}" y1="${dimY - 6}" y2="${dimY + 6}"/>`);
+    out.push(`<text class="dim-label halo" x="${xl + 6}" y="${dimY - 5}">${c.radius} km</text>`);
+  }
+
+  const ticks = [-1, -0.5, 0, 0.5, 1];
+  out.push(`<line class="tick" x1="${g.padL}" x2="${g.W - g.padR}" y1="${g.bY}" y2="${g.bY}"/>`);
+  ticks.forEach((f, k) => {
+    const x = g.padL + (f + 1) / 2 * g.plotW, v = Math.round(Math.abs(f * half));
+    let t;
+    if (c) t = f === 0 ? '0' : g.mobile && Math.abs(f) < 1 ? '' : `${f < 0 ? 'W' : 'E'} ${v}${Math.abs(f) === 1 && !g.mobile ? ' km' : ''}`;
+    else t = f === 0 ? '0' : g.mobile && Math.abs(f) < 1 ? '' : `${v}° ${f < 0 ? 'W' : 'E'}`;
+    out.push(`<line class="tick" x1="${x}" x2="${x}" y1="${g.bY}" y2="${g.bY + 6}"/>`);
+    out.push(`<text x="${x}" y="${g.bY + 21}" text-anchor="${k === 0 ? 'start' : k === 4 ? 'end' : 'middle'}">${t}</text>`);
+  });
+
+  const stakes = sites.map((s, i) => {
+    const dx = i === selSite ? 0 : signedDistance(c.lat, c.lng, s.lat, s.lng);
+    return { i, dx, off: Math.abs(dx) > half, x: X(clamp(dx, -half, half)) };
+  });
+  view = { g, half, X, Y, stakes };
+  stakes.forEach(st => {
+    const info = siteInfo(st.i), top = g.gY - g.pole, alert = info.inside > 0;
+    out.push(`<line class="pole${st.i === selSite ? ' sel' : ''}" x1="${st.x}" x2="${st.x}" y1="${g.gY + 4}" y2="${top}" ${st.off ? 'stroke-dasharray="4 3"' : ''}/>`);
+    out.push(`<polygon class="flag${alert ? ' alert' : ''}" points="${st.x},${top} ${st.x + 16},${top + 6} ${st.x},${top + 12}"/>`);
+  });
+
+  let west = 0, east = 0, plotted = 0;
+  const order = displayQuakes.slice().sort((a, b) => b.time - a.time);
+  const rank = new Map(order.slice(0, 40).map((q, i) => [q.id, i]));
+  const inRadius = new Map(displayQuakes.map(q => [q.id, nearSites(q.lat, q.lon, q.mag).length > 0]));
+  const newestIn = order.find(q => inRadius.get(q.id));
+  const evs = [];
+  displayQuakes.forEach(q => {
+    q.dx = quakeDx(q);
+    if (c && q.dx < -half) { west++; return; }
+    if (c && q.dx > half) { east++; return; }
+    plotted++;
+    evs.push(q);
+  });
+  evs.sort((a, b) => a.mag - b.mag).forEach(q => {
+    const x = X(q.dx), y = Y(q.depth), r = magRadius(q.mag), n = magRings(q.mag);
+    const rings = Array.from({ length: n }, (_, k) => `<circle class="ring" r="${r + 3 * (k + 1)}"/>`).join('');
+    const d = rank.has(q.id) ? ` d" style="--dy:${-(y - g.gY)}px;--i:${rank.get(q.id)}` : '';
+    out.push(`<g class="ev${inRadius.get(q.id) ? ' in' : ''}${q.id === selectedId ? ' sel' : ''}" data-id="${esc(q.id)}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="evi${d}">${rings}<circle class="dot" r="${r}"/></g></g>`);
+  });
+  if (newestIn && newestIn.dx >= -half && newestIn.dx <= half) {
+    const y = Y(newestIn.depth);
+    if (y - g.gY > 8) out.push(`<g transform="translate(${X(newestIn.dx).toFixed(1)},${y.toFixed(1)})" pointer-events="none"><circle class="wave" r="${(y - g.gY).toFixed(1)}"/><circle class="wave w2" r="${(y - g.gY).toFixed(1)}"/></g>`);
+  }
+
+  const midY = Y(58);
+  if (west) out.push(`<g><path class="off-tag" d="M${g.padL + 6} ${midY}l9 -6v12z"/><text class="off-text halo" x="${g.padL + 20}" y="${midY + 4}">Off sheet: ${west} west</text></g>`);
+  if (east) out.push(`<g><path class="off-tag" d="M${g.W - g.padR - 6} ${midY}l-9 -6v12z"/><text class="off-text halo" x="${g.W - g.padR - 20}" y="${midY + 4}" text-anchor="end">Off sheet: ${east} east</text></g>`);
+  out.push('<line class="leader" id="leader" hidden/>');
+
+  view.plotted = plotted; view.west = west; view.east = east;
+  sectionSvg.setAttribute('viewBox', `0 0 ${g.W} ${g.H}`);
+  sectionSvg.innerHTML = out.join('');
+  sectionSvg.classList.toggle('animate', !!animate);
+  sectionSvg.classList.toggle('loading', !!animate);
+  sectionSvg.setAttribute('aria-label', `Earthquake cross-section${c ? ' centred on ' + c.name : ' by longitude'}: ${plural(plotted, 'event')} plotted by depth${west + east ? `, ${west + east} off the sheet` : ''}.`);
+  sectionWrap.style.setProperty('--gy', g.gY + 'px');
+  sectionWrap.style.setProperty('--pole', g.pole + 'px');
+
+  const staff = $('filter-mag');
+  Object.assign(staff.style, { left: (sx0 - 2) + 'px', top: g.gY + 'px', width: (sw + 10) + 'px', height: g.plotH + 'px' });
+  const peg = $('radius-peg');
+  peg.hidden = !c;
+  if (c) {
+    peg.style.left = X(c.radius) + 'px';
+    peg.style.top = (dimY - 22) + 'px';
+    peg.setAttribute('aria-valuenow', c.radius);
+    peg.setAttribute('aria-valuetext', `${c.radius} kilometres`);
+  }
+  sectionNote();
+}
+
+function sectionNote() {
+  const note = $('section-note');
+  if (!view || !lastFetch && !fetchFailed) { note.hidden = true; return; }
+  const c = center();
+  let title = '', sub = '';
+  if (fetchFailed && !allQuakes.length) {
+    title = 'The USGS feed could not be read';
+    sub = 'Check the connection, then redraw the section.';
+  } else if (!displayQuakes.length) {
+    title = `No events at M${minMag.toFixed(1)} and up in this period`;
+    sub = 'The ground under your sites is quiet.';
+  } else if (!view.plotted && c) {
+    title = `Nothing within ${Math.round(view.half)} km of ${c.name}`;
+    sub = `${plural(view.west + view.east, 'event')} sit off the sheet. Widen the period or lower the staff to see more.`;
+  }
+  note.hidden = !title;
+  note.innerHTML = title ? `<p>${esc(title)}</p><p>${esc(sub)}</p>` : '';
+}
+
+function renderStakes() {
+  const n = sites.length;
+  $('sites-ghost').hidden = n > 0;
+  if (!n) { sitesList.removeAttribute('role'); sitesList.removeAttribute('aria-label'); sitesList.innerHTML = ''; return; }
+  sitesList.setAttribute('role', 'radiogroup');
+  sitesList.setAttribute('aria-label', 'Watched sites');
+  const hadFocus = sitesList.contains(document.activeElement);
+  sitesList.innerHTML = view.stakes.map(st => {
+    const s = sites[st.i], info = siteInfo(st.i), sel = st.i === selSite;
+    const last = info.last, pl = last && PLACARDS.find(p => p.id === (last.placard || 'inspected'));
+    let plate = '';
+    if (info.pending.length) plate = `<span class="plate-wrap"><span class="slot" aria-hidden="true">Inspection due</span></span>`;
+    else if (pl) plate = `<span class="plate-wrap${freshPlacardSite === s.name ? ' fresh' : ''}" aria-hidden="true"><span class="plate plate-${pl.id}">${esc(pl.word)}</span></span>`;
+    const status = [
+      info.inside ? `${plural(info.inside, 'event')} inside the radius` : '',
+      info.pending.length ? `${plural(info.pending.length, 'inspection')} due` : '',
+      pl && !info.pending.length ? `placard posted: ${pl.word}` : '',
+      st.off ? 'off the sheet' : '',
+    ].filter(Boolean).join(', ');
+    const label = `${s.name}, ${s.radius} km, M${s.threshold} and up${status ? ', ' + status : ''}`;
+    return `<button class="stake${info.inside ? ' alert' : ''}${st.x > view.g.W * 0.62 && !view.g.mobile ? ' flip' : ''}" type="button" role="radio" aria-checked="${sel}" tabindex="${sel ? 0 : -1}" data-i="${st.i}" style="--x:${st.x.toFixed(1)}px" aria-label="${esc(label)}"><span class="tag">${esc(s.name)}${info.inside ? ` <span aria-hidden="true">(${info.inside} inside)</span>` : ''}</span>${plate}</button>`;
+  }).join('');
+  freshPlacardSite = null;
+  if (hadFocus) sitesList.querySelector(`[data-i="${selSite}"]`)?.focus();
+}
+
+function renderSiteLine() {
+  const el = $('site-line'), c = center();
+  if (!c) {
+    el.innerHTML = `<span class="meta">No site is staked out. The section shows the whole feed by longitude.</span><button class="btn-text" type="button" id="go-notes">Stake out a site</button>`;
+    $('go-notes').addEventListener('click', () => { $('site-name').scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' }); $('site-name').focus({ preventScroll: true }); });
     return;
   }
-  list.innerHTML = contacts.map((c, i) => `
-    <div class="contact-chip">
-      <span class="contact-chip-email" title="${esc(c.email)}">${esc(c.email)}</span>
-      <button class="contact-chip-remove" data-i="${i}" aria-label="Remove contact ${esc(c.email)}">&#x00D7;</button>
-    </div>
-  `).join('');
-  list.querySelectorAll('.contact-chip-remove').forEach(btn => {
-    btn.addEventListener('click', () => {
-      contacts.splice(parseInt(btn.dataset.i, 10), 1);
-      saveContacts();
-      renderContacts();
-      toast('Contact removed', '');
-    });
+  const info = siteInfo(selSite);
+  if (confirmRemove) {
+    el.innerHTML = `<span class="confirm-row"><span class="q">Remove ${esc(c.name)} and its alert settings?</span><button class="btn-danger" type="button" id="confirm-yes">Remove site</button><button class="btn-line" type="button" id="confirm-no">Keep</button></span>`;
+    $('confirm-yes').addEventListener('click', () => removeSite(selSite));
+    $('confirm-no').addEventListener('click', () => { confirmRemove = false; renderSiteLine(); sitesList.querySelector(`[data-i="${selSite}"]`)?.focus(); });
+    return;
+  }
+  el.innerHTML = `<span><strong>${esc(c.name)}</strong> <span class="meta">at ${c.lat.toFixed(3)}, ${c.lng.toFixed(3)}. Alerts at M${c.threshold} and up within ${c.radius} km.</span></span>
+    ${info.pending.length ? `<button class="btn-line" type="button" id="open-inspection">Open inspection (${info.pending.length} due)</button>` : ''}
+    <button class="btn-strike" type="button" id="remove-site" aria-label="Remove site ${esc(c.name)}">remove</button>`;
+  $('open-inspection')?.addEventListener('click', () => openChecklist(info.pending[0].histId));
+  $('remove-site').addEventListener('click', askRemove);
+}
+
+function askRemove() {
+  confirmRemove = true;
+  renderSiteLine();
+  $('confirm-no')?.focus();
+}
+
+function removeSite(i) {
+  const [gone] = sites.splice(i, 1);
+  selSite = sites.length ? Math.min(i, sites.length - 1) : -1;
+  confirmRemove = false;
+  saveSites(); saveSelected();
+  renderAll(false);
+  toast(`Removed ${gone.name}`, '', () => {
+    sites.splice(i, 0, gone);
+    selSite = i;
+    saveSites(); saveSelected();
+    renderAll(false);
   });
 }
 
-document.getElementById('btn-add-contact').addEventListener('click', () => {
-  const emailEl = document.getElementById('contact-email');
-  const email   = emailEl.value.trim();
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    toast('Enter a valid email address', 'error');
-    emailEl.focus();
-    return;
+function selectSite(i, focus) {
+  selSite = i;
+  confirmRemove = false;
+  saveSelected();
+  renderAll(false);
+  if (focus) sitesList.querySelector(`[data-i="${i}"]`)?.focus();
+}
+
+sitesList.addEventListener('click', e => {
+  const b = e.target.closest('.stake');
+  if (b) selectSite(parseInt(b.dataset.i, 10), true);
+});
+sitesList.addEventListener('keydown', e => {
+  const b = e.target.closest('.stake');
+  if (!b) return;
+  const i = parseInt(b.dataset.i, 10);
+  const order = view.stakes.slice().sort((a, z) => a.x - z.x || a.i - z.i).map(s => s.i);
+  const pos = order.indexOf(i);
+  let next = null;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = order[Math.min(pos + 1, order.length - 1)];
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = order[Math.max(pos - 1, 0)];
+  if (e.key === 'Home') next = order[0];
+  if (e.key === 'End') next = order[order.length - 1];
+  if (next !== null) { e.preventDefault(); selectSite(next, true); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    e.preventDefault();
+    if (i !== selSite) selectSite(i, false);
+    askRemove();
   }
-  if (contacts.some(c => c.email === email)) {
-    toast('Contact already added', 'warn');
-    return;
-  }
-  contacts.push({ email });
-  saveContacts();
-  renderContacts();
-  emailEl.value = '';
-  toast(`Added ${email}`, 'success');
 });
 
-// ── History ────────────────────────────────────────────────────────────
-function loadHistory() {
-  try { siteHistory = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || '[]'); }
-  catch { siteHistory = []; }
+function updateStats() {
+  const n = displayQuakes.length, c = center(), ph = periodOf(periodHours).phrase;
+  $('region-count').textContent = $('filter-region').value.trim() ? `${plural(n, 'place')} match in ${allQuakes.length} events` : '';
+  if (fetchFailed && !allQuakes.length) { tableSummary.textContent = 'Could not read the USGS feed.'; return; }
+  if (!lastFetch) return;
+  if (!n) { tableSummary.innerHTML = `<span id="stat-total">0</span> events in the ${ph}. The ground is quiet.`; return; }
+  const top = displayQuakes.reduce((a, q) => q.mag > a.mag ? q : a, displayQuakes[0]);
+  let html = `<strong><span id="stat-total">${n}</span> ${n === 1 ? 'event' : 'events'}</strong> in the ${ph}, largest M<span id="stat-max">${top.mag.toFixed(1)}</span>, ${esc(top.place)}.`;
+  if (c) {
+    const k = displayQuakes.filter(q => insideSite(q, c)).length;
+    html += ` ${k ? plural(k, 'event') : 'None'} inside ${esc(c.name)}'s ${c.radius} km radius.`;
+  }
+  if (allQuakes.length >= 200) html += ' <span class="cap-note">The feed is capped at the latest 200 events.</span>';
+  tableSummary.innerHTML = html;
 }
-function saveHistory() { localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(siteHistory)); }
 
-function loadInspections() {
-  try { inspections = JSON.parse(localStorage.getItem(STORAGE_KEY_INSPECTIONS) || '[]'); }
-  catch { inspections = []; }
+function renderLegend() {
+  $('legend').innerHTML = [3, 4, 5, 6].map(m => `<span>${dotSvg(m)}M${m}</span>`).join('') + `<span>${dotSvg(4, true)}Inside a site radius</span>`;
 }
+
+function renderTable() {
+  if (!displayQuakes.length) { eqTable.style.display = 'none'; $('log-end').hidden = true; return; }
+  eqTable.style.display = '';
+  loadingState.style.display = 'none';
+  emptyState.style.display = 'none';
+  ['time', 'place', 'mag', 'depth'].forEach(col => {
+    const th = $('th-' + col);
+    th.setAttribute('aria-sort', col === sortCol ? (sortAsc ? 'ascending' : 'descending') : 'none');
+    th.querySelector('.th-sort-icon').textContent = col === sortCol ? (sortAsc ? '↑' : '↓') : '';
+  });
+  eqTbody.innerHTML = displayQuakes.map(q => {
+    const near = nearSites(q.lat, q.lon, q.mag);
+    let nearest = null;
+    sites.forEach(s => { const d = haversine(q.lat, q.lon, s.lat, s.lng); if (!nearest || d < nearest.d) nearest = { d, name: s.name }; });
+    const label = `M${q.mag.toFixed(1)} earthquake, ${q.place}, ${fmtLocal(q.time)}${near.length ? ', inside ' + near.map(s => s.name).join(' and ') + ' radius' : ''}`;
+    return `<tr data-id="${esc(q.id)}" class="${near.length ? 'inside' : ''}${q.id === selectedId ? ' selected' : ''}" tabindex="0" aria-label="${esc(label)}">
+      <td headers="th-time">${esc(fmtLocal(q.time))}</td>
+      <td class="td-place" headers="th-place" title="${esc(q.place)}"><span class="place-text">${esc(q.place)}</span>${near.length ? `<span class="inside-note">Inside ${esc(near.map(s => s.name).join(', '))} radius</span>` : ''}</td>
+      <td class="right" headers="th-mag"><span class="mag-cell">${dotSvg(q.mag, near.length > 0)}${q.mag.toFixed(1)}</span></td>
+      <td headers="th-depth"><span class="depth-cell"><span class="depth-bar" aria-hidden="true"><i style="left:${clamp(q.depth, 0, 100)}%"></i></span>${q.depth.toFixed(0)} km</span></td>
+      <td class="col-site site-cell" headers="th-site">${nearest ? `${Math.round(nearest.d)} km<small>${esc(nearest.name)}</small>` : '<span class="muted">No site</span>'}</td>
+      <td headers="th-usgs"><a class="usgs-link" href="${esc(q.url)}" target="_blank" rel="noopener noreferrer" aria-label="USGS page for M${q.mag.toFixed(1)} ${esc(q.place)} (opens in a new tab)">USGS</a></td>
+    </tr>`;
+  }).join('');
+  const logEnd = $('log-end');
+  logEnd.hidden = false;
+  $('log-end-text').textContent = `End of log. ${plural(displayQuakes.length, 'event')} shown.${lastFetch ? ' Next feed check ' + fmtClock(lastFetch + FEED_INTERVAL) + '.' : ''}`;
+}
+
+eqTbody.addEventListener('click', e => {
+  if (e.target.closest('a')) return;
+  const tr = e.target.closest('tr');
+  if (tr) openDetail(tr.dataset.id, tr);
+});
+eqTbody.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TR' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(e.target.dataset.id, e.target); }
+});
+
+['time', 'place', 'mag', 'depth'].forEach(col => {
+  const th = $('th-' + col);
+  th.addEventListener('click', () => {
+    if (sortCol === col) sortAsc = !sortAsc;
+    else { sortCol = col; sortAsc = col === 'place'; }
+    sortQuakes();
+    renderTable();
+  });
+  th.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); th.click(); } });
+});
+
+function sortQuakes() {
+  displayQuakes.sort((a, b) => {
+    let va = a[sortCol], vb = b[sortCol];
+    if (sortCol === 'place') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+    if (va < vb) return sortAsc ? -1 : 1;
+    if (va > vb) return sortAsc ? 1 : -1;
+    return 0;
+  });
+}
+
+function applyClientFilters() {
+  const q = $('filter-region').value.trim().toLowerCase();
+  displayQuakes = q ? allQuakes.filter(x => x.place.toLowerCase().includes(q)) : allQuakes.slice();
+  sortQuakes();
+}
+
+function renderAll(animate) {
+  renderSection(animate);
+  renderStakes();
+  renderSiteLine();
+  updateStats();
+  renderTable();
+  if (selectedId) positionDetail();
+  if (!activeChecklistHistId) renderBoard();
+  renderHistoryBadge();
+  renderHistoryPanel();
+  renderInspectionsPanel();
+}
+
+function showLoading() {
+  sectionWrap.setAttribute('aria-busy', 'true');
+  $('section-loading').hidden = false;
+  $('section-note').hidden = true;
+  if (!allQuakes.length) {
+    loadingState.style.display = '';
+    emptyState.style.display = 'none';
+    eqTable.style.display = 'none';
+    $('log-end').hidden = true;
+  }
+  btnRefresh.setAttribute('aria-busy', 'true');
+  $('feed-status').textContent = 'Reading the USGS feed';
+}
+
+function showEmpty() {
+  loadingState.style.display = 'none';
+  eqTable.style.display = 'none';
+  emptyState.style.display = '';
+  $('log-end').hidden = true;
+  const filtered = allQuakes.length > 0;
+  $('empty-title').textContent = fetchFailed ? 'The USGS feed could not be read' : filtered ? 'No place matches that search' : `No events at M${minMag.toFixed(1)} and up in this period`;
+  $('empty-sub').textContent = filtered ? 'Clear the location field to see every event in the feed.' : fetchFailed ? 'Check the connection, then redraw the section.' : 'The ground under your sites is quiet. Lower the staff or widen the period to see smaller or older events.';
+}
+
+async function fetchQuakes() {
+  const seq = ++fetchSeq;
+  showLoading();
+  const start = new Date(Date.now() - periodHours * 3600 * 1000).toISOString().slice(0, 19);
+  const url = `${USGS_BASE}?format=geojson&starttime=${start}&minmagnitude=${minMag}&orderby=time&limit=200`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error(`USGS API error ${res.status}`);
+    const data = await res.json();
+    if (seq !== fetchSeq) return;
+    allQuakes = (data.features || []).map(f => ({
+      id: f.id,
+      time: f.properties.time,
+      place: f.properties.place || 'Unknown location',
+      mag: f.properties.mag ?? 0,
+      depth: f.geometry.coordinates[2] ?? 0,
+      lat: f.geometry.coordinates[1],
+      lon: f.geometry.coordinates[0],
+      sig: f.properties.sig ?? 0,
+      url: f.properties.url || `https://earthquake.usgs.gov/earthquakes/eventpage/${f.id}`,
+    }));
+    fetchFailed = false;
+    lastFetch = Date.now();
+    closeDetail(false);
+    applyClientFilters();
+    processAlerts();
+    renderAll(true);
+    if (!displayQuakes.length) showEmpty();
+    navUpdated.textContent = `Sheet 1 of 1, USGS feed, checked ${fmtClock(lastFetch)}`;
+    $('feed-status').textContent = `Feed read ${fmtClock(lastFetch)}, next check ${fmtClock(lastFetch + FEED_INTERVAL)}`;
+  } catch (err) {
+    if (seq !== fetchSeq) return;
+    fetchFailed = true;
+    if (!allQuakes.length) { displayQuakes = []; renderAll(false); showEmpty(); }
+    toast('Failed to load data: ' + err.message, 'error');
+    $('feed-status').textContent = 'Feed not read. Try again.';
+  } finally {
+    if (seq === fetchSeq) {
+      btnRefresh.setAttribute('aria-busy', 'false');
+      sectionWrap.setAttribute('aria-busy', 'false');
+      $('section-loading').hidden = true;
+      sectionNote();
+    }
+  }
+}
+
+function scheduleFetch() {
+  clearTimeout(fetchTimer);
+  fetchTimer = setTimeout(fetchQuakes, 450);
+}
+
+function positionDetail() {
+  const q = displayQuakes.find(x => x.id === selectedId);
+  const leader = $('leader');
+  if (leader) leader.hidden = true;
+  if (!q || !view) return;
+  const { g, half, X, Y } = view;
+  const onSheet = !center() || Math.abs(q.dx) <= half;
+  if (g.mobile) { detailOverlay.style.left = detailOverlay.style.top = ''; return; }
+  const w = 300, h = detailOverlay.offsetHeight;
+  const x = X(onSheet ? q.dx : clamp(q.dx, -half, half)), y = Y(q.depth);
+  const right = x + 28 + w < g.W - 10;
+  const left = right ? x + 28 : Math.max(8, x - 28 - w);
+  const top = clamp(y - 30, 8, Math.max(8, g.H - h - 8));
+  detailOverlay.style.left = left + 'px';
+  detailOverlay.style.top = top + 'px';
+  if (onSheet && leader) {
+    leader.setAttribute('x1', x); leader.setAttribute('y1', y);
+    leader.setAttribute('x2', right ? left : left + w); leader.setAttribute('y2', clamp(y, top + 12, top + h - 12));
+    leader.hidden = false;
+  }
+}
+
+function openDetail(id, opener) {
+  const q = displayQuakes.find(x => x.id === id);
+  if (!q) return;
+  selectedId = id;
+  detailOpener = opener || null;
+  const nearby = nearSites(q.lat, q.lon, q.mag), c = center();
+  $('detail-mag-svg').innerHTML = dotSvg(q.mag, nearby.length > 0);
+  $('detail-mag-num').textContent = q.mag.toFixed(1);
+  $('detail-title-text').textContent = q.place;
+  $('detail-sub').textContent = fmtLocal(q.time);
+  $('d-time').textContent = fmtFull(q.time);
+  $('d-mag').textContent = `M${q.mag.toFixed(1)}, ${magRings(q.mag)} rings`;
+  $('d-depth').textContent = `${q.depth.toFixed(1)} km`;
+  $('d-coords').textContent = `${q.lat.toFixed(3)}, ${q.lon.toFixed(3)}`;
+  $('d-pos').textContent = c
+    ? `${Math.round(Math.abs(q.dx))} km ${q.dx < 0 ? 'west' : 'east'} of ${c.name}${Math.abs(q.dx) > view.half ? ', off sheet' : ''}`
+    : `${Math.abs(q.lon).toFixed(1)}° ${q.lon < 0 ? 'W' : 'E'}`;
+  $('d-sig').textContent = `${q.sig} of 1000`;
+  $('d-sig-fill').style.width = `${Math.min(100, Math.round(q.sig / 10))}%`;
+  $('d-nearby-wrap').hidden = !nearby.length;
+  $('d-nearby-list').innerHTML = nearby.map(s => `<div class="nearby-item"><strong>${esc(s.name)}</strong>, ${s.dist} km from the epicentre</div>`).join('');
+  $('d-usgs-link').href = q.url;
+  detailOverlay.hidden = false;
+  sectionSvg.querySelectorAll('.ev.sel').forEach(n => n.classList.remove('sel'));
+  sectionSvg.querySelector(`.ev[data-id="${CSS.escape(id)}"]`)?.classList.add('sel');
+  eqTbody.querySelectorAll('tr').forEach(tr => tr.classList.toggle('selected', tr.dataset.id === id));
+  positionDetail();
+  if (opener && opener.tagName === 'TR') sectionWrap.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  $('detail-close').focus({ preventScroll: true });
+}
+
+function closeDetail(restore = true) {
+  if (detailOverlay.hidden) return;
+  detailOverlay.hidden = true;
+  selectedId = null;
+  const leader = $('leader');
+  if (leader) leader.hidden = true;
+  sectionSvg.querySelectorAll('.ev.sel').forEach(n => n.classList.remove('sel'));
+  eqTbody.querySelectorAll('tr.selected').forEach(tr => tr.classList.remove('selected'));
+  if (restore && detailOpener && document.contains(detailOpener)) detailOpener.focus({ preventScroll: true });
+  detailOpener = null;
+}
+
+$('detail-close').addEventListener('click', () => closeDetail());
+sectionSvg.addEventListener('click', e => {
+  const ev = e.target.closest('.ev');
+  if (ev) openDetail(ev.dataset.id, null);
+  else closeDetail(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !detailOverlay.hidden) closeDetail();
+});
+
+function saveSites() { localStorage.setItem(STORAGE_KEY, JSON.stringify(sites)); }
+function saveSelected() { localStorage.setItem(STORAGE_KEY_SELECTED, String(selSite)); }
+function saveContacts() { localStorage.setItem(STORAGE_KEY_CONTACTS, JSON.stringify(contacts)); }
+function saveHistory() { localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(siteHistory)); }
 function saveInspections() { localStorage.setItem(STORAGE_KEY_INSPECTIONS, JSON.stringify(inspections)); }
 
-// Called after each fetch to detect and log new near-site events
+async function geocodeLocation(query) {
+  const res = await fetch(`${NOMINATIM}?q=${encodeURIComponent(query)}&format=json&limit=1`, { signal: AbortSignal.timeout(8000), headers: { 'Accept-Language': 'en' } });
+  if (!res.ok) throw new Error('Geocoding failed');
+  const data = await res.json();
+  if (!data.length) throw new Error(`Could not find "${query}"`);
+  return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+}
+
+function siteError(msg, field) {
+  $('site-error').textContent = msg;
+  ['site-name', 'site-location'].forEach(id => $(id).removeAttribute('aria-describedby'));
+  if (msg && field) { $(field).setAttribute('aria-describedby', 'site-error'); $(field).focus(); }
+}
+
+$('btn-add-site').addEventListener('click', async () => {
+  const nameEl = $('site-name'), locEl = $('site-location');
+  const name = nameEl.value.trim(), location = locEl.value.trim();
+  siteError('');
+  if (!name) { siteError('Name the site first.', 'site-name'); return; }
+  if (!location) { siteError('Give a place or a latitude and longitude.', 'site-location'); return; }
+  const btn = $('btn-add-site');
+  btn.disabled = true;
+  btn.textContent = 'Locating';
+  try {
+    let lat, lng;
+    const m = location.match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/);
+    if (m) { lat = parseFloat(m[1]); lng = parseFloat(m[2]); }
+    else ({ lat, lng } = await geocodeLocation(location));
+    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Error('Coordinates are out of range');
+    sites.push({ name, lat, lng, radius: newRadius, threshold: newThreshold });
+    selSite = sites.length - 1;
+    saveSites(); saveSelected();
+    nameEl.value = ''; locEl.value = '';
+    processAlerts();
+    renderAll(false);
+    toast(`Staked out ${name} at ${lat.toFixed(3)}, ${lng.toFixed(3)}`);
+  } catch (err) {
+    siteError(`Could not locate the site: ${err.message}.`, 'site-location');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Add note';
+  }
+});
+['site-name', 'site-location'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-add-site').click(); }));
+
+function setNewRadius(v) {
+  newRadius = clamp(v, 50, 500);
+  const el = $('site-radius');
+  el.textContent = `${newRadius} km`;
+  el.setAttribute('aria-valuenow', newRadius);
+  el.setAttribute('aria-valuetext', `${newRadius} kilometres`);
+}
+$('site-radius').addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'ArrowUp' || k === 'ArrowRight') setNewRadius(newRadius + 50);
+  else if (k === 'ArrowDown' || k === 'ArrowLeft') setNewRadius(newRadius - 50);
+  else if (k === 'Home') setNewRadius(50);
+  else if (k === 'End') setNewRadius(500);
+  else return;
+  e.preventDefault();
+});
+$('radius-up').addEventListener('click', () => setNewRadius(newRadius + 50));
+$('radius-down').addEventListener('click', () => setNewRadius(newRadius - 50));
+
+function radioGroup(group, onSelect) {
+  const items = () => Array.from(group.querySelectorAll('[role="radio"]'));
+  function select(el, focus) {
+    items().forEach(b => { const on = b === el; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+    if (focus) el.focus();
+    onSelect(el);
+  }
+  group.addEventListener('click', e => { const b = e.target.closest('[role="radio"]'); if (b) select(b, false); });
+  group.addEventListener('keydown', e => {
+    const list = items(), i = list.indexOf(document.activeElement);
+    if (i < 0) return;
+    let n = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = list[(i + 1) % list.length];
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = list[(i - 1 + list.length) % list.length];
+    if (e.key === 'Home') n = list[0];
+    if (e.key === 'End') n = list[list.length - 1];
+    if (n) { e.preventDefault(); select(n, true); }
+  });
+  return select;
+}
+
+radioGroup($('site-threshold'), el => { newThreshold = parseFloat(el.dataset.v); });
+
+$('filter-timerange').innerHTML = PERIODS.map(p => `<button type="button" role="radio" aria-checked="${p.h === periodHours}" tabindex="${p.h === periodHours ? 0 : -1}" data-h="${p.h}">${p.label}</button>`).join('');
+radioGroup($('filter-timerange'), el => {
+  const h = parseInt(el.dataset.h, 10);
+  if (h === periodHours) return;
+  periodHours = h;
+  scheduleFetch();
+});
+
+function setMinMag(v) {
+  v = clamp(Math.round(v * 2) / 2, MAG_MIN, MAG_MAX);
+  if (v === minMag) return;
+  minMag = v;
+  const staff = $('filter-mag');
+  staff.setAttribute('aria-valuenow', v);
+  staff.setAttribute('aria-valuetext', `M${v.toFixed(1)} and up`);
+  $('filter-mag-val').textContent = `M${v.toFixed(1)}`;
+  renderSection(false);
+  renderStakes();
+  scheduleFetch();
+}
+
+(function staffControl() {
+  const staff = $('filter-mag');
+  const fromPointer = e => {
+    const r = sectionWrap.getBoundingClientRect(), g = view.g;
+    const y = e.clientY - r.top;
+    const v = MAG_MAX - (y - (g.gY + 14)) / (g.plotH - 28) * (MAG_MAX - MAG_MIN);
+    setMinMag(v);
+  };
+  staff.addEventListener('pointerdown', e => { staff.setPointerCapture(e.pointerId); fromPointer(e); staff.focus(); });
+  staff.addEventListener('pointermove', e => { if (staff.hasPointerCapture(e.pointerId)) fromPointer(e); });
+  staff.addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'ArrowRight') setMinMag(minMag + 0.5);
+    else if (k === 'ArrowDown' || k === 'ArrowLeft') setMinMag(minMag - 0.5);
+    else if (k === 'PageUp') setMinMag(minMag + 1);
+    else if (k === 'PageDown') setMinMag(minMag - 1);
+    else if (k === 'Home') setMinMag(MAG_MIN);
+    else if (k === 'End') setMinMag(MAG_MAX);
+    else return;
+    e.preventDefault();
+  });
+})();
+
+function setRadius(v) {
+  const c = center();
+  if (!c) return;
+  v = clamp(Math.round(v / 50) * 50, 50, 500);
+  if (v === c.radius) return;
+  c.radius = v;
+  saveSites();
+  processAlerts();
+  renderAll(false);
+}
+
+(function pegControl() {
+  const peg = $('radius-peg');
+  peg.addEventListener('pointerdown', e => { peg.setPointerCapture(e.pointerId); frozenHalf = view.half; peg.focus(); });
+  peg.addEventListener('pointermove', e => {
+    if (!peg.hasPointerCapture(e.pointerId)) return;
+    const r = sectionWrap.getBoundingClientRect(), g = view.g;
+    const dx = ((e.clientX - r.left) - g.padL) / g.plotW * 2 * view.half - view.half;
+    setRadius(dx);
+  });
+  const release = () => { if (frozenHalf) { frozenHalf = null; renderAll(false); } };
+  peg.addEventListener('pointerup', release);
+  peg.addEventListener('pointercancel', release);
+  peg.addEventListener('keydown', e => {
+    const c = center();
+    if (!c) return;
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'ArrowRight') setRadius(c.radius + 50);
+    else if (k === 'ArrowDown' || k === 'ArrowLeft') setRadius(c.radius - 50);
+    else if (k === 'Home') setRadius(50);
+    else if (k === 'End') setRadius(500);
+    else return;
+    e.preventDefault();
+    $('radius-peg').focus();
+  });
+})();
+
+$('filter-region').addEventListener('input', () => {
+  applyClientFilters();
+  renderAll(false);
+  if (!displayQuakes.length && lastFetch) showEmpty();
+});
+btnRefresh.addEventListener('click', () => { clearTimeout(fetchTimer); fetchQuakes(); });
+
+function renderContacts() {
+  const list = $('contacts-list');
+  list.innerHTML = contacts.length
+    ? contacts.map((c, i) => `<span class="entry"><span>${esc(c.email)}</span><button class="btn-strike" type="button" data-i="${i}" aria-label="Remove ${esc(c.email)}">remove</button></span>`).join('')
+    : '<span class="muted">nobody yet, so alerts stay in this browser.</span> ';
+}
+$('contacts-list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b) return;
+  const i = parseInt(b.dataset.i, 10);
+  const [gone] = contacts.splice(i, 1);
+  saveContacts(); renderContacts();
+  toast(`Removed ${gone.email}`, '', () => { contacts.splice(i, 0, gone); saveContacts(); renderContacts(); });
+});
+$('btn-add-contact').addEventListener('click', () => {
+  const el = $('contact-email'), email = el.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Enter a valid email address', 'error'); el.focus(); return; }
+  if (contacts.some(c => c.email === email)) { toast('That address is already on the call-out list'); return; }
+  contacts.push({ email });
+  saveContacts(); renderContacts();
+  el.value = '';
+  toast(`Added ${email}`);
+});
+$('contact-email').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-add-contact').click(); });
+
 function processAlerts() {
   if (!allQuakes.length || !sites.length) return;
-  let newCount = 0;
+  let added = 0;
   allQuakes.forEach(q => {
     nearSites(q.lat, q.lon, q.mag).forEach(s => {
       const histId = `${q.id}__${s.name}`;
-      if (!siteHistory.some(h => h.histId === histId)) {
-        siteHistory.unshift({
-          histId,
-          siteName: s.name,
-          quakeId:  q.id,
-          time:     q.time,
-          place:    q.place,
-          mag:      q.mag,
-          depth:    q.depth,
-          dist:     s.dist,
-          url:      q.url,
-          loggedAt: Date.now(),
-          inspected: false,
-        });
-        newCount++;
-        triggerAlert(q, s.name, s.dist);
-      }
+      if (siteHistory.some(h => h.histId === histId)) return;
+      siteHistory.unshift({ histId, siteName: s.name, quakeId: q.id, time: q.time, place: q.place, mag: q.mag, depth: q.depth, dist: s.dist, url: q.url, loggedAt: Date.now(), inspected: false });
+      added++;
+      triggerAlert(q, s.name, s.dist);
     });
   });
-  if (newCount > 0) {
-    saveHistory();
-    renderHistoryBadge();
-    renderHistoryPanel();
-    renderInspectionsPanel();
-  }
+  if (added) saveHistory();
 }
 
 function triggerAlert(q, siteName, dist) {
-  // Browser push notification
-  const notifToggle = document.getElementById('browser-notif-toggle');
-  if (notifToggle && notifToggle.checked && 'Notification' in window && Notification.permission === 'granted') {
-    try {
-      new Notification(`Seismiq: M${q.mag.toFixed(1)} near ${siteName}`, {
-        body: `${q.place}\n${dist} km from site · Depth ${q.depth.toFixed(0)} km`,
-      });
-    } catch (_) { /* silently ignore if blocked */ }
+  if ($('browser-notif-toggle').getAttribute('aria-checked') === 'true' && 'Notification' in window && Notification.permission === 'granted') {
+    try { new Notification(`Groundline: M${q.mag.toFixed(1)} near ${siteName}`, { body: `${q.place}\n${dist} km from site, depth ${q.depth.toFixed(0)} km` }); } catch (_) {}
   }
-  // Simulated email alert (real delivery requires a backend with Resend / Twilio)
-  if (contacts.length > 0) {
-    toast(`Alert logged for ${siteName} — ${contacts.length} contact${contacts.length > 1 ? 's' : ''} would be notified`, 'warn');
-  }
+  if (contacts.length) toast(`Alert logged for ${siteName}. ${plural(contacts.length, 'contact')} would be called out.`);
 }
 
-function renderHistoryBadge() {
-  const badge = document.getElementById('history-badge');
-  if (!badge) return;
-  const unread = siteHistory.filter(h => !h.inspected).length;
-  if (unread > 0) {
-    badge.textContent = unread > 99 ? '99+' : String(unread);
-    badge.style.display = 'inline-flex';
-    badge.setAttribute('aria-label', `${unread} unacknowledged alert${unread !== 1 ? 's' : ''}`);
-  } else {
-    badge.style.display = 'none';
+function setBeacon(on) {
+  const b = $('browser-notif-toggle');
+  b.setAttribute('aria-checked', on);
+  $('beacon-state').textContent = on ? 'On' : 'Off';
+}
+$('browser-notif-toggle').addEventListener('click', async () => {
+  if ($('browser-notif-toggle').getAttribute('aria-checked') === 'true') { setBeacon(false); return; }
+  if (!('Notification' in window)) { toast('This browser does not support notifications', 'error'); return; }
+  if (Notification.permission === 'default') {
+    const result = await Notification.requestPermission();
+    if (result !== 'granted') { toast('Notification permission was denied. Allow it in browser settings.', 'error'); return; }
+  } else if (Notification.permission === 'denied') {
+    toast('Notifications are blocked. Enable them in browser settings.', 'error');
+    return;
   }
+  setBeacon(true);
+  toast('Site beacon on. Alerts will also show as browser notifications.');
+});
+
+function renderHistoryBadge() {
+  const badge = $('history-badge');
+  const n = siteHistory.filter(h => !h.inspected).length;
+  badge.hidden = !n;
+  badge.textContent = n > 99 ? '99+' : String(n);
+  badge.setAttribute('aria-label', `${plural(n, 'inspection')} due`);
+}
+
+function emptyBlock(title, sub) {
+  return `<div class="state-wrap"><svg viewBox="0 0 360 40" fill="none" aria-hidden="true"><line x1="0" y1="20" x2="360" y2="20" stroke="currentColor" stroke-width="2.5"/><path d="M0 32h60M80 32h60M160 32h60M240 32h60M320 32h40" stroke="currentColor" opacity="0.5"/></svg><p class="state-title">${title}</p><p class="state-sub">${sub}</p></div>`;
+}
+
+function plateHtml(id) {
+  const p = PLACARDS.find(x => x.id === id) || PLACARDS[0];
+  return `<span class="plate plate-${p.id}">${esc(p.word)}</span>`;
 }
 
 function renderHistoryPanel() {
-  const el = document.getElementById('history-content');
-  if (!el) return;
+  const el = $('history-content');
   if (!siteHistory.length) {
-    el.innerHTML = `
-      <div class="panel-empty">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-        </svg>
-        <p class="panel-empty-title">No alerts logged yet</p>
-        <p class="panel-empty-sub">Alerts appear here when a configured site has a nearby seismic event above its magnitude threshold.</p>
-      </div>`;
+    el.innerHTML = emptyBlock('No alerts logged yet', 'When a quake lands inside a site radius at or above its threshold, it is logged here and the stake opens an inspection slot.');
     return;
   }
-  el.innerHTML = `
-    <table class="hist-table" aria-label="Seismic event history by site">
-      <thead>
-        <tr>
-          <th>Time</th>
-          <th>Site</th>
-          <th>Location</th>
-          <th class="right">Mag</th>
-          <th class="right">Dist</th>
-          <th>Inspection</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${siteHistory.map(h => {
-          const insp  = inspections.find(i => i.histId === h.histId);
-          const color = magColor(h.mag);
-          const bg    = magBg(h.mag);
-          return `<tr>
-            <td class="muted">${esc(fmtLocal(h.time))}</td>
-            <td><strong>${esc(h.siteName)}</strong></td>
-            <td class="td-place" title="${esc(h.place)}">${esc(h.place)}</td>
-            <td class="right"><span class="mag-badge" style="color:${color};background:${bg};">${h.mag.toFixed(1)}</span></td>
-            <td class="right muted">${h.dist}&nbsp;km</td>
-            <td>
-              <button class="btn-inspect" data-histid="${esc(h.histId)}" data-signed="${insp ? 'true' : 'false'}"
-                aria-label="${insp ? 'Inspection completed by ' + esc(insp.signee) : 'Open inspection checklist for this event'}">
-                ${insp ? '&#10003; Signed off' : 'Inspect'}
-              </button>
-            </td>
-          </tr>`;
-        }).join('')}
-      </tbody>
-    </table>`;
-  el.querySelectorAll('.btn-inspect[data-signed="false"]').forEach(btn => {
-    btn.addEventListener('click', () => openChecklist(btn.dataset.histid));
-  });
+  el.innerHTML = `<table aria-label="Seismic event history by site"><thead><tr><th scope="col">Time</th><th scope="col">Site</th><th scope="col">Place</th><th scope="col" class="right">Magnitude</th><th scope="col" class="right">Distance</th><th scope="col">Inspection</th></tr></thead><tbody>${siteHistory.map(h => {
+    const insp = inspections.find(i => i.histId === h.histId);
+    return `<tr>
+      <td class="muted">${esc(fmtLocal(h.time))}</td>
+      <td><strong>${esc(h.siteName)}</strong></td>
+      <td class="td-place" title="${esc(h.place)}"><span class="place-text">${esc(h.place)}</span></td>
+      <td class="right"><span class="mag-cell">${dotSvg(h.mag, true)}${h.mag.toFixed(1)}</span></td>
+      <td class="right muted">${h.dist} km</td>
+      <td>${insp ? plateHtml(insp.placard) : `<button class="btn-line btn-inspect" type="button" data-histid="${esc(h.histId)}" aria-label="Open inspection for ${esc(h.siteName)}, M${h.mag.toFixed(1)}, ${esc(fmtLocal(h.time))}">Inspect</button>`}</td>
+    </tr>`;
+  }).join('')}</tbody></table>`;
+  el.querySelectorAll('.btn-inspect').forEach(b => b.addEventListener('click', () => openChecklist(b.dataset.histid)));
 }
 
 function renderInspectionsPanel() {
-  const el = document.getElementById('inspections-content');
-  if (!el) return;
-  const signed = inspections.slice().sort((a, b) => b.completedAt - a.completedAt);
-  if (!signed.length) {
-    el.innerHTML = `
-      <div class="panel-empty">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
-        </svg>
-        <p class="panel-empty-title">No inspections signed off</p>
-        <p class="panel-empty-sub">Complete a post-earthquake site inspection and sign off to create a permanent record here.</p>
-      </div>`;
+  const el = $('inspections-content');
+  const list = inspections.slice().sort((a, b) => b.completedAt - a.completedAt);
+  if (!list.length) {
+    el.innerHTML = emptyBlock('No placards posted', 'Finish an inspection and post a placard to keep a permanent record here.');
     return;
   }
-  el.innerHTML = `
-    <table class="hist-table" aria-label="Completed inspection sign-offs">
-      <thead>
-        <tr>
-          <th>Completed</th>
-          <th>Site</th>
-          <th>Inspector</th>
-          <th class="right">Items checked</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${signed.map(i => `<tr>
-          <td class="muted">${esc(fmtLocal(i.completedAt))}</td>
-          <td><strong>${esc(i.siteName)}</strong></td>
-          <td>${esc(i.signee)}</td>
-          <td class="right">${i.checkedCount} / ${i.totalCount}</td>
-        </tr>`).join('')}
-      </tbody>
-    </table>`;
+  el.innerHTML = `<table aria-label="Posted inspection placards"><thead><tr><th scope="col">Posted</th><th scope="col">Site</th><th scope="col">Inspector</th><th scope="col">Placard</th><th scope="col" class="right">Items ticked</th></tr></thead><tbody>${list.map(i => `<tr>
+    <td class="muted">${esc(fmtLocal(i.completedAt))}</td>
+    <td><strong>${esc(i.siteName)}</strong></td>
+    <td>${esc(i.signee)}</td>
+    <td>${plateHtml(i.placard)}</td>
+    <td class="right">${i.checkedCount} of ${i.totalCount}</td>
+  </tr>`).join('')}</tbody></table>`;
 }
 
-// ── Inspection checklist ───────────────────────────────────────────────
+function renderBoard() {
+  $('board-form').hidden = true;
+  const idle = $('board-idle');
+  idle.hidden = false;
+  const pending = siteHistory.filter(h => !h.inspected);
+  if (!pending.length) {
+    idle.innerHTML = `<h2 id="board-idle-title">Placard board</h2>
+      <div class="state-wrap" style="padding-left:0"><svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" style="max-width:120px"><path d="M60 6v10" /><rect x="14" y="16" width="92" height="52" stroke-dasharray="5 4"/><path d="M26 34h68M26 46h44" opacity="0.5"/></svg>
+      <p class="state-title">No inspection waiting</p>
+      <p class="state-sub">When a quake lands inside a site radius, the stake opens an inspection slot and the checklist appears here. Finishing it posts a placard on the stake.</p></div>`;
+    return;
+  }
+  idle.innerHTML = `<h2 id="board-idle-title">Placard board</h2><p class="col-sub">${plural(pending.length, 'inspection')} due</p>${pending.slice(0, 6).map(h => `<div class="pending-row"><span><strong>${esc(h.siteName)}</strong>M${h.mag.toFixed(1)}, ${esc(h.place)}</span><button class="btn-line" type="button" data-histid="${esc(h.histId)}" aria-label="Inspect ${esc(h.siteName)}, M${h.mag.toFixed(1)}, ${esc(fmtLocal(h.time))}">Inspect</button></div>`).join('')}${pending.length > 6 ? `<p class="col-sub" style="margin-top:8px">${pending.length - 6} more in site history.</p>` : ''}`;
+  idle.querySelectorAll('button[data-histid]').forEach(b => b.addEventListener('click', () => openChecklist(b.dataset.histid)));
+}
+
 function openChecklist(histId) {
   const entry = siteHistory.find(h => h.histId === histId);
   if (!entry) return;
   activeChecklistHistId = histId;
-
-  document.getElementById('checklist-modal-title').textContent = 'Post-Earthquake Inspection';
-  document.getElementById('checklist-modal-sub').textContent =
-    `${entry.siteName} · M${entry.mag.toFixed(1)} at ${entry.place} · ${fmtLocal(entry.time)}`;
-  document.getElementById('signoff-name').value = '';
-
-  const body = document.getElementById('checklist-items');
-  body.innerHTML = INSPECTION_ITEMS.map((label, i) => `
-    <label class="checklist-item" id="cl-item-${i}">
-      <input type="checkbox" data-idx="${i}" aria-label="${esc(label)}">
-      <span class="checklist-item-label">${esc(label)}</span>
-    </label>
-  `).join('');
-
-  body.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-    cb.addEventListener('change', updateChecklistProgress);
-  });
-
+  checks = INSPECTION_ITEMS.map(() => false);
+  placardChoice = null;
+  $('board-idle').hidden = true;
+  $('board-form').hidden = false;
+  $('checklist-modal-sub').textContent = `${entry.siteName}, M${entry.mag.toFixed(1)} at ${entry.place}, ${fmtLocal(entry.time)}`;
+  $('signoff-name').value = '';
+  $('checklist-items').innerHTML = INSPECTION_ITEMS.map((label, i) => `<li><button class="chk" type="button" role="checkbox" aria-checked="false" data-i="${i}"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect class="box" x="3" y="3" width="17" height="17"/><path class="tickmark" d="M6 12.5l4.5 5L20 4.5"/></svg><span>${esc(label)}</span></button></li>`).join('');
+  $('plate-picks').innerHTML = PLACARDS.map(p => `<button class="plate-pick" type="button" role="radio" aria-checked="false" tabindex="${p.id === 'inspected' ? 0 : -1}" data-id="${p.id}"><span class="plate plate-${p.id}">${esc(p.word)}</span></button>`).join('');
+  $('plate-hint').textContent = 'Choose the placard that matches what you found.';
   updateChecklistProgress();
-
-  const overlay = document.getElementById('checklist-overlay');
-  overlay.classList.add('open');
-  document.getElementById('checklist-close').focus();
+  $('checklist-overlay').scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  $('checklist-items').querySelector('.chk').focus({ preventScroll: true });
 }
 
 function updateChecklistProgress() {
-  const checkboxes = document.querySelectorAll('#checklist-items input[type="checkbox"]');
-  const total   = checkboxes.length;
-  const checked = Array.from(checkboxes).filter(c => c.checked).length;
-  const pct     = total ? Math.round((checked / total) * 100) : 0;
-
-  document.getElementById('checklist-progress-text').textContent = `${checked} / ${total} items`;
-  document.getElementById('checklist-progress-fill').style.width  = `${pct}%`;
-
-  checkboxes.forEach(cb => {
-    const item = document.getElementById(`cl-item-${cb.dataset.idx}`);
-    if (item) item.classList.toggle('done', cb.checked);
-  });
-
-  document.getElementById('btn-signoff').disabled = checked === 0;
+  const total = checks.length, n = checks.filter(Boolean).length;
+  $('checklist-progress-text').textContent = `${n} of ${total} ticked`;
+  $('checklist-progress-fill').style.width = `${Math.round(n / total * 100)}%`;
+  $('btn-signoff').disabled = !(n === total && $('signoff-name').value.trim() && placardChoice);
 }
+
+$('checklist-items').addEventListener('click', e => {
+  const b = e.target.closest('.chk');
+  if (!b) return;
+  const i = parseInt(b.dataset.i, 10);
+  checks[i] = !checks[i];
+  b.setAttribute('aria-checked', checks[i]);
+  updateChecklistProgress();
+});
+$('checklist-items').addEventListener('keydown', e => {
+  const list = Array.from($('checklist-items').querySelectorAll('.chk')), i = list.indexOf(document.activeElement);
+  if (i < 0) return;
+  const n = e.key === 'ArrowDown' ? list[Math.min(i + 1, list.length - 1)] : e.key === 'ArrowUp' ? list[Math.max(i - 1, 0)] : null;
+  if (n) { e.preventDefault(); n.focus(); }
+});
+$('signoff-name').addEventListener('input', updateChecklistProgress);
+radioGroup($('plate-picks'), el => {
+  placardChoice = el.dataset.id;
+  $('plate-hint').textContent = PLACARDS.find(p => p.id === placardChoice).hint;
+  updateChecklistProgress();
+});
 
 function closeChecklist() {
-  document.getElementById('checklist-overlay').classList.remove('open');
   activeChecklistHistId = null;
+  renderBoard();
 }
+$('checklist-close').addEventListener('click', closeChecklist);
 
-document.getElementById('checklist-close').addEventListener('click', closeChecklist);
-document.getElementById('checklist-overlay').addEventListener('click', e => {
-  if (e.target === document.getElementById('checklist-overlay')) closeChecklist();
-});
-// Extend existing Escape handler (already handles detail panel)
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && document.getElementById('checklist-overlay').classList.contains('open')) {
-    closeChecklist();
-  }
-});
-
-document.getElementById('btn-signoff').addEventListener('click', () => {
-  const nameEl = document.getElementById('signoff-name');
-  const name   = nameEl.value.trim();
-  if (!name) { toast('Enter your name to sign off', 'error'); nameEl.focus(); return; }
-
-  const checkboxes  = document.querySelectorAll('#checklist-items input[type="checkbox"]');
-  const total       = checkboxes.length;
-  const checkedCount = Array.from(checkboxes).filter(c => c.checked).length;
-
+$('btn-signoff').addEventListener('click', () => {
+  const name = $('signoff-name').value.trim();
   const entry = siteHistory.find(h => h.histId === activeChecklistHistId);
-  if (!entry) return;
-
-  inspections.unshift({
-    histId:       activeChecklistHistId,
-    siteName:     entry.siteName,
-    signee:       name,
-    completedAt:  Date.now(),
-    checkedCount,
-    totalCount:   total,
-  });
+  if (!entry || !name || !placardChoice || checks.some(c => !c)) return;
+  inspections.unshift({ histId: activeChecklistHistId, siteName: entry.siteName, signee: name, completedAt: Date.now(), checkedCount: checks.filter(Boolean).length, totalCount: checks.length, placard: placardChoice });
   saveInspections();
-
   entry.inspected = true;
   saveHistory();
-
-  toast(`Inspection signed off by ${name}`, 'success');
-  closeChecklist();
-  renderHistoryBadge();
-  renderHistoryPanel();
-  renderInspectionsPanel();
+  freshPlacardSite = entry.siteName;
+  const word = PLACARDS.find(p => p.id === placardChoice).word;
+  activeChecklistHistId = null;
+  renderAll(false);
+  toast(`${word} placard posted on ${entry.siteName}`);
 });
 
-// ── Browser notification permission ───────────────────────────────────
-document.getElementById('browser-notif-toggle').addEventListener('change', async function () {
-  if (!this.checked) return;
-  if (!('Notification' in window)) {
-    toast('Browser notifications not supported in this browser', 'error');
-    this.checked = false;
-    return;
-  }
-  if (Notification.permission === 'default') {
-    const result = await Notification.requestPermission();
-    if (result !== 'granted') {
-      toast('Notification permission denied — allow in browser settings', 'warn');
-      this.checked = false;
-    } else {
-      toast('Browser notifications enabled', 'success');
-    }
-  } else if (Notification.permission === 'denied') {
-    toast('Notifications blocked — enable in your browser settings', 'warn');
-    this.checked = false;
-  }
-});
-
-// ── Tab switching ──────────────────────────────────────────────────────
 const TAB_IDS = ['feed', 'history', 'inspections'];
-
-function switchTab(active) {
+function switchTab(active, focus) {
   TAB_IDS.forEach(id => {
-    const btn   = document.getElementById(`tab-${id}`);
-    const panel = document.getElementById(`panel-${id}`);
-    if (!btn || !panel) return;
-    const isActive = id === active;
-    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-    if (isActive) panel.removeAttribute('hidden');
-    else panel.setAttribute('hidden', '');
+    const btn = $(`tab-${id}`), panel = $(`panel-${id}`), on = id === active;
+    btn.setAttribute('aria-selected', on);
+    btn.tabIndex = on ? 0 : -1;
+    panel.hidden = !on;
+    if (on && focus) btn.focus();
   });
 }
-
-TAB_IDS.forEach(id => {
-  const btn = document.getElementById(`tab-${id}`);
-  if (btn) btn.addEventListener('click', () => switchTab(id));
+TAB_IDS.forEach((id, i) => {
+  const btn = $(`tab-${id}`);
+  btn.addEventListener('click', () => switchTab(id));
+  btn.addEventListener('keydown', e => {
+    let n = null;
+    if (e.key === 'ArrowRight') n = (i + 1) % TAB_IDS.length;
+    if (e.key === 'ArrowLeft') n = (i - 1 + TAB_IDS.length) % TAB_IDS.length;
+    if (e.key === 'Home') n = 0;
+    if (e.key === 'End') n = TAB_IDS.length - 1;
+    if (n !== null) { e.preventDefault(); switchTab(TAB_IDS[n], true); }
+  });
 });
 
-// ── Auto-refresh every 5 minutes ──────────────────────────────────────
-setInterval(fetchQuakes, 5 * 60 * 1000);
+let resizeFrame = 0, lastW = 0;
+new ResizeObserver(() => {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(() => {
+    const w = sectionWrap.clientWidth;
+    if (!w || w === lastW && view) return;
+    lastW = w;
+    renderSection(false);
+    renderStakes();
+    if (selectedId) positionDetail();
+  });
+}).observe(sectionWrap);
 
-// ── Init ───────────────────────────────────────────────────────────────
-loadContacts();
+setInterval(fetchQuakes, FEED_INTERVAL);
+
+contacts = loadJSON(STORAGE_KEY_CONTACTS);
+siteHistory = loadJSON(STORAGE_KEY_HISTORY);
+inspections = loadJSON(STORAGE_KEY_INSPECTIONS);
+sites = loadJSON(STORAGE_KEY);
+selSite = sites.length ? clamp(parseInt(localStorage.getItem(STORAGE_KEY_SELECTED) || '0', 10) || 0, 0, sites.length - 1) : -1;
 renderContacts();
-loadHistory();
-loadInspections();
-renderHistoryBadge();
-renderHistoryPanel();
-renderInspectionsPanel();
+renderLegend();
 switchTab('feed');
-loadSites();
-renderSites();
+renderAll(false);
 fetchQuakes();
-document.getElementById('contact-email').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-add-contact').click(); });
-document.getElementById('site-location').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-add-site').click(); });
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>

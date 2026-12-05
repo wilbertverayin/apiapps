@@ -1,1086 +1,786 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="weather">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tide Chart Tool — Charter Guide Planner</title>
+<title>Tide chart tool: a pier-side planner for charter guides</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Radio+Canada:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <style>
-/* Hallmark · macrostructure: Split-Screen · nav: N12 */
-
-/* Tide-specific color extensions (values not in tokens.css) */
-:root {
-  --color-tide-ocean:       oklch(52% 0.14 220);
-  --color-tide-ocean-light: oklch(68% 0.10 225);
-  --color-tide-high-dot:    oklch(55% 0.18 230);
-  --color-tide-high-label:  oklch(40% 0.14 230);
-  --color-tide-low-label:   oklch(38% 0.12 155);
-  --color-tide-range-large: oklch(55% 0.16 230);
-}
-
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --pad: clamp(1rem, 4vw, 3.5rem); --dock: 56px; }
 html { overflow-x: clip; }
 body {
   overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+  background: var(--fog);
+  color: var(--ink);
+  font: 400 1rem/1.5 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  min-height: 100dvh;
 }
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+ul, ol { list-style: none; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
 
-/* ── N12 Nav ── */
-.nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 200;
-  height: 56px;
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px var(--focus-halo);
+}
+
+.pierhead {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  padding: 0 var(--space-6);
-  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+  gap: 2rem 4rem;
+  align-items: start;
+  padding: clamp(1.5rem, 4vw, 3rem) var(--pad) 1rem;
 }
-
-.nav-left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
+.board {
+  position: relative;
+  width: min(100%, 40rem);
+  padding: 1.15rem 1.75rem 1rem 2.25rem;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7px, oklch(100% 0 0 / 0.025) 7px 8px),
+    var(--board);
+  color: var(--crest);
+  border-radius: 3px;
+  outline: 1px solid oklch(96% 0.02 95 / 0.45);
+  outline-offset: -9px;
 }
-.nav-back {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-  transition: color 0.15s;
-}
-.nav-back:hover { color: var(--color-ink); }
-.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.nav-back:active { opacity: 0.7; }
-.nav-sep {
-  width: 1px;
-  height: 16px;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-.nav-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-
-.nav-center {
-  display: flex;
-  align-items: center;
-}
-.nav-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-}
-.nav-breadcrumb a {
-  color: var(--color-ink-muted);
-  transition: color 0.15s;
-}
-.nav-breadcrumb a:hover { color: var(--color-ink); }
-.nav-breadcrumb a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.nav-bc-sep { opacity: 0.4; }
-
-.nav-right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  justify-content: flex-end;
-  min-width: 0;
-}
-.nav-station-name {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 180px;
-}
-.nav-station-badge {
-  font-size: var(--text-xs);
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  color: var(--color-accent);
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-sm);
-  font-weight: 600;
-  display: none;
-  font-family: var(--font-mono);
-  white-space: nowrap;
-}
-.nav-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-border);
-  flex-shrink: 0;
-  transition: background 0.3s;
-}
-.nav-status-dot.active { background: var(--color-success); }
-.nav-status-dot.loading { background: var(--color-warn); animation: pulse 1s ease-in-out infinite; }
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-
-/* ── Split-Screen Shell ── */
-.split-screen {
-  display: flex;
-  margin-top: 56px;
-  height: calc(100dvh - 56px);
-}
-
-/* ── Left Panel ── */
-.panel-left {
-  width: 42%;
-  flex-shrink: 0;
-  background: var(--color-paper-2);
-  border-right: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  padding: var(--space-6);
-}
-.panel-left::-webkit-scrollbar { width: 4px; }
-.panel-left::-webkit-scrollbar-track { background: transparent; }
-.panel-left::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 2px; }
-
-.panel-eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-5);
-}
-
-/* ── Right Panel ── */
-.panel-right {
-  flex: 1;
-  background: var(--color-paper);
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  padding: var(--space-6);
-}
-.panel-right::-webkit-scrollbar { width: 4px; }
-.panel-right::-webkit-scrollbar-track { background: transparent; }
-.panel-right::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 2px; }
-
-/* ── Form sections ── */
-.form-section {
-  margin-bottom: var(--space-6);
-}
-.form-section:last-child { margin-bottom: 0; }
-
-.section-label {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-3);
-}
-
-/* ── Search ── */
-.search-wrap { position: relative; }
-.search-input {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink);
-  transition: border-color 0.15s;
-}
-.search-input:focus { outline: none; border-color: var(--color-accent); }
-.search-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.search-input::placeholder { color: var(--color-ink-muted); }
-
-.dropdown {
+.board::before, .board::after {
+  content: "";
   position: absolute;
-  top: calc(100% + 4px);
-  left: 0; right: 0;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  z-index: 100;
-  max-height: 220px;
-  overflow-y: auto;
-  box-shadow: 0 4px 16px color-mix(in oklab, var(--color-ink) 8%, transparent);
+  top: 50%;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, oklch(80% 0.01 95), oklch(42% 0.01 95));
+  translate: 0 -50%;
+}
+.board::before { left: 14px; }
+.board::after { right: 14px; }
+.board-wrap { position: relative; width: min(100%, 40rem); }
+.board-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font: 400 clamp(2.1rem, 5.2vw, 3.4rem)/1.05 var(--font-display);
+  letter-spacing: 0.005em;
+}
+#station-search {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px dashed oklch(96% 0.02 95 / 0.6);
+  border-radius: 0;
+  font: inherit;
+  color: var(--crest);
+  padding: 0 0.1em;
+  text-overflow: ellipsis;
+}
+#station-search::placeholder { color: oklch(96% 0.02 95 / 0.72); }
+#station-search:focus { outline: none; box-shadow: none; border-bottom-style: solid; }
+#station-search:focus-visible { outline: 2px solid var(--crest); outline-offset: 6px; box-shadow: 0 0 0 8px var(--board); }
+.board-foot { margin-top: 0.7rem; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+#geo-btn {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  min-height: 2.75rem;
+  font-size: 0.9375rem; font-weight: 600;
+  color: var(--crest);
+  text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 1px;
+}
+#geo-btn:focus-visible { outline-color: var(--crest); box-shadow: 0 0 0 6px var(--board); }
+#geo-btn:disabled { opacity: 0.7; cursor: progress; }
+.dropdown {
   display: none;
+  position: absolute;
+  left: 0; right: 0; top: calc(100% - 3.2rem);
+  z-index: 30;
+  max-height: 19rem;
+  overflow-y: auto;
+  background: var(--fog);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.3;
 }
 .dropdown.open { display: block; }
 .dropdown-item {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
+  display: flex; justify-content: space-between; gap: 1rem; align-items: baseline;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--rule);
   cursor: pointer;
-  transition: background 0.1s;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
-.dropdown-item:hover { background: var(--color-accent-subtle); }
-.dropdown-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.dropdown-item-id {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-family: var(--font-mono);
-  margin-left: auto;
-}
+.dropdown-item:last-child { border-bottom: 0; }
+.dropdown-item[aria-selected="true"], .dropdown-item:hover { background: var(--ink); color: var(--on-ink); }
+.dropdown-item-id { opacity: 0.8; font-size: 0.875rem; }
 
-/* ── Popular chips ── */
+.weekline {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem;
+  margin-top: 1.4rem;
+  font: 400 clamp(1.35rem, 3vw, 1.75rem)/1.2 var(--font-display);
+}
+.spin { display: inline-flex; align-items: center; gap: 0.15rem; }
+#day-spin {
+  display: inline-block;
+  min-width: 7.5ch; text-align: center;
+  padding: 0.3rem 0.5rem 0.1rem;
+  border-bottom: 2px solid var(--ink);
+  font: inherit;
+  cursor: ns-resize;
+}
+.spin-step {
+  display: grid; place-items: center;
+  width: 2.75rem; height: 2.75rem;
+  border-radius: 50%;
+}
+.spin-step:hover { background: var(--fog-deep); }
+.spin-step svg { width: 1.1rem; height: 1.1rem; }
+.act {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.3rem;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  font: 600 1rem/1.2 var(--font-body);
+  letter-spacing: 0.01em;
+}
+.act-primary { background: var(--ink); color: var(--on-ink); }
+.act-primary:hover { background: color-mix(in oklch, var(--ink) 85%, var(--estuary)); }
+.act-primary.is-pending { background: var(--estuary); box-shadow: 0 0 0 2px var(--paper, #fff), 0 0 0 4px var(--estuary); }
+.act-primary[aria-busy="true"] { cursor: progress; opacity: 0.85; }
+.act-outline { background: transparent; color: var(--ink); }
+.act-outline:hover:not(:disabled) { background: var(--fog-deep); }
+.act:disabled { opacity: 0.55; cursor: not-allowed; }
+
 .chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: flex; flex-wrap: wrap; gap: 0 0.9rem;
+  margin-top: 0.5rem; padding-left: 1.5rem;
 }
 .chip {
-  font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 20px;
-  cursor: pointer;
-  color: var(--color-ink-muted);
-  font-weight: 500;
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
-  white-space: nowrap;
+  position: relative;
+  margin-top: 1.4rem;
+  padding: 0.6rem 1rem 0.55rem;
+  min-height: 2.75rem;
+  background: var(--slip);
+  color: var(--paper-ink);
+  border-radius: 2px 2px 8px 8px;
+  border: 1px solid oklch(40% 0.02 70 / 0.4);
+  font-size: 0.9375rem; font-weight: 600;
+  transform-origin: 50% -1.4rem;
+  animation: sway 1.8s var(--ease-out) both;
 }
-.chip:hover { background: var(--color-accent-subtle); border-color: var(--color-accent-line); color: var(--color-accent); }
-.chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.chip:active { opacity: 0.75; }
-.chip.active { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-paper); }
-
-/* ── Date range ── */
-.date-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
+.chip::before {
+  content: "";
+  position: absolute; left: 50%; top: -1.4rem;
+  width: 1px; height: 1.4rem;
+  background: var(--timber-dark);
 }
-.date-field label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-weight: 600;
-  display: block;
-  margin-bottom: var(--space-1);
-}
-.date-field input[type="date"] {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  padding: var(--space-2);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink);
-  transition: border-color 0.15s;
-}
-.date-field input[type="date"]:focus { outline: none; border-color: var(--color-accent); }
-.date-field input[type="date"]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Buttons ── */
-.btn {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
-  border: none;
-  cursor: pointer;
-  transition: opacity 0.15s, transform 0.1s;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  white-space: nowrap;
-}
-.btn:hover { opacity: 0.85; transform: translateY(-1px); }
-.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn:active { transform: translateY(0); opacity: 0.75; }
-.btn-primary { background: var(--color-accent); color: var(--color-paper); width: 100%; justify-content: center; }
-.btn-ghost {
-  background: transparent;
-  border: 1px solid var(--color-border);
-  color: var(--color-ink-muted);
-}
-.btn-ghost:hover { color: var(--color-ink); border-color: var(--color-accent-line); }
-.btn-sm { font-size: var(--text-xs); padding: var(--space-1) var(--space-3); }
-.btn-icon {
-  width: 28px; height: 28px;
-  padding: 0;
-  justify-content: center;
-  font-size: 14px;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: var(--color-ink-muted);
-  border-radius: var(--radius-sm);
-  transition: color 0.15s;
-}
-.btn-icon:hover { color: var(--color-danger); }
-.btn-icon:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-icon:active { opacity: 0.7; }
-
-/* ── Saved stations ── */
-.saved-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.saved-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: border-color 0.12s;
-  font-size: var(--text-sm);
-}
-.saved-item:hover { border-color: var(--color-accent-line); }
-.saved-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.saved-item-name { flex: 1; font-weight: 500; color: var(--color-ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.saved-item-id { font-size: var(--text-xs); color: var(--color-ink-muted); font-family: var(--font-mono); flex-shrink: 0; }
-.saved-item-del { color: var(--color-ink-muted); font-size: 12px; flex-shrink: 0; }
-.saved-item-del:hover { color: var(--color-danger); }
-
-/* ── Trip planner ── */
-.trip-input {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink);
-  transition: border-color 0.15s;
-  margin-bottom: var(--space-2);
-}
-.trip-input:focus { outline: none; border-color: var(--color-accent); }
-.trip-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.trip-input::placeholder { color: var(--color-ink-muted); }
-
-.trip-select {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink);
-  transition: border-color 0.15s;
-  margin-bottom: var(--space-2);
-}
-.trip-select:focus { outline: none; border-color: var(--color-accent); }
-.trip-select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.activity-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-.activity-card {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-}
-.activity-card-name {
-  font-weight: 600;
-  font-size: var(--text-sm);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-1);
-}
-.activity-badge {
-  font-size: var(--text-xs);
-  padding: 1px var(--space-2);
-  border-radius: 12px;
-  font-weight: 600;
-}
-.activity-badge.high { background: var(--color-accent-subtle); color: var(--color-accent); }
-.activity-badge.low { background: var(--color-accent-subtle); color: var(--color-accent); }
-.activity-badge.rising { background: var(--color-accent-subtle); color: var(--color-accent); }
-.activity-badge.falling { background: var(--color-accent-subtle); color: var(--color-accent); }
-.activity-times {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.6;
-}
-.activity-del {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: var(--color-ink-muted);
-  font-size: 11px;
-  padding: 2px;
-  margin-left: auto;
-  flex-shrink: 0;
-  border-radius: var(--radius-sm);
-  transition: color 0.15s;
-}
-.activity-del:hover { color: var(--color-danger); }
-.activity-del:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.activity-del:active { opacity: 0.7; }
-
-/* ── Results panel content ── */
-.results-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  min-height: 100%;
-}
-
-/* ── Empty state ── */
-.empty-state {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: var(--space-12) var(--space-8);
-  color: var(--color-ink-muted);
-  gap: var(--space-4);
-  min-height: 360px;
-}
-.empty-icon {
-  color: var(--color-border);
-  opacity: 0.7;
-}
-.empty-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-}
-.empty-sub {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  max-width: 340px;
-  line-height: 1.6;
-}
-
-/* ── Loading ── */
-.loading-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  color: var(--color-accent);
-  font-weight: 500;
-}
-.spinner {
-  width: 14px; height: 14px;
-  border: 2px solid var(--color-accent-line);
-  border-top-color: var(--color-accent);
+.chip::after {
+  content: "";
+  position: absolute; left: 50%; top: 5px;
+  width: 6px; height: 6px;
+  translate: -50% 0;
   border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-  flex-shrink: 0;
+  border: 1px solid var(--timber-dark);
+  background: var(--fog);
 }
-@keyframes spin { to { transform: rotate(360deg); } }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+@keyframes sway { from { rotate: 5deg; } to { rotate: 0deg; } }
 
-/* ── Current conditions ── */
-.conditions-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-3);
+.recent h2, .tripbook h2, .slip-wrap h2 { font: 400 1.5rem/1.2 var(--font-display); }
+.recent h2 { padding-bottom: 0.4rem; border-bottom: 2px solid var(--ink); }
+.recent li {
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--rule);
 }
-.condition-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  transition: border-color 0.15s;
+.recent-go {
+  flex: 1; display: flex; justify-content: space-between; gap: 1rem; align-items: baseline;
+  min-height: 2.75rem; text-align: left; align-items: center;
 }
-.condition-card:hover { border-color: var(--color-accent-line); }
-.condition-label {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-2);
+.recent-go:hover .recent-name { text-decoration: underline; }
+.stn-id { color: var(--ink-muted); font-size: 0.875rem; }
+.recent-del {
+  display: grid; place-items: center;
+  width: 2.75rem; height: 2.75rem;
+  color: var(--ink-muted);
 }
-.condition-value {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-.condition-sub {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: var(--space-1);
-}
-.condition-value.rising { color: var(--color-tide-high, var(--color-accent)); }
-.condition-value.falling { color: var(--color-ink-muted); }
+.recent-del:hover { color: var(--ink); }
+.recent-del svg { width: 0.9rem; height: 0.9rem; }
+.recent-empty { padding: 0.8rem 0; color: var(--ink-muted); font-size: 0.9375rem; }
 
-/* ── Chart container ── */
-.chart-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
+.headline {
+  padding: 1.25rem var(--pad) 1.5rem;
+  min-height: 2.6em;
+  font: 400 clamp(1.6rem, 3.3vw, 2.25rem)/1.2 var(--font-display);
+  max-width: 62rem;
 }
-.chart-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-4);
+
+#main-body { position: relative; min-height: 420px; }
+.pier-box { position: relative; }
+.day-tabs {
+  display: flex; overflow-x: auto;
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--rule);
+  scrollbar-width: none;
 }
-.chart-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
+.day-tabs[hidden] { display: none; }
+.day-tab {
+  flex: none;
+  min-height: 2.75rem; padding: 0.4rem 0.95rem 0.3rem;
+  font: 400 1.2rem/1.2 var(--font-display);
+  color: var(--ink-muted);
+  border-bottom: 3px solid transparent;
 }
-.chart-legend {
-  display: flex;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+.day-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.pier-scroll {
+  position: relative;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: thin;
 }
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
+.pier-scroll.snap { scroll-snap-type: x mandatory; }
+.pier-inner { position: relative; }
+#tide-svg { display: block; }
+.snap-point { display: none; }
+.pier-scroll.snap .snap-point {
+  display: block; position: absolute; top: 0; height: 1px; width: 1px; scroll-snap-align: start;
 }
-.legend-dot {
-  width: 8px; height: 8px;
+
+.s-name { font: 400 28px var(--font-display); fill: var(--ink); text-anchor: middle; }
+.s-date { font: 400 14px var(--font-body); fill: var(--ink-muted); text-anchor: middle; }
+.s-tag-text { font: 600 14px var(--font-body); font-variant-numeric: tabular-nums; }
+.s-tag-time { font-weight: 400; }
+.s-tag-high text { fill: var(--paper-ink); }
+.s-tag-low text { fill: var(--crest); }
+.s-staff-num { font: 600 13px var(--font-body); font-variant-numeric: tabular-nums; fill: var(--paper-ink); }
+.s-sky-a { stop-color: var(--fog); }
+.s-sky-b { stop-color: var(--fog-deep); }
+.s-water-a { stop-color: var(--estuary); }
+.s-water-b { stop-color: var(--estuary-deep); }
+.s-surface { fill: none; stroke: var(--crest); stroke-width: 2.5; stroke-linejoin: round; }
+.s-swell { fill: none; stroke: var(--crest); stroke-width: 1.5; }
+.bay-line { stroke: var(--crest); opacity: 0.2; stroke-dasharray: 2 6; }
+.s-rope { fill: none; stroke: var(--timber-dark); stroke-width: 1.5; }
+.s-leader { stroke: var(--timber-dark); stroke-width: 1; }
+.notch-under { stroke: var(--tar); opacity: 0.55; stroke-width: 6; stroke-linecap: round; }
+.notch { stroke-width: 3.5; stroke-linecap: round; }
+.notch-high { stroke: var(--crest); }
+.notch-low { stroke: var(--mud); }
+.notch, .notch-under { stroke-dasharray: 40; }
+
+.flood { animation: flood 900ms var(--ease-out) both; }
+@keyframes flood { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.draw { animation: draw 480ms var(--ease-out) both; animation-delay: calc(900ms + var(--i) * 40ms); }
+@keyframes draw { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+.tag-in { animation: tag-in 360ms var(--ease-out) both; animation-delay: calc(1100ms + var(--i) * 40ms); }
+@keyframes tag-in { from { opacity: 0; } }
+.swell .water-g { animation: swell 2.4s ease-in-out infinite alternate; }
+@keyframes swell { from { translate: 0 -3px; } to { translate: 0 3px; } }
+.bob { animation: bob 3s ease-in-out infinite alternate; }
+.scrubbing .bob { animation: none; }
+@keyframes bob { from { transform: translateY(-1px) rotate(-3deg); } to { transform: translateY(1px) rotate(3deg); } }
+.skiff-drop { animation: skiff-drop 620ms var(--ease-drop) both; }
+@keyframes skiff-drop { from { transform: translateY(-34px); opacity: 0; } }
+.castoff { animation: castoff 260ms ease-in both; }
+@keyframes castoff { to { transform: translateX(40px); opacity: 0; } }
+
+.bobber-slider {
+  position: absolute; left: 0; top: 0;
+  width: 44px; height: 44px;
   border-radius: 50%;
-  flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
 }
-.legend-line {
-  width: 16px; height: 2px;
-  border-top: 2px dashed var(--color-warn);
-  flex-shrink: 0;
-}
+.scrubbing .bobber-slider { cursor: grabbing; }
 
-/* ── SVG chart ── */
-#tide-svg-wrap {
-  width: 100%;
-  overflow: hidden;
-}
-#tide-svg {
-  width: 100%;
-  overflow: visible;
-}
-.svg-grid-line { stroke: var(--color-border); stroke-dasharray: 4 3; }
-.svg-axis-label { fill: var(--color-ink-muted); font-size: 10px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
-.svg-tide-area { fill: url(#tideAreaGrad); }
-.svg-tide-line { fill: none; stroke: var(--color-tide-ocean); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.svg-high-dot { fill: var(--color-tide-high-dot); stroke: var(--color-paper); stroke-width: 2; }
-.svg-low-dot  { fill: var(--color-accent); stroke: var(--color-paper); stroke-width: 2; }
-.svg-now-line { stroke: var(--color-warn); stroke-width: 1.5; stroke-dasharray: 5 3; }
-.svg-now-label { fill: var(--color-warn); font-size: 9px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700; }
-.svg-high-label { fill: var(--color-tide-high-label); font-size: 9px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 600; }
-.svg-low-label  { fill: var(--color-tide-low-label); font-size: 9px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 600; }
-.svg-day-sep { stroke: var(--color-border); stroke-opacity: 0.7; }
-
-/* ── Tide table ── */
-.tide-table-wrap { overflow-x: auto; }
-.tide-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-  min-width: 520px;
-}
-.tide-table th {
-  text-align: left;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  color: var(--color-ink-muted);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-.tide-table td {
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-}
-.tide-table tr:last-child td { border-bottom: none; }
-.tide-table tbody tr { transition: background 0.1s; }
-.tide-table tbody tr:hover { background: var(--color-accent-subtle); }
-.tide-table tr.today-row { background: var(--color-accent-subtle); }
-.day-label { font-weight: 600; color: var(--color-ink); }
-.day-date { font-size: var(--text-xs); color: var(--color-ink-muted); margin-top: 2px; }
-
-.tide-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: var(--text-xs);
-  padding: 2px 7px;
-  border-radius: 6px;
-  margin: 2px 3px 2px 0;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.tide-pill-high { background: var(--color-accent-subtle); color: var(--color-accent); }
-.tide-pill-low  { background: var(--color-paper-2); color: var(--color-ink-muted); border: 1px solid var(--color-border); }
-
-.range-bar-wrap { display: flex; align-items: center; gap: var(--space-2); }
-.range-bar {
-  flex: 1;
-  height: 6px;
-  background: var(--color-border);
+.pier-caption {
+  position: absolute; left: 50%; top: 268px;
+  width: fit-content; max-width: min(92%, 30rem);
+  padding: 0.5rem 1rem 0.6rem;
+  background: color-mix(in oklch, var(--estuary-deep) 88%, transparent);
   border-radius: 3px;
-  overflow: hidden;
-  min-width: 60px;
+  translate: -50% 0;
+  text-align: center;
+  color: var(--crest);
+  font: 400 clamp(1.3rem, 3vw, 1.7rem)/1.2 var(--font-display);
+  pointer-events: none;
 }
-.range-bar-fill { height: 100%; border-radius: 3px; background: var(--color-accent); }
-.range-bar-fill.large { background: var(--color-tide-range-large); }
-.range-bar-fill.medium { background: var(--color-accent); }
-.range-bar-fill.small { background: var(--color-warn); }
-.range-val { font-size: var(--text-xs); color: var(--color-ink-muted); white-space: nowrap; }
+.pier-caption .act { pointer-events: auto; margin-top: 0.8rem; border-color: var(--crest); color: var(--crest); font-family: var(--font-body); }
+.pier-caption .act:hover { background: oklch(96% 0.02 95 / 0.15); }
+.pier-caption .act:focus-visible { outline-color: var(--crest); box-shadow: 0 0 0 6px var(--estuary-deep); }
+.pier-caption .err-line { display: block; border-top: 2px solid var(--hull); padding-top: 0.5rem; }
 
-.rating-dot {
-  display: inline-block;
-  width: 8px; height: 8px;
+.legend {
+  display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem;
+  padding: 0.85rem var(--pad);
+  font-size: 0.875rem; color: var(--ink-muted);
+}
+.legend li { display: inline-flex; align-items: center; gap: 0.45rem; }
+.legend svg { width: 16px; height: 16px; flex: none; }
+
+.almanac { border-top: 1px solid var(--rule); }
+.almanac table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.almanac caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.almanac th, .almanac td {
+  vertical-align: top; text-align: left;
+  padding: 0.7rem 0.85rem 0.9rem;
+  border-left: 1px solid var(--rule);
+  font-weight: 400;
+}
+.almanac th:first-child, .almanac td:first-child { border-left: 0; }
+.almanac thead th { font: 400 1.3rem/1.15 var(--font-display); padding-bottom: 0.25rem; }
+.almanac .is-today { background: color-mix(in oklch, var(--fog-deep) 55%, transparent); }
+.marks li {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 0 0.5rem;
+  padding: 0.25rem 0;
+  font-size: 0.9375rem; line-height: 1.35;
+}
+.marks .m-lead { display: inline-flex; align-items: center; gap: 0.4rem; }
+.marks svg { width: 12px; height: 12px; flex: none; align-self: center; }
+.marks .m-word { font-weight: 600; }
+.range-cell { font-size: 0.9375rem; color: var(--ink-muted); }
+.range-cell .tick {
+  display: block; height: 10px; margin-bottom: 0.3rem;
+  width: calc(var(--r) * 100%); max-width: 100%;
+  border-left: 2px solid var(--ink); border-right: 2px solid var(--ink);
+  background: linear-gradient(var(--ink), var(--ink)) center / 100% 2px no-repeat;
+}
+
+.pier-inner.single .almanac { position: sticky; left: 0; }
+.pier-inner.single .almanac table,
+.pier-inner.single .almanac thead,
+.pier-inner.single .almanac tbody,
+.pier-inner.single .almanac tr { display: block; width: 100%; }
+.pier-inner.single .almanac th:not(.sel),
+.pier-inner.single .almanac td:not(.sel) { display: none; }
+.pier-inner.single .almanac th.sel, .pier-inner.single .almanac td.sel { display: block; border-left: 0; padding-inline: var(--pad); }
+.pier-inner.single .almanac td.sel .marks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.25rem; align-items: start; }
+
+.lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 3rem 4rem;
+  padding: 3rem var(--pad) 0;
+  align-items: start;
+}
+.tripbook h2, .slip-wrap h2 { padding-bottom: 0.4rem; border-bottom: 2px solid var(--ink); margin-bottom: 1.1rem; }
+.trip-sentence {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 0.8rem;
+  font: 400 clamp(1.3rem, 2.6vw, 1.6rem)/1.2 var(--font-display);
+}
+#activity-name {
+  flex: 1 1 11rem; min-width: 9rem;
+  background: transparent;
+  border: 0; border-bottom: 2px solid var(--ink); border-radius: 0;
+  padding: 0.3rem 0.15rem 0.15rem;
+  font: inherit;
+}
+#activity-name::placeholder { color: var(--ink-muted); }
+.phase { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; }
+.phase-opt {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  min-height: 2.75rem; padding: 0.3rem 0.85rem 0.3rem 0.4rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font: 600 0.9375rem/1.2 var(--font-body);
+}
+.phase-opt[aria-checked="true"] { background: var(--ink); color: var(--on-ink); }
+.glyph {
+  display: inline-grid; place-items: center; flex: none;
+  width: 1.9rem; height: 1.9rem;
   border-radius: 50%;
-  margin-right: 4px;
+  background: var(--hull); color: var(--paper-ink);
 }
+.glyph svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.trip-note { margin-top: 0.7rem; color: var(--ink-muted); font-size: 0.9375rem; }
 
-/* ── Toast ── */
+.activity-list { margin-top: 1.4rem; }
+.rope-row {
+  position: relative;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 1rem;
+  padding: 0.85rem 0 0.9rem 1.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+.rope-row::before {
+  content: ""; position: absolute; left: 0.45rem; top: 0; bottom: 0; width: 0;
+  border-left: 2px dotted var(--timber-dark);
+}
+.rope-row::after {
+  content: ""; position: absolute; left: 0.2rem; top: 1.2rem;
+  width: 0.55rem; height: 0.55rem; border-radius: 50%;
+  background: var(--hull); border: 1px solid var(--timber-dark);
+}
+.rope-name { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; flex-wrap: wrap; }
+.rope-phase { font-weight: 400; color: var(--ink-muted); font-size: 0.9375rem; }
+.windows { grid-column: 1; font-size: 0.9375rem; color: var(--ink); }
+.windows li { padding: 0.12rem 0; }
+.windows .none { color: var(--ink-muted); }
+.activity-del {
+  grid-column: 2; grid-row: 1;
+  align-self: start;
+  min-height: 2.75rem; padding: 0 0.5rem;
+  color: var(--ink-muted);
+  text-decoration: underline; text-underline-offset: 0.25em;
+  font-size: 0.9375rem;
+}
+.activity-del:hover { color: var(--ink); }
+
+.slip-wrap { position: relative; }
+.slip-rail {
+  height: 10px; margin-bottom: -2px;
+  background: var(--timber); border-radius: 2px 2px 0 0;
+  position: relative;
+}
+.slip-rail::before, .slip-rail::after {
+  content: ""; position: absolute; top: 4px;
+  width: 26px; height: 22px;
+  background: var(--timber-dark); border-radius: 2px;
+  z-index: 2;
+}
+.slip-rail::before { left: 18%; }
+.slip-rail::after { right: 18%; }
+.slip {
+  position: relative;
+  max-height: 26rem; overflow: auto;
+  padding: 2.1rem 1.4rem 0.7rem 1.4rem;
+  background-color: var(--slip);
+  background-image: repeating-linear-gradient(transparent 0 27px, oklch(70% 0.045 85 / 0.5) 27px 28px);
+  background-attachment: local;
+  color: var(--paper-ink);
+  font-size: 0.9375rem; line-height: 28px;
+  white-space: pre-wrap;
+  box-shadow: 3px 4px 0 var(--sand);
+}
+.slip.is-blank { color: oklch(40% 0.02 70); }
+.slip-actions { margin-top: 1.4rem; }
+
+.floor {
+  margin-top: 4rem;
+  padding: 2.25rem var(--pad) calc(var(--dock) + 24px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(circle at 12% 30%, oklch(58% 0.03 80 / 0.5) 0 2px, transparent 3px) 0 0 / 90px 46px,
+    radial-gradient(circle at 63% 70%, oklch(58% 0.03 80 / 0.5) 0 1.5px, transparent 2.5px) 0 0 / 70px 38px,
+    var(--sand);
+  border-top: 6px solid var(--timber-dark);
+  color: var(--sand-ink);
+}
+.floor p { max-width: 40rem; font-size: 0.9375rem; }
+.floor .floor-title { font: 400 1.5rem/1.2 var(--font-display); margin-bottom: 0.4rem; }
+
 #toast-wrap {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  z-index: 500;
+  position: fixed; left: 0; bottom: calc(var(--dock) + 20px); z-index: 60;
+  display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start;
   pointer-events: none;
 }
 .toast {
-  background: var(--color-ink);
-  color: var(--color-paper);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 200px;
-  box-shadow: 0 4px 20px color-mix(in oklab, var(--color-ink) 15%, transparent);
-  animation: toastIn 0.25s var(--ease-out, ease-out);
+  position: relative;
+  max-width: min(22rem, 90vw);
+  padding: 0.6rem 1rem 0.6rem 1.6rem;
+  background: var(--slip); color: var(--paper-ink);
+  border: 1px solid oklch(40% 0.02 70 / 0.5);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  font-size: 0.9375rem; line-height: 1.35;
+  animation: toast-in 380ms var(--ease-out) both;
 }
-.toast.success { background: var(--color-success); }
-.toast.error { background: var(--color-danger); }
-.toast.warn { background: var(--color-warn); color: var(--color-ink); }
-@keyframes toastIn {
-  from { opacity: 0; transform: translateX(20px); }
-  to { opacity: 1; transform: translateX(0); }
+.toast::before {
+  content: ""; position: absolute; left: 0.55rem; top: 50%;
+  width: 7px; height: 7px; translate: 0 -50%;
+  border-radius: 50%; border: 1px solid var(--timber-dark); background: var(--fog);
+}
+.toast.error { border-top: 3px solid var(--error); }
+.toast.warn { border-top: 3px solid var(--hull); }
+@keyframes toast-in { from { transform: translateX(-110%); } }
+
+@media (max-width: 900px) {
+  .pierhead { grid-template-columns: 1fr; gap: 1.5rem; }
+  .lower { grid-template-columns: 1fr; padding-top: 2.25rem; }
+  .headline { min-height: 3.9em; }
+}
+@media (max-width: 560px) {
+  .board { padding: 1rem 1.25rem 0.8rem 1.75rem; }
+  .board-title { flex-wrap: wrap; row-gap: 0.1rem; }
+  #station-search { flex-basis: 100%; }
+  .phase-opt { flex: 1 1 calc(50% - 0.4rem); }
+  .pier-caption { top: 258px; }
 }
 
-/* ── Geo button ── */
-.geo-row {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
+@media (prefers-reduced-motion: reduce) {
+  .chip, .bob, .swell .water-g { animation: none; }
+  .flood, .draw, .tag-in, .skiff-drop, .toast { animation: none; }
+  .castoff { animation: none; opacity: 0; }
 }
-.btn-geo {
-  flex-shrink: 0;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  cursor: pointer;
-  transition: opacity 0.15s, border-color 0.15s, color 0.15s;
-  background: transparent;
-  color: var(--color-ink-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
+@media print {
+  .chips, .recent, .bobber-slider, #toast-wrap { display: none; }
 }
-.btn-geo:hover { color: var(--color-ink); border-color: var(--color-accent-line); }
-.btn-geo:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-geo:active { opacity: 0.7; }
-.btn-geo:disabled { opacity: 0.4; cursor: not-allowed; }
-
-/* ── Email template section ── */
-.email-section {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
-}
-.email-section .chart-header { margin-bottom: var(--space-3); }
-.email-preview {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: pre-wrap;
-  word-break: break-word;
-  line-height: 1.7;
-  max-height: 260px;
-  overflow-y: auto;
-  margin-bottom: var(--space-3);
-}
-.email-actions {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-/* ── Mobile ── */
-@media (max-width: 768px) {
-  .split-screen {
-    flex-direction: column;
-    height: auto;
-    margin-top: 56px;
-  }
-  .panel-left {
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .panel-right {
-    min-height: 60vh;
-  }
-  .nav-center { display: none; }
-  .nav-station-name { display: none; }
-  .conditions-grid { grid-template-columns: repeat(2, 1fr); }
-}
-body { padding-bottom: 72px; }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.chart-card { animation: rise 280ms var(--ease-out) both; }
-#table-section { animation-delay: 60ms; }
-.tide-table tbody tr:nth-child(-n+8) { animation: rise 240ms var(--ease-out) both; }
-.tide-table tbody tr:nth-child(2) { animation-delay: 30ms; }
-.tide-table tbody tr:nth-child(3) { animation-delay: 60ms; }
-.tide-table tbody tr:nth-child(n+4) { animation-delay: 90ms; }
-@media (max-width: 640px) { .toast-container, .toast { bottom: 64px; } }
-@media (prefers-reduced-motion: reduce) { .chart-card, .tide-table tbody tr { animation: none !important; } }
-@media (max-width: 768px) {
-  .search-input, .btn-geo, .chip, input[type=date], select { min-height: 44px; }
-}
-@media (max-width: 768px) {
-  .btn, .trip-input { min-height: 44px; }
-}
-#date-start:focus { outline: 2px solid var(--color-focus, var(--color-accent)); outline-offset: 2px; }
 </style>
 </head>
 <body>
 
-<!-- N12 Nav -->
-<nav class="nav" id="nav" aria-label="Site navigation">
-  <div class="nav-left">
-    <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">← All Apps</a>
-    <div class="nav-sep" aria-hidden="true"></div>
-    <span class="nav-wordmark">Tide Chart Tool</span>
-  </div>
-
-  <div class="nav-center" aria-label="Breadcrumb">
-    <span class="nav-breadcrumb">
-      <a href="../00-homepage/">All Apps</a>
-      <span class="nav-bc-sep" aria-hidden="true">/</span>
-      <span>Tide Chart Tool</span>
-    </span>
-  </div>
-
-  <div class="nav-right">
-    <span class="nav-station-name" id="nav-station-name">NOAA Tide Forecasts</span>
-    <span class="nav-station-badge" id="nav-station-badge" aria-live="polite"></span>
-    <span class="nav-status-dot" id="nav-status-dot" title="Connection status" aria-hidden="true"></span>
-  </div>
-</nav>
-
-<!-- Split-Screen -->
-<div class="split-screen">
-
-  <!-- LEFT PANEL: Configure -->
-  <aside class="panel-left" aria-label="Configure tide lookup">
-    <p class="panel-eyebrow">Configure</p>
-
-    <!-- Station search -->
-    <div class="form-section" aria-labelledby="search-label">
-      <div class="section-label" id="search-label">Station Search</div>
-      <div class="search-wrap">
-        <input
-          type="text"
-          id="station-search"
-          class="search-input"
-          placeholder="Search by station name or state…"
-          autocomplete="off"
-          aria-label="Search tide stations"
-          aria-autocomplete="list"
-          aria-controls="station-dropdown"
-          aria-expanded="false"
-        />
-        <div id="station-dropdown" class="dropdown" role="listbox" aria-label="Matching stations"></div>
-      </div>
-      <div class="geo-row">
-        <button class="btn-geo" id="geo-btn" aria-label="Detect nearest NOAA station from current location">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-          Use My Location
-        </button>
-      </div>
-    </div>
-
-    <!-- Popular stations -->
-    <div class="form-section" aria-labelledby="popular-label">
-      <div class="section-label" id="popular-label">Popular Stations</div>
-      <div class="chips" id="popular-chips">
-        <button class="chip" data-id="9414290" data-name="San Francisco, CA">San Francisco, CA</button>
-        <button class="chip" data-id="8518750" data-name="New York, NY">New York, NY</button>
-        <button class="chip" data-id="8723170" data-name="Miami, FL">Miami, FL</button>
-        <button class="chip" data-id="9447130" data-name="Seattle, WA">Seattle, WA</button>
-        <button class="chip" data-id="8443970" data-name="Boston, MA">Boston, MA</button>
-      </div>
-    </div>
-
-    <!-- Date range -->
-    <div class="form-section" aria-labelledby="date-label">
-      <div class="section-label" id="date-label">Date Range</div>
-      <div class="date-row">
-        <div class="date-field">
-          <label for="date-start">From</label>
-          <input type="date" id="date-start" aria-label="Start date" />
-        </div>
-        <div class="date-field">
-          <label for="date-end">To</label>
-          <input type="date" id="date-end" aria-label="End date" />
+<header class="pierhead">
+  <div>
+    <div class="board-wrap">
+      <div class="board">
+        <h1 class="board-title"><span id="board-lead">Tides at</span><input type="text" id="station-search" role="combobox" placeholder="choose a harbour" autocomplete="off" spellcheck="false" aria-labelledby="board-lead" aria-autocomplete="list" aria-controls="station-dropdown" aria-expanded="false" aria-haspopup="listbox" aria-describedby="search-hint"></h1>
+        <p id="search-hint" class="sr-only">Type two letters of a harbour name or state, then use the arrow keys and Enter.</p>
+        <div class="board-foot">
+          <button type="button" id="geo-btn" aria-describedby="geo-hint">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+            <span id="geo-label">Nearest station</span>
+          </button>
+          <span id="geo-hint" class="sr-only">Uses your device location to pick the closest NOAA tide station.</span>
         </div>
       </div>
-      <button class="btn btn-primary" id="load-btn">Load Tide Data</button>
+      <div id="station-dropdown" class="dropdown" role="listbox" aria-label="Matching harbours"></div>
     </div>
 
-    <!-- Saved stations -->
-    <div class="form-section" aria-labelledby="saved-label">
-      <div class="section-label" id="saved-label">Recently Viewed</div>
-      <div id="saved-list" class="saved-list">
-        <p style="font-size: var(--text-xs); color: var(--color-ink-muted);">No stations saved yet.</p>
-      </div>
+    <div class="weekline">
+      <span id="week-lead">for the week from</span>
+      <span class="spin">
+        <button type="button" class="spin-step" id="day-prev" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+        <span id="day-spin" role="spinbutton" tabindex="0" aria-labelledby="week-lead" aria-valuemin="-30" aria-valuemax="366" aria-valuenow="0" aria-valuetext=""></span>
+        <button type="button" class="spin-step" id="day-next" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+      </span>
+      <input type="hidden" id="date-start">
+      <input type="hidden" id="date-end">
+      <button type="button" class="act act-primary" id="load-btn">Read the tides</button>
     </div>
 
-    <!-- Trip planner -->
-    <div class="form-section" aria-labelledby="trip-label">
-      <div class="section-label" id="trip-label">Trip Planner</div>
-      <input type="text" id="activity-name" class="trip-input" placeholder="Activity name (e.g. Kayaking)…" aria-label="Activity name" />
-      <select id="activity-tide" class="trip-select" aria-label="Preferred tide">
-        <option value="high">High Tide</option>
-        <option value="low">Low Tide</option>
-        <option value="rising">Rising Tide</option>
-        <option value="falling">Falling Tide</option>
-      </select>
-      <button class="btn btn-ghost btn-sm" id="add-activity-btn" style="align-self: flex-start;">+ Add Activity</button>
-      <div id="activity-list" class="activity-list"></div>
+    <div class="chips" id="popular-chips" role="group" aria-label="Popular harbours">
+      <button type="button" class="chip" data-id="9414290" data-name="San Francisco, CA" aria-pressed="false">San Francisco, CA</button>
+      <button type="button" class="chip" data-id="8518750" data-name="New York, NY" aria-pressed="false">New York, NY</button>
+      <button type="button" class="chip" data-id="8723170" data-name="Miami, FL" aria-pressed="false">Miami, FL</button>
+      <button type="button" class="chip" data-id="9447130" data-name="Seattle, WA" aria-pressed="false">Seattle, WA</button>
+      <button type="button" class="chip" data-id="8443970" data-name="Boston, MA" aria-pressed="false">Boston, MA</button>
     </div>
+  </div>
 
-  </aside>
+  <section class="recent" aria-labelledby="recent-h">
+    <h2 id="recent-h">Recent harbours</h2>
+    <ul id="saved-list"></ul>
+  </section>
+</header>
 
-  <!-- RIGHT PANEL: Results -->
-  <main class="panel-right" aria-label="Tide data results">
-    <p class="panel-eyebrow">Results</p>
+<main>
+  <p id="headline" class="headline" aria-live="polite">Slack water until you choose a harbour.</p>
 
-    <div id="main-body" class="results-wrap">
+  <div id="main-body"></div>
 
-      <!-- Empty state -->
-      <div id="empty-state" class="empty-state">
-        <div class="empty-icon" aria-hidden="true">
-          <svg width="64" height="48" viewBox="0 0 64 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M4 36 Q12 28 20 36 Q28 44 36 36 Q44 28 52 36 Q58 42 64 36" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-            <path d="M0 24 Q8 16 16 24 Q24 32 32 24 Q40 16 48 24 Q56 32 64 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.5"/>
-            <path d="M8 12 Q16 4 24 12 Q32 20 40 12 Q48 4 56 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.25"/>
-          </svg>
+  <div class="lower">
+    <section class="tripbook" aria-labelledby="trip-h">
+      <h2 id="trip-h">Trip book</h2>
+      <div class="trip-sentence">
+        <span id="trip-lead">Run a</span>
+        <input type="text" id="activity-name" placeholder="trip name" autocomplete="off" aria-labelledby="trip-lead">
+        <span id="trip-mid">on the</span>
+        <div class="phase" id="phase-group" role="radiogroup" aria-label="Tide phase">
+          <button type="button" class="phase-opt" role="radio" aria-checked="true" tabindex="0" data-phase="high"><span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 18C8 18 9 6 12 6s4 12 9 12"/></svg></span>High</button>
+          <button type="button" class="phase-opt" role="radio" aria-checked="false" tabindex="-1" data-phase="low"><span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6c5 0 6 12 9 12s4-12 9-12"/></svg></span>Low</button>
+          <button type="button" class="phase-opt" role="radio" aria-checked="false" tabindex="-1" data-phase="rising"><span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 18c7 0 11-12 18-12"/></svg></span>Rising</button>
+          <button type="button" class="phase-opt" role="radio" aria-checked="false" tabindex="-1" data-phase="falling"><span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6c7 0 11 12 18 12"/></svg></span>Falling</button>
         </div>
-        <div class="empty-title">Select a Tide Station</div>
-        <div class="empty-sub">Search for a NOAA station or click a popular station chip to load real tide predictions for your charter planning.</div>
+        <input type="hidden" id="activity-tide" value="high">
+        <span id="trip-end">tide</span>
+        <button type="button" class="act act-outline" id="add-activity-btn">Add trip</button>
       </div>
+      <ul id="activity-list" class="activity-list"></ul>
+    </section>
 
-    </div>
-  </main>
+    <section class="slip-wrap" id="email-section" aria-labelledby="slip-h">
+      <h2 id="slip-h">Float plan slip</h2>
+      <div class="slip-rail" aria-hidden="true"></div>
+      <div class="slip is-blank" id="email-preview" role="region" aria-label="Client note" tabindex="0">Read the tides for a harbour and the client note writes itself here.</div>
+      <div class="slip-actions">
+        <button type="button" class="act act-outline" id="copy-email-btn" disabled>Copy client note</button>
+      </div>
+    </section>
+  </div>
+</main>
 
-</div>
+<footer class="floor">
+  <p class="floor-title">Slack water</p>
+  <p>Predictions from NOAA CO-OPS, MLLW datum, metric. Not for navigation.</p>
+</footer>
 
-<!-- Toast container -->
-<div id="toast-wrap" aria-live="polite" aria-atomic="true"></div>
+<div id="toast-wrap" role="status" aria-live="polite" aria-atomic="false"></div>
 
 <script>
-/* Hallmark · macrostructure: Workbench · theme: Garden · nav: N9 */
 (function () {
 'use strict';
-
-/* ═══════════════════════════════════════════
-   CONSTANTS & CONFIG
-═══════════════════════════════════════════ */
 
 const NOAA_BASE = 'https://api.tidesandcurrents.noaa.gov';
 const STATIONS_URL = `${NOAA_BASE}/mdapi/prod/webapi/stations.json?type=tidepredictions`;
 const MAX_SAVED = 5;
+const DAY = 86400000;
+const HOUR = 3600000;
+const MIN = 60000;
+const SCENE_H = 420;
+const DECK_Y = 108;
+const Y_HI = 176;
+const Y_LO = 312;
+const FLOOR_Y = 364;
+const TAG_W = 70;
+const TAG_H = 36;
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-const POPULAR = [
-  { id: '9414290', name: 'San Francisco, CA' },
-  { id: '8518750', name: 'New York, NY' },
-  { id: '8723170', name: 'Miami, FL' },
-  { id: '9447130', name: 'Seattle, WA' },
-  { id: '8443970', name: 'Boston, MA' },
+const FALLBACK_STATIONS = [
+  { id: '9414290', name: 'San Francisco', state: 'CA' },
+  { id: '8518750', name: 'The Battery', state: 'NY' },
+  { id: '8723170', name: 'Miami Beach', state: 'FL' },
+  { id: '9447130', name: 'Seattle', state: 'WA' },
+  { id: '8443970', name: 'Boston', state: 'MA' },
+  { id: '8724580', name: 'Key West', state: 'FL' },
+  { id: '8665530', name: 'Charleston', state: 'SC' },
+  { id: '9410660', name: 'Los Angeles', state: 'CA' },
 ];
 
-/* ═══════════════════════════════════════════
-   STATE
-═══════════════════════════════════════════ */
-
-const state = {
-  stations: [],           // full station list from NOAA
-  activeStation: null,    // { id, name }
-  startDate: '',
-  endDate: '',
-  hourlyPredictions: [],  // for SVG chart
-  hiloPredictions: [],    // high/low events
-  activities: JSON.parse(localStorage.getItem('tide_activities') || '[]'),
-  savedStations: JSON.parse(localStorage.getItem('tide_saved_stations') || '[]'),
-  waterTemp: null,
-  loading: false,
+const PHASE_PATH = {
+  high: 'M3 18C8 18 9 6 12 6s4 12 9 12',
+  low: 'M3 6c5 0 6 12 9 12s4-12 9-12',
+  rising: 'M3 18c7 0 11-12 18-12',
+  falling: 'M3 6c7 0 11 12 18 12',
 };
 
-/* ═══════════════════════════════════════════
-   DOM REFS
-═══════════════════════════════════════════ */
+function readJSON(key) {
+  try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; }
+}
 
-const elSearch      = document.getElementById('station-search');
-const elDropdown    = document.getElementById('station-dropdown');
-const elDateStart   = document.getElementById('date-start');
-const elDateEnd     = document.getElementById('date-end');
-const elLoadBtn     = document.getElementById('load-btn');
-const elSavedList   = document.getElementById('saved-list');
-const elActName     = document.getElementById('activity-name');
-const elActTide     = document.getElementById('activity-tide');
-const elAddActBtn   = document.getElementById('add-activity-btn');
-const elActList     = document.getElementById('activity-list');
-const elMainBody    = document.getElementById('main-body');
-const elNavStation  = document.getElementById('nav-station-name');
-const elNavBadge    = document.getElementById('nav-station-badge');
+const state = {
+  stations: [],
+  activeStation: null,
+  startDate: '',
+  loadedStart: '',
+  endDate: '',
+  hourlyPredictions: [],
+  hiloPredictions: [],
+  activities: readJSON('tide_activities'),
+  savedStations: readJSON('tide_saved_stations'),
+  waterTemp: null,
+  loading: false,
+  scrub: null,
+  selectedDay: 0,
+  mode: 'empty',
+  view: { W: 0, bayW: 0, totalW: 0, single: false },
+  series: { t: [], v: [] },
+  scale: { min: -1, max: 1 },
+};
 
-/* ═══════════════════════════════════════════
-   DATE UTILITIES
-═══════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+const elSearch = $('station-search');
+const elDropdown = $('station-dropdown');
+const elDateStart = $('date-start');
+const elDateEnd = $('date-end');
+const elLoadBtn = $('load-btn');
+const elSavedList = $('saved-list');
+const elActName = $('activity-name');
+const elActTide = $('activity-tide');
+const elAddActBtn = $('add-activity-btn');
+const elActList = $('activity-list');
+const elMainBody = $('main-body');
+const elHeadline = $('headline');
+const elSpin = $('day-spin');
+const elPhaseGroup = $('phase-group');
+const elSlip = $('email-preview');
+const elCopyBtn = $('copy-email-btn');
+const elGeoBtn = $('geo-btn');
+const elGeoLabel = $('geo-label');
+
+const pad2 = n => String(n).padStart(2, '0');
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 function dateToYMD(d) {
-  return d.toISOString().slice(0, 10);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
-function dateToNOAA(str) {
-  return str.replace(/-/g, '');
-}
+function dateToNOAA(str) { return str.replace(/-/g, ''); }
 function addDays(dateStr, n) {
   const d = new Date(dateStr + 'T00:00:00');
   d.setDate(d.getDate() + n);
   return dateToYMD(d);
 }
-function fmtDateShort(str) {
-  const d = new Date(str + 'T00:00:00');
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+function parseT(str) { return new Date(str.replace(' ', 'T')).getTime(); }
+function fmtClock(ms) {
+  return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, ' ').toLowerCase();
 }
-function fmtDateTime(str) {
-  // str: "2024-01-01 06:30"
-  const [date, time] = str.split(' ');
-  const d = new Date(`${date}T${time}:00`);
-  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+function fmtDayShort(ms) {
+  const d = new Date(ms);
+  return `${WEEKDAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
 }
-function fmtDateFull(str) {
-  const d = new Date(str + 'T00:00:00');
-  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+function fmtDayLong(ms) {
+  const d = new Date(ms);
+  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
-function isToday(dateStr) {
-  return dateStr === dateToYMD(new Date());
+function fmtM(v) { return `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)} m`; }
+function fmtIn(mins) {
+  if (mins < 60) return `${mins} ${mins === 1 ? 'minute' : 'minutes'}`;
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
 }
-function diffDays(a, b) {
-  const da = new Date(a + 'T00:00:00');
-  const db = new Date(b + 'T00:00:00');
-  return Math.round((db - da) / 86400000);
+function esc(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+function weekStart() { return new Date(state.loadedStart + 'T00:00:00').getTime(); }
+function weekEnd() { return weekStart() + 7 * DAY; }
+function dayYMD(i) { return addDays(state.loadedStart, i); }
+function stationName() { return state.activeStation ? state.activeStation.name : ''; }
+
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  $('toast-wrap').appendChild(el);
+  setTimeout(() => el.remove(), 3400);
 }
 
-/* ═══════════════════════════════════════════
-   INIT DATES
-═══════════════════════════════════════════ */
-
-(function initDates() {
+function setStart(ymd) {
   const today = dateToYMD(new Date());
-  const weekOut = addDays(today, 7);
-  elDateStart.value = today;
-  elDateEnd.value = weekOut;
-  state.startDate = today;
-  state.endDate = weekOut;
+  const off = Math.round((new Date(ymd + 'T00:00:00') - new Date(today + 'T00:00:00')) / DAY);
+  if (off < -30 || off > 366) return;
+  state.startDate = ymd;
+  state.endDate = addDays(ymd, 6);
+  elDateStart.value = state.startDate;
+  elDateEnd.value = state.endDate;
+  const ms = new Date(ymd + 'T00:00:00').getTime();
+  elSpin.textContent = fmtDayShort(ms);
+  elSpin.setAttribute('aria-valuenow', String(off));
+  elSpin.setAttribute('aria-valuetext', `${fmtDayLong(ms)}${off === 0 ? ', today' : ''}`);
+  markPending();
+}
 
-  // Enforce max 30-day range
-  elDateStart.addEventListener('change', () => {
-    state.startDate = elDateStart.value;
-    const max = addDays(elDateStart.value, 30);
-    if (elDateEnd.value > max) {
-      elDateEnd.value = max;
-      state.endDate = max;
-      toast('Date range capped at 30 days', 'warn');
-    }
-  });
-  elDateEnd.addEventListener('change', () => {
-    state.endDate = elDateEnd.value;
-    const days = diffDays(elDateStart.value, elDateEnd.value);
-    if (days > 30) {
-      elDateEnd.value = addDays(elDateStart.value, 30);
-      state.endDate = elDateEnd.value;
-      toast('Date range capped at 30 days', 'warn');
-    }
-    if (days < 0) {
-      elDateEnd.value = elDateStart.value;
-      state.endDate = elDateStart.value;
-    }
-  });
-})();
+function markPending() {
+  const pending = state.hourlyPredictions.length > 0 && state.startDate !== state.loadedStart;
+  elLoadBtn.classList.toggle('is-pending', pending);
+  elLoadBtn.textContent = pending ? 'Read the tides for this week' : 'Read the tides';
+}
 
-/* ═══════════════════════════════════════════
-   LOAD STATION LIST
-═══════════════════════════════════════════ */
+function stepStart(n) {
+  setStart(addDays(state.startDate, n));
+}
+
+setStart(dateToYMD(new Date()));
+state.loadedStart = state.startDate;
+
+elSpin.addEventListener('keydown', e => {
+  const map = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 7, PageDown: -7 };
+  if (e.key in map) { e.preventDefault(); stepStart(map[e.key]); }
+  if (e.key === 'Home') { e.preventDefault(); setStart(dateToYMD(new Date())); }
+});
+$('day-prev').addEventListener('click', () => stepStart(-1));
+$('day-next').addEventListener('click', () => stepStart(1));
 
 async function loadStations() {
   const cached = sessionStorage.getItem('noaa_stations');
@@ -1100,37 +800,19 @@ async function loadStations() {
     }));
     sessionStorage.setItem('noaa_stations', JSON.stringify(state.stations));
   } catch (e) {
-    // Provide fallback popular stations
-    state.stations = [
-      { id: '9414290', name: 'San Francisco', state: 'CA' },
-      { id: '8518750', name: 'The Battery', state: 'NY' },
-      { id: '8723170', name: 'Miami Beach', state: 'FL' },
-      { id: '9447130', name: 'Seattle', state: 'WA' },
-      { id: '8443970', name: 'Boston', state: 'MA' },
-      { id: '8724580', name: 'Key West', state: 'FL' },
-      { id: '8665530', name: 'Charleston', state: 'SC' },
-      { id: '9410660', name: 'Los Angeles', state: 'CA' },
-    ];
+    state.stations = FALLBACK_STATIONS;
   }
 }
 
-/* ═══════════════════════════════════════════
-   SEARCH / DROPDOWN
-═══════════════════════════════════════════ */
-
-elSearch.addEventListener('input', () => {
-  const q = elSearch.value.trim().toLowerCase();
-  if (q.length < 2) { closeDropdown(); return; }
-  const results = state.stations
-    .filter(s => s.name.toLowerCase().includes(q) || s.state.toLowerCase().includes(q))
-    .slice(0, 10);
-  renderDropdown(results);
-});
+let comboResults = [];
+let comboActive = -1;
 
 function renderDropdown(results) {
+  comboResults = results;
+  comboActive = -1;
   if (!results.length) { closeDropdown(); return; }
-  elDropdown.innerHTML = results.map(s =>
-    `<div class="dropdown-item" role="option" tabindex="0" data-id="${esc(s.id)}" data-name="${esc(s.name + (s.state ? ', ' + s.state : ''))}">
+  elDropdown.innerHTML = results.map((s, i) =>
+    `<div class="dropdown-item" role="option" id="opt-${i}" aria-selected="false" data-id="${esc(s.id)}" data-name="${esc(s.name + (s.state ? ', ' + s.state : ''))}">
       <span>${esc(s.name)}${s.state ? ', ' + esc(s.state) : ''}</span>
       <span class="dropdown-item-id">${esc(s.id)}</span>
     </div>`
@@ -1143,40 +825,63 @@ function closeDropdown() {
   elDropdown.innerHTML = '';
   elDropdown.classList.remove('open');
   elSearch.setAttribute('aria-expanded', 'false');
+  elSearch.removeAttribute('aria-activedescendant');
+  comboResults = [];
+  comboActive = -1;
 }
 
-elDropdown.addEventListener('click', e => {
-  const item = e.target.closest('.dropdown-item');
+function setActiveOption(i) {
+  const items = elDropdown.querySelectorAll('.dropdown-item');
+  if (!items.length) return;
+  comboActive = (i + items.length) % items.length;
+  items.forEach((it, k) => it.setAttribute('aria-selected', String(k === comboActive)));
+  elSearch.setAttribute('aria-activedescendant', items[comboActive].id);
+  items[comboActive].scrollIntoView({ block: 'nearest' });
+}
+
+function searchStations() {
+  const q = elSearch.value.trim().toLowerCase();
+  if (q.length < 2) { closeDropdown(); return; }
+  renderDropdown(state.stations
+    .filter(s => s.name.toLowerCase().includes(q) || s.state.toLowerCase().includes(q))
+    .slice(0, 10));
+}
+
+function chooseOption(item) {
   if (!item) return;
   selectStation(item.dataset.id, item.dataset.name);
   closeDropdown();
-});
+}
 
-elDropdown.addEventListener('keydown', e => {
-  if (e.key === 'Enter') {
-    const item = document.activeElement.closest('.dropdown-item');
-    if (item) { selectStation(item.dataset.id, item.dataset.name); closeDropdown(); }
-  }
-  if (e.key === 'Escape') closeDropdown();
-});
-
+elSearch.addEventListener('input', searchStations);
 elSearch.addEventListener('keydown', e => {
+  const open = elDropdown.classList.contains('open');
   if (e.key === 'ArrowDown') {
-    const first = elDropdown.querySelector('.dropdown-item');
-    if (first) first.focus();
+    e.preventDefault();
+    if (!open) searchStations();
+    setActiveOption(comboActive + 1);
+  } else if (e.key === 'ArrowUp' && open) {
+    e.preventDefault();
+    setActiveOption(comboActive - 1);
+  } else if (e.key === 'Home' && open) {
+    e.preventDefault();
+    setActiveOption(0);
+  } else if (e.key === 'End' && open) {
+    e.preventDefault();
+    setActiveOption(comboResults.length - 1);
+  } else if (e.key === 'Enter' && open && comboActive >= 0) {
+    e.preventDefault();
+    chooseOption(elDropdown.querySelectorAll('.dropdown-item')[comboActive]);
+  } else if (e.key === 'Escape' && open) {
+    e.preventDefault();
+    closeDropdown();
   }
-  if (e.key === 'Escape') closeDropdown();
 });
+elDropdown.addEventListener('mousedown', e => e.preventDefault());
+elDropdown.addEventListener('click', e => chooseOption(e.target.closest('.dropdown-item')));
+elSearch.addEventListener('blur', closeDropdown);
 
-document.addEventListener('click', e => {
-  if (!elDropdown.contains(e.target) && e.target !== elSearch) closeDropdown();
-});
-
-/* ═══════════════════════════════════════════
-   POPULAR CHIPS
-═══════════════════════════════════════════ */
-
-document.getElementById('popular-chips').addEventListener('click', e => {
+$('popular-chips').addEventListener('click', e => {
   const chip = e.target.closest('.chip');
   if (!chip) return;
   selectStation(chip.dataset.id, chip.dataset.name);
@@ -1184,103 +889,78 @@ document.getElementById('popular-chips').addEventListener('click', e => {
 
 function updateChips(activeId) {
   document.querySelectorAll('#popular-chips .chip').forEach(c => {
-    c.classList.toggle('active', c.dataset.id === activeId);
+    const on = c.dataset.id === activeId;
+    c.classList.toggle('active', on);
+    c.setAttribute('aria-pressed', String(on));
   });
 }
-
-/* ═══════════════════════════════════════════
-   SELECT STATION
-═══════════════════════════════════════════ */
 
 function selectStation(id, name) {
   state.activeStation = { id, name };
   elSearch.value = name;
-  elNavStation.textContent = name;
-  elNavBadge.textContent = id;
-  elNavBadge.style.display = '';
   updateChips(id);
   saveStation(id, name);
   loadTideData();
 }
 
-/* ═══════════════════════════════════════════
-   SAVED STATIONS
-═══════════════════════════════════════════ */
+function persistSaved() {
+  localStorage.setItem('tide_saved_stations', JSON.stringify(state.savedStations));
+}
 
 function saveStation(id, name) {
   const existing = state.savedStations.findIndex(s => s.id === id);
   if (existing !== -1) state.savedStations.splice(existing, 1);
   state.savedStations.unshift({ id, name });
   if (state.savedStations.length > MAX_SAVED) state.savedStations.pop();
-  localStorage.setItem('tide_saved_stations', JSON.stringify(state.savedStations));
+  persistSaved();
   renderSaved();
 }
 
 function renderSaved() {
   if (!state.savedStations.length) {
-    elSavedList.innerHTML = '<p style="font-size: var(--text-xs); color: var(--color-ink-muted);">No stations saved yet.</p>';
+    elSavedList.innerHTML = '<li class="recent-empty">No harbours yet. The ones you read will be listed here.</li>';
     return;
   }
   elSavedList.innerHTML = state.savedStations.map(s =>
-    `<div class="saved-item" role="button" tabindex="0" data-id="${esc(s.id)}" data-name="${esc(s.name)}" aria-label="Load ${esc(s.name)}">
-      <span class="saved-item-name">${esc(s.name)}</span>
-      <span class="saved-item-id">${esc(s.id)}</span>
-      <button class="saved-item-del btn-icon" data-del="${esc(s.id)}" title="Remove" aria-label="Remove ${esc(s.name)}">✕</button>
-    </div>`
+    `<li>
+      <button type="button" class="recent-go" data-id="${esc(s.id)}" data-name="${esc(s.name)}"><span class="recent-name">${esc(s.name)}</span><span class="stn-id">${esc(s.id)}</span></button>
+      <button type="button" class="recent-del" data-del="${esc(s.id)}" aria-label="Forget ${esc(s.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </li>`
   ).join('');
-
-  elSavedList.querySelectorAll('.saved-item').forEach(el => {
-    el.addEventListener('click', e => {
-      if (e.target.closest('[data-del]')) return;
-      selectStation(el.dataset.id, el.dataset.name);
-    });
-    el.addEventListener('keydown', e => {
-      if (e.key === 'Enter') selectStation(el.dataset.id, el.dataset.name);
-    });
-  });
-
-  elSavedList.querySelectorAll('[data-del]').forEach(btn => {
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      const id = btn.dataset.del;
-      state.savedStations = state.savedStations.filter(s => s.id !== id);
-      localStorage.setItem('tide_saved_stations', JSON.stringify(state.savedStations));
-      renderSaved();
-    });
-  });
 }
 
-/* ═══════════════════════════════════════════
-   LOAD BUTTON
-═══════════════════════════════════════════ */
-
-elLoadBtn.addEventListener('click', () => {
-  if (!state.activeStation) { toast('Select a station first', 'warn'); return; }
-  state.startDate = elDateStart.value;
-  state.endDate = elDateEnd.value;
-  loadTideData();
+elSavedList.addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    state.savedStations = state.savedStations.filter(s => s.id !== del.dataset.del);
+    persistSaved();
+    renderSaved();
+    return;
+  }
+  const go = e.target.closest('.recent-go');
+  if (go) selectStation(go.dataset.id, go.dataset.name);
 });
 
-/* ═══════════════════════════════════════════
-   FETCH TIDE DATA (NOAA API)
-═══════════════════════════════════════════ */
+elLoadBtn.addEventListener('click', () => {
+  if (!state.activeStation) { toast('Choose a harbour first', 'warn'); elSearch.focus(); return; }
+  loadTideData();
+});
 
 async function loadTideData() {
   if (!state.activeStation) return;
   state.loading = true;
+  elLoadBtn.setAttribute('aria-busy', 'true');
   showLoading();
 
   const { id } = state.activeStation;
-  const start = state.startDate;
-  const end = state.endDate;
-  const startNOAA = dateToNOAA(start);
-  const endNOAA = dateToNOAA(end);
-
+  const requestedStart = state.startDate;
+  const startNOAA = dateToNOAA(requestedStart);
+  const endNOAA = dateToNOAA(state.endDate);
   const baseParams = `station=${id}&datum=MLLW&time_zone=lst_ldt&units=metric&application=tide_charter_tool&format=json`;
   const hourlyURL = `${NOAA_BASE}/api/prod/datagetter?begin_date=${startNOAA}&end_date=${endNOAA}&product=predictions&interval=h&${baseParams}`;
-  const hiloURL   = `${NOAA_BASE}/api/prod/datagetter?begin_date=${startNOAA}&end_date=${endNOAA}&product=predictions&interval=hilo&${baseParams}`;
+  const hiloURL = `${NOAA_BASE}/api/prod/datagetter?begin_date=${startNOAA}&end_date=${endNOAA}&product=predictions&interval=hilo&${baseParams}`;
   const todayNOAA = dateToNOAA(dateToYMD(new Date()));
-  const tempURL   = `${NOAA_BASE}/api/prod/datagetter?begin_date=${todayNOAA}&end_date=${todayNOAA}&station=${id}&product=water_temperature&datum=MLLW&time_zone=lst_ldt&units=metric&format=json`;
+  const tempURL = `${NOAA_BASE}/api/prod/datagetter?begin_date=${todayNOAA}&end_date=${todayNOAA}&station=${id}&product=water_temperature&datum=MLLW&time_zone=lst_ldt&units=metric&format=json`;
 
   try {
     const [hourlyRes, hiloRes, tempRes] = await Promise.all([
@@ -1288,649 +968,781 @@ async function loadTideData() {
       fetch(hiloURL, { signal: AbortSignal.timeout(8000) }),
       fetch(tempURL, { signal: AbortSignal.timeout(8000) }),
     ]);
-
-    const [hourlyData, hiloData, tempData] = await Promise.all([
-      hourlyRes.json(),
-      hiloRes.json(),
-      tempRes.json(),
-    ]);
+    const [hourlyData, hiloData, tempData] = await Promise.all([hourlyRes.json(), hiloRes.json(), tempRes.json()]);
 
     if (hourlyData.error) throw new Error(hourlyData.error.message || 'NOAA API error');
 
     state.hourlyPredictions = hourlyData.predictions || [];
     state.hiloPredictions = hiloData.predictions || [];
+    if (!state.hourlyPredictions.length) throw new Error('No predictions for these dates.');
 
-    // Water temp: get latest reading
     if (tempData.data && tempData.data.length > 0) {
-      const recent = tempData.data[tempData.data.length - 1];
-      state.waterTemp = parseFloat(recent.v);
+      state.waterTemp = parseFloat(tempData.data[tempData.data.length - 1].v);
     } else {
       state.waterTemp = null;
     }
+    if (Number.isNaN(state.waterTemp)) state.waterTemp = null;
 
+    state.loadedStart = requestedStart;
+    markPending();
     renderAll();
-    toast(`Loaded ${state.hiloPredictions.length} tide events`, 'success');
+    toast(`Read ${state.hiloPredictions.length} tide marks`, 'success');
   } catch (err) {
-    toast('Failed to load tide data. Check station or try again.', 'error');
-    showError(err.message);
+    toast('Could not read the tide data. Check the harbour or try again.', 'error');
+    showError();
   } finally {
     state.loading = false;
+    elLoadBtn.removeAttribute('aria-busy');
   }
 }
 
-/* ═══════════════════════════════════════════
-   RENDER ALL
-═══════════════════════════════════════════ */
+function buildSeries() {
+  const h = state.hourlyPredictions;
+  state.series = { t: h.map(p => parseT(p.t)), v: h.map(p => parseFloat(p.v)) };
+}
 
-function renderAll() {
-  const html = `
-    <div id="conditions-section">
-      ${renderConditionsHTML()}
-    </div>
-    <div class="chart-card" id="chart-section">
-      <div class="chart-header">
-        <span class="chart-title">Tide Chart — ${esc(state.activeStation.name)}</span>
-        <div class="chart-legend">
-          <span class="legend-item"><span class="legend-dot" style="background: var(--color-tide-high-dot);"></span>High tide</span>
-          <span class="legend-item"><span class="legend-dot" style="background: var(--color-accent);"></span>Low tide</span>
-          <span class="legend-item"><span class="legend-line"></span>Now</span>
-        </div>
-      </div>
-      <div id="tide-svg-wrap">
-        <svg id="tide-svg" role="img" aria-label="Tide chart for ${esc(state.activeStation.name)}" height="280">
-          <defs>
-            <linearGradient id="tideAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--color-tide-ocean-light)" stop-opacity="0.4"/>
-              <stop offset="100%" stop-color="var(--color-tide-ocean-light)" stop-opacity="0.02"/>
-            </linearGradient>
-          </defs>
-          <g id="svg-grid"></g>
-          <g id="svg-axes"></g>
-          <path id="svg-area" class="svg-tide-area"/>
-          <path id="svg-line" class="svg-tide-line"/>
-          <g id="svg-dots"></g>
-          <line id="svg-now" class="svg-now-line" style="display:none;"/>
-          <text id="svg-now-label" class="svg-now-label" style="display:none;">NOW</text>
-        </svg>
-      </div>
-    </div>
-    <div class="chart-card" id="table-section">
-      <div class="chart-header" style="margin-bottom: var(--space-3);">
-        <span class="chart-title">7-Day Tide Table</span>
-      </div>
-      <div class="tide-table-wrap">
-        ${renderTableHTML()}
-      </div>
-    </div>
-    <div class="email-section" id="email-section">
-      <div class="chart-header">
-        <span class="chart-title">Client Email Template</span>
-      </div>
-      <pre class="email-preview" id="email-preview" aria-label="Email template preview">${generateEmailTemplate()}</pre>
-      <div class="email-actions">
-        <button class="btn btn-ghost btn-sm" id="copy-email-btn">Copy Template</button>
-      </div>
-    </div>
-  `;
+function heightAt(ms) {
+  const { t, v } = state.series;
+  const n = t.length;
+  if (!n) return null;
+  if (ms <= t[0]) return v[0];
+  if (ms >= t[n - 1]) return v[n - 1];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (t[m] <= ms) lo = m; else hi = m;
+  }
+  const h = t[lo + 1] - t[lo];
+  const u = (ms - t[lo]) / h;
+  const m0 = lo > 0 ? (v[lo + 1] - v[lo - 1]) / (t[lo + 1] - t[lo - 1]) : (v[1] - v[0]) / h;
+  const m1 = lo + 2 < n ? (v[lo + 2] - v[lo]) / (t[lo + 2] - t[lo]) : (v[lo + 1] - v[lo]) / h;
+  const u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * v[lo] + (u3 - 2 * u2 + u) * h * m0 + (-2 * u3 + 3 * u2) * v[lo + 1] + (u3 - u2) * h * m1;
+}
 
-  elMainBody.innerHTML = html;
+function isRising(ms) {
+  return heightAt(ms + 10 * MIN) >= heightAt(ms - 10 * MIN);
+}
 
-  // Draw SVG after DOM inserted
-  requestAnimationFrame(() => {
-    drawSVGChart();
-    renderActivities(); // refresh activity suggestions with new data
-    const copyBtn = document.getElementById('copy-email-btn');
-    if (copyBtn) {
-      copyBtn.addEventListener('click', () => {
-        const text = document.getElementById('email-preview')?.textContent || '';
-        navigator.clipboard.writeText(text).then(() => {
-          toast('Email template copied to clipboard', 'success');
-        }).catch(() => {
-          toast('Could not copy — select the text manually', 'warn');
-        });
-      });
+function nowInWeek() {
+  const n = Date.now();
+  return n >= weekStart() && n < weekEnd();
+}
+
+function homeMs() {
+  return nowInWeek() ? Date.now() : weekStart() + 6 * HOUR;
+}
+
+function currentMs() {
+  return state.scrub === null ? homeMs() : state.scrub;
+}
+
+function xOf(ms) {
+  return (ms - weekStart()) / (7 * DAY) * state.view.totalW;
+}
+
+function yOfV(v) {
+  const s = state.scale;
+  return Y_LO - (v - s.min) / (s.max - s.min) * (Y_LO - Y_HI);
+}
+
+function surfaceY(ms) {
+  if (state.mode !== 'data') return (Y_HI + Y_LO) / 2;
+  return yOfV(heightAt(ms));
+}
+
+function headlineFor(ms) {
+  const h = heightAt(ms);
+  const rising = isRising(ms);
+  if (state.scrub === null && nowInWeek()) {
+    let s = `${rising ? 'Rising' : 'Falling'} now, ${Math.abs(h).toFixed(2)} m ${h < 0 ? 'below' : 'above'} datum.`;
+    const next = state.hiloPredictions.find(p => parseT(p.t) > ms);
+    if (next) {
+      const mins = Math.round((parseT(next.t) - ms) / MIN);
+      s += ` ${next.type === 'H' ? 'High' : 'Low'} water ${fmtClock(parseT(next.t))} at ${fmtM(parseFloat(next.v))}, in ${fmtIn(mins)}.`;
     }
+    if (state.waterTemp !== null) s += ` Water ${state.waterTemp.toFixed(1)} °C.`;
+    return s;
+  }
+  return `At ${fmtClock(ms)} ${WEEKDAYS[new Date(ms).getDay()]}: ${rising ? 'rising' : 'falling'}, ${fmtM(h)}.`;
+}
+
+function sliderText(ms) {
+  return `${WEEKDAYS[new Date(ms).getDay()]} ${fmtClock(ms)}, ${isRising(ms) ? 'rising' : 'falling'}, ${fmtM(heightAt(ms))}`;
+}
+
+function eventsByDay() {
+  const map = {};
+  state.hiloPredictions.forEach(p => {
+    const day = p.t.slice(0, 10);
+    (map[day] = map[day] || []).push(p);
   });
+  return map;
 }
 
-/* ═══════════════════════════════════════════
-   CURRENT CONDITIONS
-═══════════════════════════════════════════ */
+function sceneMarkup(animate) {
+  const { bayW, totalW } = state.view;
+  const dataMode = state.mode === 'data';
+  const ws = weekStart();
+  const flatY = (Y_HI + Y_LO) / 2;
+  const today = dateToYMD(new Date());
+  const staffIdx = dataMode && nowInWeek() ? Math.min(6, Math.floor((Date.now() - ws) / DAY)) : 0;
+  const byDay = dataMode ? eventsByDay() : {};
+  const out = [];
 
-function renderConditionsHTML() {
-  const now = new Date();
-  const hourly = state.hourlyPredictions;
-  if (!hourly.length) return '';
-
-  // Find current interpolated height
-  const nowStr = now.toISOString().slice(0, 16).replace('T', ' ');
-  let currHeight = null, trend = null, prevH = null, nextH = null;
-  for (let i = 0; i < hourly.length - 1; i++) {
-    const t0 = new Date(hourly[i].t.replace(' ', 'T'));
-    const t1 = new Date(hourly[i+1].t.replace(' ', 'T'));
-    if (now >= t0 && now <= t1) {
-      const alpha = (now - t0) / (t1 - t0);
-      const v0 = parseFloat(hourly[i].v);
-      const v1 = parseFloat(hourly[i+1].v);
-      currHeight = v0 + alpha * (v1 - v0);
-      prevH = v0;
-      nextH = v1;
-      break;
-    }
+  let surfPts = `0,${flatY.toFixed(1)} ${totalW.toFixed(1)},${flatY.toFixed(1)}`;
+  if (dataMode) {
+    const pts = [];
+    for (let ms = ws; ms <= ws + 7 * DAY; ms += 10 * MIN) pts.push(`${xOf(ms).toFixed(1)},${surfaceY(ms).toFixed(1)}`);
+    surfPts = pts.join(' ');
   }
-  if (currHeight === null && hourly.length > 0) {
-    currHeight = parseFloat(hourly[0].v);
-    prevH = currHeight;
-    nextH = currHeight;
-  }
+  const firstY = dataMode ? surfaceY(ws) : flatY;
+  const lastY = dataMode ? surfaceY(ws + 7 * DAY) : flatY;
 
-  const trendText = nextH > prevH ? 'Rising' : 'Falling';
-  const trendClass = nextH > prevH ? 'rising' : 'falling';
+  out.push(`<defs>
+    <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s-sky-a"/><stop offset="1" class="s-sky-b"/></linearGradient>
+    <linearGradient id="waterG" gradientUnits="userSpaceOnUse" x1="0" y1="${Y_HI}" x2="0" y2="${FLOOR_Y}"><stop offset="0" class="s-water-a"/><stop offset="1" class="s-water-b"/></linearGradient>
+    <polyline id="surf" points="${surfPts}"/>
+  </defs>`);
+  out.push(`<rect x="0" y="0" width="${totalW}" height="${DECK_Y}" fill="url(#skyG)"/>`);
+  out.push(`<rect x="0" y="${FLOOR_Y}" width="${totalW}" height="${SCENE_H - FLOOR_Y}" fill="var(--sand)"/>`);
+  out.push(`<line x1="0" x2="${totalW}" y1="${FLOOR_Y}" y2="${FLOOR_Y}" stroke="var(--timber-dark)" stroke-width="1.5" opacity=".55"/>`);
 
-  // Next tide event from hilo
-  const hilo = state.hiloPredictions;
-  let nextEvent = null;
-  for (const p of hilo) {
-    const t = new Date(p.t.replace(' ', 'T'));
-    if (t > now) { nextEvent = p; break; }
+  out.push(`<g class="water-g${animate ? ' flood' : ''}">
+    <path d="M0,${FLOOR_Y} L0,${firstY.toFixed(1)} L${surfPts.replace(/ /g, ' L')} L${totalW.toFixed(1)},${lastY.toFixed(1)} L${totalW.toFixed(1)},${FLOOR_Y} Z" fill="url(#waterG)"/>
+    <use href="#surf" class="s-swell" transform="translate(0 20)" opacity=".28"/>
+    <use href="#surf" class="s-swell" transform="translate(0 48)" opacity=".16"/>
+    <use href="#surf" class="s-swell" transform="translate(0 84)" opacity=".1"/>
+    <use href="#surf" class="s-surface"/>
+  </g>`);
+
+  for (let i = 1; i < 7; i++) {
+    out.push(`<line class="bay-line" x1="${(i * bayW).toFixed(1)}" x2="${(i * bayW).toFixed(1)}" y1="${DECK_Y + 14}" y2="${FLOOR_Y}"/>`);
   }
 
-  let nextEventText = '—';
-  if (nextEvent) {
-    const t = new Date(nextEvent.t.replace(' ', 'T'));
-    const mins = Math.round((t - now) / 60000);
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    const label = nextEvent.type === 'H' ? 'High' : 'Low';
-    nextEventText = `${label} tide in ${h}h ${m}m at ${parseFloat(nextEvent.v).toFixed(2)}m`;
+  const pilings = [];
+  const labels = [];
+  const marks = [];
+  const tags = [];
+  const ropes = [];
+  for (let i = 0; i < 7; i++) {
+    const cx = (i + 0.5) * bayW;
+    const wet = dataMode ? surfaceY(ws + (i + 0.5) * DAY) : flatY;
+    pilings.push(`<rect x="${cx - 7}" y="${DECK_Y}" width="14" height="${FLOOR_Y + 14 - DECK_Y}" fill="var(--timber)"/>
+      <rect x="${cx + 1}" y="${DECK_Y}" width="6" height="${FLOOR_Y + 14 - DECK_Y}" fill="var(--timber-dark)" opacity=".4"/>
+      <rect x="${cx - 7}" y="${wet.toFixed(1)}" width="14" height="${(FLOOR_Y - wet).toFixed(1)}" fill="var(--timber-dark)" opacity=".5"/>
+      <rect x="${cx - 4}" y="${DECK_Y - 22}" width="8" height="22" fill="var(--timber)"/>
+      <rect x="${cx - 5}" y="${DECK_Y - 24}" width="10" height="4" fill="var(--timber-dark)"/>`);
+    if (i < 6) ropes.push(`<path class="s-rope" d="M${cx},${DECK_Y - 18} Q${cx + bayW / 2},${DECK_Y - 4} ${cx + bayW},${DECK_Y - 18}"/>`);
+    const ymd = dayYMD(i);
+    const d = new Date(new Date(ymd + 'T00:00:00').getTime());
+    labels.push(`<text class="s-name" x="${cx}" y="46">${WEEKDAYS[d.getDay()].slice(0, 3)}</text>
+      <text class="s-date" x="${cx}" y="68">${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}${ymd === today ? ', today' : ''}</text>`);
+
+    if (!dataMode) continue;
+    const half = i === staffIdx ? 17 : 7;
+    const off = i === staffIdx ? 33 : 15;
+    const evs = (byDay[ymd] || []).map((p, k) => {
+      const v = parseFloat(p.v);
+      return { ms: parseT(p.t), v, high: p.type === 'H', ny: yOfV(v), ty: yOfV(v), side: k % 2 ? 1 : -1 };
+    });
+    [-1, 1].forEach(side => {
+      const list = evs.filter(e => e.side === side).sort((a, b) => a.ty - b.ty);
+      list.forEach((e, j) => { if (j > 0 && e.ty < list[j - 1].ty + TAG_H + 2) e.ty = list[j - 1].ty + TAG_H + 2; });
+      list.forEach(e => { e.ty = Math.min(e.ty, FLOOR_Y - TAG_H / 2 - 6); });
+    });
+    evs.forEach(e => {
+      const cls = e.high ? 'high' : 'low';
+      const fill = e.high ? 'var(--crest)' : 'var(--mud)';
+      const tagX = Math.max(2, e.side < 0 ? cx - off - TAG_W : cx + off);
+      const edge = e.side < 0 ? tagX + TAG_W : tagX;
+      const gx = cx + e.side * (half + 5);
+      const tri = e.high
+        ? `M${gx - 5},${e.ny + 4} L${gx + 5},${e.ny + 4} L${gx},${e.ny - 5} Z`
+        : `M${gx - 5},${e.ny - 4} L${gx + 5},${e.ny - 4} L${gx},${e.ny + 5} Z`;
+      const ny = e.ny.toFixed(1);
+      marks.push(`<g style="--i:${i}">
+        <line class="notch-under${animate ? ' draw' : ''}" x1="${cx - half}" x2="${cx + half}" y1="${ny}" y2="${ny}"/>
+        <line class="notch notch-${cls}${animate ? ' draw' : ''}" x1="${cx - half}" x2="${cx + half}" y1="${ny}" y2="${ny}"/>
+        <g class="${animate ? 'tag-in' : ''}">
+          <line class="s-leader" x1="${gx}" y1="${ny}" x2="${edge}" y2="${e.ty.toFixed(1)}"/>
+          <path d="${tri}" fill="${fill}" stroke="var(--tar)" stroke-width="1.2"/>
+          <circle cx="${xOf(e.ms).toFixed(1)}" cy="${ny}" r="4.5" fill="${fill}" stroke="var(--tar)" stroke-width="1.5"/>
+        </g>
+      </g>`);
+      tags.push(`<g class="${animate ? 'tag-in' : ''}" style="--i:${i}">
+        <g class="s-tag-${cls}">
+          <rect x="${tagX}" y="${(e.ty - TAG_H / 2).toFixed(1)}" width="${TAG_W}" height="${TAG_H}" rx="3" fill="${fill}" stroke="var(--timber-dark)" stroke-width="1"/>
+          <text class="s-tag-text" x="${tagX + 6}" y="${(e.ty - 2).toFixed(1)}">${fmtM(e.v)}</text>
+          <text class="s-tag-text s-tag-time" x="${tagX + 6}" y="${(e.ty + 13).toFixed(1)}">${fmtClock(e.ms)}</text>
+        </g>
+      </g>`);
+    });
   }
 
-  const cards = [
-    {
-      label: 'Current Height',
-      value: currHeight !== null ? `${currHeight.toFixed(2)}m` : '—',
-      sub: 'Water level (MLLW)',
-    },
-    {
-      label: 'Tide Direction',
-      value: trendText,
-      sub: 'Relative to last hour',
-      cls: trendClass,
-    },
-    {
-      label: 'Next Event',
-      value: nextEvent ? (nextEvent.type === 'H' ? '▲ High' : '▼ Low') : '—',
-      sub: nextEvent ? nextEventText : 'No upcoming events',
-    },
-    state.waterTemp !== null
-      ? { label: 'Water Temp', value: `${state.waterTemp.toFixed(1)}°C`, sub: `${(state.waterTemp * 9/5 + 32).toFixed(1)}°F` }
-      : { label: 'Water Temp', value: '—', sub: 'Not available at this station' },
-  ];
+  out.push(pilings.join(''));
+  out.push(`<rect x="0" y="${DECK_Y}" width="${totalW}" height="14" fill="var(--timber)"/>
+    <rect x="0" y="${DECK_Y + 14}" width="${totalW}" height="3" fill="var(--timber-dark)" opacity=".55"/>`);
+  let planks = '';
+  for (let x = 38; x < totalW; x += 38) planks += `M${x},${DECK_Y} v14 `;
+  out.push(`<path d="${planks}" stroke="var(--timber-dark)" stroke-width="1" opacity=".45" fill="none"/>`);
+  out.push(ropes.join(''));
+  out.push(labels.join(''));
+  out.push(marks.join(''));
+  out.push('<g id="skiffs"></g>');
+  out.push(tags.join(''));
 
-  return `<div class="conditions-grid">
-    ${cards.map(c => `
-      <div class="condition-card">
-        <div class="condition-label">${esc(c.label)}</div>
-        <div class="condition-value${c.cls ? ' ' + c.cls : ''}">${esc(c.value)}</div>
-        <div class="condition-sub">${esc(c.sub)}</div>
-      </div>
-    `).join('')}
-  </div>`;
-}
-
-/* ═══════════════════════════════════════════
-   SVG TIDE CHART
-═══════════════════════════════════════════ */
-
-function drawSVGChart() {
-  const svgEl = document.getElementById('tide-svg');
-  if (!svgEl || !state.hourlyPredictions.length) return;
-
-  const W = svgEl.parentElement.clientWidth || 700;
-  const H = 280;
-  const PAD = { top: 24, right: 20, bottom: 44, left: 52 };
-  const innerW = W - PAD.left - PAD.right;
-  const innerH = H - PAD.top - PAD.bottom;
-
-  svgEl.setAttribute('width', W);
-  svgEl.setAttribute('height', H);
-  svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
-
-  const hourly = state.hourlyPredictions;
-  const times = hourly.map(p => new Date(p.t.replace(' ', 'T')).getTime());
-  const vals  = hourly.map(p => parseFloat(p.v));
-
-  const minT = times[0], maxT = times[times.length - 1];
-  const minV = Math.min(...vals) - 0.15;
-  const maxV = Math.max(...vals) + 0.15;
-  const rangeT = maxT - minT || 1;
-  const rangeV = maxV - minV || 1;
-
-  function xS(t)  { return PAD.left + ((t - minT) / rangeT) * innerW; }
-  function yS(v)  { return PAD.top + innerH - ((v - minV) / rangeV) * innerH; }
-
-  // Build bezier path
-  const pts = hourly.map((p, i) => ({
-    x: xS(times[i]),
-    y: yS(vals[i]),
-  }));
-
-  // SVG path using cubic bezier (smooth)
-  let linePath = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-  for (let i = 1; i < pts.length; i++) {
-    const prev = pts[i - 1], curr = pts[i];
-    const cpx = (prev.x + curr.x) / 2;
-    linePath += ` C ${cpx.toFixed(1)} ${prev.y.toFixed(1)} ${cpx.toFixed(1)} ${curr.y.toFixed(1)} ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+  const sx = (staffIdx + 0.5) * bayW;
+  const lo = Math.ceil(state.scale.min * 2) / 2;
+  const hi = Math.floor(state.scale.max * 2) / 2;
+  const top = Math.max(yOfV(hi + 0.25), DECK_Y + 22);
+  const bottom = Math.min(yOfV(lo - 0.25), FLOOR_Y - 4);
+  let staff = `<rect x="${sx - 17}" y="${top.toFixed(1)}" width="34" height="${(bottom - top).toFixed(1)}" fill="var(--crest)" stroke="var(--timber-dark)" stroke-width="1.5"/>`;
+  for (let v = lo; v <= hi + 0.001; v += 0.5) {
+    const y = yOfV(v);
+    const major = Math.abs(v - Math.round(v)) < 0.01;
+    staff += `<line x1="${sx - 17}" x2="${sx - 17 + (major ? 12 : 6)}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--tar)" stroke-width="${major ? 1.8 : 1}"/>`;
+    if (major && dataMode) staff += `<text class="s-staff-num" x="${sx - 2}" y="${(y + 4.5).toFixed(1)}">${Math.round(v) < 0 ? '−' : ''}${Math.abs(Math.round(v))}</text>`;
   }
+  out.push(`<g>${staff}</g>`);
 
-  const areaPath = `M ${pts[0].x.toFixed(1)} ${(PAD.top + innerH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`
-    + linePath.slice(linePath.indexOf(' '))
-    + ` L ${pts[pts.length-1].x.toFixed(1)} ${(PAD.top + innerH).toFixed(1)} Z`;
-
-  document.getElementById('svg-area').setAttribute('d', areaPath);
-  document.getElementById('svg-line').setAttribute('d', linePath);
-
-  // Grid & axes
-  const gridEl  = document.getElementById('svg-grid');
-  const axesEl  = document.getElementById('svg-axes');
-  gridEl.innerHTML = '';
-  axesEl.innerHTML = '';
-
-  const NS = 'http://www.w3.org/2000/svg';
-
-  // Y axis grid (5 lines)
-  const ySteps = 5;
-  for (let i = 0; i <= ySteps; i++) {
-    const v = minV + (rangeV * i / ySteps);
-    const yy = yS(v);
-    const line = document.createElementNS(NS, 'line');
-    line.setAttribute('x1', PAD.left); line.setAttribute('x2', PAD.left + innerW);
-    line.setAttribute('y1', yy.toFixed(1)); line.setAttribute('y2', yy.toFixed(1));
-    line.setAttribute('class', 'svg-grid-line');
-    gridEl.appendChild(line);
-
-    const txt = document.createElementNS(NS, 'text');
-    txt.setAttribute('x', (PAD.left - 6).toString());
-    txt.setAttribute('y', (yy + 3.5).toFixed(1));
-    txt.setAttribute('text-anchor', 'end');
-    txt.setAttribute('class', 'svg-axis-label');
-    txt.textContent = v.toFixed(1) + 'm';
-    axesEl.appendChild(txt);
-  }
-
-  // X axis: day labels
-  const start = new Date(state.startDate + 'T00:00:00');
-  const end   = new Date(state.endDate + 'T00:00:00');
-  const days = Math.round((end - start) / 86400000) + 1;
-
-  for (let d = 0; d < days; d++) {
-    const dayDate = new Date(start);
-    dayDate.setDate(dayDate.getDate() + d);
-    const dayT = dayDate.getTime() + 12 * 3600000; // noon
-    const xx = xS(dayT);
-
-    if (xx < PAD.left || xx > PAD.left + innerW) continue;
-
-    const label = dayDate.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' });
-    const txt = document.createElementNS(NS, 'text');
-    txt.setAttribute('x', xx.toFixed(1));
-    txt.setAttribute('y', (H - PAD.bottom + 14).toString());
-    txt.setAttribute('text-anchor', 'middle');
-    txt.setAttribute('class', 'svg-axis-label');
-    txt.textContent = label;
-    axesEl.appendChild(txt);
-
-    // Day separator
-    if (d > 0) {
-      const midnight = new Date(start);
-      midnight.setDate(midnight.getDate() + d);
-      const sx = xS(midnight.getTime());
-      if (sx > PAD.left) {
-        const sep = document.createElementNS(NS, 'line');
-        sep.setAttribute('x1', sx.toFixed(1)); sep.setAttribute('x2', sx.toFixed(1));
-        sep.setAttribute('y1', PAD.top.toString()); sep.setAttribute('y2', (PAD.top + innerH).toString());
-        sep.setAttribute('class', 'svg-day-sep');
-        gridEl.appendChild(sep);
-      }
-    }
-  }
-
-  // Hi/Lo dots with labels
-  const dotsEl = document.getElementById('svg-dots');
-  dotsEl.innerHTML = '';
-  const hilo = state.hiloPredictions;
-
-  hilo.forEach(p => {
-    const t = new Date(p.t.replace(' ', 'T')).getTime();
-    const v = parseFloat(p.v);
-    if (t < minT || t > maxT) return;
-    const cx = xS(t);
-    const cy = yS(v);
-    const isHigh = p.type === 'H';
-
-    const circle = document.createElementNS(NS, 'circle');
-    circle.setAttribute('cx', cx.toFixed(1));
-    circle.setAttribute('cy', cy.toFixed(1));
-    circle.setAttribute('r', '5');
-    circle.setAttribute('class', isHigh ? 'svg-high-dot' : 'svg-low-dot');
-    dotsEl.appendChild(circle);
-
-    // Triangle marker
-    const marker = document.createElementNS(NS, 'text');
-    marker.setAttribute('x', cx.toFixed(1));
-    marker.setAttribute('y', isHigh ? (cy - 12).toFixed(1) : (cy + 20).toFixed(1));
-    marker.setAttribute('text-anchor', 'middle');
-    marker.setAttribute('class', isHigh ? 'svg-high-label' : 'svg-low-label');
-    marker.textContent = `${isHigh ? '▲' : '▼'} ${v.toFixed(2)}m`;
-    dotsEl.appendChild(marker);
-
-    // Time label
-    const timeTxt = document.createElementNS(NS, 'text');
-    timeTxt.setAttribute('x', cx.toFixed(1));
-    timeTxt.setAttribute('y', isHigh ? (cy - 22).toFixed(1) : (cy + 30).toFixed(1));
-    timeTxt.setAttribute('text-anchor', 'middle');
-    timeTxt.setAttribute('class', isHigh ? 'svg-high-label' : 'svg-low-label');
-    timeTxt.setAttribute('font-size', '8');
-    timeTxt.textContent = fmtDateTime(p.t);
-    dotsEl.appendChild(timeTxt);
-  });
-
-  // "Now" line
-  const nowEl  = document.getElementById('svg-now');
-  const nowLbl = document.getElementById('svg-now-label');
-  const now = Date.now();
-  if (now >= minT && now <= maxT) {
-    const nx = xS(now);
-    nowEl.setAttribute('x1', nx.toFixed(1)); nowEl.setAttribute('x2', nx.toFixed(1));
-    nowEl.setAttribute('y1', PAD.top.toString()); nowEl.setAttribute('y2', (PAD.top + innerH).toString());
-    nowEl.style.display = '';
-    nowLbl.setAttribute('x', (nx + 4).toFixed(1));
-    nowLbl.setAttribute('y', (PAD.top + 10).toString());
-    nowLbl.style.display = '';
+  if (state.mode === 'error') {
+    out.push(`<g transform="translate(${sx - 30} ${flatY + 44}) rotate(38)"><path d="M0,0 L-12,-7 L-12,7 Z" fill="var(--bobber)" stroke="var(--tar)" stroke-width="1"/><line x1="-12" y1="0" x2="-30" y2="0" stroke="var(--bobber)" stroke-width="2" stroke-dasharray="6 4"/></g>`);
   } else {
-    nowEl.style.display = 'none';
-    nowLbl.style.display = 'none';
+    out.push(`<g id="staff-pointer"><line x1="${sx - 17}" x2="${sx + 17}" y1="0" y2="0" stroke="var(--bobber)" stroke-width="2.5"/><path d="M${sx - 17},0 L${sx - 29},-7 L${sx - 29},7 Z" fill="var(--bobber)" stroke="var(--tar)" stroke-width="1"/></g>`);
+  }
+
+  if (state.mode !== 'error') {
+    out.push(`<g id="bobber"><line id="bob-line" x1="0" x2="0" y1="-22" y2="-100" stroke="var(--ink)" stroke-width="1" opacity=".55"/>
+      <g class="bob"><line x1="0" y1="-10" x2="0" y2="-22" stroke="var(--bobber)" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="0" cy="-3" r="8" fill="var(--crest)" stroke="var(--tar)" stroke-width="1.4"/>
+      <path d="M-8,-3 A8 8 0 0 1 8,-3 Z" fill="var(--bobber)" stroke="var(--tar)" stroke-width="1.4"/></g></g>`);
+  }
+  return out.join('');
+}
+
+function skiffMarkup(x, y, drop) {
+  return `<g transform="translate(${x.toFixed(1)} ${(y - 1).toFixed(1)})"><g class="${drop ? 'skiff-drop' : ''}">
+    <path d="M-17,-4 L17,-4 L12,6 L-12,6 Z" fill="var(--hull)" stroke="var(--tar)" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M-5,-4 L-3,-12 L7,-12 L8,-4 Z" fill="var(--crest)" stroke="var(--tar)" stroke-width="1.2" stroke-linejoin="round"/></g></g>`;
+}
+
+function drawSkiffs(newId) {
+  const g = $('skiffs');
+  if (!g || state.mode !== 'data') return;
+  const ws = weekStart(), we = weekEnd();
+  let html = '';
+  state.activities.forEach(act => {
+    getActivityWindows(act.tideType).forEach(w => {
+      if (w.end < ws || w.start > we) return;
+      const mid = (w.start + w.end) / 2;
+      const pts = [];
+      for (let ms = Math.max(w.start, ws); ms <= Math.min(w.end, we); ms += 15 * MIN) pts.push(`${xOf(ms).toFixed(1)},${(surfaceY(ms) + 7).toFixed(1)}`);
+      if (pts.length > 1) html += `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--hull)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>`;
+      html += skiffMarkup(xOf(mid), surfaceY(mid), act.id === newId);
+    });
+  });
+  g.innerHTML = html;
+}
+
+function layout(animate) {
+  const scroller = $('pier-scroll');
+  if (!scroller) return;
+  const svg = $('tide-svg');
+  const inner = $('pier-inner');
+  const W = scroller.clientWidth || document.documentElement.clientWidth;
+  const single = W < 700;
+  const bayW = single ? W : Math.max(W / 7, 190);
+  const totalW = bayW * 7;
+  state.view = { W, bayW, totalW, single };
+
+  if (state.mode === 'data') {
+    const vals = state.series.v.concat(state.hiloPredictions.map(p => parseFloat(p.v)));
+    state.scale = { min: Math.min(...vals) - 0.1, max: Math.max(...vals) + 0.1 };
+  } else {
+    state.scale = { min: -1, max: 1 };
+  }
+
+  inner.style.width = `${totalW}px`;
+  inner.classList.toggle('single', single);
+  scroller.classList.toggle('snap', single);
+  svg.setAttribute('width', totalW);
+  svg.setAttribute('height', SCENE_H);
+  svg.setAttribute('viewBox', `0 0 ${totalW} ${SCENE_H}`);
+  svg.innerHTML = sceneMarkup(animate);
+
+  inner.querySelectorAll('.snap-point').forEach((s, i) => { s.style.left = `${i * bayW}px`; });
+  const tab = $('day-tabs');
+  if (tab) tab.hidden = !(totalW > W + 1);
+  const almanac = $('table-section');
+  if (almanac) {
+    almanac.style.width = single ? `${W}px` : '100%';
+    selectDay(state.selectedDay, false);
+  }
+  if (state.mode === 'data') {
+    drawSkiffs();
+    updateScrub();
+  } else {
+    placeRestingBobber();
   }
 }
 
-/* ═══════════════════════════════════════════
-   3-DAY TIDE TABLE
-═══════════════════════════════════════════ */
+function placeRestingBobber() {
+  const y = (Y_HI + Y_LO) / 2;
+  const b = $('bobber');
+  if (b) {
+    const x = state.view.bayW * 3.5 + (state.view.single ? 0 : 60);
+    b.setAttribute('transform', `translate(${x.toFixed(1)} ${y})`);
+    $('bob-line').setAttribute('y2', String(DECK_Y - y));
+  }
+  const sp = $('staff-pointer');
+  if (sp) sp.setAttribute('transform', `translate(0 ${y})`);
+}
+
+function updateScrub() {
+  if (state.mode !== 'data') return;
+  const ms = currentMs();
+  const x = xOf(ms);
+  const y = surfaceY(ms);
+  const b = $('bobber');
+  if (!b) return;
+  b.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+  $('bob-line').setAttribute('y2', (DECK_Y - y).toFixed(1));
+  const sp = $('staff-pointer');
+  if (sp) sp.setAttribute('transform', `translate(0 ${y.toFixed(1)})`);
+  const slider = $('bobber-slider');
+  slider.style.transform = `translate(${(x - 22).toFixed(1)}px, ${(y - 28).toFixed(1)}px)`;
+  slider.setAttribute('aria-valuenow', String(Math.round((ms - weekStart()) / MIN)));
+  slider.setAttribute('aria-valuetext', sliderText(ms));
+  elHeadline.textContent = headlineFor(ms);
+}
+
+function setScrub(ms, followDay) {
+  const lo = weekStart(), hi = weekEnd() - MIN;
+  state.scrub = Math.min(hi, Math.max(lo, ms));
+  updateScrub();
+  if (followDay && state.view.single) {
+    const day = Math.min(6, Math.floor((state.scrub - lo) / DAY));
+    if (day !== state.selectedDay) selectDay(day, true);
+  }
+}
+
+function bindSlider() {
+  const slider = $('bobber-slider');
+  const scroller = $('pier-scroll');
+  let dragging = false;
+  slider.addEventListener('keydown', e => {
+    const ms = currentMs();
+    const step = e.shiftKey ? 10 * MIN : HOUR;
+    let next = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = ms + step;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = ms - step;
+    else if (e.key === 'PageUp') next = ms + DAY;
+    else if (e.key === 'PageDown') next = ms - DAY;
+    else if (e.key === 'End') next = weekEnd() - MIN;
+    else if (e.key === 'Home') {
+      e.preventDefault();
+      state.scrub = null;
+      updateScrub();
+      if (state.view.single) selectDay(Math.min(6, Math.floor((homeMs() - weekStart()) / DAY)), true);
+      return;
+    }
+    if (next === null) return;
+    e.preventDefault();
+    setScrub(next, true);
+  });
+  const move = e => {
+    const rect = scroller.getBoundingClientRect();
+    const x = e.clientX - rect.left + scroller.scrollLeft;
+    setScrub(weekStart() + x / state.view.totalW * 7 * DAY, false);
+  };
+  const stop = () => {
+    if (!dragging) return;
+    dragging = false;
+    scroller.classList.remove('scrubbing');
+    elHeadline.setAttribute('aria-live', 'polite');
+  };
+  slider.addEventListener('pointerdown', e => {
+    dragging = true;
+    slider.setPointerCapture(e.pointerId);
+    scroller.classList.add('scrubbing');
+    elHeadline.setAttribute('aria-live', 'off');
+    slider.focus();
+    e.preventDefault();
+  });
+  slider.addEventListener('pointermove', e => { if (dragging) move(e); });
+  slider.addEventListener('pointerup', stop);
+  slider.addEventListener('pointercancel', stop);
+  $('tide-svg').addEventListener('click', e => {
+    if (e.pointerType === 'touch') return;
+    move(e);
+  });
+}
+
+function selectDay(i, scroll) {
+  state.selectedDay = Math.max(0, Math.min(6, i));
+  document.querySelectorAll('#day-tabs .day-tab').forEach((t, k) => {
+    const on = k === state.selectedDay;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+  });
+  document.querySelectorAll('#table-section [data-day]').forEach(c => {
+    c.classList.toggle('sel', Number(c.dataset.day) === state.selectedDay);
+  });
+  const scroller = $('pier-scroll');
+  if (scroll && scroller) {
+    const { bayW, W, single } = state.view;
+    const left = single ? state.selectedDay * bayW : state.selectedDay * bayW - (W - bayW) / 2;
+    scroller.scrollTo({ left: Math.max(0, left), behavior: REDUCED.matches ? 'auto' : 'smooth' });
+  }
+}
+
+function renderTabs() {
+  const ws = weekStart();
+  return Array.from({ length: 7 }, (_, i) =>
+    `<button type="button" class="day-tab" role="tab" id="tab-${i}" aria-selected="false" aria-controls="table-section" tabindex="-1" data-i="${i}">${fmtDayShort(ws + i * DAY)}</button>`
+  ).join('');
+}
+
+function bindTabs() {
+  const tabs = $('day-tabs');
+  tabs.addEventListener('click', e => {
+    const t = e.target.closest('.day-tab');
+    if (t) selectDay(Number(t.dataset.i), true);
+  });
+  tabs.addEventListener('keydown', e => {
+    let next = null;
+    if (e.key === 'ArrowRight') next = (state.selectedDay + 1) % 7;
+    else if (e.key === 'ArrowLeft') next = (state.selectedDay + 6) % 7;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = 6;
+    if (next === null) return;
+    e.preventDefault();
+    selectDay(next, true);
+    $(`tab-${next}`).focus();
+  });
+}
+
+function bindScroller() {
+  const scroller = $('pier-scroll');
+  let ticking = false;
+  scroller.addEventListener('scroll', () => {
+    if (!state.view.single || ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const i = Math.round(scroller.scrollLeft / state.view.bayW);
+      if (i !== state.selectedDay) selectDay(i, false);
+    });
+  }, { passive: true });
+}
+
+function glyph(high) {
+  return high
+    ? '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 10h10L6 2z" fill="var(--crest)" stroke="var(--ink)" stroke-width="1.3" stroke-linejoin="round"/></svg>'
+    : '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 2h10L6 10z" fill="var(--mud)" stroke="var(--ink)" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+}
 
 function renderTableHTML() {
-  const hilo = state.hiloPredictions;
-  if (!hilo.length) return '<p style="color: var(--color-ink-muted); font-size: var(--text-sm);">No tide events found.</p>';
-
-  // Group by day (only first 3 days)
-  const byDay = {};
-  hilo.forEach(p => {
-    const day = p.t.slice(0, 10);
-    if (!byDay[day]) byDay[day] = [];
-    byDay[day].push(p);
-  });
-
+  const byDay = eventsByDay();
   const today = dateToYMD(new Date());
-  const days = Object.keys(byDay).sort().slice(0, 7);
-
-  // Find global max range for bar scaling
+  const days = Array.from({ length: 7 }, (_, i) => dayYMD(i));
   let maxRange = 0;
-  days.forEach(day => {
-    const vs = byDay[day].map(p => parseFloat(p.v));
-    const r = Math.max(...vs) - Math.min(...vs);
-    if (r > maxRange) maxRange = r;
-  });
-
-  const rows = days.map(day => {
-    const events = byDay[day];
-    const highs = events.filter(e => e.type === 'H');
-    const lows  = events.filter(e => e.type === 'L');
+  const info = days.map(day => {
+    const events = byDay[day] || [];
     const vs = events.map(e => parseFloat(e.v));
-    const range = (Math.max(...vs) - Math.min(...vs)).toFixed(2);
-    const rangeNum = parseFloat(range);
-    const rangeBarPct = maxRange > 0 ? (rangeNum / maxRange) * 100 : 0;
-    const rangeClass = rangeNum > 2.5 ? 'large' : rangeNum > 1 ? 'medium' : 'small';
-    const ratingLabel = rangeNum > 2.5 ? 'Great' : rangeNum > 1 ? 'Good' : 'Calm';
-    const ratingColor = `color-mix(in oklch, ${rangeNum > 2.5 ? 'var(--color-tide-range-large)' : rangeNum > 1 ? 'var(--color-accent)' : 'var(--color-warn)'} 72%, var(--color-ink))`;
-    const todayCls = day === today ? 'today-row' : '';
-
-    const highPills = highs.map(h =>
-      `<span class="tide-pill tide-pill-high">▲ ${parseFloat(h.v).toFixed(2)}m ${fmtDateTime(h.t)}</span>`
-    ).join('');
-    const lowPills = lows.map(l =>
-      `<span class="tide-pill tide-pill-low">▼ ${parseFloat(l.v).toFixed(2)}m ${fmtDateTime(l.t)}</span>`
-    ).join('');
-
-    return `<tr class="${todayCls}">
-      <td>
-        <div class="day-label">${fmtDateShort(day)}${day === today ? ' <span style="color:var(--color-accent);font-size:0.68rem;font-weight:700;">TODAY</span>' : ''}</div>
-      </td>
-      <td>${highPills || '<span style="color:var(--color-ink-muted)">—</span>'}</td>
-      <td>${lowPills || '<span style="color:var(--color-ink-muted)">—</span>'}</td>
-      <td>
-        <div class="range-bar-wrap">
-          <div class="range-bar"><div class="range-bar-fill ${rangeClass}" style="width:${rangeBarPct.toFixed(1)}%"></div></div>
-          <span class="range-val">${range}m</span>
-        </div>
-      </td>
-      <td>
-        <span class="rating-dot" style="background:${ratingColor};"></span>
-        <span style="font-size:var(--text-xs);font-weight:600;color:${ratingColor};">${ratingLabel}</span>
-      </td>
-    </tr>`;
+    const range = vs.length ? Math.max(...vs) - Math.min(...vs) : 0;
+    if (range > maxRange) maxRange = range;
+    return { day, events, range };
+  });
+  const li = e => {
+    const high = e.type === 'H';
+    return `<li><span class="m-lead">${glyph(high)}<span class="m-word">${high ? 'High' : 'Low'}</span> ${fmtClock(parseT(e.t))}</span><span>${fmtM(parseFloat(e.v))}</span></li>`;
+  };
+  const cls = d => (d.day === today ? 'is-today' : '');
+  const head = info.map((d, i) => `<th scope="col" data-day="${i}" class="${cls(d)}">${fmtDayShort(new Date(d.day + 'T00:00:00').getTime())}</th>`).join('');
+  const marks = info.map((d, i) => {
+    const highs = d.events.filter(e => e.type === 'H');
+    const lows = d.events.filter(e => e.type === 'L');
+    return `<td data-day="${i}" class="${cls(d)}"><div class="marks"><ul>${highs.map(li).join('') || '<li class="range-cell">No high water</li>'}</ul><ul>${lows.map(li).join('') || '<li class="range-cell">No low water</li>'}</ul></div></td>`;
   }).join('');
-
-  return `<table class="tide-table" aria-label="7-day tide table">
-    <thead>
-      <tr>
-        <th>Day</th>
-        <th>High Tides</th>
-        <th>Low Tides</th>
-        <th>Range</th>
-        <th>Conditions</th>
-      </tr>
-    </thead>
-    <tbody>${rows}</tbody>
+  const ranges = info.map((d, i) => {
+    const pct = maxRange > 0 ? d.range / maxRange : 0;
+    const word = d.range > 2.5 ? 'strong run' : d.range > 1 ? 'good run' : 'calm';
+    return `<td data-day="${i}" class="range-cell ${cls(d)}"><span class="tick" style="--r:${pct.toFixed(3)}"></span>Range ${d.range.toFixed(2)} m, ${word}</td>`;
+  }).join('');
+  return `<table id="almanac-table">
+    <caption>Tide times by day for ${esc(stationName())}</caption>
+    <thead><tr>${head}</tr></thead>
+    <tbody><tr>${marks}</tr><tr>${ranges}</tr></tbody>
   </table>`;
 }
 
-/* ═══════════════════════════════════════════
-   TRIP PLANNER / ACTIVITIES
-═══════════════════════════════════════════ */
+const LEGEND = `<ul class="legend" aria-label="Key">
+  <li>${glyph(true)}High water</li>
+  <li>${glyph(false)}Low water</li>
+  <li><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="var(--crest)" stroke="var(--ink)" stroke-width="1.3"/><path d="M3 8a5 5 0 0 1 10 0z" fill="var(--bobber)" stroke="var(--ink)" stroke-width="1.3"/></svg>The bobber marks the time you are reading</li>
+  <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5h14l-3 7H4z" fill="var(--hull)" stroke="var(--ink)" stroke-width="1.3" stroke-linejoin="round"/></svg>A skiff marks a trip window</li>
+</ul>`;
+
+function sceneShell(cfg, extraClass) {
+  return `<div class="pier-box ${extraClass || ''}">
+    <div class="pier-scroll" id="pier-scroll">
+      <div class="pier-inner" id="pier-inner">
+        ${Array.from({ length: 7 }, () => '<div class="snap-point"></div>').join('')}
+        <svg id="tide-svg" role="img" aria-label="${esc(cfg.label)}"></svg>
+        ${cfg.extra || ''}
+      </div>
+    </div>
+    ${cfg.caption || ''}
+  </div>`;
+}
+
+function showEmpty() {
+  state.mode = 'empty';
+  elHeadline.textContent = 'Slack water until you choose a harbour.';
+  elMainBody.innerHTML = `<div id="empty-state">${sceneShell({
+    label: 'A fishing pier at slack water with seven bare pilings over a flat surface. No harbour is chosen yet.',
+    caption: '<div class="pier-caption"><p>Pick a harbour and the tide comes in along the pier.</p></div>',
+  })}</div>`;
+  layout(false);
+}
+
+function showLoading() {
+  state.mode = 'loading';
+  const name = stationName();
+  elHeadline.textContent = `Reading the gauge at ${name}.`;
+  elMainBody.innerHTML = sceneShell({
+    label: `A fishing pier at slack water while the gauge at ${name} is read.`,
+    caption: `<div class="pier-caption"><p>Reading the gauge at ${esc(name)}</p></div>`,
+  }, 'swell');
+  layout(false);
+}
+
+function showError() {
+  state.mode = 'error';
+  const name = stationName();
+  elHeadline.textContent = `The gauge at ${name} did not answer.`;
+  elMainBody.innerHTML = sceneShell({
+    label: `A tide staff with a broken pointer. The gauge at ${name} did not answer.`,
+    caption: `<div class="pier-caption"><span class="err-line">The gauge at ${esc(name)} did not answer.</span><button type="button" class="act" id="retry-btn">Try again</button></div>`,
+  });
+  layout(false);
+  $('retry-btn').addEventListener('click', loadTideData);
+}
+
+function renderAll() {
+  state.mode = 'data';
+  state.scrub = null;
+  buildSeries();
+  const vals = state.series.v;
+  const label = `Side view of a fishing pier over the tide at ${stationName()} for the week from ${fmtDayLong(weekStart())}. The water surface is the predicted height, from ${fmtM(Math.min(...vals))} to ${fmtM(Math.max(...vals))}. The tide table below lists every high and low water.`;
+  elMainBody.innerHTML = `
+    <h2 class="sr-only">The week at ${esc(stationName())}</h2>
+    <div class="day-tabs" id="day-tabs" role="tablist" aria-label="Day of the week" hidden>${renderTabs()}</div>
+    ${sceneShell({
+      label,
+      extra: `<div id="bobber-slider" class="bobber-slider" role="slider" tabindex="0" aria-label="Time on the tide curve" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="${7 * 1440 - 1}" aria-valuenow="0" aria-valuetext=""></div>
+        <div class="almanac" id="table-section">${renderTableHTML()}</div>`,
+    })}
+    ${LEGEND}`;
+  const todayIdx = nowInWeek() ? Math.min(6, Math.floor((Date.now() - weekStart()) / DAY)) : 0;
+  state.selectedDay = todayIdx;
+  bindTabs();
+  bindScroller();
+  bindSlider();
+  layout(!REDUCED.matches);
+  selectDay(todayIdx, true);
+  renderActivities();
+  updateSlip();
+}
+
+elPhaseGroup.addEventListener('click', e => {
+  const opt = e.target.closest('.phase-opt');
+  if (opt) setPhase(opt.dataset.phase, false);
+});
+elPhaseGroup.addEventListener('keydown', e => {
+  const opts = Array.from(elPhaseGroup.querySelectorAll('.phase-opt'));
+  const cur = opts.findIndex(o => o.getAttribute('aria-checked') === 'true');
+  let next = null;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (cur + 1) % opts.length;
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (cur - 1 + opts.length) % opts.length;
+  if (next === null) return;
+  e.preventDefault();
+  setPhase(opts[next].dataset.phase, true);
+});
+
+function setPhase(phase, focus) {
+  elActTide.value = phase;
+  elPhaseGroup.querySelectorAll('.phase-opt').forEach(o => {
+    const on = o.dataset.phase === phase;
+    o.setAttribute('aria-checked', String(on));
+    o.tabIndex = on ? 0 : -1;
+    if (on && focus) o.focus();
+  });
+}
 
 elAddActBtn.addEventListener('click', addActivity);
 elActName.addEventListener('keydown', e => { if (e.key === 'Enter') addActivity(); });
 
+function persistActivities() {
+  localStorage.setItem('tide_activities', JSON.stringify(state.activities));
+}
+
 function addActivity() {
   const name = elActName.value.trim();
-  if (!name) { toast('Enter an activity name', 'warn'); elActName.focus(); return; }
-  const tideType = elActTide.value;
-  state.activities.push({ id: Date.now(), name, tideType });
-  localStorage.setItem('tide_activities', JSON.stringify(state.activities));
+  if (!name) { toast('Name the trip first', 'warn'); elActName.focus(); return; }
+  const id = Date.now();
+  state.activities.push({ id, name, tideType: elActTide.value });
+  persistActivities();
   elActName.value = '';
   renderActivities();
+  drawSkiffs(id);
 }
 
 function renderActivities() {
   if (!state.activities.length) {
-    elActList.innerHTML = '';
+    elActList.innerHTML = '<li class="trip-note">No trips tied up yet. Add one and its windows are drawn on the water.</li>';
     return;
   }
-
-  const hilo = state.hiloPredictions;
-  const now = new Date();
-
+  const hasData = state.hiloPredictions.length > 0;
   elActList.innerHTML = state.activities.map(act => {
-    const suggestions = getActivitySuggestions(act.tideType, hilo, now);
-    const badgeClass = act.tideType === 'high' ? 'high' : act.tideType === 'low' ? 'low' : act.tideType === 'rising' ? 'rising' : 'falling';
-    const badgeLabel = act.tideType === 'high' ? 'High Tide' : act.tideType === 'low' ? 'Low Tide' : act.tideType === 'rising' ? 'Rising' : 'Falling';
-
-    return `<div class="activity-card" data-id="${act.id}">
-      <div class="activity-card-name">
-        ${esc(act.name)}
-        <span class="activity-badge ${badgeClass}">${esc(badgeLabel)}</span>
-        <button class="activity-del" data-del="${act.id}" title="Remove activity" aria-label="Remove ${esc(act.name)}">✕</button>
-      </div>
-      <div class="activity-times">
-        ${suggestions.length
-          ? 'Suggested times:<br>' + suggestions.map(s => `• ${esc(s)}`).join('<br>')
-          : hilo.length ? 'Load tide data to see suggestions.' : 'Select a station to see suggestions.'}
-      </div>
-    </div>`;
+    const windows = hasData ? getActivityWindows(act.tideType) : [];
+    const rows = windows.length
+      ? windows.map(w => `<li>${esc(w.text)}</li>`).join('')
+      : `<li class="none">${hasData ? 'No matching window in this week.' : 'Windows appear once the tides are read.'}</li>`;
+    return `<li class="rope-row" data-id="${act.id}">
+      <div class="rope-name"><span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${PHASE_PATH[act.tideType] || PHASE_PATH.high}"/></svg></span>${esc(act.name)}<span class="rope-phase">${esc(act.tideType)} tide</span></div>
+      <ul class="windows">${rows}</ul>
+      <button type="button" class="activity-del" data-del="${act.id}" aria-label="Remove ${esc(act.name)}">Cast off</button>
+    </li>`;
   }).join('');
-
-  elActList.querySelectorAll('[data-del]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = parseInt(btn.dataset.del);
-      state.activities = state.activities.filter(a => a.id !== id);
-      localStorage.setItem('tide_activities', JSON.stringify(state.activities));
-      renderActivities();
-    });
-  });
 }
 
-function getActivitySuggestions(tideType, hilo, now) {
+elActList.addEventListener('click', e => {
+  const btn = e.target.closest('[data-del]');
+  if (!btn) return;
+  const id = parseInt(btn.dataset.del, 10);
+  const row = btn.closest('.rope-row');
+  const finish = () => {
+    state.activities = state.activities.filter(a => a.id !== id);
+    persistActivities();
+    renderActivities();
+    drawSkiffs();
+  };
+  if (REDUCED.matches) { finish(); return; }
+  row.classList.add('castoff');
+  setTimeout(finish, 260);
+});
+
+function getActivityWindows(tideType) {
+  const hilo = state.hiloPredictions;
   if (!hilo.length) return [];
-  const upcoming = hilo.filter(p => {
-    const t = new Date(p.t.replace(' ', 'T'));
-    return t >= now;
-  }).slice(0, 8);
-
-  const suggestions = [];
-
-  for (const p of upcoming) {
-    const t = new Date(p.t.replace(' ', 'T'));
-    const label = `${fmtDateFull(p.t.slice(0,10))} at ${fmtDateTime(p.t)} (${parseFloat(p.v).toFixed(2)}m)`;
-
-    if (tideType === 'high' && p.type === 'H') {
-      suggestions.push(label);
-    } else if (tideType === 'low' && p.type === 'L') {
-      suggestions.push(label);
-    } else if (tideType === 'rising') {
-      // Rising = 2h window before high
-      const hiloIdx = hilo.indexOf(p);
-      if (p.type === 'H') {
-        const prevLow = hilo.slice(0, hiloIdx).reverse().find(x => x.type === 'L');
-        if (prevLow) {
-          const pt = new Date(prevLow.t.replace(' ', 'T'));
-          const window = `${fmtDateTime(prevLow.t)} → ${fmtDateTime(p.t)} (rising window)`;
-          if (pt >= now) suggestions.push(window);
-        }
+  const ref = Math.max(Date.now(), weekStart());
+  const out = [];
+  hilo.forEach((p, idx) => {
+    if (out.length >= 3) return;
+    const t = parseT(p.t);
+    if (tideType === 'high' && p.type === 'H' && t >= ref) {
+      out.push({ start: t - 45 * MIN, end: t + 45 * MIN, text: `${fmtDayShort(t)}, ${fmtClock(t)}, ${fmtM(parseFloat(p.v))}` });
+    } else if (tideType === 'low' && p.type === 'L' && t >= ref) {
+      out.push({ start: t - 45 * MIN, end: t + 45 * MIN, text: `${fmtDayShort(t)}, ${fmtClock(t)}, ${fmtM(parseFloat(p.v))}` });
+    } else if (tideType === 'rising' && p.type === 'H') {
+      const prevLow = hilo.slice(0, idx).reverse().find(x => x.type === 'L');
+      if (prevLow && parseT(prevLow.t) >= ref) {
+        const s = parseT(prevLow.t);
+        out.push({ start: s, end: t, text: `${fmtDayShort(s)}, ${fmtClock(s)} to ${fmtClock(t)}, rising` });
       }
-    } else if (tideType === 'falling') {
-      // Falling = window after high
-      const hiloIdx = hilo.indexOf(p);
-      if (p.type === 'H') {
-        const nextLow = hilo.slice(hiloIdx + 1).find(x => x.type === 'L');
-        if (nextLow) {
-          const nt = new Date(nextLow.t.replace(' ', 'T'));
-          const window = `${fmtDateTime(p.t)} → ${fmtDateTime(nextLow.t)} (falling window)`;
-          if (nt >= now) suggestions.push(window);
-        }
+    } else if (tideType === 'falling' && p.type === 'H' && t >= ref) {
+      const nextLow = hilo.slice(idx + 1).find(x => x.type === 'L');
+      if (nextLow) {
+        const e = parseT(nextLow.t);
+        out.push({ start: t, end: e, text: `${fmtDayShort(t)}, ${fmtClock(t)} to ${fmtClock(e)}, falling` });
       }
     }
-
-    if (suggestions.length >= 3) break;
-  }
-
-  return suggestions.slice(0, 3);
+  });
+  return out;
 }
-
-/* ═══════════════════════════════════════════
-   EMAIL TEMPLATE GENERATOR
-═══════════════════════════════════════════ */
 
 function generateEmailTemplate() {
   const station = state.activeStation;
-  if (!station || !state.hiloPredictions.length) return 'Load tide data for a station to generate your client email template.';
-
-  const hilo = state.hiloPredictions;
-  const byDay = {};
-  hilo.forEach(p => {
-    const day = p.t.slice(0, 10);
-    if (!byDay[day]) byDay[day] = [];
-    byDay[day].push(p);
-  });
-
-  const days = Object.keys(byDay).sort().slice(0, 7);
-  const lines = [];
+  if (!station || !state.hiloPredictions.length) return null;
+  const byDay = eventsByDay();
   const today = dateToYMD(new Date());
-
-  lines.push(`Subject: Tide Forecast — ${station.name}`);
+  const lines = [];
+  lines.push(`Subject: Tide forecast for ${station.name}`);
   lines.push('');
-  lines.push(`Hello [Client Name],`);
+  lines.push('Hello [client name],');
   lines.push('');
-  lines.push(`Here is your tide forecast for your upcoming charter at ${station.name}.`);
+  lines.push(`Here is the tide forecast for your charter at ${station.name}.`);
   lines.push('');
-  lines.push('TIDE SCHEDULE');
-  lines.push('─'.repeat(40));
-
-  days.forEach(day => {
-    const events = byDay[day];
-    const label = fmtDateFull(day) + (day === today ? ' (Today)' : '');
-    lines.push('');
-    lines.push(label);
-    events.forEach(e => {
-      const type = e.type === 'H' ? 'High' : 'Low ';
-      lines.push(`  ${type} Tide: ${fmtDateTime(e.t)}  ${parseFloat(e.v).toFixed(2)} m`);
+  Object.keys(byDay).sort().slice(0, 7).forEach(day => {
+    lines.push(fmtDayLong(new Date(day + 'T00:00:00').getTime()) + (day === today ? ' (today)' : ''));
+    byDay[day].forEach(e => {
+      lines.push(`  ${e.type === 'H' ? 'High water' : 'Low water '}  ${fmtClock(parseT(e.t))}   ${fmtM(parseFloat(e.v))}`);
     });
+    lines.push('');
   });
-
-  lines.push('');
-  lines.push('─'.repeat(40));
-  lines.push('Data source: NOAA Tides and Currents');
-  lines.push(`Station ID: ${station.id}`);
+  lines.push(`Source: NOAA Tides and Currents, station ${station.id}. Heights are metres above MLLW.`);
   lines.push('');
   lines.push('Please reply to confirm your booking or to reschedule.');
   lines.push('');
   lines.push('Best,');
-  lines.push('[Your Name]');
-  lines.push('[Charter Business Name]');
+  lines.push('[Your name]');
+  lines.push('[Charter business name]');
   lines.push('[Phone] | [Website]');
-
   return lines.join('\n');
 }
 
-/* ═══════════════════════════════════════════
-   GEOLOCATION AUTO-DETECT
-═══════════════════════════════════════════ */
+function updateSlip() {
+  const text = generateEmailTemplate();
+  if (text === null) {
+    elSlip.textContent = 'Read the tides for a harbour and the client note writes itself here.';
+    elSlip.classList.add('is-blank');
+    elCopyBtn.disabled = true;
+    return;
+  }
+  elSlip.textContent = text;
+  elSlip.classList.remove('is-blank');
+  elCopyBtn.disabled = false;
+}
 
-const elGeoBtn = document.getElementById('geo-btn');
+elCopyBtn.addEventListener('click', () => {
+  navigator.clipboard.writeText(elSlip.textContent || '').then(() => {
+    toast('Client note copied', 'success');
+  }).catch(() => {
+    toast('Could not copy. Select the note and copy it by hand.', 'warn');
+  });
+});
 
 elGeoBtn.addEventListener('click', () => {
   if (!navigator.geolocation) {
-    toast('Geolocation is not supported by your browser', 'warn');
+    toast('This browser has no location support', 'warn');
     return;
   }
   elGeoBtn.disabled = true;
-  elGeoBtn.textContent = 'Detecting…';
+  elGeoLabel.textContent = 'Finding the nearest station';
+  const done = () => { elGeoBtn.disabled = false; elGeoLabel.textContent = 'Nearest station'; };
   navigator.geolocation.getCurrentPosition(
     pos => {
-      const { latitude, longitude } = pos.coords;
-      const nearest = findNearestStation(latitude, longitude);
-      elGeoBtn.disabled = false;
-      elGeoBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg> Use My Location`;
+      const nearest = findNearestStation(pos.coords.latitude, pos.coords.longitude);
+      done();
       if (nearest) {
         selectStation(nearest.id, nearest.name + (nearest.state ? ', ' + nearest.state : ''));
         toast(`Nearest station: ${nearest.name}`, 'success');
       } else {
-        toast('No nearby NOAA station found — try searching manually', 'warn');
+        toast('No NOAA station nearby. Search by name instead.', 'warn');
       }
     },
     err => {
-      elGeoBtn.disabled = false;
-      elGeoBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg> Use My Location`;
-      if (err.code === err.PERMISSION_DENIED) {
-        toast('Location access denied — search manually', 'warn');
-      } else {
-        toast('Could not detect location — search manually', 'warn');
-      }
+      done();
+      toast(err.code === err.PERMISSION_DENIED ? 'Location is blocked. Search by name instead.' : 'Could not find you. Search by name instead.', 'warn');
     },
     { timeout: 10000, maximumAge: 300000 }
   );
 });
 
 function findNearestStation(lat, lng) {
-  if (!state.stations.length) return null;
   let nearest = null;
   let minDist = Infinity;
   for (const s of state.stations) {
@@ -1945,96 +1757,25 @@ function haversine(lat1, lon1, lat2, lon2) {
   const R = 6371;
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a = Math.sin(dLat/2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) ** 2;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
-
-/* ═══════════════════════════════════════════
-   LOADING / ERROR STATES
-═══════════════════════════════════════════ */
-
-function showLoading() {
-  elMainBody.innerHTML = `
-    <div class="empty-state">
-      <div class="loading-bar">
-        <div class="spinner"></div>
-        Loading tide data from NOAA for ${esc(state.activeStation?.name || '…')}
-      </div>
-    </div>
-  `;
-}
-
-function showError(msg) {
-  elMainBody.innerHTML = `
-    <div class="empty-state">
-      <div class="empty-icon" aria-hidden="true">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-      </div>
-      <div class="empty-title">Could not load tide data</div>
-      <div class="empty-sub">${esc(msg || 'Check the station ID or try a different date range.')}</div>
-      <button class="btn btn-ghost" id="retry-btn">Try again</button>
-    </div>
-  `;
-  const retryBtn = document.getElementById('retry-btn');
-  if (retryBtn) retryBtn.addEventListener('click', loadTideData);
-}
-
-/* ═══════════════════════════════════════════
-   UTILITIES
-═══════════════════════════════════════════ */
-
-function esc(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function toast(msg, type = 'info') {
-  const el = document.createElement('div');
-  el.className = `toast ${type}`;
-  el.textContent = msg;
-  document.getElementById('toast-wrap').appendChild(el);
-  setTimeout(() => el.remove(), 3200);
-}
-
-/* ═══════════════════════════════════════════
-   RESIZE CHART
-═══════════════════════════════════════════ */
 
 let resizeTimer;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    if (state.hourlyPredictions.length) drawSVGChart();
-  }, 150);
+  resizeTimer = setTimeout(() => layout(false), 150);
 });
 
-/* ═══════════════════════════════════════════
-   INIT
-═══════════════════════════════════════════ */
-
 async function init() {
-  // Restore saved stations
   renderSaved();
   renderActivities();
-  // Load station list in background
+  showEmpty();
   await loadStations();
 }
 
 init();
 
-})();
-</script>
-
-<script>
-/* N12 retract on scroll */
-(function () {
-  const nav = document.getElementById('nav');
-  window.addEventListener('scroll', () => {
-    nav.classList.toggle('is-retracted', window.scrollY > 80);
-  }, { passive: true });
 })();
 </script>
 
