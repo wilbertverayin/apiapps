@@ -403,14 +403,14 @@ a { color: inherit; text-decoration: none; }
   background: var(--color-paper);
   border: 1px solid var(--color-border);
   border-radius: 100px;
-  cursor: pointer;
   transition: border-color 0.12s, background 0.12s;
   font-size: var(--text-xs);
   color: var(--color-ink);
 }
 .saved-item:hover { border-color: var(--color-accent-line); background: var(--color-accent-subtle); color: var(--color-accent); }
 
-.saved-item-name { font-weight: 600; white-space: nowrap; }
+.saved-item-name { font: inherit; font-weight: 600; white-space: nowrap; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+.saved-item-name:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 .saved-item-del {
   background: none; border: none; cursor: pointer;
@@ -1424,6 +1424,37 @@ select.input-sm { appearance: none; padding-right: 2rem; background: var(--color
   .stats-row { flex-direction: row; align-items: flex-end; }
   .stats-row .stat-card:not(:first-child) { min-width: 0; flex: 1 1 0; }
 }
+
+@media (prefers-color-scheme: dark) {
+  :root[data-domain="business"] {
+    color-scheme: dark;
+    --color-paper:        oklch(18% 0.012 60);
+    --color-paper-2:      oklch(21.5% 0.013 60);
+    --color-paper-3:      oklch(25% 0.014 60);
+    --color-border:       oklch(32% 0.014 60);
+    --color-border-2:     oklch(42% 0.016 62);
+    --color-ink:          oklch(93% 0.012 80);
+    --color-ink-muted:    oklch(74% 0.016 75);
+    --color-neutral:      oklch(64% 0.016 72);
+    --color-faint:        oklch(52% 0.014 70);
+    --color-accent:       oklch(68% 0.17 31);
+    --color-accent-hover: oklch(73% 0.16 31);
+    --color-accent-dim:   oklch(60% 0.13 31);
+    --color-accent-bg:    oklch(28% 0.06 31);
+    --color-accent-subtle:oklch(24% 0.04 31);
+    --color-accent-line:  oklch(48% 0.11 31);
+    --color-focus:        oklch(72% 0.16 31);
+    --color-warn-text:    oklch(78% 0.12 75);
+    --color-shadow:       oklch(0% 0 0 / 0.5);
+    --color-shadow-card:  oklch(0% 0 0 / 0.3);
+    --color-country-0:    oklch(72% 0.09 255);
+    --color-country-1:    oklch(68% 0.17 31);
+    --color-country-2:    oklch(80% 0.13 82);
+    --color-country-3:    oklch(72% 0.09 175);
+    --color-country-4:    oklch(70% 0.13 330);
+  }
+  .cselect-btn { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23e9e1d6' stroke-width='1.5'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E"); }
+}
 </style>
 </head>
 <body>
@@ -1648,10 +1679,7 @@ select.input-sm { appearance: none; padding-right: 2rem; background: var(--color
 /* ── Constants ── */
 const NAGER = 'https://date.nager.at/api/v3';
 // Country colours sourced from CSS custom properties (tokens.css + :root overrides)
-const _rootStyle = getComputedStyle(document.documentElement);
-const COUNTRY_COLORS = [0, 1, 2, 3, 4].map(i =>
-  _rootStyle.getPropertyValue(`--color-country-${i}`).trim()
-);
+const COUNTRY_COLORS = [0, 1, 2, 3, 4].map(i => `var(--color-country-${i})`);
 
 const CATEGORIES = ['Retail', 'Hospitality', 'E-commerce', 'B2B', 'Social Media', 'Email'];
 
@@ -1842,20 +1870,32 @@ function fillLeafWeekday() {
 fillLeafWeekday();
 
 /* ── Year tabs ── */
+function addYearTab(y) {
+  const container = document.getElementById('year-tabs');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'year-tab';
+  btn.textContent = y;
+  btn.dataset.year = y;
+  btn.addEventListener('click', () => { selectedYear = y; syncYearTabs(); });
+  const later = [...container.children].find(b => Number(b.dataset.year) > y);
+  container.insertBefore(btn, later || null);
+}
+
+function syncYearTabs() {
+  const container = document.getElementById('year-tabs');
+  if (!container.querySelector(`[data-year="${selectedYear}"]`)) addYearTab(selectedYear);
+  container.querySelectorAll('.year-tab').forEach(b => {
+    const on = Number(b.dataset.year) === selectedYear;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+
 function initYearTabs() {
   const thisYear = new Date().getFullYear();
-  const container = document.getElementById('year-tabs');
-  [thisYear, thisYear + 1].forEach(y => {
-    const btn = document.createElement('button');
-    btn.className = 'year-tab' + (y === selectedYear ? ' active' : '');
-    btn.textContent = y;
-    btn.addEventListener('click', () => {
-      selectedYear = y;
-      container.querySelectorAll('.year-tab').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-    });
-    container.appendChild(btn);
-  });
+  [thisYear, thisYear + 1].forEach(addYearTab);
+  syncYearTabs();
 }
 
 /* ── Country multi-select ── */
@@ -2038,37 +2078,46 @@ function applyFilterToCalendar() {
 }
 
 /* ── Saved configs ── */
+function setSelectValue(id, value) {
+  const sel = document.getElementById(id);
+  if (value == null || ![...sel.options].some(o => o.value === String(value))) return false;
+  sel.value = String(value);
+  return true;
+}
+
 function renderSavedConfigs() {
   const container = document.getElementById('saved-list');
   container.innerHTML = '';
   if (!savedConfigs.length) {
-    container.innerHTML = '<div class="saved-empty">Save your favourite country + year combos here (max 5).</div>';
+    container.innerHTML = '<div class="saved-empty">Save your favourite setups here (max 5).</div>';
     return;
   }
   savedConfigs.forEach(cfg => {
     const div = document.createElement('div');
     div.className = 'saved-item';
     div.innerHTML = `
-      <span class="saved-item-name">${esc(cfg.label)}</span>
-      <button class="saved-item-del" data-id="${cfg.id}" aria-label="Delete saved config">×</button>
+      <button type="button" class="saved-item-name">${esc(cfg.label)}</button>
+      <button type="button" class="saved-item-del" aria-label="Delete saved config ${esc(cfg.label)}">×</button>
     `;
-    div.addEventListener('click', (e) => {
-      if (e.target.classList.contains('saved-item-del')) {
-        savedConfigs = savedConfigs.filter(s => s.id !== cfg.id);
-        store.configs.save(savedConfigs);
-        renderSavedConfigs();
-        return;
-      }
-      // Load config
+    div.querySelector('.saved-item-del').addEventListener('click', () => {
+      savedConfigs = savedConfigs.filter(s => s.id !== cfg.id);
+      store.configs.save(savedConfigs);
+      renderSavedConfigs();
+      (document.querySelector('.saved-item-name') || document.getElementById('btn-save-config')).focus();
+    });
+    div.querySelector('.saved-item-name').addEventListener('click', () => {
       selectedYear = cfg.year;
       selectedCountries = [...cfg.countries];
-      document.querySelectorAll('.year-tab').forEach(b => {
-        b.classList.toggle('active', parseInt(b.textContent) === selectedYear);
-      });
+      if (setSelectValue('industry-select', cfg.industry)) selectedIndustry = cfg.industry;
+      if (setSelectValue('pre-days', cfg.pre)) preDays = cfg.pre;
+      if (setSelectValue('post-days', cfg.post)) postDays = cfg.post;
+      syncCustomSelects();
+      syncYearTabs();
       renderMultiDisplay();
       renderCountryList('');
       updateGenerateButton();
       toast('Config loaded');
+      generateCalendar();
     });
     container.appendChild(div);
   });
@@ -2556,7 +2605,7 @@ function getShareableURL() {
 const _urlParams = (function parseURLParams() {
   const p = new URLSearchParams(window.location.search);
   return {
-    year:         p.has('year')      ? parseInt(p.get('year'))                          : null,
+    year:         /^\d{4}$/.test(p.get('year') || '') ? parseInt(p.get('year'))         : null,
     countryCodes: p.has('countries') ? p.get('countries').split(',').filter(Boolean)    : null,
     industry:     p.get('industry')  || null,
     pre:          p.has('pre')       ? parseInt(p.get('pre'))                           : null,
@@ -2588,10 +2637,7 @@ function applyURLParams() {
       return { code, name: found ? found.name : code };
     });
   }
-  // Sync year tab UI
-  document.querySelectorAll('.year-tab').forEach(b => {
-    b.classList.toggle('active', parseInt(b.textContent) === selectedYear);
-  });
+  syncYearTabs();
   renderMultiDisplay();
   renderCountryList('');
   updateGenerateButton();
@@ -2715,7 +2761,7 @@ document.getElementById('btn-save-config').addEventListener('click', () => {
   if (!selectedCountries.length) { toast('Select at least one country first', 'error'); return; }
   if (savedConfigs.length >= 5) { toast('Max 5 saved configs — delete one first', 'error'); return; }
   const label = selectedCountries.map(c => c.code).join('+') + ' · ' + selectedYear;
-  savedConfigs.push({ id: uid(), label, countries: [...selectedCountries], year: selectedYear });
+  savedConfigs.push({ id: uid(), label, countries: [...selectedCountries], year: selectedYear, industry: selectedIndustry, pre: preDays, post: postDays });
   store.configs.save(savedConfigs);
   renderSavedConfigs();
   toast('Config saved', 'success');
