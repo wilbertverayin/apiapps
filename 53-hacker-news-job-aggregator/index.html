@@ -287,9 +287,15 @@ h2.sec {
 .chip {
   padding: 3px 7px; border: 0; border-radius: 0; background: none;
   border-bottom: 1px solid var(--rule); font-size: 15px; line-height: 1.3;
+  position: relative; isolation: isolate; transition: color 160ms;
 }
+.chip::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--ink);
+  transform: scaleX(0); transform-origin: left; transition: transform 180ms var(--ease-out);
+}
+.chip.active::before { transform: none; }
 .chip:hover { border-bottom-color: var(--ink); }
-.chip.active { background: var(--ink); color: var(--paper); border-bottom-color: var(--ink); font-weight: 700; }
+.chip.active { color: var(--paper); border-bottom-color: var(--ink); font-weight: 700; }
 .chip:focus-visible { outline-offset: 1px; }
 .wanted-note { margin: 12px 0 0; font-size: 14px; color: var(--ink-2); }
 
@@ -302,6 +308,10 @@ h2.sec {
 .slots { display: inline-flex; gap: 4px; }
 .slot { width: 18px; height: 22px; border: 1.5px solid var(--ink); background: transparent; }
 .slot.filled { background: var(--ink); }
+.slot.fresh { animation: press 300ms var(--ease-out) both; }
+.standing-ad.fresh { animation: drop 320ms var(--ease-out) both; }
+@keyframes press { from { transform: scale(1.7); opacity: 0; } }
+@keyframes drop { from { transform: translateY(-10px); opacity: 0; } }
 
 .rates h2 { margin-bottom: 6px; }
 .rate-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -313,6 +323,18 @@ h2.sec {
 .coupon { padding: 22px 20px 20px; background: var(--brass); background: color-mix(in oklch, var(--brass) 38%, var(--paper)); border: 1px solid var(--ink); border-left-width: 5px; position: relative; transform: rotate(-1.2deg); box-shadow: 4px 5px 0 var(--rule); clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); }
 .coupon .snip { position: absolute; top: 4px; right: 26px; padding: 0 6px; background: none; transform: rotate(90deg); display: block; line-height: 0; }
 .coupon .snip svg { width: 22px; height: 22px; }
+.postmark {
+  position: absolute; right: 16px; bottom: 58px; padding: 3px 10px;
+  border: 3px double var(--ink); color: var(--ink); font: 800 18px/1 var(--font-display);
+  opacity: 0; rotate: -9deg; pointer-events: none;
+}
+.coupon.posted .postmark { opacity: 0.8; animation: slam 520ms var(--ease-out) both; }
+@keyframes slam {
+  0% { transform: scale(2.4); opacity: 0; }
+  45% { transform: scale(0.92); opacity: 0.9; }
+  70% { transform: scale(1.04); }
+  100% { transform: none; opacity: 0.8; }
+}
 .coupon h2 { margin: 0 0 6px; font: 700 20px/1.15 var(--font-display); }
 .coupon label { display: block; margin-bottom: 4px; }
 #digest-email {
@@ -397,7 +419,8 @@ h2.sec {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .enter { animation: none; }
+  .enter, .slot.fresh, .standing-ad.fresh, .coupon.posted .postmark { animation: none; }
+  .chip, .chip::before { transition: none; }
   .job-card.cutting .cutline rect, .job-card.cutting .icon-btn svg { animation: none; }
   .slip, .overlay, .toast { transition: none; }
 }
@@ -529,6 +552,7 @@ h2.sec {
         <span class="snip" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.4L20 17M8.2 16.6L20 7"/></svg>
         </span>
+        <span class="postmark" aria-hidden="true">Posted</span>
         <h2 id="coupon-title">Home delivery</h2>
         <label for="digest-email">Deliver my matches each morning to</label>
         <input type="email" id="digest-email" placeholder="you@example.com" autocomplete="email">
@@ -1310,16 +1334,20 @@ function saveSearchTerm(term) {
   renderSavedSearches();
 }
 
+let prevStanding = null;
+
 function renderSavedSearches() {
   const container = $('saved-searches-list');
   const count = state.savedSearches.length;
+  const grew = prevStanding !== null && count > prevStanding;
+  prevStanding = count;
   if (count === 0) {
     container.innerHTML = '<li class="standing-empty">No standing ads yet. Run a keyword in your wanted ad and it is kept here to run again.</li>';
   } else {
     container.innerHTML = '';
     for (const term of state.savedSearches) {
       const item = document.createElement('li');
-      item.className = 'standing-ad';
+      item.className = grew && !container.children.length ? 'standing-ad fresh' : 'standing-ad';
       item.innerHTML = `
         <span class="term">${esc(term)}</span>
         <span class="acts">
@@ -1335,7 +1363,7 @@ function renderSavedSearches() {
       container.appendChild(item);
     }
   }
-  $('saved-searches-tier-fill').innerHTML = Array.from({ length: MAX_FREE_SEARCHES }, (_, i) => `<span class="slot${i < count ? ' filled' : ''}"></span>`).join('');
+  $('saved-searches-tier-fill').innerHTML = Array.from({ length: MAX_FREE_SEARCHES }, (_, i) => `<span class="slot${i < count ? ' filled' : ''}${grew && i === count - 1 ? ' fresh' : ''}"></span>`).join('');
   $('saved-searches-tier-label').textContent = `Standing ads: ${Math.min(count, MAX_FREE_SEARCHES)} of ${MAX_FREE_SEARCHES} free`;
 }
 
@@ -1499,10 +1527,15 @@ function initDigestForm() {
     statusEl.className = 'digest-status';
     statusEl.textContent = 'Saved. Delivery starts once the Resend and Supabase backend is live.';
     btn.textContent = 'Update delivery';
+    const coupon = $('digest-form');
+    coupon.classList.remove('posted');
+    void coupon.offsetWidth;
+    coupon.classList.add('posted');
     showToast('Delivery address saved.');
   });
 
   emailInput.addEventListener('input', () => {
+    $('digest-form').classList.remove('posted');
     if (statusEl.classList.contains('error')) {
       statusEl.className = 'digest-status';
       statusEl.textContent = '';
