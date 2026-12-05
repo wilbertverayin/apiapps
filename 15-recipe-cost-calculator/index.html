@@ -1,952 +1,754 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="food">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mise — Recipe Cost Calculator</title>
+<title>Mise: recipe cost calculator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <style>
-/* Hallmark · macrostructure: Bento Grid · nav: N5 */
-
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
 
 html { overflow-x: clip; }
-body { overflow-x: clip; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-base); line-height: 1.5; -webkit-font-smoothing: antialiased; min-height: 100vh; }
+body {
+  overflow-x: clip;
+  background: var(--tile);
+  color: var(--iron);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  font-variant-numeric: lining-nums;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  padding-bottom: 128px;
+}
+svg { display: block; max-width: 100%; }
+a { color: inherit; }
+button, input { font-family: inherit; color: inherit; }
+button { cursor: pointer; }
 
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+:focus-visible {
+  outline: 2px solid var(--iron);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px var(--porcelain);
+}
 
-/* ── N5 Floating pill nav ── */
-.nav {
-  position: fixed;
-  top: var(--space-4);
-  right: var(--space-5);
-  z-index: 200;
-  height: 40px;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  padding: 0 var(--space-4);
+.top {
   display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  box-shadow: 0 2px 8px var(--color-shadow);
-}
-
-.nav-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  font-style: normal;
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-.nav-wordmark span { color: var(--color-accent); }
-
-.nav-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-
-.nav-back {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
-}
-.nav-back:hover { color: var(--color-ink); }
-.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
-
-/* ── Page wrapper ── */
-.page {
-  max-width: 1200px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: var(--space-8) var(--space-6) var(--space-10);
+  padding: 28px 40px 0;
 }
+.wordmark { font: 400 2.5rem/1 var(--font-display); letter-spacing: -0.01em; }
+.top-line { flex: 1 1 320px; color: var(--iron-muted); }
+.top-line b { color: var(--iron); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chit {
+  font-size: 0.8125rem;
+  color: var(--iron-muted);
+  font-variant-numeric: tabular-nums;
+  border: 1px dashed var(--iron-muted);
+  border-radius: 999px;
+  padding: 3px 12px;
+  white-space: nowrap;
+}
+.chit.spent { color: var(--iron); border-style: solid; font-weight: 600; }
+.all-apps { font-size: 0.875rem; text-underline-offset: 3px; }
 
-/* ── Bento Grid ── */
-.bento {
+.stage {
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  grid-template-rows: auto;
-  gap: var(--space-3);
-  margin-top: var(--space-8);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 56px;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 36px 40px 72px;
+  align-items: start;
 }
 
-/* Header row */
-.bento-header {
+.spec { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.editor { flex-direction: column; gap: 30px; }
+
+.dish-title {
+  width: 100%;
+  font: 400 2.5rem/1.15 var(--font-display);
+  letter-spacing: -0.01em;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--iron-muted);
+  border-radius: 0;
+  padding: 4px 0 8px;
+}
+.dish-title::placeholder { color: var(--iron-muted); }
+.dish-title:focus-visible { outline: none; box-shadow: none; border-bottom: 3px solid var(--iron); padding-bottom: 6px; }
+
+.sentence { font-size: 1.1875rem; line-height: 2.75; }
+.sentence .stepper,
+.sentence .chips,
+.sentence .money,
+.sentence .pct-own { vertical-align: middle; }
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  border: 1px solid var(--iron);
+  border-radius: 999px;
+  background: var(--porcelain);
+  margin: 0 2px;
+}
+.stepper button {
+  width: 38px; height: 38px;
+  border: 0; border-radius: 50%;
+  background: transparent;
+  font-size: 1.25rem; line-height: 1;
+  transition: background 120ms;
+}
+.stepper button:hover { background: rgb(30 28 26 / 0.08); }
+.stepper button:active { background: rgb(30 28 26 / 0.16); }
+.stepper input {
+  width: 3rem;
+  text-align: center;
+  border: 0;
+  background: transparent;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.stepper input:focus-visible { outline: none; box-shadow: none; }
+.stepper:has(input:focus-visible) { outline: 2px solid var(--iron); outline-offset: 3px; box-shadow: 0 0 0 5px var(--porcelain); }
+
+.chips { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0 2px; }
+.chips button {
+  min-width: 46px; height: 40px;
+  padding: 0 13px;
+  border: 1px solid var(--iron-muted);
+  border-radius: 999px;
+  background: var(--porcelain);
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums lining-nums;
+  transition: background 120ms, color 120ms, transform 120ms;
+}
+.chips button:hover { border-color: var(--iron); }
+.chips button:active { transform: scale(0.95); }
+.chips button[aria-checked="true"] { background: var(--iron); color: var(--porcelain); border-color: var(--iron); }
+.pct-own {
+  width: 3.2rem;
+  text-align: center;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  background: var(--porcelain);
+  border: 1px solid var(--iron);
+  border-radius: 999px;
+  height: 40px;
+  font-variant-numeric: tabular-nums;
+}
+
+.money {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 0 6px;
+  border-bottom: 2px solid var(--iron);
+  background: var(--porcelain);
+  border-radius: 6px 6px 0 0;
+}
+.money input {
+  width: 4.6ch;
+  border: 0;
+  background: transparent;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.money input::placeholder { color: var(--iron-muted); font-weight: 400; }
+.money input:focus-visible { outline: none; box-shadow: none; }
+.money:has(input:focus-visible) { outline: 2px solid var(--iron); outline-offset: 3px; box-shadow: 0 0 0 5px var(--porcelain); }
+
+.sec { font: 400 1.5rem/1.2 var(--font-display); }
+.price-hint { font-size: 0.8125rem; color: var(--iron-muted); margin-top: 12px; max-width: 34rem; line-height: 1.55; }
+
+.ing-rows { display: flex; flex-direction: column; margin-top: 10px; border-top: 1px solid var(--iron); }
+.ing-row {
+  display: grid;
+  grid-template-columns: 4.5rem 5.5rem minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: end;
+  padding: 12px 0 10px;
+  border-bottom: 1px solid var(--hairline);
+  animation: row-in 0.24s var(--ease-out) backwards;
+  position: relative;
+}
+.ing-row:focus-within { z-index: 5; }
+@keyframes row-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.f {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px dotted var(--iron-muted);
+  border-radius: 0;
+  background: transparent;
+  padding: 6px 2px;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  text-align: left;
+  transition: border-color 120ms, background 120ms;
+}
+.f:hover { border-bottom-color: var(--iron); }
+.f:focus-visible { outline: none; box-shadow: none; border-bottom: 2px solid var(--iron); background: var(--porcelain); }
+.f::placeholder { color: var(--iron-muted); font-weight: 400; }
+.f-qty { text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+
+.ing-name-cell { min-width: 0; }
+.unit-pick { position: relative; }
+.unit-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  min-height: 34px;
+}
+.unit-btn::after {
+  content: "";
+  width: 7px; height: 7px;
+  border-right: 1.5px solid var(--iron-muted);
+  border-bottom: 1.5px solid var(--iron-muted);
+  rotate: 45deg;
+  translate: 0 -2px;
+  flex: none;
+}
+.unit-btn.is-empty { color: var(--iron-muted); font-weight: 400; }
+.unit-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  min-width: 150px;
+  max-height: 280px;
+  overflow-y: auto;
+  list-style: none;
+  padding: 4px;
+  background: var(--porcelain);
+  border: 1px solid var(--iron);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px -10px rgb(30 28 26 / 0.4);
+}
+.unit-list:not([hidden]) { animation: pop 120ms var(--ease-out); }
+.unit-list:focus-visible { outline: none; box-shadow: 0 12px 28px -10px rgb(30 28 26 / 0.4); }
+@keyframes pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.unit-list li, .ac-option {
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.unit-list li[aria-selected="true"] { font-weight: 600; }
+.unit-list li.is-active, .ac-option.is-active, .ac-option:hover { background: var(--iron); color: var(--porcelain); }
+
+.ing-meta {
   grid-column: 1 / -1;
   display: flex;
   align-items: baseline;
-  gap: var(--space-4);
   flex-wrap: wrap;
-  padding-bottom: var(--space-2);
+  gap: 2px 8px;
+  font-size: 0.9375rem;
+  color: var(--iron-muted);
+  padding-top: 4px;
 }
-
-.bento-app-name {
-  font-family: var(--font-display);
-  font-size: var(--text-4xl);
-  font-weight: 400;
-  font-style: normal;
-  letter-spacing: -0.03em;
-  color: var(--color-ink);
-  line-height: 1;
+.f-price { width: 5.2ch; text-align: right; font-size: 1rem; font-variant-numeric: tabular-nums lining-nums; }
+.f-price.is-estimate { border-bottom: 2px solid var(--iron); }
+.est-tag { font-size: 0.75rem; font-weight: 600; color: var(--iron); border: 1px dashed var(--iron-muted); border-radius: 999px; padding: 0 8px; }
+.ing-cost-cell { font-weight: 600; color: var(--iron); font-variant-numeric: tabular-nums lining-nums; min-width: 3.5ch; }
+.ing-cost-cell.zero { font-weight: 400; color: var(--iron-muted); }
+.row-actions { margin-left: auto; display: flex; gap: 14px; align-items: baseline; }
+.btn-lookup, .btn-remove {
+  background: none; border: 0;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 4px 2px;
+  color: var(--iron);
 }
-.bento-app-name span { color: var(--color-accent); }
+.btn-remove { color: var(--iron-muted); font-weight: 600; font-size: 0.875rem; }
+.btn-remove:hover { color: var(--iron); }
+.btn-lookup:disabled { color: var(--iron-muted); cursor: progress; }
 
-.bento-desc {
-  font-size: var(--text-base);
-  color: var(--color-ink-muted);
-  line-height: 1.5;
-  flex: 1;
-  min-width: 200px;
+.btn-add-ing {
+  display: block; width: 100%;
+  text-align: left;
+  padding: 14px 2px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--iron-muted);
+  font-size: 1rem;
+  color: var(--iron-muted);
+  transition: color 120ms, border-color 120ms;
 }
+.btn-add-ing:hover { color: var(--iron); border-bottom-color: var(--iron); }
 
-.status-badge {
-  font-size: var(--text-xs);
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 18px; }
+.btn-primary {
+  height: 48px;
+  padding: 0 28px;
+  background: var(--stamp);
+  color: var(--porcelain);
+  border: 2px solid var(--stamp);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 2px var(--stamp), inset 0 0 0 3px rgb(252 252 249 / 0.7);
+  font-size: 1rem;
   font-weight: 600;
-  color: var(--color-ink-muted);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-3);
-  white-space: nowrap;
-  align-self: center;
+  letter-spacing: 0.01em;
+  transition: transform 120ms, background 120ms;
 }
+.btn-primary:hover { background: #16263F; border-color: #16263F; box-shadow: inset 0 0 0 2px #16263F, inset 0 0 0 3px rgb(252 252 249 / 0.7); }
+.btn-primary:active { transform: translateY(1px); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-text {
+  background: none; border: 0;
+  padding: 10px 4px;
+  font-size: 0.9375rem;
+  color: var(--iron-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.btn-text:hover { color: var(--iron); }
+.save-status { font-size: 0.875rem; color: var(--iron-muted); }
+.save-status.saved { color: var(--iron); font-weight: 600; }
+#btn-delete { margin-left: auto; }
 
-/* ── Card base ── */
-.bento-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
+.confirm {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+  padding: 14px 18px;
+  border: 1px solid var(--iron);
+  border-radius: 12px;
+  background: var(--porcelain);
+}
+.confirm p { font-size: 1rem; flex: 1 1 14rem; }
+.confirm .btn-primary { height: 40px; padding: 0 22px; }
+
+.ghost-spec { display: flex; flex-direction: column; gap: 22px; }
+.ghost-spec p { color: var(--iron-muted); max-width: 26rem; }
+.ghost-title { height: 40px; border-bottom: 1px dashed var(--iron-muted); width: 80%; }
+.ghost-lines { list-style: none; display: flex; flex-direction: column; }
+.ghost-lines li { display: flex; gap: 14px; align-items: center; padding: 18px 0; border-bottom: 1px dashed var(--iron-muted); opacity: 0.7; }
+.ghost-lines i { display: block; height: 8px; border-radius: 4px; background: var(--hairline); }
+.ghost-lines i:nth-child(1) { width: 36px; }
+.ghost-lines i:nth-child(2) { width: 44px; }
+.ghost-lines i:nth-child(3) { width: 38%; }
+.ghost-lines i:nth-child(4) { width: 18%; margin-left: auto; }
+
+.plate-col {
+  position: sticky;
+  top: 20px;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  overflow: hidden;
-}
-
-/* Input card — cols 1–5, rows 2–3 */
-.bento-input {
-  grid-column: 1 / 6;
-  grid-row: 2 / 4;
-}
-
-/* Output card — cols 6–12, rows 2–3 */
-.bento-output {
-  grid-column: 6 / -1;
-  grid-row: 2 / 4;
-  border-left: 3px solid var(--color-accent);
-}
-
-/* Recipe library card — row 4, cols 1–5 */
-.bento-library {
-  grid-column: 1 / 6;
-  grid-row: 4;
-}
-
-/* API key card — row 4, cols 6–12 */
-.bento-apikey {
-  grid-column: 6 / -1;
-  grid-row: 4;
-}
-
-/* Footer row — row 5, full width */
-.bento-footer {
-  grid-column: 1 / -1;
-  grid-row: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-paper-2);
-}
-
-/* ── Card section labels ── */
-.card-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  letter-spacing: 0.04em;
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-  flex-shrink: 0;
-}
-
-/* ── Field styles ── */
-.field-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  display: block;
-  margin-bottom: var(--space-2);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-}
-
-.input-recipe-name {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  font-style: normal;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--color-border);
-  border-radius: 0;
-  padding: var(--space-1) 0;
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-recipe-name:focus { outline: none; border-bottom-color: var(--color-accent); }
-.input-recipe-name::placeholder { color: var(--color-ink-muted); }
-
-.meta-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: var(--space-3);
-}
-
-.input-sm {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-sm:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-line); }
-.input-sm::placeholder { color: var(--color-ink-muted); }
-.input-sm[type="number"] { font-variant-numeric: tabular-nums; }
-
-/* ── Ingredient table ── */
-.ing-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.ing-table {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.ing-table-header {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) 28px;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.th {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-}
-.th.right { text-align: right; }
-.ing-table-header > .th:first-child { display: none; }
-.ing-name-cell { grid-column: 1 / -1; }
-
-.ing-rows { display: flex; flex-direction: column; }
-
-.ing-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) 28px;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  align-items: center;
-  animation: row-in 0.24s var(--ease-out) both;
-}
-.ing-row:last-child { border-bottom: none; }
-.ing-row:hover { background: var(--color-paper); }
-
-@keyframes row-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.ing-name-cell {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  gap: 18px;
   min-width: 0;
-  position: relative;
 }
+.plate-col::before {
+  content: "";
+  position: absolute;
+  left: -12%; right: -12%; top: -50px;
+  height: 600px;
+  background: radial-gradient(closest-side, oklch(95% 0.035 80), transparent);
+  z-index: -1;
+  pointer-events: none;
+}
+.plate-svg { width: 100%; aspect-ratio: 640 / 440; max-width: 700px; margin: 0 auto; }
+#plate-host, #plate-empty-host { width: 100%; max-width: 700px; margin: 0 auto; aspect-ratio: 640 / 440; }
+.plate-well { stroke: rgb(30 28 26 / 0.14); }
+.plate-ring {
+  fill: none;
+  stroke: var(--iron-muted);
+  stroke-width: 3;
+  stroke-dasharray: 8 7;
+  transition: r 420ms var(--ease-out), stroke 200ms;
+}
+.plate-ring.spin { animation: ring-spin 700ms var(--ease-out); }
+@keyframes ring-spin { to { stroke-dashoffset: -45; } }
+.plate-svg[data-health="green"] .plate-ring { stroke: var(--herb); }
+.plate-svg[data-health="amber"] .plate-ring { stroke: var(--saffron); }
+.plate-svg[data-health="red"] .plate-ring { stroke: var(--chilli); }
+.plate-labels text { font-family: var(--font-body); font-size: 15px; fill: var(--iron); }
+.plate-labels .lc { font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+.plate-labels line { stroke: var(--iron); stroke-width: 1; }
+.plate-labels circle { fill: var(--iron); }
+.plate-cap { font-size: 0.8125rem; color: var(--iron-muted); text-align: center; max-width: 34rem; margin: 0 auto; }
 
-.input-ing {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-  width: 100%;
-  transition: border-color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-}
-.input-ing:focus { outline: none; border-color: var(--color-accent-line); background: var(--color-paper); }
-.input-ing::placeholder { color: var(--color-ink-muted); }
-.input-ing.right { text-align: right; font-variant-numeric: tabular-nums; }
-
-.input-ing.is-estimate {
-  border-color: var(--color-warn-line);
-  background: var(--color-warn-subtle);
-  color: color-mix(in oklch, var(--color-warn) 60%, black);
-}
-.input-ing.is-estimate:focus {
-  border-color: var(--color-warn);
-  box-shadow: 0 0 0 3px var(--color-warn-subtle);
-}
-
-.btn-lookup {
-  flex-shrink: 0;
-  height: 22px;
-  padding: 0 var(--space-2);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-body);
-  font-size: 10px;
+.verdict { font-size: 1.25rem; line-height: 1.6; max-width: 34rem; margin: 0 auto; width: 100%; }
+.verdict b { font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+.v-health { font-weight: 600; }
+.v-health.green { color: var(--herb); }
+.v-health.amber { color: var(--saffron-text); }
+.v-health.red { color: var(--chilli); }
+.v-sub { color: var(--iron-muted); }
+.hero {
   font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
+  font-variant-numeric: tabular-nums lining-nums;
   white-space: nowrap;
-  transition: border-color 0.12s var(--ease-out), color 0.12s var(--ease-out), background 0.12s var(--ease-out);
 }
-.btn-lookup:hover:not(:disabled) { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); }
-.btn-lookup:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-lookup:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.output-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.output-empty .cap { font: 400 1.75rem/1.2 var(--font-display); }
+.output-empty .example { color: var(--iron-muted); max-width: 30rem; }
+.output-empty .btn-primary { margin-top: 6px; }
+
+.pass {
+  background: linear-gradient(var(--steel-hi), var(--steel) 18%);
+  border-top: 1px solid var(--steel-hi);
+  border-bottom: 1px solid var(--steel-lo);
+  box-shadow: 0 -1px 0 rgb(255 255 255 / 0.7), 0 1px 0 rgb(30 28 26 / 0.12);
+  padding: 26px 0 30px;
+  color: var(--iron);
+}
+.pass-inner { max-width: 1360px; margin: 0 auto; padding: 0 40px; }
+.pass-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 28px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; font-size: 0.8125rem; }
+.legend li { display: inline-flex; align-items: center; gap: 7px; }
+.legend i {
+  display: inline-block;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  border: 4px solid var(--c);
+  background: var(--porcelain);
+  box-shadow: 0 0 0 1px rgb(30 28 26 / 0.18);
+}
+.rail {
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+  margin-top: 14px;
+  padding: 14px 4px 14px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  border-bottom: 1px solid var(--steel-lo);
+  box-shadow: 0 1px 0 var(--steel-hi);
+}
+.recipe-list { display: flex; gap: 22px; align-items: flex-start; }
+.plate {
+  scroll-snap-align: start;
+  display: flex; flex-direction: column; align-items: center;
+  gap: 8px;
+  width: 120px;
+  padding: 4px 4px 8px;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  text-align: center;
+}
+.plate-disc {
+  position: relative;
+  display: block;
+  width: 86px; height: 86px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, var(--porcelain) 60%, #EDEDE6);
+  border: 6px solid var(--rim, var(--porcelain));
+  box-shadow: 0 0 0 1px rgb(30 28 26 / 0.18), 0 8px 8px -6px rgb(30 28 26 / 0.45);
+  transition: transform 160ms var(--ease-out);
+}
+.plate-disc::after {
+  content: "";
+  position: absolute; left: 50%; top: 50%;
+  width: calc(var(--f, 0) * 100%);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--stone-2);
+}
+.plate:hover .plate-disc { transform: translateY(-3px); }
+.plate-name { font: 400 1.0625rem/1.2 var(--font-display); overflow-wrap: anywhere; }
+.plate-meta { font-size: 0.8125rem; font-variant-numeric: tabular-nums lining-nums; }
+.plate[aria-current="true"] .plate-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.plate-in { animation: plate-in 480ms var(--ease-out); }
+@keyframes plate-in { from { opacity: 0; transform: translateY(-26px) scale(0.9); } to { opacity: 1; transform: none; } }
+.ghost-plate {
+  display: grid; place-items: center;
+  width: 86px; height: 86px;
+  border: 2px dashed var(--iron-muted);
+  border-radius: 50%;
+  font-size: 1.75rem; line-height: 1;
+}
+.plate-new .ghost-plate { transition: background 120ms; }
+.plate-new:hover .ghost-plate { background: var(--steel-hi); }
+.shelf-empty { display: flex; align-items: center; gap: 22px; }
+.ghost-plate { flex: none; }
+.shelf-empty .ghost-plate { border-color: rgb(30 28 26 / 0.3); }
+.shelf-empty p { font-size: 0.9375rem; }
+
+.notes {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 56px;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 40px 40px 0;
+}
+.notes summary { font: 400 1.5rem/1.2 var(--font-display); cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; }
+.notes summary::-webkit-details-marker { display: none; }
+.notes summary::after {
+  content: "";
+  width: 9px; height: 9px;
+  border-right: 2px solid var(--iron);
+  border-bottom: 2px solid var(--iron);
+  rotate: 45deg;
+  translate: 0 -3px;
+  transition: rotate 160ms;
+}
+.notes details[open] summary::after { rotate: 225deg; translate: 0 2px; }
+.key-body { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.key-body label { font-size: 0.9375rem; font-weight: 600; }
+.key-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.key-row .f { flex: 1 1 12rem; width: auto; font-size: 1rem; }
+.btn-line {
+  height: 40px; padding: 0 18px;
+  background: transparent;
+  border: 1px solid var(--iron);
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.btn-line:hover { background: var(--porcelain); }
+.btn-line[aria-pressed="true"] { background: var(--iron); color: var(--porcelain); }
+.key-hint, .colophon p { font-size: 0.875rem; color: var(--iron-muted); max-width: 34rem; }
+.key-hint a, .colophon a { color: var(--iron); text-underline-offset: 3px; }
+.colophon { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+.colophon .lead { font: 400 1.125rem/1.4 var(--font-display); color: var(--iron); }
 
 #ac-dropdown {
   display: none;
   position: absolute;
   z-index: 9999;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 32px var(--color-shadow-card);
+  background: var(--porcelain);
+  border: 1px solid var(--iron);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px -10px rgb(30 28 26 / 0.4);
+  padding: 4px;
   min-width: 200px;
   max-width: 320px;
-  overflow: hidden;
 }
-#ac-dropdown.open { display: block; }
+#ac-dropdown.open { display: block; animation: pop 120ms var(--ease-out); }
+.ac-message { padding: 8px 10px; font-size: 0.875rem; color: var(--iron-muted); }
 
-.ac-option {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  cursor: pointer;
-  transition: background 0.1s var(--ease-out);
-}
-.ac-option:hover, .ac-option:focus { background: var(--color-accent-subtle); color: var(--color-accent); outline: none; }
-
-.ac-message {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-}
-
-.ing-cost-cell {
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  color: var(--color-ink);
-  text-align: right;
-}
-.ing-cost-cell.zero { color: var(--color-ink-muted); font-weight: 400; }
-
-.btn-remove {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-lg);
-  line-height: 1;
-  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-  margin-left: auto;
-}
-.btn-remove:hover { color: var(--color-danger); background: var(--color-danger-subtle); }
-.btn-remove:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.add-row {
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
-.btn-add-ing {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-accent);
-  background: transparent;
-  border: 1px dashed var(--color-accent-line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-4);
-  cursor: pointer;
-  width: 100%;
-  text-align: left;
-  transition: background 0.12s var(--ease-out), border-style 0.12s var(--ease-out);
-}
-.btn-add-ing:hover { background: var(--color-accent-subtle); border-style: solid; }
-.btn-add-ing:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.price-hint {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  padding: var(--space-2) 0 0;
-  line-height: 1.5;
-}
-
-/* ── Summary stats (output card) ── */
-.summary-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-5);
-}
-
-.summary-stat { display: flex; flex-direction: column; gap: 4px; }
-
-.summary-label {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  letter-spacing: 0.03em;
-}
-
-.summary-value {
-  font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  font-weight: 400;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-}
-.summary-value.green { color: var(--color-success); }
-.summary-value.amber { color: var(--color-warn); }
-.summary-value.red   { color: var(--color-danger); }
-.summary-value.muted { color: var(--color-ink-muted); font-size: var(--text-2xl); }
-
-.summary-sub {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.4;
-}
-
-/* ── Empty state within output card ── */
-.output-empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  text-align: center;
-  padding: var(--space-8) var(--space-4);
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-  line-height: 1.6;
-}
-
-/* ── Action bar (inside input card) ── */
-.card-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-  flex-wrap: wrap;
-}
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-3) var(--space-5);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-primary:hover { transform: translateY(-1px); background: var(--color-accent-hover); }
-.btn-primary:active { transform: translateY(0); box-shadow: none; }
-.btn-primary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.btn-danger-ghost {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-3) var(--space-4);
-  background: transparent;
-  color: var(--color-danger);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  border: 1px solid var(--color-danger-subtle);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-danger-ghost:hover { background: var(--color-danger-subtle); border-color: var(--color-danger); }
-.btn-danger-ghost:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.save-status {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-}
-.save-status.saved { color: var(--color-success); }
-
-/* ── Recipe library ── */
-.recipe-list { display: flex; flex-direction: column; gap: 0; }
-
-.recipe-list-empty {
-  padding: var(--space-6) var(--space-4);
-  text-align: center;
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.7;
-}
-
-.recipe-list-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-3);
-  cursor: pointer;
-  border-left: 2px solid transparent;
-  border-radius: var(--radius-sm);
-  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
-}
-.recipe-list-item:hover { background: var(--color-paper); }
-.recipe-list-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.recipe-list-item.active { background: var(--color-paper); border-left-color: var(--color-accent); }
-
-.recipe-list-info { flex: 1; min-width: 0; }
-.recipe-list-name {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.recipe-list-meta {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 2px;
-}
-
-.library-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.health-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.health-dot.green { background: var(--color-success); }
-.health-dot.amber { background: var(--color-warn); }
-.health-dot.red   { background: var(--color-danger); }
-.health-dot.grey  { background: var(--color-border); }
-
-.btn-new {
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-size: 18px;
-  line-height: 1;
-  transition: opacity 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-}
-.btn-new:hover { opacity: 0.85; transform: translateY(-1px); }
-.btn-new:active { transform: translateY(0); }
-.btn-new:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── API key card ── */
-.api-key-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-}
-
-.api-key-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.input-api-key {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink);
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-api-key:focus { outline: none; border-color: var(--color-accent); }
-.input-api-key::placeholder { color: var(--color-ink-muted); }
-
-.btn-save-key {
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border: none;
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: opacity 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-save-key:hover { opacity: 0.85; }
-.btn-save-key:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.api-key-hint {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.6;
-}
-.api-key-hint a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
-
-/* ── Usage badge ── */
-.usage-badge {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-3);
-  white-space: nowrap;
-  align-self: flex-start;
-}
-
-/* ── Footer ── */
-.footer-status {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
-.footer-credit {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-.footer-credit a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
-
-/* ── Toast ── */
 .toast {
   position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
+  bottom: 88px;
+  left: 50%;
+  translate: -50% 0;
   z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
+  max-width: calc(100vw - 32px);
+  background: var(--iron);
+  color: var(--porcelain);
+  font-size: 0.9375rem;
   font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
+  padding: 12px 22px;
+  border-radius: 999px;
+  box-shadow: 0 10px 24px -8px rgb(30 28 26 / 0.5);
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
   pointer-events: none;
 }
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error { background: var(--color-danger); }
+.toast.show { opacity: 1; transform: none; }
 
-/* ── Mobile ── */
 @media (max-width: 900px) {
-  .bento {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto;
-  }
-  .bento-header { grid-column: 1; grid-row: 1; }
-  .bento-input  { grid-column: 1; grid-row: 2; }
-  .bento-output { grid-column: 1; grid-row: 3; border-left: none; border-top: 3px solid var(--color-accent); }
-  .bento-library { grid-column: 1; grid-row: 4; }
-  .bento-apikey  { grid-column: 1; grid-row: 5; }
-  .bento-footer  { grid-column: 1; grid-row: 6; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
-
-  .summary-grid { grid-template-columns: 1fr 1fr; }
-  .meta-grid { grid-template-columns: 1fr 1fr; }
-
-  html, body { overflow-x: clip; }
+  .stage { grid-template-columns: 1fr; gap: 36px; padding: 24px 20px 56px; }
+  .plate-col { position: static; order: -1; }
+  .plate-col::before { left: 0; right: 0; }
+  .notes { grid-template-columns: 1fr; gap: 28px; padding: 32px 20px 0; }
+  .top { padding: 20px 20px 0; }
+  .pass-inner { padding: 0 20px; }
 }
-
+@media (max-width: 700px) {
+  .plate-svg, #plate-host, #plate-empty-host { aspect-ratio: 1; max-width: 420px; }
+  .plate-labels { display: none; }
+  .wordmark { flex: 1; font-size: 2.1rem; }
+  .top-line { order: 5; flex-basis: 100%; }
+  .dish-title { font-size: 2rem; }
+}
 @media (max-width: 540px) {
-  .btn-remove, .btn-lookup { min-width: 44px; min-height: 44px; }
-  .ing-row { grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; }
-  .summary-grid { grid-template-columns: 1fr; }
-  .bento-app-name { font-size: var(--text-3xl); }
+  .stepper { height: 44px; }
+  .stepper button { width: 42px; height: 42px; }
+  .chips button, .pct-own { height: 44px; }
+  .f { min-height: 44px; }
+  .unit-btn { min-height: 44px; }
+  .btn-lookup, .btn-remove { min-height: 44px; min-width: 44px; }
+  .btn-text, .btn-line { min-height: 44px; }
+  .btn-primary { height: 48px; }
+  .ing-row { grid-template-columns: 4rem 5rem minmax(0, 1fr); }
+  .sentence { font-size: 1.125rem; }
+  .toast { bottom: 84px; }
+  .shelf-empty .ghost-plate:nth-child(n+2) { display: none; }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .ing-row { animation: none; }
-  .btn-primary:hover { transform: none; box-shadow: none; }
-  .toast { transition: opacity 0.15s var(--ease-out); transform: translateY(0); }
-  .btn-new:hover { transform: none; }
-}
-
-@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes row-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.ing-row:nth-child(2) { animation-delay: 40ms; }
-.ing-row:nth-child(3) { animation-delay: 80ms; }
-.ing-row:nth-child(4) { animation-delay: 120ms; }
-.ing-row:nth-child(n+5) { animation-delay: 160ms; }
-.btn-primary:active { transform: scale(0.97); }
-.btn-primary:disabled { background: var(--color-paper-3); color: var(--color-ink-muted); cursor: not-allowed; }
-body { padding-bottom: 72px; }
-.toast { bottom: 72px; }
-@media (max-width: 540px) {
-  .btn-primary, .btn-secondary, .btn-sm, .input-sm { min-height: 44px; }
-}
-@media (max-width: 768px) {
-  .btn-new, .input-api-key, .btn-save-key { min-height: 44px; }
+  .ing-row, .plate-in, .plate-ring.spin { animation: none; }
+  .plate-ring { transition: none; }
 }
 </style>
 </head>
 <body>
 
-<!-- N5 Floating pill nav -->
-<nav class="nav" aria-label="Application navigation">
-  <span class="nav-wordmark">MISE<span>.</span></span>
-  <span class="nav-sep" aria-hidden="true"></span>
-  <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">← All Apps</a>
-</nav>
+<header class="top">
+  <h1 class="wordmark">Mise<span class="sr-only"> recipe cost calculator</span></h1>
+  <p class="top-line" id="top-line">A burger listed at $11.50 should cost under <b id="line-cost">$3.22</b> to plate at <span id="line-pct">28</span>%.</p>
+  <span class="chit" id="usage-badge" aria-live="polite">3 lookups left today</span>
+  <a class="all-apps" href="../00-homepage/">All apps</a>
+</header>
 
-<div class="page">
+<main class="stage">
 
-  <!-- Bento Grid -->
-  <div class="bento">
+  <section class="spec" aria-label="Dish editor">
 
-    <!-- Header row -->
-    <header class="bento-header" aria-label="App header">
-      <h1 class="bento-app-name">Recipe Cost<span>.</span></h1>
-      <p class="bento-desc">Know your true food cost per dish and price your menu with confidence.</p>
-      <span class="status-badge" id="usage-badge" aria-live="polite">3 lookups left today</span>
-    </header>
+    <div id="editor-empty" class="ghost-spec">
+      <div class="ghost-title" aria-hidden="true"></div>
+      <p>Nothing on the line yet. Plate a dish and its mise list, the portions and prices that make it, appears here.</p>
+      <ul class="ghost-lines" aria-hidden="true">
+        <li><i></i><i></i><i></i><i></i></li>
+        <li><i></i><i></i><i></i><i></i></li>
+        <li><i></i><i></i><i></i><i></i></li>
+      </ul>
+    </div>
 
-    <!-- Input card -->
-    <section class="bento-card bento-input" aria-label="Recipe editor">
-
-      <div>
-        <span class="card-label">Recipe</span>
-      </div>
-
-      <!-- Empty state -->
-      <div id="editor-empty" style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-3); text-align:center; padding:var(--space-8) var(--space-4); color:var(--color-ink-muted);">
-        <p style="font-family:var(--font-display); font-size:var(--text-xl); font-weight:400; font-style:normal; color:var(--color-ink); letter-spacing:-0.02em;">No recipe selected</p>
-        <p style="font-size:var(--text-sm); line-height:1.6;">Create a new recipe or select one from your library.</p>
-        <button class="btn-primary" id="btn-new-empty">Create first recipe</button>
-      </div>
-
-      <!-- Editor -->
-      <div id="editor" style="display:none; flex-direction:column; gap:var(--space-4);">
-
-        <div>
-          <label class="field-label" for="recipe-name">Recipe name</label>
-          <input
-            type="text"
-            class="input-recipe-name"
-            id="recipe-name"
-            placeholder="Untitled recipe"
-            maxlength="120"
-            aria-label="Recipe name"
-          >
-        </div>
-
-        <div class="meta-grid">
-          <div>
-            <label class="field-label" for="recipe-servings">Servings</label>
-            <input type="number" class="input-sm" id="recipe-servings" min="1" max="9999" value="1" aria-label="Number of servings">
-          </div>
-          <div>
-            <label class="field-label" for="recipe-target-pct">Target FC %</label>
-            <input type="number" class="input-sm" id="recipe-target-pct" min="1" max="100" value="28" aria-label="Target food cost percentage">
-          </div>
-          <div>
-            <label class="field-label" for="recipe-menu-price">Menu price ($)</label>
-            <input type="number" class="input-sm" id="recipe-menu-price" min="0" step="0.01" placeholder="optional" aria-label="Actual menu price">
-          </div>
-        </div>
-
-        <!-- Ingredients -->
-        <div>
-          <div class="ing-section-head" style="margin-bottom:var(--space-3);">
-            <span class="card-label">Ingredients</span>
-          </div>
-
-          <div class="ing-table">
-            <div class="ing-table-header" aria-hidden="true">
-              <span class="th">Ingredient</span>
-              <span class="th">Qty</span>
-              <span class="th">Unit</span>
-              <span class="th right">$ / unit</span>
-              <span class="th right">Cost</span>
-              <span></span>
-            </div>
-            <div class="ing-rows" id="ing-rows" role="list" aria-label="Ingredients list"></div>
-            <div class="add-row">
-              <button class="btn-add-ing" id="btn-add-ing">+ Add ingredient</button>
-            </div>
-          </div>
-
-          <p class="price-hint">↗ searches Spoonacular (3 lookups / day) and pre-fills an estimated retail price — shown in amber. Replace with your actual supplier price.</p>
-        </div>
-
-        <!-- Actions -->
-        <div class="card-actions">
-          <button class="btn-primary" id="btn-save">Save recipe</button>
-          <span class="save-status" id="save-status" aria-live="polite"></span>
-          <button class="btn-danger-ghost" id="btn-delete" style="display:none; margin-left:auto;">Delete</button>
-        </div>
-
-      </div>
-    </section>
-
-    <!-- Output card -->
-    <section class="bento-card bento-output" aria-label="Cost summary" aria-live="polite">
+    <div id="editor" class="editor" style="display:none;">
 
       <div>
-        <span class="card-label">Cost Analysis</span>
+        <label class="sr-only" for="recipe-name">Dish name</label>
+        <input type="text" class="dish-title" id="recipe-name" placeholder="Name the dish" maxlength="120" autocomplete="off">
       </div>
 
-      <div id="summary-panel" role="region" aria-label="Cost summary" style="display:none; flex-direction:column; gap:var(--space-5); flex:1;">
-        <div class="summary-grid">
-          <div class="summary-stat">
-            <span class="summary-label">Cost / serving</span>
-            <span class="summary-value" id="s-cost">—</span>
-            <span class="summary-sub">ingredient cost</span>
-          </div>
-          <div class="summary-stat">
-            <span class="summary-label">Food cost %</span>
-            <span class="summary-value" id="s-pct">—</span>
-            <span class="summary-sub" id="s-pct-sub">set menu price above</span>
-          </div>
-          <div class="summary-stat">
-            <span class="summary-label">Recommended price</span>
-            <span class="summary-value" id="s-rec">—</span>
-            <span class="summary-sub" id="s-rec-sub">at target %</span>
-          </div>
-          <div class="summary-stat">
-            <span class="summary-label">Margin health</span>
-            <span class="summary-value muted" id="s-health">—</span>
-            <span class="summary-sub" id="s-health-sub">—</span>
-          </div>
-        </div>
-      </div>
-
-      <div id="output-empty" class="output-empty">
-        <p>Select or create a recipe<br>to see cost analysis here.</p>
-      </div>
-
-    </section>
-
-    <!-- Recipe library card -->
-    <section class="bento-card bento-library" aria-label="Recipe library">
-      <div class="library-header">
-        <span class="card-label">My Recipes</span>
-        <button class="btn-new" id="btn-new" aria-label="Create new recipe" title="New recipe">+</button>
-      </div>
-      <div class="recipe-list" id="recipe-list" role="list" aria-label="Saved recipes"></div>
-    </section>
-
-    <!-- API key card -->
-    <section class="bento-card bento-apikey" aria-label="API configuration">
-      <span class="api-key-label">Spoonacular API key</span>
-      <div class="api-key-row">
-        <input
-          type="password"
-          class="input-api-key"
-          id="api-key-input"
-          placeholder="Paste your key…"
-          autocomplete="off"
-          aria-label="Spoonacular API key"
-        >
-        <button class="btn-save-key" id="btn-save-key">Save</button>
-      </div>
-      <p class="api-key-hint">
-        Get a free key at <a href="https://spoonacular.com/food-api" target="_blank" rel="noopener">spoonacular.com</a>.
-        Without a key, enter ingredient names and prices manually.
+      <p class="sentence">
+        Serves
+        <span class="stepper">
+          <button type="button" id="srv-dec" aria-label="Fewer servings">&minus;</button>
+          <input type="text" id="recipe-servings" inputmode="numeric" role="spinbutton" aria-label="Servings" aria-valuemin="1" aria-valuemax="9999" aria-valuenow="1" value="1" autocomplete="off">
+          <button type="button" id="srv-inc" aria-label="More servings">+</button>
+        </span>
+        at
+        <span class="chips" id="pct-chips" role="radiogroup" aria-label="Target food cost">
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-pct="25">25</button>
+          <button type="button" role="radio" aria-checked="true" tabindex="0" data-pct="28">28</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-pct="30">30</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-pct="32">32</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-pct="35">35</button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-pct="other">other</button>
+        </span>
+        <input type="text" class="pct-own" id="recipe-target-pct" inputmode="numeric" maxlength="2" aria-label="Target food cost percent" value="28" hidden autocomplete="off">
+        % food cost, on the menu at
+        <span class="money"><span aria-hidden="true">$</span><input type="text" id="recipe-menu-price" inputmode="decimal" placeholder="0.00" aria-label="Menu price in dollars" aria-describedby="s-rec" autocomplete="off"></span>.
       </p>
-    </section>
 
-    <!-- Footer row -->
-    <footer class="bento-footer">
-      <span class="footer-status">Recipes stored locally in your browser · no account required</span>
-      <span class="footer-credit">Powered by <a href="https://spoonacular.com/food-api" target="_blank" rel="noopener">Spoonacular API</a></span>
-    </footer>
+      <div>
+        <h2 class="sec">What goes on it</h2>
+        <div class="ing-rows" id="ing-rows" role="list" aria-label="Mise list"></div>
+        <button type="button" class="btn-add-ing" id="btn-add-ing">Add an ingredient</button>
+        <p class="price-hint">Look up price searches Spoonacular for a retail estimate (3 lookups a day). Estimates carry an estimate tag and a solid underline. Replace them with your supplier price.</p>
+      </div>
 
+      <div class="actions">
+        <button type="button" class="btn-primary" id="btn-save">Save dish</button>
+        <span class="save-status" id="save-status" aria-live="polite"></span>
+        <button type="button" class="btn-text" id="btn-delete" style="display:none;">Remove dish</button>
+      </div>
+
+      <div class="confirm" id="confirm-delete" role="group" aria-labelledby="confirm-text" hidden>
+        <p id="confirm-text">Take <b id="confirm-name"></b> off the pass?</p>
+        <button type="button" class="btn-primary" id="btn-keep">Keep</button>
+        <button type="button" class="btn-text" id="btn-confirm-delete">Remove dish</button>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="plate-col" aria-label="The plate">
+    <h2 class="sec">The plate</h2>
+
+    <div id="summary-panel" style="display:none; flex-direction:column; gap:18px;">
+      <div id="plate-host"></div>
+      <p class="plate-cap">The plate is the menu price. The food is what the ingredients cost. The dashed ring is your target portion.</p>
+      <p class="verdict" id="verdict" aria-live="polite" aria-atomic="true">
+        <span class="v-health" id="s-health"></span>
+        <span class="v-sub" id="s-health-sub"></span>
+        <span id="v-body">
+          <span id="s-name"></span> costs <b id="s-cost"></b> a serving.
+          <span id="pct-with">At <span id="s-menu"></span> on the menu that is <b id="s-pct"></b> food cost, <span id="s-pct-sub"></span>.</span>
+          <span id="pct-without" hidden>There is no menu price yet, so food cost is unknown.</span>
+          <span id="rec-lead"></span> <span class="hero" id="s-rec"></span><span id="s-rec-sub"></span>
+        </span>
+      </p>
+    </div>
+
+    <div id="output-empty" class="output-empty">
+      <div id="plate-empty-host" style="width:100%;"></div>
+      <p class="cap">Nothing plated yet</p>
+      <p class="example">1.5 lb tomatoes at $2.40 serves one for $3.60. At 28% that bowl lists at $12.86.</p>
+      <button type="button" class="btn-primary" id="btn-new-empty">Plate your first dish</button>
+    </div>
+  </section>
+
+</main>
+
+<section class="pass" aria-labelledby="pass-h">
+  <div class="pass-inner">
+    <div class="pass-head">
+      <h2 class="sec" id="pass-h">On the pass</h2>
+      <ul class="legend" aria-label="Plate rim colours">
+        <li><i style="--c: var(--herb)"></i>on target</li>
+        <li><i style="--c: var(--saffron)"></i>within 5 points</li>
+        <li><i style="--c: var(--chilli)"></i>over</li>
+        <li><i style="--c: var(--porcelain)"></i>no menu price</li>
+      </ul>
+    </div>
+    <div class="rail">
+      <div class="recipe-list" id="recipe-list" role="list" aria-label="Saved dishes"></div>
+      <button type="button" class="plate plate-new" id="btn-new">
+        <span class="ghost-plate" aria-hidden="true">+</span>
+        <span class="plate-name">Plate a new dish</span>
+      </button>
+    </div>
   </div>
-</div>
+</section>
 
-<!-- Global autocomplete dropdown (body-level to escape table overflow:hidden) -->
+<footer class="notes">
+  <details id="key-details">
+    <summary>Kitchen notes</summary>
+    <div class="key-body">
+      <label for="api-key-input">Spoonacular API key</label>
+      <div class="key-row">
+        <input type="password" class="f" id="api-key-input" placeholder="Paste your key" autocomplete="off">
+        <button type="button" class="btn-line" id="btn-show-key" aria-pressed="false">Show key</button>
+        <button type="button" class="btn-line" id="btn-save-key">Save key</button>
+      </div>
+      <p class="key-hint">Get a free key at <a href="https://spoonacular.com/food-api" target="_blank" rel="noopener">spoonacular.com</a>. Without one, type ingredient names and prices by hand.</p>
+    </div>
+  </details>
+  <div class="colophon">
+    <p class="lead">Plate area is the menu price. Food area is cost per serving.</p>
+    <p>So the area ratio is the food cost percentage, and food past the dashed ring means the dish is underpriced.</p>
+    <p>Dishes are stored in this browser, no account. Price estimates from <a href="https://spoonacular.com/food-api" target="_blank" rel="noopener">Spoonacular</a>.</p>
+  </div>
+</footer>
+
 <div id="ac-dropdown" role="listbox" aria-label="Ingredient suggestions"></div>
-
-<!-- Toast -->
 <div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
-// ── Helpers ───────────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 const todayStr = () => new Date().toLocaleDateString('en-CA');
-const fmt$ = (n) => (n == null || isNaN(n)) ? '—' : '$' + Number(n).toFixed(2);
-const fmtPct = (n) => (n == null || isNaN(n)) ? '—' : Number(n).toFixed(1) + '%';
+const fmt$ = (n) => (n == null || isNaN(n)) ? '$0.00' : '$' + Number(n).toFixed(2);
+const fmtPct = (n) => (n == null || isNaN(n)) ? '0.0%' : Number(n).toFixed(1) + '%';
 const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const cleanDec = (v) => { const [a, ...b] = v.replace(/[^\d.]/g, '').split('.'); return b.length ? a + '.' + b.join('') : a; };
+const fire = (el) => el.dispatchEvent(new Event('input', { bubbles: true }));
 
-// ── Storage ───────────────────────────────────────────────────
 const db = {
   apiKey: {
     get: () => localStorage.getItem('mise_api_key') ?? '',
@@ -970,12 +772,12 @@ const db = {
   },
 };
 
-// ── App state ─────────────────────────────────────────────────
 let recipes = db.recipes.get();
 let currentId = null;
-let draft = null; // working copy
+let draft = null;
+let isDirty = false;
+let otherMode = false;
 
-// ── Calculations ──────────────────────────────────────────────
 function calc(recipe) {
   const servings = Math.max(1, Number(recipe.servings) || 1);
   const targetPct = Math.max(0.01, (Number(recipe.targetFoodCostPct) || 28)) / 100;
@@ -998,35 +800,178 @@ function calc(recipe) {
   return { costPerServing, recommendedPrice, actualPct, health, targetPct };
 }
 
-// ── Library ───────────────────────────────────────────────────
-function renderLibrary() {
-  const el = document.getElementById('recipe-list');
+const HEALTH_TEXT = { green: 'on target', amber: 'within 5 points', red: 'over target' };
+const HEALTH_RIM = { green: 'var(--herb)', amber: 'var(--saffron)', red: 'var(--chilli)' };
+
+const CX = 320, CY = 220, PR = 186, RW = 150;
+const VB_FULL = '0 0 640 440', VB_COMPACT = '124 24 392 392';
+const STONES = ['var(--stone-1)', 'var(--stone-2)', 'var(--stone-3)', 'var(--stone-4)'];
+const compact = matchMedia('(max-width: 700px)');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let motion = null;
+
+function plateMarkup(p) {
+  return `<svg class="plate-svg" id="${p}-svg" viewBox="${compact.matches ? VB_COMPACT : VB_FULL}" role="img" aria-label="An empty plate with a dashed target ring" data-health="">
+    <defs>
+      <radialGradient id="${p}-rim" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#EEEEE6"/></radialGradient>
+      <radialGradient id="${p}-well" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#FDFDFA"/><stop offset="1" stop-color="#F1F1EA"/></radialGradient>
+      <filter id="${p}-sh" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="11"/></filter>
+    </defs>
+    <ellipse cx="${CX}" cy="${CY + 20}" rx="${PR - 6}" ry="${PR - 14}" fill="rgb(30 28 26 / 0.22)" filter="url(#${p}-sh)"/>
+    <circle cx="${CX}" cy="${CY}" r="${PR}" fill="url(#${p}-rim)" stroke="rgb(30 28 26 / 0.16)"/>
+    <circle class="plate-well" cx="${CX}" cy="${CY}" r="${RW}" fill="url(#${p}-well)"/>
+    <g id="${p}-food"></g>
+    <circle class="plate-ring" id="${p}-ring" cx="${CX}" cy="${CY}" r="${RW * Math.sqrt(0.28)}"/>
+    <g class="plate-labels" id="${p}-labels"></g>
+  </svg>`;
+}
+
+function plateModel(r) {
+  const c = calc(r);
+  const servings = Math.max(1, Number(r.servings) || 1);
+  const raw = r.ingredients
+    .map(i => ({ name: (i.name || '').trim() || 'ingredient', cost: (Number(i.qty) || 0) * (Number(i.pricePerUnit) || 0) }))
+    .filter(i => i.cost > 0);
+  const total = raw.reduce((s, i) => s + i.cost, 0);
+  const slices = raw.map(i => ({ name: i.name, share: i.cost / total, perServing: i.cost / servings }));
+  const ratio = c.actualPct != null ? c.actualPct / 100 : c.targetPct;
+  return {
+    c,
+    slices,
+    rf: total > 0 ? RW * Math.sqrt(Math.min(ratio, 1.44)) : 0,
+    rt: RW * Math.sqrt(Math.min(c.targetPct, 1)),
+  };
+}
+
+const plate = { rf: 0, model: null, anim: null };
+
+function labelMarkup(infos, rf) {
+  const ranked = infos.filter(i => i.s.share >= 0.03).sort((a, b) => b.s.share - a.s.share).slice(0, 7);
+  const sides = { 1: [], '-1': [] };
+  for (const i of ranked) {
+    const side = Math.cos(i.mid) >= 0 ? 1 : -1;
+    sides[side].push({ ...i, side, y: Math.min(412, Math.max(28, CY + Math.sin(i.mid) * (PR - 6))) });
+  }
+  let out = '';
+  for (const side of [1, -1]) {
+    const list = sides[side].sort((a, b) => a.y - b.y);
+    list.forEach((l, k) => { if (k && l.y < list[k - 1].y + 36) l.y = list[k - 1].y + 36; });
+    for (let k = list.length - 1; k >= 0; k--) {
+      const max = k === list.length - 1 ? 412 : list[k + 1].y - 36;
+      if (list[k].y > max) list[k].y = max;
+    }
+    for (const l of list) {
+      const x0 = CX + Math.cos(l.mid) * rf * 0.6;
+      const y0 = CY + Math.sin(l.mid) * rf * 0.6;
+      const x1 = CX + side * (PR + 16);
+      const tx = CX + side * (PR + 22);
+      const anchor = side === 1 ? 'start' : 'end';
+      const name = l.s.name.length > 13 ? l.s.name.slice(0, 12) + '…' : l.s.name;
+      out += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1}" y2="${l.y.toFixed(1)}"/><circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="2.5"/>` +
+        `<text x="${tx}" y="${(l.y - 2).toFixed(1)}" text-anchor="${anchor}">${esc(name)}</text>` +
+        `<text class="lc" x="${tx}" y="${(l.y + 14).toFixed(1)}" text-anchor="${anchor}">${fmt$(l.s.perServing)}</text>`;
+    }
+  }
+  return out;
+}
+
+function paintFood(rf) {
+  const m = plate.model;
+  const food = $('live-food'), labels = $('live-labels');
+  if (!food) return;
+  if (!m || rf < 0.5 || !m.slices.length) { food.innerHTML = ''; labels.innerHTML = ''; return; }
+  const n = m.slices.length;
+  let a = -Math.PI / 2, shapes = '';
+  const infos = [];
+  m.slices.forEach((s, i) => {
+    const a1 = a + s.share * 2 * Math.PI;
+    const mid = n === 1 ? -Math.PI / 5 : (a + a1) / 2;
+    const fill = STONES[n > 1 && i === n - 1 && i % 4 === 0 ? 2 : i % 4];
+    if (n === 1) {
+      shapes += `<circle cx="${CX}" cy="${CY}" r="${rf.toFixed(1)}" fill="${fill}"/>`;
+    } else {
+      const x0 = CX + rf * Math.cos(a), y0 = CY + rf * Math.sin(a);
+      const x1 = CX + rf * Math.cos(a1), y1 = CY + rf * Math.sin(a1);
+      shapes += `<path d="M${CX} ${CY}L${x0.toFixed(1)} ${y0.toFixed(1)}A${rf.toFixed(1)} ${rf.toFixed(1)} 0 ${a1 - a > Math.PI ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}Z" fill="${fill}" stroke="var(--porcelain)" stroke-width="1.5" stroke-linejoin="round"/>`;
+    }
+    infos.push({ s, mid });
+    a = a1;
+  });
+  shapes += `<circle cx="${CX}" cy="${CY}" r="${rf.toFixed(1)}" fill="none" stroke="rgb(30 28 26 / 0.3)"/>`;
+  food.innerHTML = shapes;
+  labels.innerHTML = labelMarkup(infos, rf);
+}
+
+function updatePlate(r) {
+  const m = plateModel(r);
+  plate.model = m;
+  const ring = $('live-ring');
+  ring.setAttribute('r', m.rt.toFixed(1));
+  $('live-svg').dataset.health = m.c.health || '';
+  if (motion && !reduceMotion.matches && Math.abs(m.rf - plate.rf) > 0.5) {
+    plate.anim?.stop();
+    plate.anim = motion.animate(plate.rf, m.rf, {
+      type: 'spring', stiffness: 170, damping: 18,
+      onUpdate: (v) => { plate.rf = v; paintFood(v); },
+    });
+  } else {
+    plate.anim?.stop();
+    plate.rf = m.rf;
+    paintFood(m.rf);
+  }
+  const priceText = r.menuPrice ? `Menu price ${fmt$(r.menuPrice)}.` : 'No menu price yet, so the plate is drawn at the recommended price.';
+  const pctText = m.c.actualPct != null ? `Food is ${fmtPct(m.c.actualPct)} of the plate` : 'Food sits on the ring';
+  const parts = m.slices.map(s => `${s.name} ${fmt$(s.perServing)}`).join(', ');
+  $('live-svg').setAttribute('aria-label', `Plate for ${(r.name || '').trim() || 'this dish'}. ${priceText} ${pctText} against a ${r.targetFoodCostPct ?? 28}% target.${parts ? ' ' + parts + '.' : ''}`);
+}
+
+function initPlates() {
+  $('plate-host').innerHTML = plateMarkup('live');
+  $('plate-empty-host').innerHTML = plateMarkup('empty');
+  compact.addEventListener('change', () => {
+    document.querySelectorAll('.plate-svg').forEach(s => s.setAttribute('viewBox', compact.matches ? VB_COMPACT : VB_FULL));
+  });
+}
+
+function spinRing() {
+  const ring = $('live-ring');
+  if (!ring) return;
+  ring.classList.remove('spin');
+  void ring.getBoundingClientRect();
+  ring.classList.add('spin');
+}
+
+function renderLibrary(justSaved) {
+  const el = $('recipe-list');
   if (!recipes.length) {
-    el.innerHTML = '<div class="recipe-list-empty">No recipes yet.<br>Hit + to create one.</div>';
+    el.removeAttribute('role');
+    el.innerHTML = '<div class="shelf-empty"><span class="ghost-plate" aria-hidden="true"></span><span class="ghost-plate" aria-hidden="true"></span><span class="ghost-plate" aria-hidden="true"></span><p>Saved dishes wait here.</p></div>';
     return;
   }
+  el.setAttribute('role', 'list');
   el.innerHTML = '';
   for (const r of recipes) {
     const c = calc(r);
-    const dot = c.health ?? 'grey';
+    const name = r.name || 'Unnamed dish';
+    const ratio = c.actualPct != null ? c.actualPct / 100 : c.targetPct;
+    const f = c.costPerServing > 0 ? Math.min(Math.sqrt(Math.min(ratio, 1.2)), 1.1) * 0.78 : 0;
     const item = document.createElement('div');
-    item.className = 'recipe-list-item' + (r.id === currentId ? ' active' : '');
-    item.role = 'listitem';
-    item.tabIndex = 0;
-    item.setAttribute('aria-label', r.name || 'Unnamed recipe');
-    item.innerHTML = `
-      <span class="health-dot ${dot}" aria-hidden="true"></span>
-      <div class="recipe-list-info">
-        <div class="recipe-list-name">${esc(r.name || 'Unnamed recipe')}</div>
-        <div class="recipe-list-meta">${fmt$(c.costPerServing)} / serving · ${r.ingredients.length} ingredient${r.ingredients.length !== 1 ? 's' : ''}</div>
-      </div>`;
-    item.addEventListener('click', () => openRecipe(r.id));
-    item.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') openRecipe(r.id); });
+    item.className = 'recipe-list-item';
+    item.setAttribute('role', 'listitem');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'plate' + (r.id === justSaved ? ' plate-in' : '');
+    btn.setAttribute('aria-label', `${name}, ${fmt$(c.costPerServing)} a serving, ${HEALTH_TEXT[c.health] ?? 'no menu price yet'}`);
+    if (r.id === currentId) btn.setAttribute('aria-current', 'true');
+    btn.innerHTML = `<span class="plate-disc" style="--rim:${HEALTH_RIM[c.health] ?? 'var(--porcelain)'};--f:${f.toFixed(3)}"></span>
+      <span class="plate-name">${esc(name)}</span>
+      <span class="plate-meta">${fmt$(c.costPerServing)} a serving</span>`;
+    btn.addEventListener('click', () => openRecipe(r.id));
+    item.appendChild(btn);
     el.appendChild(item);
   }
 }
 
-// ── Editor ────────────────────────────────────────────────────
 function openRecipe(id) {
   const r = recipes.find(r => r.id === id);
   if (!r) return;
@@ -1041,7 +986,7 @@ const FREE_RECIPE_LIMIT = 10;
 
 function newRecipe() {
   if (recipes.length >= FREE_RECIPE_LIMIT) {
-    toast(`Free plan is limited to ${FREE_RECIPE_LIMIT} recipes. Delete one to continue, or upgrade to Pro.`, 'error');
+    toast(`The pass holds ${FREE_RECIPE_LIMIT} dishes. Remove one to plate another.`, 'error');
     return;
   }
   currentId = null;
@@ -1057,41 +1002,72 @@ function newRecipe() {
   };
   renderLibrary();
   mountEditor();
-  document.getElementById('recipe-name').focus();
+  $('recipe-name').focus();
+}
+
+function setChips() {
+  const pct = Number(draft?.targetFoodCostPct ?? $('recipe-target-pct').value) || 28;
+  const chips = [...document.querySelectorAll('#pct-chips button')];
+  const match = chips.find(b => Number(b.dataset.pct) === pct);
+  const useOther = otherMode || !match;
+  chips.forEach(b => {
+    const on = useOther ? b.dataset.pct === 'other' : b === match;
+    b.setAttribute('aria-checked', String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
+  $('recipe-target-pct').hidden = !useOther;
+}
+
+function syncControls() {
+  const sv = $('recipe-servings');
+  sv.value = draft.servings;
+  sv.setAttribute('aria-valuenow', String(draft.servings));
+  otherMode = ![25, 28, 30, 32, 35].includes(Number(draft.targetFoodCostPct));
+  $('recipe-target-pct').value = draft.targetFoodCostPct;
+  setChips();
+  $('recipe-menu-price').value = draft.menuPrice != null ? Number(draft.menuPrice).toFixed(2) : '';
 }
 
 function mountEditor() {
-  document.getElementById('editor-empty').style.display = 'none';
-  const editorEl = document.getElementById('editor');
-  editorEl.style.display = 'flex';
+  $('editor-empty').style.display = 'none';
+  $('editor').style.display = 'flex';
+  $('summary-panel').style.display = 'flex';
+  $('output-empty').style.display = 'none';
+  $('confirm-delete').hidden = true;
 
-  document.getElementById('summary-panel').style.display = 'flex';
-  document.getElementById('output-empty').style.display = 'none';
-
-  document.getElementById('recipe-name').value = draft.name;
-  document.getElementById('recipe-servings').value = draft.servings;
-  document.getElementById('recipe-target-pct').value = draft.targetFoodCostPct;
-  document.getElementById('recipe-menu-price').value = draft.menuPrice ?? '';
+  $('recipe-name').value = draft.name;
+  syncControls();
 
   const existsInLib = recipes.some(r => r.id === draft.id);
-  document.getElementById('btn-delete').style.display = existsInLib ? 'inline-flex' : 'none';
-  document.getElementById('save-status').textContent = '';
-  document.getElementById('save-status').className = 'save-status';
+  $('btn-delete').style.display = existsInLib ? 'inline-flex' : 'none';
+  $('save-status').textContent = '';
+  $('save-status').className = 'save-status';
 
   renderIngredients();
   updateSummary();
 }
 
-// ── Global autocomplete dropdown ──────────────────────────────
-const acEl = document.getElementById('ac-dropdown');
-let acSelectCb = null; // called with chosen name
+const acEl = $('ac-dropdown');
+let acSelectCb = null;
+let acAnchor = null;
+let acIdx = -1;
+
+function acOptions() { return [...acEl.querySelectorAll('.ac-option')]; }
+
+function acSetActive(i) {
+  const opts = acOptions();
+  if (!opts.length) return;
+  acIdx = (i + opts.length) % opts.length;
+  opts.forEach((o, k) => o.classList.toggle('is-active', k === acIdx));
+  acAnchor?.setAttribute('aria-activedescendant', opts[acIdx].id);
+  opts[acIdx].scrollIntoView({ block: 'nearest' });
+}
 
 function acPosition(anchor) {
   const r = anchor.getBoundingClientRect();
   const spaceBelow = window.innerHeight - r.bottom;
   const dropH = Math.min(acEl.scrollHeight, 280);
   if (spaceBelow < dropH + 8 && r.top > dropH + 8) {
-    // flip above
     acEl.style.top = (r.top + window.scrollY - dropH - 4) + 'px';
   } else {
     acEl.style.top = (r.bottom + window.scrollY + 4) + 'px';
@@ -1103,13 +1079,22 @@ function acPosition(anchor) {
 function acShow(anchor, html, onSelect) {
   acEl.innerHTML = html;
   acSelectCb = onSelect;
+  acAnchor = anchor;
+  acIdx = -1;
   acPosition(anchor);
   acEl.classList.add('open');
+  anchor.setAttribute('aria-expanded', 'true');
 }
 
 function acHide() {
   acEl.classList.remove('open');
   acSelectCb = null;
+  acIdx = -1;
+  if (acAnchor) {
+    acAnchor.setAttribute('aria-expanded', 'false');
+    acAnchor.removeAttribute('aria-activedescendant');
+    acAnchor = null;
+  }
 }
 
 acEl.addEventListener('click', (e) => {
@@ -1129,13 +1114,108 @@ document.addEventListener('pointerdown', (e) => {
   if (!acEl.contains(e.target) && !e.target.classList.contains('btn-lookup')) acHide();
 }, { passive: true });
 
-// ── Ingredients ───────────────────────────────────────────────
 function renderIngredients() {
-  const container = document.getElementById('ing-rows');
+  const container = $('ing-rows');
   container.innerHTML = '';
-  for (const ing of draft.ingredients) {
-    container.appendChild(buildRow(ing));
-  }
+  for (const ing of draft.ingredients) container.appendChild(buildRow(ing));
+}
+
+const UNITS = ['oz', 'lb', 'g', 'kg', 'ml', 'l', 'each', 'bunch'];
+
+function buildUnitPicker(row, ing) {
+  const hidden = row.querySelector('input[data-f="unit"]');
+  const btn = row.querySelector('.unit-btn');
+  const own = row.querySelector('.unit-own');
+  const list = row.querySelector('.unit-list');
+  const echo = row.querySelector('.unit-echo');
+  const wrap = row.querySelector('.unit-pick');
+  list.innerHTML = [...UNITS, '__own'].map((u, i) =>
+    `<li role="option" id="u-${ing.id}-${i}" data-value="${u}" aria-selected="false">${u === '__own' ? 'Type your own' : u}</li>`
+  ).join('');
+  const opts = [...list.children];
+  let active = 0;
+  let buffer = '';
+  let bufferTimer;
+
+  const paint = () => {
+    const u = hidden.value;
+    btn.textContent = u || 'unit';
+    btn.classList.toggle('is-empty', !u);
+    btn.setAttribute('aria-label', 'Unit: ' + (u || 'not set'));
+    echo.textContent = u ? '/ ' + u : '';
+    opts.forEach(o => o.setAttribute('aria-selected', String(o.dataset.value === u)));
+  };
+  const setUnit = (v) => { hidden.value = v; fire(hidden); paint(); };
+  const setActive = (i) => {
+    active = (i + opts.length) % opts.length;
+    opts.forEach((o, k) => o.classList.toggle('is-active', k === active));
+    list.setAttribute('aria-activedescendant', opts[active].id);
+    opts[active].scrollIntoView({ block: 'nearest' });
+  };
+  const open = () => {
+    list.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    const cur = UNITS.indexOf(hidden.value);
+    setActive(cur >= 0 ? cur : 0);
+    list.focus();
+  };
+  const close = (refocus) => {
+    list.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (refocus) btn.focus();
+  };
+  const showOwn = () => {
+    own.value = UNITS.includes(hidden.value) ? '' : hidden.value;
+    own.hidden = false;
+    btn.hidden = true;
+    own.focus();
+  };
+  const hideOwn = (refocus) => {
+    own.hidden = true;
+    btn.hidden = false;
+    if (refocus) btn.focus();
+  };
+  const choose = (i) => {
+    const v = opts[i].dataset.value;
+    if (v === '__own') { close(false); showOwn(); return; }
+    setUnit(v);
+    close(true);
+  };
+
+  btn.addEventListener('click', () => (list.hidden ? open() : close(true)));
+  btn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) open(); }
+  });
+  list.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); setActive(0); }
+    else if (e.key === 'End') { e.preventDefault(); setActive(opts.length - 1); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(active); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(true); }
+    else if (e.key === 'Tab') close(false);
+    else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+      buffer += e.key.toLowerCase();
+      clearTimeout(bufferTimer);
+      bufferTimer = setTimeout(() => { buffer = ''; }, 600);
+      const hit = opts.findIndex(o => o.textContent.toLowerCase().startsWith(buffer));
+      if (hit >= 0) setActive(hit);
+    }
+  });
+  list.addEventListener('mousedown', (e) => e.preventDefault());
+  list.addEventListener('click', (e) => {
+    const i = opts.indexOf(e.target.closest('li'));
+    if (i >= 0) choose(i);
+  });
+  wrap.addEventListener('focusout', (e) => {
+    if (!wrap.contains(e.relatedTarget)) { if (!list.hidden) close(false); if (!own.hidden) hideOwn(false); }
+  });
+  own.addEventListener('input', () => setUnit(own.value.trim()));
+  own.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); hideOwn(true); }
+  });
+  own.addEventListener('blur', () => { if (!own.hidden) hideOwn(false); });
+  paint();
 }
 
 function buildRow(ing) {
@@ -1143,83 +1223,124 @@ function buildRow(ing) {
 
   const row = document.createElement('div');
   row.className = 'ing-row';
-  row.role = 'listitem';
+  row.setAttribute('role', 'listitem');
   row.dataset.id = ing.id;
 
-  // Use empty string for zero/null values so placeholder shows
   const qtyVal = (ing.qty != null && ing.qty !== 0) ? ing.qty : '';
-  const priceVal = (ing.pricePerUnit != null && ing.pricePerUnit !== 0) ? ing.pricePerUnit : '';
+  const priceVal = (ing.pricePerUnit != null && ing.pricePerUnit !== 0) ? Number(ing.pricePerUnit).toFixed(2) : '';
 
   row.innerHTML = `
-    <div class="ing-name-cell">
-      <input
-        type="text"
-        class="input-ing"
-        placeholder="Ingredient name"
-        value="${esc(ing.name)}"
-        aria-label="Ingredient name"
-        autocomplete="off"
-        data-f="name"
-      >
-      <button class="btn-lookup" aria-label="Look up ingredient" title="Search Spoonacular (3/day)">↗</button>
+    <input type="text" inputmode="decimal" class="f f-qty" placeholder="qty" value="${qtyVal}" aria-label="Quantity" autocomplete="off" data-f="qty">
+    <div class="unit-pick">
+      <button type="button" class="f unit-btn" aria-haspopup="listbox" aria-expanded="false"></button>
+      <input type="text" class="f unit-own" aria-label="Custom unit" maxlength="16" autocomplete="off" hidden>
+      <input type="hidden" data-f="unit" value="${esc(ing.unit || '')}">
+      <ul class="unit-list" role="listbox" aria-label="Unit" tabindex="-1" hidden></ul>
     </div>
-    <input type="number" class="input-ing" placeholder="qty" value="${qtyVal}" min="0" step="any" aria-label="Quantity" data-f="qty">
-    <input type="text"   class="input-ing" placeholder="unit" value="${esc(ing.unit || '')}" aria-label="Unit" data-f="unit">
-    <input type="number" class="input-ing right" placeholder="price" value="${priceVal}" min="0" step="0.01" aria-label="Price per unit in dollars" data-f="pricePerUnit">
-    <span class="ing-cost-cell${cost === 0 ? ' zero' : ''}" aria-label="Row cost">${cost > 0 ? fmt$(cost) : '—'}</span>
-    <button class="btn-remove" aria-label="Remove ingredient" title="Remove">×</button>
+    <div class="ing-name-cell">
+      <input type="text" class="f f-name" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ac-dropdown" placeholder="ingredient" value="${esc(ing.name)}" aria-label="Ingredient name" autocomplete="off" data-f="name">
+    </div>
+    <div class="ing-meta">
+      <span aria-hidden="true">at $</span>
+      <input type="text" inputmode="decimal" class="f f-price" placeholder="0.00" value="${priceVal}" aria-label="Price per unit in dollars" autocomplete="off" data-f="pricePerUnit">
+      <span class="unit-echo" aria-hidden="true"></span>
+      <span aria-hidden="true">=</span>
+      <span class="sr-only">Row cost</span>
+      <span class="ing-cost-cell${cost === 0 ? ' zero' : ''}">${cost > 0 ? fmt$(cost) : '$0.00'}</span>
+      <span class="est-tag" hidden>estimate</span>
+      <span class="row-actions">
+        <button type="button" class="btn-lookup" aria-describedby="usage-badge" title="Search Spoonacular for a retail price estimate">Look up price</button>
+        <button type="button" class="btn-remove" aria-label="86, remove ingredient">86</button>
+      </span>
+    </div>
   `;
 
-  // Field inputs
-  const qtyInput   = row.querySelector('[data-f="qty"]');
+  buildUnitPicker(row, ing);
+
+  const qtyInput = row.querySelector('[data-f="qty"]');
   const priceInput = row.querySelector('[data-f="pricePerUnit"]');
+  const nameInput = row.querySelector('[data-f="name"]');
+  const lookupBtn = row.querySelector('.btn-lookup');
+  const removeBtn = row.querySelector('.btn-remove');
+  const estTag = row.querySelector('.est-tag');
+
+  const labelRemove = () => removeBtn.setAttribute('aria-label', '86, remove ' + (nameInput.value.trim() || 'ingredient'));
+  labelRemove();
+
   row.querySelectorAll('input[data-f]').forEach(input => {
     input.addEventListener('input', () => {
       const f = input.dataset.f;
+      if (f === 'qty' || f === 'pricePerUnit') {
+        const c = cleanDec(input.value);
+        if (c !== input.value) input.value = c;
+      }
       ing[f] = (f === 'unit' || f === 'name') ? input.value : (Number(input.value) || 0);
-      // User override clears the estimate marker
       if (f === 'pricePerUnit') {
         priceInput.classList.remove('is-estimate');
+        estTag.hidden = true;
         priceInput.title = '';
       }
+      if (f === 'name') labelRemove();
       const rowCost = (Number(ing.qty) || 0) * (Number(ing.pricePerUnit) || 0);
       const costCell = row.querySelector('.ing-cost-cell');
-      costCell.textContent = rowCost > 0 ? fmt$(rowCost) : '—';
+      costCell.textContent = rowCost > 0 ? fmt$(rowCost) : '$0.00';
       costCell.className = 'ing-cost-cell' + (rowCost === 0 ? ' zero' : '');
       updateSummary();
       markDirty();
     });
   });
 
-  // Lookup
-  const nameInput = row.querySelector('[data-f="name"]');
-  const lookupBtn = row.querySelector('.btn-lookup');
+  const stepField = (input, step) => (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const v = (Number(input.value) || 0) + (e.key === 'ArrowUp' ? step : -step);
+    input.value = String(Math.max(0, Math.round(v * 100) / 100));
+    fire(input);
+  };
+  qtyInput.addEventListener('keydown', stepField(qtyInput, 0.25));
+  priceInput.addEventListener('keydown', stepField(priceInput, 0.05));
+
+  nameInput.addEventListener('keydown', (e) => {
+    if (!acEl.classList.contains('open') || !acSelectCb || acAnchor !== nameInput) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); acSetActive(acIdx + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); acSetActive(acIdx - 1); }
+    else if (e.key === 'Enter' && acIdx >= 0) {
+      e.preventDefault();
+      const opt = acOptions()[acIdx];
+      acSelectCb(opt.dataset.value, opt.dataset.id);
+    } else if (e.key === 'Escape') { e.preventDefault(); acHide(); }
+  });
 
   lookupBtn.addEventListener('click', () => doLookup(ing, nameInput, lookupBtn, qtyInput, priceInput, row));
 
-  // Remove
-  row.querySelector('.btn-remove').addEventListener('click', () => {
+  removeBtn.addEventListener('click', () => {
+    const neighbour = row.nextElementSibling || row.previousElementSibling;
     draft.ingredients = draft.ingredients.filter(i => i.id !== ing.id);
     row.remove();
     acHide();
     updateSummary();
     markDirty();
+    (neighbour ? neighbour.querySelector('[data-f="name"]') : $('btn-add-ing')).focus();
   });
 
   return row;
 }
 
-// ── Spoonacular lookup ────────────────────────────────────────
 async function doLookup(ing, nameInput, btn, qtyInput, priceInput, row) {
   const query = nameInput.value.trim();
-  if (!query) { toast('Type an ingredient name first', 'error'); return; }
+  if (!query) { toast('Type an ingredient name first', 'error'); nameInput.focus(); return; }
 
   const key = db.apiKey.get();
-  if (!key) { toast('Add your Spoonacular API key in the sidebar', 'error'); return; }
-  if (db.usage.remaining() <= 0) { toast('Daily lookup limit reached (3 / day). Try again tomorrow.', 'error'); return; }
+  if (!key) {
+    toast('Add your Spoonacular key under kitchen notes first', 'error');
+    $('key-details').open = true;
+    $('api-key-input').focus();
+    return;
+  }
+  if (db.usage.remaining() <= 0) { toast('Daily lookup limit reached (3 a day). Try again tomorrow.', 'error'); return; }
 
   btn.disabled = true;
-  btn.textContent = '…';
+  btn.textContent = 'Looking up…';
   acShow(nameInput, '<div class="ac-message">Searching…</div>', null);
 
   try {
@@ -1245,18 +1366,17 @@ async function doLookup(ing, nameInput, btn, qtyInput, priceInput, row) {
       return;
     }
 
-    const optionsHtml = results.map(r =>
-      `<div class="ac-option" role="option" tabindex="0" data-value="${esc(r.name)}" data-id="${r.id}">${esc(r.name)}</div>`
+    const optionsHtml = results.map((r, i) =>
+      `<div class="ac-option" role="option" id="ac-opt-${i}" data-value="${esc(r.name)}" data-id="${r.id}">${esc(r.name)}</div>`
     ).join('');
 
     acShow(nameInput, optionsHtml, async (name, id) => {
       nameInput.value = name;
       ing.name = name;
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }));
       acHide();
-      markDirty();
       if (qtyInput) qtyInput.focus();
 
-      // Fetch estimated price from ingredient info endpoint
       if (id && key) {
         try {
           const infoUrl = `https://api.spoonacular.com/food/ingredients/${id}/information?amount=1&apiKey=${encodeURIComponent(key)}`;
@@ -1266,93 +1386,121 @@ async function doLookup(ing, nameInput, btn, qtyInput, priceInput, row) {
           const cost = info.estimatedCost;
           if (!cost?.value) return;
 
-          // Spoonacular returns value in US Cents
           let price = Number(cost.value);
           if ((cost.unit || '').toLowerCase().includes('cent')) price = price / 100;
-          price = Math.round(price * 100) / 100; // round to cents
+          price = Math.round(price * 100) / 100;
 
           ing.pricePerUnit = price;
           priceInput.value = price.toFixed(2);
           priceInput.classList.add('is-estimate');
+          row.querySelector('.est-tag').hidden = false;
           priceInput.title = 'Estimated retail price from Spoonacular. Replace with your actual supplier price.';
 
-          // Refresh row cost + summary
           const rowCost = (Number(ing.qty) || 0) * price;
           const costCell = row.querySelector('.ing-cost-cell');
-          costCell.textContent = rowCost > 0 ? fmt$(rowCost) : '—';
+          costCell.textContent = rowCost > 0 ? fmt$(rowCost) : '$0.00';
           costCell.className = 'ing-cost-cell' + (rowCost === 0 ? ' zero' : '');
           updateSummary();
           markDirty();
         } catch {
-          // silent — price field stays empty, user enters manually
+          return;
         }
       }
     });
+    nameInput.focus();
 
   } catch {
     acShow(nameInput, '<div class="ac-message">Network error. Check your connection.</div>', null);
-    toast('Lookup failed — check your connection.', 'error');
+    toast('Lookup failed. Check your connection.', 'error');
   } finally {
     btn.disabled = false;
-    btn.textContent = '↗';
+    btn.textContent = 'Look up price';
   }
 }
 
-// ── Summary update ────────────────────────────────────────────
+function updateTopLine() {
+  const pct = Number(draft?.targetFoodCostPct) || 28;
+  $('line-pct').textContent = pct;
+  $('line-cost').textContent = '$' + (11.5 * pct / 100).toFixed(2);
+}
+
 function updateSummary() {
   if (!draft) return;
   const c = calc(draft);
+  const t = draft.targetFoodCostPct ?? 28;
+  const name = (draft.name || '').trim() || 'This dish';
+  const hasCost = c.costPerServing > 0;
 
-  document.getElementById('s-cost').textContent = fmt$(c.costPerServing);
+  $('s-name').textContent = name;
+  $('s-cost').textContent = fmt$(c.costPerServing);
+  $('s-rec').textContent = fmt$(c.recommendedPrice);
+  $('v-body').hidden = !hasCost;
+
+  const healthEl = $('s-health');
+  const healthSub = $('s-health-sub');
+  const words = { green: 'On target.', amber: 'Within 5 points.', red: 'Over target.' };
+
+  if (!hasCost) {
+    healthEl.textContent = 'No costs yet.';
+    healthEl.className = 'v-health';
+    healthSub.textContent = 'Add ingredient prices and the food lands on the plate.';
+  } else if (c.health) {
+    healthEl.textContent = words[c.health];
+    healthEl.className = 'v-health ' + c.health;
+    healthSub.textContent = '';
+  } else {
+    healthEl.textContent = 'Unpriced.';
+    healthEl.className = 'v-health';
+    healthSub.textContent = 'Set a menu price to see where it lands.';
+  }
 
   if (c.actualPct != null) {
-    const el = document.getElementById('s-pct');
-    el.textContent = fmtPct(c.actualPct);
-    el.className = 'summary-value ' + (c.health || '');
-    document.getElementById('s-pct-sub').textContent = `vs ${draft.targetFoodCostPct}% target`;
+    $('pct-with').hidden = false;
+    $('pct-without').hidden = true;
+    $('s-menu').textContent = fmt$(draft.menuPrice);
+    $('s-pct').textContent = fmtPct(c.actualPct);
+    const diff = Math.abs(c.actualPct - t);
+    $('s-pct-sub').textContent = diff < 0.05
+      ? `right on your ${t}% target`
+      : `${diff.toFixed(1)} points ${c.actualPct > t ? 'over' : 'under'} your ${t}% target`;
   } else {
-    document.getElementById('s-pct').textContent = '—';
-    document.getElementById('s-pct').className = 'summary-value';
-    document.getElementById('s-pct-sub').textContent = 'set menu price above';
+    $('pct-with').hidden = true;
+    $('pct-without').hidden = false;
+    $('s-pct').textContent = '';
+    $('s-pct-sub').textContent = '';
   }
 
-  document.getElementById('s-rec').textContent = fmt$(c.recommendedPrice);
-  document.getElementById('s-rec-sub').textContent = `at ${draft.targetFoodCostPct ?? 28}% target`;
-
-  const healthEl = document.getElementById('s-health');
-  const healthSub = document.getElementById('s-health-sub');
-  const labels = { green: 'Good margin', amber: 'Watch margin', red: 'Margin risk' };
-  const subs   = { green: 'Below target', amber: 'Near limit', red: 'Above target' };
-  if (!(c.costPerServing > 0)) {
-    healthEl.textContent = 'No costs yet';
-    healthEl.className = 'summary-value muted';
-    healthSub.textContent = 'add ingredient prices';
-  } else if (c.health) {
-    healthEl.textContent = labels[c.health];
-    healthEl.className = 'summary-value ' + c.health;
-    healthSub.textContent = subs[c.health];
+  if (c.health === 'green') {
+    $('rec-lead').textContent = 'The lowest on-target price is';
+    $('s-rec-sub').textContent = ` at ${t}% food cost.`;
   } else {
-    healthEl.textContent = 'Unpriced';
-    healthEl.className = 'summary-value muted';
-    healthSub.textContent = 'add menu price above';
+    $('rec-lead').textContent = 'Price it at';
+    $('s-rec-sub').textContent = ` to plate at ${t}% food cost.`;
   }
+
+  updatePlate(draft);
+  updateTopLine();
 }
 
-// ── Save / delete ─────────────────────────────────────────────
+function readControls() {
+  draft.name = $('recipe-name').value;
+  draft.servings = Math.max(1, Number($('recipe-servings').value) || 1);
+  draft.targetFoodCostPct = Number($('recipe-target-pct').value) || 28;
+  const mp = $('recipe-menu-price').value;
+  draft.menuPrice = mp && !isNaN(Number(mp)) ? Number(mp) : null;
+}
+
 function saveRecipe() {
   if (!draft) return;
 
-  draft.name = document.getElementById('recipe-name').value.trim() || 'Unnamed recipe';
-  draft.servings = Number(document.getElementById('recipe-servings').value) || 1;
-  draft.targetFoodCostPct = Number(document.getElementById('recipe-target-pct').value) || 28;
-  const mp = document.getElementById('recipe-menu-price').value;
-  draft.menuPrice = mp ? Number(mp) : null;
+  readControls();
+  draft.name = draft.name.trim() || 'Unnamed dish';
   draft.updatedAt = new Date().toISOString();
 
   currentId = draft.id;
   const idx = recipes.findIndex(r => r.id === draft.id);
   if (idx < 0 && recipes.length >= FREE_RECIPE_LIMIT) {
-    toast(`Free plan is limited to ${FREE_RECIPE_LIMIT} recipes. Delete a recipe to save a new one, or upgrade to Pro.`, 'error');
+    toast(`The pass holds ${FREE_RECIPE_LIMIT} dishes. Remove one to save a new one.`, 'error');
     return;
   }
   const saved = JSON.parse(JSON.stringify(draft));
@@ -1362,40 +1510,49 @@ function saveRecipe() {
     recipes.unshift(saved);
   }
   db.recipes.save(recipes);
-  renderLibrary();
-  document.getElementById('btn-delete').style.display = 'inline-flex';
+  renderLibrary(draft.id);
+  $('btn-delete').style.display = 'inline-flex';
   markSaved();
-  toast('Recipe saved', 'success');
+  toast('Dish saved', 'success');
 }
 
 function deleteRecipe() {
-  if (!confirm('Delete this recipe? This cannot be undone.')) return;
+  $('confirm-name').textContent = (draft.name || '').trim() || 'this dish';
+  $('confirm-delete').hidden = false;
+  $('btn-keep').focus();
+}
+
+function keepRecipe() {
+  $('confirm-delete').hidden = true;
+  $('btn-delete').focus();
+}
+
+function confirmDelete() {
   recipes = recipes.filter(r => r.id !== draft.id);
   db.recipes.save(recipes);
   currentId = null;
   draft = null;
   isDirty = false;
   renderLibrary();
-  document.getElementById('editor').style.display = 'none';
-  document.getElementById('editor-empty').style.display = '';
-  document.getElementById('summary-panel').style.display = 'none';
-  document.getElementById('output-empty').style.display = '';
-  toast('Recipe deleted');
+  $('confirm-delete').hidden = true;
+  $('editor').style.display = 'none';
+  $('editor-empty').style.display = '';
+  $('summary-panel').style.display = 'none';
+  $('output-empty').style.display = '';
+  toast('Dish removed');
+  $('btn-new-empty').focus();
 }
-
-// ── UI helpers ────────────────────────────────────────────────
-let isDirty = false;
 
 function markDirty() {
   isDirty = true;
-  const s = document.getElementById('save-status');
+  const s = $('save-status');
   s.textContent = 'Unsaved changes';
   s.className = 'save-status';
 }
 
 function markSaved() {
   isDirty = false;
-  const s = document.getElementById('save-status');
+  const s = $('save-status');
   s.textContent = 'Saved';
   s.className = 'save-status saved';
   setTimeout(() => { if (s.className.includes('saved')) s.textContent = ''; }, 2500);
@@ -1410,65 +1567,146 @@ window.addEventListener('beforeunload', (e) => {
 
 function updateUsageBadge() {
   const rem = db.usage.remaining();
-  const el = document.getElementById('usage-badge');
+  const el = $('usage-badge');
   el.textContent = `${rem} lookup${rem !== 1 ? 's' : ''} left today`;
-  el.style.color = rem === 0 ? 'var(--color-danger)' : '';
+  el.classList.toggle('spent', rem === 0);
 }
 
 let toastTimer;
 function toast(msg, type = '') {
-  const el = document.getElementById('toast');
+  const el = $('toast');
   el.textContent = msg;
   el.className = 'toast show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
 }
 
-// ── Event wiring ──────────────────────────────────────────────
-document.getElementById('btn-new').addEventListener('click', newRecipe);
-document.getElementById('btn-new-empty').addEventListener('click', newRecipe);
-document.getElementById('btn-save').addEventListener('click', saveRecipe);
-document.getElementById('btn-delete').addEventListener('click', deleteRecipe);
+$('btn-new').addEventListener('click', newRecipe);
+$('btn-new-empty').addEventListener('click', newRecipe);
+$('btn-save').addEventListener('click', saveRecipe);
+$('btn-delete').addEventListener('click', deleteRecipe);
+$('btn-keep').addEventListener('click', keepRecipe);
+$('btn-confirm-delete').addEventListener('click', confirmDelete);
+$('confirm-delete').addEventListener('keydown', (e) => { if (e.key === 'Escape') keepRecipe(); });
 
-document.getElementById('btn-add-ing').addEventListener('click', () => {
+$('btn-add-ing').addEventListener('click', () => {
   if (!draft) return;
   const ing = { id: uid(), name: '', qty: null, unit: '', pricePerUnit: null };
   draft.ingredients.push(ing);
-  const rows = document.getElementById('ing-rows');
   const row = buildRow(ing);
-  rows.appendChild(row);
+  $('ing-rows').appendChild(row);
   updateSummary();
   markDirty();
   row.querySelector('[data-f="name"]').focus();
 });
 
+const servingsInput = $('recipe-servings');
+const stepServings = (d) => {
+  const v = Math.min(9999, Math.max(1, (Number(servingsInput.value) || 1) + d));
+  servingsInput.value = v;
+  fire(servingsInput);
+};
+$('srv-dec').addEventListener('click', () => stepServings(-1));
+$('srv-inc').addEventListener('click', () => stepServings(1));
+servingsInput.addEventListener('keydown', (e) => {
+  const map = { ArrowUp: 1, ArrowDown: -1, PageUp: 5, PageDown: -5 };
+  if (e.key in map) { e.preventDefault(); stepServings(map[e.key]); }
+  else if (e.key === 'Home') { e.preventDefault(); servingsInput.value = 1; fire(servingsInput); }
+});
+servingsInput.addEventListener('input', () => {
+  const v = servingsInput.value.replace(/\D/g, '').slice(0, 4);
+  if (v !== servingsInput.value) servingsInput.value = v;
+  servingsInput.setAttribute('aria-valuenow', String(Math.max(1, Number(v) || 1)));
+});
+servingsInput.addEventListener('blur', () => {
+  servingsInput.value = Math.max(1, Number(servingsInput.value) || 1);
+});
+
+$('recipe-target-pct').addEventListener('input', (e) => {
+  const v = e.target.value.replace(/\D/g, '').slice(0, 2);
+  if (v !== e.target.value) e.target.value = v;
+});
+
+const priceField = $('recipe-menu-price');
+priceField.addEventListener('input', () => {
+  const c = cleanDec(priceField.value);
+  if (c !== priceField.value) priceField.value = c;
+});
+priceField.addEventListener('blur', () => {
+  if (priceField.value && !isNaN(Number(priceField.value))) priceField.value = Number(priceField.value).toFixed(2);
+});
+
 ['recipe-name', 'recipe-servings', 'recipe-target-pct', 'recipe-menu-price'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => {
+  $(id).addEventListener('input', () => {
     if (!draft) return;
-    draft.name = document.getElementById('recipe-name').value;
-    draft.servings = Number(document.getElementById('recipe-servings').value) || 1;
-    draft.targetFoodCostPct = Number(document.getElementById('recipe-target-pct').value) || 28;
-    const mp = document.getElementById('recipe-menu-price').value;
-    draft.menuPrice = mp ? Number(mp) : null;
+    readControls();
+    if (id === 'recipe-target-pct') setChips();
     updateSummary();
     markDirty();
   });
 });
 
-const apiKeyInput = document.getElementById('api-key-input');
-apiKeyInput.value = db.apiKey.get();
-document.getElementById('btn-save-key').addEventListener('click', () => {
-  const key = apiKeyInput.value.trim();
-  db.apiKey.set(key);
-  toast(key ? 'API key saved' : 'API key cleared. Enter names and prices manually.', key ? 'success' : '');
+const chipBox = $('pct-chips');
+const chipButtons = () => [...chipBox.querySelectorAll('button')];
+function selectChip(btn) {
+  if (btn.dataset.pct === 'other') {
+    otherMode = true;
+    setChips();
+    $('recipe-target-pct').focus();
+    $('recipe-target-pct').select();
+    return;
+  }
+  otherMode = false;
+  const field = $('recipe-target-pct');
+  field.value = btn.dataset.pct;
+  fire(field);
+  setChips();
+  spinRing();
+}
+chipBox.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (btn && draft) selectChip(btn);
 });
-apiKeyInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') document.getElementById('btn-save-key').click();
+chipBox.addEventListener('keydown', (e) => {
+  const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+  const list = chipButtons();
+  const cur = list.indexOf(document.activeElement);
+  let next = -1;
+  if (e.key in keys) next = (cur + keys[e.key] + list.length) % list.length;
+  else if (e.key === 'Home') next = 0;
+  else if (e.key === 'End') next = list.length - 1;
+  if (next < 0) return;
+  e.preventDefault();
+  list[next].focus();
+  selectChip(list[next]);
 });
 
-// ── Init ──────────────────────────────────────────────────────
+const apiKeyInput = $('api-key-input');
+apiKeyInput.value = db.apiKey.get();
+$('btn-save-key').addEventListener('click', () => {
+  const key = apiKeyInput.value.trim();
+  db.apiKey.set(key);
+  toast(key ? 'API key saved' : 'API key cleared. Enter names and prices by hand.', key ? 'success' : '');
+});
+$('btn-show-key').addEventListener('click', (e) => {
+  const showing = apiKeyInput.type === 'text';
+  apiKeyInput.type = showing ? 'password' : 'text';
+  e.currentTarget.setAttribute('aria-pressed', String(!showing));
+});
+apiKeyInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('btn-save-key').click();
+});
+
+initPlates();
 updateUsageBadge();
 renderLibrary();
+
+window.addEventListener('load', () => {
+  if (reduceMotion.matches) return;
+  const load = () => import('https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm').then(m => { motion = m; }).catch(() => {});
+  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2000 });
+  else setTimeout(load, 300);
+});
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>
