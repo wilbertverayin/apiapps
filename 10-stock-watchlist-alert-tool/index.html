@@ -1,1060 +1,566 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="finance">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Watchlist — Stock Alert Tool</title>
+<title>The quotation board | Stock watchlist alerts</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <style>
-/* Hallmark · macrostructure: Bento Grid · nav: N5 */
-
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { overflow-x: clip; }
 body {
   overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--wall) linear-gradient(180deg, #ece6d9 0, var(--wall) 420px);
+  color: var(--desk-ink);
   font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: 1.5;
+  font-variant-numeric: tabular-nums lining-nums;
   -webkit-font-smoothing: antialiased;
-  padding-bottom: var(--space-8);
+  padding: var(--space-4) var(--space-4) calc(5rem + env(safe-area-inset-bottom));
 }
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-button { cursor: pointer; font-family: var(--font-body); }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+button { font-family: inherit; font-size: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+input, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+ul { list-style: none; }
+svg { display: block; }
+:focus-visible { outline: 2px solid var(--block); outline-offset: 2px; }
+.desk :focus-visible, .closing :focus-visible { outline-color: var(--ink); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* ── N5 Nav: floating pill, top-right ── */
-.nav-pill {
-  position: fixed;
-  top: var(--space-4);
-  right: var(--space-5);
-  z-index: 200;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-4);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  box-shadow: 0 2px 8px var(--color-shadow);
-  white-space: nowrap;
-}
-.nav-pill-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-}
-.nav-pill-wordmark span { color: var(--color-accent); }
-.nav-pill-sep {
-  width: 1px;
-  height: 16px;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-.nav-pill-back {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  transition: color 0.15s var(--ease-out);
-}
-.nav-pill-back:hover { color: var(--color-ink); }
-.nav-pill-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
-
-/* ── Page wrapper ── */
-.page {
-  padding: calc(var(--space-8) + 8px) var(--space-5) 0;
-  max-width: 1440px;
+.frame {
+  max-width: 1360px;
   margin: 0 auto;
+  padding: 0 var(--space-5) var(--space-5);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background:
+    repeating-linear-gradient(92deg, rgb(0 0 0 / 0.045) 0 2px, transparent 2px 11px),
+    linear-gradient(180deg, #86603d, var(--oak) 40%, #6f4e30);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 28px 40px -28px rgb(42 31 20 / 0.6);
 }
 
-/* ── Bento Grid ── */
-.bento-grid {
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  grid-template-rows: auto;
-  gap: var(--space-3);
-}
-
-/* ── Header area ── */
-.bento-header {
-  grid-column: 1 / -1;
-  padding: var(--space-5) 0 var(--space-2);
+.rail {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.bento-app-name {
-  font-family: var(--font-display);
-  font-size: clamp(2rem, 4vw, 3.25rem);
-  font-weight: 400;
-  letter-spacing: -0.04em;
-  color: var(--color-ink);
-  font-style: normal;
-  line-height: 1.05;
-}
-.bento-app-name span { color: var(--color-accent); }
-.bento-desc {
-  font-size: var(--text-base);
-  color: var(--color-ink-muted);
-  max-width: 560px;
-  line-height: 1.6;
-}
-.bento-status-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-1);
-}
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-3);
-  border-radius: 100px;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
-  border: 1px solid var(--color-accent-line);
-}
-.status-badge-dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  flex-shrink: 0;
-}
-.status-badge.warn {
-  background: var(--color-warn-subtle);
-  color: var(--color-warn-text);
-  border-color: var(--color-warn-line);
-}
-.status-badge.warn .status-badge-dot { background: var(--color-warn); }
-
-/* ── Input card (cols 1–4) ── */
-.bento-input {
-  grid-column: 1 / 5;
-  grid-row: 2 / 4;
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  overflow-y: auto;
-  max-height: 78vh;
-}
-
-/* ── Output card (cols 5–12) ── */
-.bento-output {
-  grid-column: 5 / -1;
-  grid-row: 2 / 4;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-accent);
-  border-radius: var(--radius-lg);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  min-height: 600px;
-  max-height: 78vh;
-}
-
-/* ── Footer row ── */
-.bento-footer {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-1);
-  border-top: 1px solid var(--color-border);
-}
-.footer-status {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-.footer-note {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
-/* ── Input card internals ── */
-.input-section {
-  padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.input-section:last-child { border-bottom: none; }
-.input-section:first-child { padding-top: 0; }
-
-.section-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-}
-
-/* Add ticker */
-.ticker-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.input-base {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-base:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-bg);
-}
-.input-base::placeholder { color: var(--color-ink-muted); }
-.input-ticker { flex: 1; min-width: 0; text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em; }
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  transition: opacity 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-primary:hover { opacity: 0.88; transform: translateY(-1px); }
-.btn-primary:active { transform: translateY(0); opacity: 1; }
-.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-.btn-primary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Watchlist items */
-.wl-items { display: flex; flex-direction: column; gap: 2px; }
-.wl-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out);
-  border-left: 2px solid transparent;
-}
-.wl-item:hover { background: var(--color-paper-3); }
-.wl-item.selected { background: var(--color-paper-3); border-left-color: var(--color-accent); }
-.wl-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; border-radius: var(--radius-sm); }
-.wl-item-sym { font-weight: 700; font-size: var(--text-sm); color: var(--color-ink); letter-spacing: 0.03em; flex: 1; }
-.wl-item-price { font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--color-ink-muted); }
-.wl-item-badge { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.wl-item-badge.alert-on { background: var(--color-warn); }
-.wl-item-badge.alert-off { background: var(--color-border); }
-.btn-remove-ticker {
-  width: 18px; height: 18px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: transparent; border: none;
-  color: var(--color-ink-muted); font-size: 14px; line-height: 1;
-  border-radius: var(--radius-sm);
-  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-  flex-shrink: 0;
-}
-.btn-remove-ticker:hover { color: var(--color-danger); background: var(--color-danger-subtle); }
-.btn-remove-ticker:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-
-/* Select */
-.select-base {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out);
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23888' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-  padding-right: 28px;
-}
-.select-base:focus { outline: none; border-color: var(--color-accent); }
-.select-base:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Alerts list in input card */
-.alerts-list { display: flex; flex-direction: column; gap: var(--space-2); }
-.alert-pill {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: var(--text-xs);
-}
-.alert-pill-sym { font-weight: 700; color: var(--color-ink); letter-spacing: 0.03em; }
-.alert-pill-cond { color: var(--color-ink-muted); flex: 1; }
-.alert-pill-status { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.alert-pill-status.triggered { background: var(--color-danger); }
-.alert-pill-status.active { background: var(--color-success); }
-.btn-remove-alert {
-  width: 16px; height: 16px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: transparent; border: none;
-  color: var(--color-ink-muted); font-size: 12px; line-height: 1;
-  border-radius: var(--radius-sm);
-  transition: color 0.12s var(--ease-out); flex-shrink: 0;
-}
-.btn-remove-alert:hover { color: var(--color-danger); }
-.btn-remove-alert:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-
-/* Refresh controls */
-.refresh-row {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-.refresh-row label { font-size: var(--text-xs); color: var(--color-ink-muted); white-space: nowrap; }
-.refresh-row .select-base { flex: 1; }
-.btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-2) var(--space-3);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), background 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-ghost:hover { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); }
-.btn-ghost:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Notes */
-.textarea-notes {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  resize: vertical;
-  min-height: 72px;
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out);
-}
-.textarea-notes:focus { outline: none; border-color: var(--color-accent); }
-.textarea-notes:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.textarea-notes::placeholder { color: var(--color-ink-muted); }
-
-/* Portfolio */
-.portfolio-val { display: flex; flex-direction: column; gap: 2px; }
-.portfolio-val-label { font-size: var(--text-xs); color: var(--color-ink-muted); }
-.portfolio-val-amount {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-  font-style: normal;
-}
-.portfolio-qty-grid { display: flex; flex-direction: column; gap: var(--space-2); }
-.qty-row { display: flex; align-items: center; gap: var(--space-2); }
-.qty-sym { font-size: var(--text-xs); font-weight: 700; color: var(--color-ink); width: 52px; flex-shrink: 0; letter-spacing: 0.03em; }
-.input-qty { width: 72px; font-size: var(--text-xs); padding: var(--space-1) var(--space-2); text-align: right; font-variant-numeric: tabular-nums; }
-.qty-val { font-size: var(--text-xs); color: var(--color-ink-muted); flex: 1; text-align: right; font-variant-numeric: tabular-nums; }
-
-/* ── Output card internals: Tab bar ── */
-.tab-bar {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  border-bottom: 1px solid var(--color-border);
-  padding: 0 var(--space-5);
-  flex-shrink: 0;
-  background: var(--color-paper);
-}
-.tab-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
-}
-.tab-btn:hover { color: var(--color-ink); }
-.tab-btn.active { color: var(--color-accent); border-bottom-color: var(--color-accent); }
-.tab-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.tab-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px; height: 18px;
-  border-radius: 50%;
-  background: var(--color-danger);
-  color: var(--color-paper);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* ── Tab panels ── */
-.tab-panel { display: none; flex: 1; overflow-y: auto; }
-.tab-panel.active { display: flex; flex-direction: column; }
-
-/* ── Watchlist panel ── */
-.watchlist-panel {
-  padding: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.watchlist-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--space-4);
-}
-.stock-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  transition: border-color 0.15s var(--ease-out);
-  animation: card-in 0.2s var(--ease-out);
-}
-.stock-card:hover {
-  border-color: var(--color-accent-line);
-}
-@keyframes card-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.card-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.card-sym {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  line-height: 1.1;
-  font-style: normal;
-}
-.card-name {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.3;
-  max-width: 160px;
-}
-.card-badges { display: flex; gap: var(--space-1); flex-shrink: 0; align-items: flex-start; }
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px var(--space-2);
-  border-radius: 100px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-}
-.badge-alert { background: var(--color-warn-subtle); color: var(--color-warn-text); border: 1px solid var(--color-warn-line); }
-.badge-sample { background: var(--color-accent-subtle); color: var(--color-accent); border: 1px solid var(--color-accent-line); }
-.badge-loading { background: var(--color-paper); color: var(--color-ink-muted); border: 1px solid var(--color-border); }
-
-/* Price row */
-.card-price-row { display: flex; align-items: baseline; gap: var(--space-3); }
-.card-price {
-  font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  font-weight: 400;
-  letter-spacing: -0.03em;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  font-style: normal;
-}
-.card-change { font-size: var(--text-sm); font-variant-numeric: tabular-nums; font-weight: 600; }
-.card-change.pos { color: var(--color-success); }
-.card-change.neg { color: var(--color-danger); }
-.card-change.neu { color: var(--color-ink-muted); }
-
-/* Day range bar */
-.day-range { display: flex; flex-direction: column; gap: 4px; }
-.range-bar-track {
-  height: 4px;
-  background: var(--color-border);
-  border-radius: 2px;
-  position: relative;
-  overflow: hidden;
-}
-.range-bar-fill {
-  position: absolute;
-  left: 0; top: 0; bottom: 0;
-  background: var(--color-accent);
-  border-radius: 2px;
-}
-.range-labels {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  color: var(--color-ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Volume */
-.vol-row { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--color-ink-muted); }
-.vol-bar-track { flex: 1; height: 3px; background: var(--color-border); border-radius: 2px; overflow: hidden; }
-.vol-bar-fill { height: 100%; background: var(--color-ink-muted); border-radius: 2px; }
-.vol-val { font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-/* Sparkline */
-.sparkline-wrap { width: 100%; height: 44px; }
-.sparkline-wrap svg { width: 100%; height: 44px; }
-
-/* Card footer */
-.card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: auto;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-.btn-set-alert {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-3);
-  transition: background 0.12s var(--ease-out), opacity 0.12s var(--ease-out);
-}
-.btn-set-alert:hover { opacity: 0.8; }
-.btn-set-alert:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.card-timestamp { font-size: 10px; color: var(--color-ink-muted); }
-
-/* Empty state */
-.panel-empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-16);
-  text-align: center;
-  gap: var(--space-4);
-}
-.panel-empty-title {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  font-style: normal;
-}
-.panel-empty-sub { font-size: var(--text-base); color: var(--color-ink-muted); max-width: 320px; line-height: 1.65; }
-
-/* ── Alerts panel ── */
-.alerts-panel { padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-6); }
-.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
-.alerts-table-wrap { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
-.alerts-table { width: 100%; border-collapse: collapse; }
-.alerts-table th {
-  text-align: left;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-paper-2);
-  border-bottom: 1px solid var(--color-border);
-}
-.alerts-table td {
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-}
-.alerts-table tr:last-child td { border-bottom: none; }
-.alerts-table tr.triggered { background: var(--color-warn-subtle); }
-.alerts-table tr.triggered td { color: var(--color-warn-text); }
-.alert-status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px var(--space-2);
-  border-radius: 100px;
-  font-size: 10px;
-  font-weight: 600;
-}
-.alert-status-badge.active { background: var(--color-accent-bg); color: var(--color-success); }
-.alert-status-badge.triggered { background: var(--color-warn-subtle); color: var(--color-warn-text); }
-.alert-status-badge.read { background: var(--color-paper-2); color: var(--color-ink-muted); }
-
-/* Triggered log */
-.triggered-log { display: flex; flex-direction: column; gap: var(--space-2); }
-.log-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  animation: card-in 0.2s var(--ease-out);
-}
-.log-item.read { background: var(--color-paper-2); border-color: var(--color-border); opacity: 0.65; }
-.log-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-warn); flex-shrink: 0; margin-top: 5px; }
-.log-dot.read { background: var(--color-border); }
-.log-body { flex: 1; min-width: 0; }
-.log-title { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
-.log-sub { font-size: var(--text-xs); color: var(--color-ink-muted); margin-top: 2px; }
-.log-actions { display: flex; gap: var(--space-2); flex-shrink: 0; }
-.btn-copy-email {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-3);
-  transition: opacity 0.12s var(--ease-out);
-}
-.btn-copy-email:hover { opacity: 0.8; }
-.btn-copy-email:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-mark-read {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-3);
-  transition: background 0.12s var(--ease-out), color 0.12s var(--ease-out);
-}
-.btn-mark-read:hover { background: var(--color-paper-2); color: var(--color-ink); }
-.btn-mark-read:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Performance panel ── */
-.perf-panel { padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); }
-.perf-header { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
-.perf-header-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  margin-right: auto;
-  font-style: normal;
-}
-.period-btns { display: flex; gap: var(--space-1); }
-.period-btn {
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink-muted);
-  background: var(--color-paper);
-  transition: color 0.12s var(--ease-out), background-color 0.12s var(--ease-out), border-color 0.12s var(--ease-out), transform 0.12s var(--ease-out);
-}
-.period-btn.active { background: var(--color-accent); color: var(--color-paper); border-color: var(--color-accent); }
-.period-btn:hover:not(.active) { border-color: var(--color-accent-line); color: var(--color-accent); }
-.period-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Ticker selector */
-.ticker-selector { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
-.ticker-selector-label { font-size: var(--text-xs); color: var(--color-ink-muted); font-weight: 600; margin-right: var(--space-1); }
-.ticker-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-3);
-  border-radius: 100px;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  border: 1.5px solid;
-  transition: opacity 0.12s var(--ease-out);
-  letter-spacing: 0.03em;
-}
-.ticker-toggle.off { opacity: 0.35; }
-.ticker-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Performance chart */
-.perf-chart-wrap {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  overflow: hidden;
-}
-.perf-chart-wrap svg { width: 100%; display: block; }
-
-/* Legend */
-.perf-legend {
-  display: flex;
-  gap: var(--space-4);
   flex-wrap: wrap;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
+  padding: var(--space-5) 0 var(--space-4);
+  color: var(--rail-paint);
 }
-.legend-item { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); }
-.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-.legend-sym { font-weight: 700; color: var(--color-ink); letter-spacing: 0.03em; }
-.legend-pct { color: var(--color-ink-muted); font-variant-numeric: tabular-nums; }
+.rail-title { min-width: 0; }
+.back-link { display: inline-block; font-size: var(--text-sm); color: var(--rail-paint); margin-bottom: var(--space-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(242 230 201 / 0.45); }
+.back-link:hover { text-decoration-color: var(--rail-paint); }
+.wordmark { font-family: var(--font-display); font-weight: 400; font-size: var(--text-mark); line-height: 1.1; letter-spacing: 0; }
+.lead { font-size: var(--text-base); margin-top: var(--space-1); max-width: 40ch; }
 
-/* ── Toast ── */
-.toast {
-  position: fixed;
-  bottom: var(--space-6); right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-  pointer-events: none;
+.clock { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.clock-face { flex: none; }
+.clock-face .hand { transform-origin: 16px 16px; transition: transform var(--dur-base) var(--ease-in-out); }
+.clock-label { font-size: var(--text-sm); }
+.dial { display: inline-flex; border: 1px solid rgb(242 230 201 / 0.55); border-radius: 999px; padding: 2px; }
+.dial button { min-height: 32px; min-width: 44px; padding: 0 var(--space-3); border-radius: 999px; font-size: var(--text-sm); font-weight: 500; color: var(--rail-paint); }
+.dial button[aria-checked="true"] { background: var(--rail-paint); color: var(--ink); }
+.ghost-btn { min-height: 36px; padding: 0 var(--space-4); border: 1px solid var(--rail-paint); border-radius: var(--radius-sm); font-weight: 500; font-size: var(--text-sm); color: var(--rail-paint); }
+.ghost-btn:hover { background: rgb(242 230 201 / 0.14); }
+.clock-time { flex-basis: 100%; font-size: var(--text-sm); min-height: 1.3em; text-align: right; }
+
+.faces { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6); padding-bottom: var(--space-3); color: var(--rail-paint); }
+.face-tabs { display: flex; gap: var(--space-6); }
+.tab-btn { min-height: 44px; padding: 0; font-weight: 500; color: var(--rail-paint); border-bottom: 3px solid transparent; }
+.tab-btn[aria-selected="true"] { font-weight: 600; border-bottom-color: var(--rail-paint); }
+.tab-btn:not([aria-selected="true"]):hover { border-bottom-color: rgb(242 230 201 / 0.4); }
+.rail-note { font-size: var(--text-sm); min-height: 2.7em; max-width: 46ch; display: flex; align-items: center; }
+
+.deck { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "slate wing" "ledge ledge"; gap: var(--space-5); align-items: start; }
+.pivot { grid-area: slate; display: grid; perspective: 2200px; }
+.slate-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  transition: transform var(--dur-flip) var(--ease-in-out);
+  background:
+    radial-gradient(ellipse at 20% 0%, rgb(255 255 255 / 0.05), transparent 55%),
+    radial-gradient(ellipse at 90% 100%, rgb(255 255 255 / 0.035), transparent 50%),
+    var(--slate);
+  color: var(--chalk);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.5), inset 0 3px 36px rgb(0 0 0 / 0.55), 0 2px 0 rgb(255 255 255 / 0.1);
+  padding: 0 var(--space-5) var(--space-4);
+  min-width: 0;
 }
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error { background: var(--color-danger); }
-.toast.warn { background: var(--color-warn); color: var(--color-ink); }
+.slate-face.front { transform: rotateX(0); }
+.slate-face.back { transform: rotateX(180deg); }
+.pivot.flipped .front { transform: rotateX(-180deg); }
+.pivot.flipped .back { transform: rotateX(0); }
 
-/* ── Mobile ── */
-@media (max-width: 768px) {
-  html, body { overflow-x: clip; }
-  .bento-grid { grid-template-columns: 1fr; }
-  .bento-input { grid-column: 1 / -1; grid-row: auto; max-height: none; }
-  .bento-output { grid-column: 1 / -1; grid-row: auto; min-height: 480px; max-height: none; }
-  .bento-footer { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
-  .watchlist-grid { grid-template-columns: 1fr; }
-  .perf-header { flex-direction: column; align-items: flex-start; }
-  .nav-pill { top: var(--space-3); right: var(--space-3); }
-  .page { padding-top: calc(var(--space-8) + 16px); }
+.row {
+  --cols: minmax(0, 1.25fr) minmax(0, 0.85fr) minmax(0, 1fr) minmax(190px, 2.2fr) 124px 64px;
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  column-gap: var(--space-4);
+  min-height: 88px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid rgb(156 166 159 / 0.3);
+  position: relative;
 }
+.row > [role="gridcell"], .row > [role="columnheader"] { min-width: 0; }
+.head-row { min-height: 52px; padding: var(--space-3) 0 var(--space-2); border-bottom: 1px solid rgb(156 166 159 / 0.55); }
+.head-row [role="columnheader"] { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--rail-paint); }
+.data-row { cursor: pointer; }
+.data-row:hover, .data-row.selected { background: var(--slate-hover); }
+.data-row.selected::before { content: ""; position: absolute; left: calc(var(--space-5) * -1); top: 0; bottom: 0; width: 4px; background: var(--chalk); }
 
+.sym-btn { display: block; width: 100%; text-align: left; border-radius: var(--radius-sm); padding: var(--space-1) 0; }
+.sym { display: block; font-family: var(--font-display); font-size: var(--text-sym); line-height: 1.1; color: var(--chalk); }
+.name { display: block; font-size: var(--text-sm); color: var(--dust); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.last { display: inline-block; font-size: var(--text-last); font-weight: 600; line-height: 1.2; color: var(--chalk); }
+.chg { font-size: var(--text-base); font-weight: 500; white-space: nowrap; }
+.chg.gain { color: var(--gain); }
+.chg.loss { color: var(--loss); }
+.chg .dir { font-size: 0.75em; margin-right: 0.3em; }
+.rechalk { animation: chalk-in 260ms var(--ease-out) both; }
+@keyframes chalk-in { from { clip-path: inset(0 100% 0 0); filter: blur(1px); opacity: 0.5; } to { clip-path: inset(0 0 0 0); filter: blur(0); opacity: 1; } }
+
+.rule { position: relative; height: 24px; container-type: inline-size; }
+.rule::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 2px; background: rgb(156 166 159 / 0.55); }
+.mark { position: absolute; left: 0; top: 0; bottom: 0; width: 0; transform: translateX(calc(var(--x, 50) * 1cqw)); transition: transform var(--dur-base) var(--ease-out); }
+.mark.last-tick::after { content: ""; position: absolute; left: -2px; top: 5px; width: 4px; height: 14px; border-radius: 1px; background: var(--chalk); }
+.mark.wire::after { content: ""; position: absolute; left: -1px; top: 0; height: 100%; border-left: 2px dashed var(--tripwire); }
+.mark.wire.rung::after { border-left-style: solid; }
+.mark.wire.preview::after { border-left-color: rgb(244 212 108 / 0.65); }
+.mark .mini-bell { position: absolute; left: 3px; top: -3px; width: 12px; height: 12px; fill: var(--tripwire); }
+.rng-ends { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); color: var(--dust); }
+.tw-line { font-size: var(--text-sm); color: var(--tripwire); min-height: 0; }
+.tw-line span + span { margin-left: var(--space-3); }
+
+.qty { display: inline-flex; align-items: center; gap: 2px; }
+.step { width: 28px; height: 32px; border-radius: var(--radius-sm); color: var(--chalk); border: 1px solid rgb(156 166 159 / 0.5); font-weight: 600; line-height: 1; }
+.step:hover { background: rgb(235 231 220 / 0.14); }
+.qty .times { color: var(--dust); margin: 0 2px 0 var(--space-1); }
+.input-qty, .spin-input { background: transparent; border: 0; border-bottom: 2px solid rgb(235 231 220 / 0.6); color: var(--chalk); font-weight: 600; font-size: var(--text-base); text-align: center; width: 44px; height: 32px; border-radius: 0; }
+.input-qty::placeholder { color: var(--dust); }
+.hold { display: block; font-size: var(--text-sm); color: var(--dust); margin-top: 2px; min-height: 1.3em; }
+.erase { min-height: 32px; min-width: 52px; padding: 0 var(--space-3); border: 1px solid rgb(235 231 220 / 0.35); border-radius: var(--radius-sm); background: var(--felt); color: var(--block); font-size: var(--text-sm); font-weight: 500; }
+.erase:hover { background: #5a5750; }
+
+.ghost-row { pointer-events: none; overflow: hidden; }
+.ghost-fig { grid-column: 1 / -1; font-family: var(--font-display); font-size: 2rem; color: var(--chalk); opacity: 0.07; filter: blur(0.6px); letter-spacing: 0.04em; white-space: nowrap; transform: rotate(-0.8deg); user-select: none; }
+.rows { position: relative; }
+.empty-note { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--space-5); background: radial-gradient(ellipse at center, var(--slate) 35%, rgb(30 41 37 / 0)); }
+.empty-note[hidden] { display: none; }
+.empty-note p:first-child { font-family: var(--font-display); font-size: var(--text-last); }
+.empty-note p + p { color: var(--dust); max-width: 36ch; margin-top: var(--space-1); }
+
+.new-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); padding: var(--space-4) 0 0; }
+.new-row label { color: var(--dust); font-size: var(--text-sm); }
+.new-row input { flex: 1 1 160px; min-width: 0; max-width: 260px; background: transparent; border: 0; border-bottom: 2px solid var(--chalk); padding: var(--space-2) 0; font-family: var(--font-display); font-size: var(--text-sym); line-height: 1.1; color: var(--chalk); text-transform: uppercase; border-radius: 0; }
+.new-row input::placeholder { text-transform: none; color: var(--dust); font-family: var(--font-body); font-size: var(--text-base); }
+.limit-note { font-size: var(--text-sm); color: var(--dust); flex-basis: 100%; }
+
+.block-btn { min-height: 44px; padding: 0 var(--space-5); border-radius: var(--radius-sm); background: var(--block); color: var(--ink); font-weight: 600; box-shadow: 0 3px 0 var(--ink), inset 0 1px 0 rgb(255 255 255 / 0.7); transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.block-btn:hover { background: #fff8e8; }
+.block-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.block-btn.small { min-height: 40px; padding: 0 var(--space-4); }
+.block-btn[aria-disabled="true"] { background: #c9c2b2; box-shadow: 0 3px 0 #6f6656; color: #4a4338; cursor: not-allowed; }
+
+.perf-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) 0 var(--space-3); border-bottom: 1px solid rgb(156 166 159 / 0.55); }
+.perf-title { font-family: var(--font-display); font-weight: 400; font-size: var(--text-last); }
+.tally { display: inline-flex; gap: var(--space-2); }
+.period-btn { min-height: 36px; padding: 0 var(--space-3); border: 1px dashed rgb(235 231 220 / 0.55); border-radius: var(--radius-sm); color: var(--chalk); font-weight: 500; }
+.period-btn[aria-checked="true"] { background: var(--chalk); color: var(--ink); border-style: solid; }
+.ticker-selector { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; min-height: 56px; }
+.ticker-selector-label { font-size: var(--text-sm); color: var(--dust); margin-right: var(--space-1); }
+.ticker-toggle { min-height: 32px; padding: 0 var(--space-3); border-radius: 999px; border: 1px solid; font-weight: 600; font-size: var(--text-sm); background: transparent; }
+.ticker-toggle.off { opacity: 0.7; text-decoration: line-through; }
+.perf-chart-wrap { min-height: 320px; }
+.perf-chart-wrap svg { width: 100%; height: 320px; }
+.perf-chart-wrap text { font-family: var(--font-body); font-size: 13px; fill: var(--dust); font-variant-numeric: tabular-nums lining-nums; }
+.perf-chart-wrap text.end-label { font-weight: 600; }
+.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 900ms var(--ease-in-out) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.perf-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding-top: var(--space-3); min-height: 40px; }
+.legend-item { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.legend-line { width: 18px; height: 3px; border-radius: 2px; }
+.legend-sym { font-weight: 600; }
+.legend-pct.gain { color: var(--gain); }
+.legend-pct.loss { color: var(--loss); }
+.legend-pct { font-weight: 500; }
+
+.wing {
+  grid-area: wing;
+  position: relative;
+  background: var(--slate-deep);
+  color: var(--chalk);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.5), inset 0 3px 30px rgb(0 0 0 / 0.5), 0 2px 0 rgb(255 255 255 / 0.1);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
+  min-height: 420px;
+}
+.wing::before, .wing::after { content: ""; position: absolute; left: -6px; width: 10px; height: 36px; border-radius: 2px; background: linear-gradient(90deg, #3a2a1a, #a07a4c 45%, #3a2a1a); box-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }
+.wing::before { top: 40px; }
+.wing::after { bottom: 40px; }
+.wing-head { display: flex; align-items: center; gap: var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid rgb(156 166 159 / 0.4); }
+.bell { flex: none; width: 36px; height: 36px; transform-origin: 50% 8%; fill: none; stroke: var(--dust); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.bell.rang { stroke: var(--tripwire); }
+.bell.rang .clapper { fill: var(--tripwire); }
+.bell.ring { animation: swing 1.2s var(--ease-in-out) both; }
+@keyframes swing { 0%, 100% { rotate: 0deg; } 15% { rotate: 12deg; } 30% { rotate: -12deg; } 45% { rotate: 12deg; } 60% { rotate: -12deg; } 78% { rotate: 0deg; } }
+.wing h2 { font-family: var(--font-display); font-weight: 400; font-size: var(--text-sym); line-height: 1.1; }
+.wing h3 { font-size: var(--text-base); font-weight: 600; }
+.new-count { margin-left: auto; font-size: var(--text-sm); font-weight: 600; color: var(--tripwire); }
+.wing-sec { padding-top: var(--space-4); }
+.wing-sec-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.wing-note { font-size: var(--text-sm); color: var(--dust); }
+.tw-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid rgb(156 166 159 / 0.25); font-size: var(--text-sm); }
+.tw-item b { font-weight: 600; font-size: var(--text-base); }
+.tw-state { color: var(--tripwire); font-weight: 500; }
+.log-list { min-height: 150px; }
+.log-item { padding: var(--space-3) 0; border-bottom: 1px solid rgb(156 166 159 / 0.25); }
+.log-item.fresh { animation: chalk-in 320ms var(--ease-out) both; }
+.log-item.read { opacity: 0.72; }
+.log-title { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
+.log-title .sym { font-size: var(--text-last); }
+.log-time { font-size: var(--text-sm); color: var(--dust); margin-left: auto; }
+.log-what { font-size: var(--text-sm); }
+.log-what .rung-mark { color: var(--tripwire); font-weight: 600; }
+.log-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.link-btn { min-height: 32px; padding: 0 var(--space-3); border: 1px solid rgb(235 231 220 / 0.5); border-radius: var(--radius-sm); font-size: var(--text-sm); font-weight: 500; color: var(--chalk); }
+.link-btn:hover { background: rgb(235 231 220 / 0.14); }
+.felt-btn { min-height: 32px; padding: 0 var(--space-3); border: 1px solid rgb(235 231 220 / 0.35); border-radius: var(--radius-sm); background: var(--felt); color: var(--block); font-size: var(--text-sm); font-weight: 500; }
+.undo-line { font-size: var(--text-sm); margin-top: var(--space-2); }
+.undo-line[hidden] { display: none; }
+.undo-line button { text-decoration: underline; font-weight: 600; margin-left: var(--space-2); color: var(--chalk); }
+
+.ledge {
+  grid-area: ledge;
+  background:
+    repeating-linear-gradient(88deg, rgb(0 0 0 / 0.06) 0 2px, transparent 2px 13px),
+    linear-gradient(180deg, #6a4a2e, var(--ledge));
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.12), 0 6px 0 #3f2a17;
+  color: var(--rail-paint);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+.ledge h2 { font-family: var(--font-display); font-weight: 400; font-size: var(--text-last); line-height: 1.2; }
+.builder { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-4) var(--space-6); margin-top: var(--space-3); }
+.b-field { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.b-label { font-size: var(--text-sm); font-weight: 500; }
+.b-field[hidden] { display: none; }
+
+.lb { position: relative; }
+.lb-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 48px; min-width: 190px; padding: 0 var(--space-3) 0 var(--space-4); border-radius: var(--radius-sm); background: var(--slate); color: var(--chalk); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6), inset 0 2px 14px rgb(0 0 0 / 0.5); }
+.lb-btn .sym { font-size: 1.25rem; display: inline; }
+#alert-ticker-text { display: inline-flex; align-items: baseline; gap: var(--space-2); }
+.lb-btn svg { width: 14px; height: 14px; fill: none; stroke: var(--chalk); stroke-width: 2; flex: none; }
+.lb-list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; max-height: 260px; overflow-y: auto; background: var(--slate); border: 1px solid rgb(235 231 220 / 0.4); border-radius: var(--radius-sm); box-shadow: 0 14px 28px rgb(0 0 0 / 0.5); padding: var(--space-1); }
+.lb-list[hidden] { display: none; }
+.lb-list li { padding: var(--space-2) var(--space-3); min-height: 40px; display: flex; align-items: center; border-radius: var(--radius-sm); font-family: var(--font-display); font-size: 1.25rem; color: var(--chalk); cursor: pointer; }
+.lb-list li.active, .lb-list li:hover { background: var(--slate-hover); outline: 1px solid rgb(235 231 220 / 0.5); outline-offset: -1px; }
+.lb-list li[aria-selected="true"]::after { content: "selected"; margin-left: auto; padding-left: var(--space-4); font-family: var(--font-body); font-size: var(--text-sm); color: var(--dust); }
+
+.sticks { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.stick { min-height: 44px; padding: 0 var(--space-4); border-radius: 22px; border: 2px dashed rgb(242 230 201 / 0.6); color: var(--rail-paint); font-weight: 500; }
+.stick:hover { background: rgb(242 230 201 / 0.14); }
+.stick[aria-checked="true"] { background: var(--chalk); border: 2px solid var(--chalk); color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 rgb(0 0 0 / 0.4); }
+
+.val { display: inline-flex; align-items: center; gap: var(--space-1); background: var(--slate); border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); min-height: 48px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6), inset 0 2px 14px rgb(0 0 0 / 0.5); }
+.val .affix { color: var(--chalk); font-weight: 600; font-size: var(--text-last); }
+.spin-input { width: 96px; font-size: var(--text-last); line-height: 1.2; height: 40px; }
+.spin-input::placeholder { color: var(--dust); }
+.val .step { height: 32px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-left: auto; font-size: var(--text-sm); align-self: center; }
+.legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.sw { width: 22px; height: 4px; border-radius: 2px; }
+.sw.up { background: var(--gain); }
+.sw.down { background: var(--loss); }
+.sw.wire { height: 14px; width: 0; border-left: 2px dashed var(--tripwire); }
+.sw.wire.solid { border-left-style: solid; }
+.hint { flex-basis: 100%; font-size: var(--text-sm); min-height: 1.4em; }
+
+.desk {
+  max-width: 1360px;
+  margin: 0 auto;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 31px, rgb(43 42 38 / 0.05) 31px 32px),
+    var(--paper);
+  color: var(--desk-ink);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  box-shadow: 0 18px 30px -22px rgb(42 31 20 / 0.55);
+  padding: var(--space-6) var(--space-5);
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  gap: var(--space-6) var(--space-8);
+  align-items: start;
+}
+.desk-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); }
+.desk label { font-weight: 600; }
+.desk input[type="password"], .desk input[type="text"] { flex: 1 1 140px; min-width: 0; background: transparent; border: 0; border-bottom: 2px solid var(--desk-ink); padding: var(--space-1) 0; min-height: 36px; border-radius: 0; }
+.toggle-btn { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--desk-ink); border-radius: var(--radius-sm); font-size: var(--text-sm); font-weight: 500; }
+.toggle-btn[aria-pressed="true"] { background: var(--desk-ink); color: var(--paper); }
+.desk-note { font-size: var(--text-sm); color: var(--desk-muted); margin-top: var(--space-2); min-height: 2.8em; }
+.slip { display: flex; flex-direction: column; gap: var(--space-2); }
+.textarea-notes { width: 100%; min-height: 128px; resize: vertical; border: 1px solid rgb(43 42 38 / 0.25); border-radius: var(--radius-sm); padding: 0 var(--space-3); background: #fffdf6 repeating-linear-gradient(180deg, transparent 0 31px, rgb(60 90 150 / 0.35) 31px 32px); line-height: 32px; }
+.textarea-notes:disabled { opacity: 0.6; }
+.ink-btn { min-height: 48px; padding: 0 var(--space-5); background: var(--desk-ink); color: var(--paper); border-radius: var(--radius-sm); font-weight: 600; text-align: left; }
+.ink-btn:hover { background: #000; }
+.desk-summary p { color: var(--desk-muted); font-size: var(--text-sm); margin-bottom: var(--space-3); }
+
+.closing { max-width: 1360px; margin: var(--space-5) auto 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-6); padding-top: var(--space-4); border-top: 3px double rgb(43 42 38 / 0.35); font-size: var(--text-sm); color: var(--desk-muted); }
+.closing p { max-width: 70ch; }
+
+.toast { position: fixed; left: 50%; bottom: 72px; transform: translate(-50%, 12px); max-width: calc(100vw - 32px); background: var(--ink); color: var(--block); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-5); font-weight: 500; box-shadow: 0 10px 28px rgb(42 31 20 / 0.45); opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out); z-index: 2147482000; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 1100px) {
+  .deck { grid-template-columns: minmax(0, 1fr); grid-template-areas: "slate" "ledge" "wing"; }
+  .wing { min-height: 0; }
+}
+@media (max-width: 760px) {
+  body { padding-left: var(--space-2); padding-right: var(--space-2); }
+  .frame { padding: 0 var(--space-3) var(--space-4); }
+  .wordmark { font-size: 1.875rem; }
+  .clock-time { text-align: left; }
+  .slate-face { padding: 0 var(--space-3) var(--space-3); }
+  .head-row { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); padding: 0; border: 0; }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "sym last erase" "chg rng rng" "qty qty qty";
+    row-gap: var(--space-2);
+    min-height: 150px;
+    padding: var(--space-3) 0;
+  }
+  .row > .c-sym { grid-area: sym; }
+  .row > .c-last { grid-area: last; text-align: right; }
+  .row > .c-chg { grid-area: chg; }
+  .row > .c-rng { grid-area: rng; }
+  .row > .c-qty { grid-area: qty; display: flex; align-items: center; gap: var(--space-3); }
+  .row > .c-erase { grid-area: erase; }
+  .data-row.selected::before { left: calc(var(--space-3) * -1); }
+  .ghost-row { min-height: 64px; }
+  .desk { grid-template-columns: 1fr; }
+  .legend { margin-left: 0; }
+  .lb-btn { min-width: 0; width: 100%; }
+  .b-field { width: 100%; }
+  .face-tabs { gap: var(--space-4); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .stock-card, .log-item { animation: none; }
-  .btn-primary:hover { transform: none; }
-  .toast { transition: opacity 0.15s var(--ease-out); transform: translateY(0); }
-}
-.page { padding-bottom: 96px; }
-.card-price-row { flex-wrap: wrap; row-gap: var(--space-1); }
-.card-price { font-size: clamp(1.9rem, 3.2vw, var(--text-3xl)); }
-
-@keyframes skeleton-pulse {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
-}
-.range-bar-fill, .vol-bar-fill { width: 100% !important; transform-origin: left; transition: transform 0.4s var(--ease-out); }
-.stock-card { transition: border-color 0.15s var(--ease-out), transform 0.15s var(--ease-out); }
-.stock-card:hover { transform: translateY(-2px); }
-.stock-card:nth-child(2) { animation-delay: 40ms; }
-.stock-card:nth-child(3) { animation-delay: 80ms; }
-.stock-card:nth-child(4) { animation-delay: 120ms; }
-.stock-card:nth-child(5) { animation-delay: 160ms; }
-.stock-card:nth-child(6) { animation-delay: 200ms; }
-.stock-card:nth-child(7) { animation-delay: 240ms; }
-.stock-card:nth-child(n+8) { animation-delay: 280ms; }
-.stock-card, .log-item { animation-duration: 0.26s; animation-fill-mode: both; }
-.period-btn:active, .ticker-toggle:active { transform: scale(0.96); }
-.badge-loading { animation: skeleton-pulse 1.2s ease-in-out infinite; }
-.toast { bottom: 72px; max-width: calc(100vw - 32px); white-space: normal; }
-
-@media (max-width: 768px) {
-  button, select, input[type="text"], input[type="number"], .period-btn, .ticker-toggle { min-height: 44px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .badge-loading { animation: none; }
-  .stock-card:hover { transform: none; }
-}
-@media (max-width: 768px) {
-  .input-base { min-height: 44px; }
+  *, *::before, *::after { animation: none !important; }
+  .slate-face { transition: opacity 120ms linear, visibility 0s linear 120ms; }
+  .slate-face.front, .slate-face.back, .pivot.flipped .front, .pivot.flipped .back { transform: none; }
+  .pivot.flipped .front, .pivot:not(.flipped) .back { opacity: 0; visibility: hidden; }
+  .mark, .clock-face .hand, .toast { transition: none; }
+  .draw { stroke-dasharray: none; stroke-dashoffset: 0; }
 }
 </style>
 </head>
 <body>
 
-<!-- N5 Nav: floating pill, top-right -->
-<nav class="nav-pill" aria-label="Application navigation">
-  <span class="nav-pill-wordmark">Watchlist<span>.</span></span>
-  <span class="nav-pill-sep" aria-hidden="true"></span>
-  <a href="../00-homepage/" class="nav-pill-back" aria-label="Back to all apps">← All Apps</a>
-</nav>
-
-<div class="page">
-  <div class="bento-grid">
-
-    <!-- Header area -->
-    <header class="bento-header">
-      <h1 class="bento-app-name">Stock Watchlist<span>.</span></h1>
-      <p class="bento-desc">Monitor your key stocks and get alerted the moment price, volume, or sentiment shifts matter.</p>
-      <div class="bento-status-row">
-        <span class="status-badge warn" id="data-badge"><span class="status-badge-dot" aria-hidden="true"></span><span id="data-badge-text">Sample data</span></span>
+<div class="frame">
+  <header class="rail">
+    <div class="rail-title">
+      <a class="back-link" href="../00-homepage/">All apps</a>
+      <h1 class="wordmark">The quotation board</h1>
+      <p class="lead">Your symbols, chalked up, with a bell for the moves that matter.</p>
+    </div>
+    <div class="clock">
+      <svg class="clock-face" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="14" fill="none" stroke="#f2e6c9" stroke-width="2"/>
+        <circle cx="16" cy="16" r="1.8" fill="#f2e6c9"/>
+        <line class="hand" id="clock-hand" x1="16" y1="16" x2="16" y2="6" stroke="#f2e6c9" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="clock-label" id="clock-label">Chalk every</span>
+      <div class="dial" id="refresh-interval" role="radiogroup" aria-labelledby="clock-label">
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-value="15">15s</button>
+        <button type="button" role="radio" aria-checked="true" tabindex="0" data-value="60">1m</button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-value="300">5m</button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-value="0">By hand</button>
       </div>
-    </header>
+      <button type="button" class="ghost-btn" id="btn-refresh-all">Chalk now</button>
+      <p class="clock-time" id="refresh-status" aria-live="off">Not chalked yet</p>
+    </div>
+  </header>
 
-    <!-- Input card: all controls -->
-    <aside class="bento-input" aria-label="Controls">
+  <div class="faces">
+    <div class="face-tabs" role="tablist" aria-label="Faces of the board">
+      <button type="button" class="tab-btn" id="tabbtn-watchlist" role="tab" aria-selected="true" aria-controls="tab-watchlist" tabindex="0" data-tab="watchlist">Prices</button>
+      <button type="button" class="tab-btn" id="tabbtn-performance" role="tab" aria-selected="false" aria-controls="tab-performance" tabindex="-1" data-tab="performance">Turn the board: 90 days</button>
+    </div>
+    <p class="rail-note" id="data-badge" role="status"><span id="data-badge-text">Chalked from sample prices until you add a data key.</span></p>
+  </div>
 
-      <!-- Add ticker -->
-      <div class="input-section">
-        <span class="section-label">Add Ticker</span>
-        <div class="ticker-row">
-          <input
-            type="text"
-            id="input-ticker"
-            class="input-base input-ticker"
-            placeholder="AAPL"
-            maxlength="10"
-            aria-label="Stock ticker symbol"
-            autocomplete="off"
-          >
-          <button class="btn-primary" id="btn-add-ticker">Add</button>
+  <main class="deck">
+    <div class="pivot" id="pivot">
+      <section class="slate-face front" id="tab-watchlist" role="tabpanel" aria-labelledby="tabbtn-watchlist">
+        <div id="watchlist-grid" role="grid" aria-label="Watchlist">
+          <div role="rowgroup">
+            <div class="row head-row" role="row">
+              <div role="columnheader">Symbol</div>
+              <div role="columnheader">Last</div>
+              <div role="columnheader">Change</div>
+              <div role="columnheader">90-day range</div>
+              <div role="columnheader">Shares</div>
+              <div role="columnheader"><span class="sr-only">Erase</span></div>
+            </div>
+          </div>
+          <div class="rows">
+            <div id="wl-items" role="rowgroup"></div>
+            <div id="ghost-rows" aria-hidden="true"></div>
+            <div id="watchlist-empty" class="empty-note" hidden>
+              <p>The board is clean.</p>
+              <p>Write a symbol in the blank row to put it up.</p>
+            </div>
+          </div>
         </div>
-        <div id="wl-items" class="wl-items" role="list" aria-label="Watchlist"></div>
-      </div>
+        <form class="new-row" id="new-form" autocomplete="off">
+          <label for="input-ticker">New symbol</label>
+          <input type="text" id="input-ticker" maxlength="10" placeholder="write a symbol" aria-describedby="limit-note" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button type="button" class="block-btn small" id="btn-add-ticker">Put up</button>
+          <p class="limit-note" id="limit-note">Twenty symbols fit on the board.</p>
+        </form>
+      </section>
 
-      <!-- Alert builder -->
-      <div class="input-section">
-        <span class="section-label">Add Alert</span>
-        <select id="alert-ticker" class="select-base" aria-label="Select ticker for alert">
-          <option value="">— Select ticker —</option>
-        </select>
-        <select id="alert-condition" class="select-base" aria-label="Alert condition">
-          <option value="above">Price above</option>
-          <option value="below">Price below</option>
-          <option value="pct_change">% change &gt; threshold</option>
-          <option value="volume">Volume spike (&gt;2×avg)</option>
-        </select>
-        <div id="alert-threshold-wrap">
-          <input
-            type="number"
-            id="alert-threshold"
-            class="input-base"
-            style="width:100%"
-            placeholder="Threshold price (e.g. 200)"
-            min="0" step="0.01"
-            aria-label="Alert threshold"
-          >
+      <section class="slate-face back" id="tab-performance" role="tabpanel" aria-labelledby="tabbtn-performance" inert>
+        <div class="perf-top">
+          <h2 class="perf-title">How they ran, from the first day</h2>
+          <div class="tally" id="period-group" role="radiogroup" aria-label="Days shown">
+            <button type="button" class="period-btn" role="radio" aria-checked="true" tabindex="0" data-period="30">30 days</button>
+            <button type="button" class="period-btn" role="radio" aria-checked="false" tabindex="-1" data-period="60">60 days</button>
+            <button type="button" class="period-btn" role="radio" aria-checked="false" tabindex="-1" data-period="90">90 days</button>
+          </div>
         </div>
-        <button class="btn-primary" id="btn-add-alert" style="width:100%">Add Alert</button>
-        <div id="sidebar-alerts-list" class="alerts-list" role="list" aria-label="Active alerts"></div>
-      </div>
-
-      <!-- Refresh controls -->
-      <div class="input-section">
-        <span class="section-label">Refresh</span>
-        <div class="refresh-row">
-          <label for="refresh-interval">Every</label>
-          <select id="refresh-interval" class="select-base" aria-label="Refresh interval">
-            <option value="15">15s</option>
-            <option value="60" selected>60s</option>
-            <option value="300">5m</option>
-          </select>
-          <button class="btn-ghost" id="btn-refresh-all">Refresh All</button>
+        <div class="ticker-selector" id="ticker-selector"></div>
+        <div class="perf-chart-wrap" id="perf-chart-wrap">
+          <svg id="perf-chart" role="img" aria-label="Performance of the selected symbols, normalised to the first day shown"></svg>
         </div>
-        <div id="refresh-status" style="font-size:var(--text-xs);color:var(--color-ink-muted)"></div>
-        <input type="password" id="input-api-key" class="input-base" style="width:100%" placeholder="Twelve Data API key (optional)" aria-label="Twelve Data API key" autocomplete="off">
-        <div id="key-note" style="font-size:var(--text-xs);color:var(--color-ink-muted)"></div>
-      </div>
+        <div class="perf-legend" id="perf-legend"></div>
+      </section>
+    </div>
 
-      <!-- Per-ticker notes -->
-      <div class="input-section" id="notes-section" style="display:none">
-        <span class="section-label" id="notes-label">Notes</span>
-        <textarea
-          id="notes-textarea"
-          class="textarea-notes"
-          placeholder="Your notes for this ticker…"
-          aria-label="Ticker notes"
-        ></textarea>
+    <aside class="wing" aria-labelledby="wing-title">
+      <div class="wing-head">
+        <svg class="bell" id="bell" viewBox="0 0 36 36" aria-hidden="true">
+          <path d="M18 5c-5 0-8 3.6-8 8.5V20l-3 5h22l-3-5v-6.5C26 8.600 23 5 18 5z"/>
+          <path class="clapper" d="M15 28.500a3 3 0 0 0 6 0z"/>
+        </svg>
+        <h2 id="wing-title">The bell</h2>
+        <span class="new-count" id="alert-badge" style="visibility:hidden">0 new</span>
       </div>
-
-      <!-- Daily summary -->
-      <div class="input-section">
-        <span class="section-label">Daily Summary</span>
-        <p style="font-size:var(--text-xs);color:var(--color-ink-muted);line-height:1.5">Generate a summary of your watchlist to send via email. SMS delivery requires the Pro plan.</p>
-        <button class="btn-ghost" id="btn-daily-summary" style="width:100%">Open Summary in Email</button>
+      <div class="wing-sec">
+        <div class="wing-sec-head"><h3>Tripwires</h3></div>
+        <ul id="sidebar-alerts-list" aria-label="Tripwires on the board"></ul>
+        <p class="wing-note" id="tripwires-empty">None set. Dashed yellow marks on the board are tripwires.</p>
       </div>
-
-      <!-- Portfolio -->
-      <div class="input-section">
-        <span class="section-label">Portfolio Value</span>
-        <div class="portfolio-val">
-          <span class="portfolio-val-label">Total estimated value</span>
-          <span class="portfolio-val-amount" id="portfolio-total">—</span>
+      <div class="wing-sec">
+        <div class="wing-sec-head">
+          <h3>Rang</h3>
+          <button type="button" class="felt-btn" id="btn-clear-read">Wipe read lines</button>
         </div>
-        <div id="qty-grid" class="portfolio-qty-grid"></div>
+        <ul id="triggered-log" class="log-list" aria-live="polite" aria-label="Lines the bell has rung"></ul>
+        <p class="wing-note" id="triggered-empty">The bell has not rung. Yellow marks on the board are your tripwires.</p>
+        <p class="undo-line" id="undo-line" role="status" hidden><span id="undo-text"></span><button type="button" id="btn-undo-wipe">Undo</button></p>
       </div>
-
     </aside>
 
-    <!-- Output card: tabs + content -->
-    <main class="bento-output" aria-label="Main content">
-
-      <!-- Tab bar -->
-      <div class="tab-bar" role="tablist" aria-label="Views">
-        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="watchlist">Watchlist</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="alerts">
-          Alerts <span class="tab-badge" id="alert-badge" style="display:none">0</span>
-        </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="performance">Performance</button>
-      </div>
-
-      <!-- Watchlist tab -->
-      <div class="tab-panel active" id="tab-watchlist" role="tabpanel">
-        <div class="watchlist-panel">
-          <div id="watchlist-grid" class="watchlist-grid" aria-live="polite" aria-label="Stock cards"></div>
-          <div id="watchlist-empty" class="panel-empty" style="display:none">
-            <p class="panel-empty-title">Your watchlist is empty</p>
-            <p class="panel-empty-sub">Add a ticker symbol in the controls panel to start tracking stocks.</p>
+    <section class="ledge" aria-labelledby="ledge-title">
+      <h2 id="ledge-title">Set a tripwire</h2>
+      <div class="builder">
+        <div class="b-field">
+          <span class="b-label" id="lbl-for">Watch</span>
+          <div class="lb">
+            <button type="button" class="lb-btn" id="alert-ticker" aria-haspopup="listbox" aria-expanded="false" aria-controls="alert-ticker-list" aria-labelledby="lbl-for alert-ticker-text">
+              <span id="alert-ticker-text">Choose a symbol</span>
+              <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 5l5 5 5-5"/></svg>
+            </button>
+            <ul class="lb-list" id="alert-ticker-list" role="listbox" tabindex="-1" aria-labelledby="lbl-for" hidden></ul>
           </div>
         </div>
-      </div>
-
-      <!-- Alerts tab -->
-      <div class="tab-panel" id="tab-alerts" role="tabpanel">
-        <div class="alerts-panel">
-
-          <div>
-            <div class="section-head">
-              <span class="section-label">Active Alerts</span>
-            </div>
-            <div class="alerts-table-wrap" id="active-alerts-wrap">
-              <table class="alerts-table" aria-label="Active alerts">
-                <thead>
-                  <tr>
-                    <th>Ticker</th>
-                    <th>Condition</th>
-                    <th>Threshold</th>
-                    <th>Status</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="active-alerts-tbody"></tbody>
-              </table>
-            </div>
+        <div class="b-field">
+          <span class="b-label" id="lbl-cond">Ring the bell when it</span>
+          <div class="sticks" id="alert-condition" role="radiogroup" aria-labelledby="lbl-cond">
+            <button type="button" class="stick" role="radio" aria-checked="true" tabindex="0" data-value="above">rises above</button>
+            <button type="button" class="stick" role="radio" aria-checked="false" tabindex="-1" data-value="below">falls below</button>
+            <button type="button" class="stick" role="radio" aria-checked="false" tabindex="-1" data-value="pct_change">moves more than</button>
+            <button type="button" class="stick" role="radio" aria-checked="false" tabindex="-1" data-value="volume">trades on heavy volume</button>
           </div>
-
-          <div>
-            <div class="section-head">
-              <span class="section-label">Triggered Alerts</span>
-              <button class="btn-ghost" id="btn-clear-read" style="font-size:var(--text-xs)">Clear read</button>
-            </div>
-            <div id="triggered-log" class="triggered-log" aria-live="polite" aria-label="Triggered alerts"></div>
-            <div id="triggered-empty" class="panel-empty" style="display:none;flex:none;padding:var(--space-8);gap:var(--space-2)">
-              <p class="panel-empty-title" style="font-size:var(--text-lg)">No triggered alerts</p>
-              <p class="panel-empty-sub" style="font-size:var(--text-sm)">Alerts will appear here when conditions are met.</p>
-            </div>
-          </div>
-
         </div>
-      </div>
-
-      <!-- Performance tab -->
-      <div class="tab-panel" id="tab-performance" role="tabpanel">
-        <div class="perf-panel">
-          <div class="perf-header">
-            <span class="perf-header-title">Normalized Performance</span>
-            <div class="period-btns" role="group" aria-label="Time period">
-              <button class="period-btn" data-period="7">1W</button>
-              <button class="period-btn active" data-period="30">1M</button>
-              <button class="period-btn" data-period="90">3M</button>
-            </div>
+        <div class="b-field" id="alert-threshold-wrap">
+          <label class="b-label" for="alert-threshold" id="lbl-val">Price</label>
+          <div class="val">
+            <button type="button" class="step" tabindex="-1" aria-hidden="true" data-spin="alert" data-d="-1">&minus;</button>
+            <span class="affix" id="val-pre" aria-hidden="true">$</span>
+            <input type="text" id="alert-threshold" class="spin-input" role="spinbutton" inputmode="decimal" autocomplete="off" placeholder="0" aria-valuemin="0" aria-describedby="alert-hint">
+            <span class="affix" id="val-suf" aria-hidden="true" hidden>%</span>
+            <button type="button" class="step" tabindex="-1" aria-hidden="true" data-spin="alert" data-d="1">+</button>
           </div>
-          <div class="ticker-selector" id="ticker-selector">
-            <span class="ticker-selector-label">Compare:</span>
-          </div>
-          <div class="perf-chart-wrap" id="perf-chart-wrap">
-            <svg id="perf-chart" viewBox="0 0 800 280" aria-label="Performance chart"></svg>
-          </div>
-          <div class="perf-legend" id="perf-legend"></div>
         </div>
+        <div class="b-field" id="alert-volume-wrap" hidden>
+          <span class="b-label" id="lbl-vol">Times the usual volume</span>
+          <div class="sticks" id="alert-volume" role="radiogroup" aria-labelledby="lbl-vol">
+            <button type="button" class="stick" role="radio" aria-checked="false" tabindex="-1" data-value="1.5">1.5x</button>
+            <button type="button" class="stick" role="radio" aria-checked="true" tabindex="0" data-value="2">2x</button>
+            <button type="button" class="stick" role="radio" aria-checked="false" tabindex="-1" data-value="3">3x</button>
+          </div>
+        </div>
+        <button type="button" class="block-btn" id="btn-add-alert" aria-disabled="true" aria-describedby="alert-hint">Set tripwire</button>
+        <ul class="legend" aria-label="Chalk colours">
+          <li><span class="sw up" aria-hidden="true"></span>up</li>
+          <li><span class="sw down" aria-hidden="true"></span>down</li>
+          <li><span class="sw wire" aria-hidden="true"></span>tripwire, armed</li>
+          <li><span class="sw wire solid" aria-hidden="true"></span>tripwire, rang</li>
+        </ul>
+        <p class="hint" id="alert-hint">Pick a symbol on the board first.</p>
       </div>
+    </section>
+  </main>
+</div>
 
-    </main>
+<section class="desk" aria-label="Clerk's desk">
+  <div>
+    <div class="desk-line">
+      <label for="input-api-key">Data key</label>
+      <input type="password" id="input-api-key" autocomplete="off" placeholder="Twelve Data key, optional" aria-describedby="key-note">
+      <button type="button" class="toggle-btn" id="key-toggle" aria-pressed="false" aria-label="Show data key">Show</button>
+    </div>
+    <p class="desk-note" id="key-note"></p>
+  </div>
+  <div class="slip">
+    <label for="notes-textarea" id="notes-label">Notes</label>
+    <textarea id="notes-textarea" class="textarea-notes" placeholder="Written on this device only." disabled></textarea>
+  </div>
+  <div class="desk-summary">
+    <p>Mailing the day's prices to yourself or a client? Texting them needs the Pro plan.</p>
+    <button type="button" class="ink-btn" id="btn-daily-summary">Open the day's summary as an email</button>
+  </div>
+</section>
 
-    <!-- Footer row -->
-    <footer class="bento-footer">
-      <span class="footer-status" id="refresh-status-footer">Ready</span>
-      <span class="footer-note">Data via Twelve Data (key) or built-in samples · up to 20 tickers · alerts checked on refresh</span>
-    </footer>
+<footer class="closing">
+  <p>Prices come from Twelve Data when a data key is set and from built-in samples otherwise. Up to twenty symbols. Tripwires are checked on each refresh.</p>
+  <p id="refresh-status-footer">Not chalked yet</p>
+</footer>
 
-  </div><!-- .bento-grid -->
-</div><!-- .page -->
-
-<!-- Toast -->
+<div class="sr-only" id="live" aria-live="polite" aria-atomic="true"></div>
 <div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
-function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
-
-// ── Hallmark · macrostructure: Workbench · theme: Garden · nav: N9 ──────────
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const fmt$ = n => n == null || isNaN(n) ? '—' : '$' + Number(n).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+const fmt$ = n => n == null || isNaN(n) ? '-' : '$' + Number(n).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
 const fmtVol = n => {
-  if (!n) return '—';
+  if (!n) return '-';
   if (n >= 1e9) return (n/1e9).toFixed(1) + 'B';
   if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
   if (n >= 1e3) return (n/1e3).toFixed(0) + 'K';
-  return n.toString();
+  return String(n);
 };
-const clamp = (v,lo,hi) => Math.min(Math.max(v,lo),hi);
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+const timeNow = () => new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
 
-// ── PRNG: mulberry32 ─────────────────────────────────────────────────────────
 function mulberry32(seed) {
   return function() {
     seed |= 0; seed = seed + 0x6D2B79F5 | 0;
@@ -1064,7 +570,6 @@ function mulberry32(seed) {
   };
 }
 
-// ── Base prices (approximate 2025 levels) ────────────────────────────────────
 const BASE_PRICES = {
   'AAPL':190,'MSFT':415,'GOOGL':175,'AMZN':195,'META':530,
   'NVDA':870,'TSLA':245,'JPM':215,'BAC':42,'WMT':85,
@@ -1077,48 +582,51 @@ const COMPANY_NAMES = {
   'WMT':'Walmart Inc.','V':'Visa Inc.','JNJ':'Johnson & Johnson',
   'XOM':'Exxon Mobil Corp.','BRK-B':'Berkshire Hathaway B'
 };
+const CHART_COLORS = ['#ebe7dc','#8ec5e8','#e5b88a','#c0aee8','#7fd1c9','#d9a7c7','#b9c2d6','#e0c9a6'];
+const GHOSTS = ['MSFT  412.60  +0.8%','KO  61.35  -0.2%','IBM  184.10  +1.1%','GE  167.45  +0.4%','F  12.08  -0.9%','T  17.92  +0.1%'];
+const COND_WORD = { above:'rises above', below:'falls below', pct_change:'moves more than', volume:'trades on heavy volume' };
 
-const CHART_COLORS = [
-  'oklch(76% 0.15 165)',
-  'oklch(70% 0.18 25)',
-  'oklch(80% 0.15 80)',
-  'oklch(72% 0.13 250)',
-  'oklch(72% 0.15 310)',
-  'oklch(75% 0.11 195)',
-  'oklch(74% 0.16 50)',
-  'oklch(80% 0.16 120)',
-];
-
-// ── localStorage helpers ─────────────────────────────────────────────────────
 const LS = {
   get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
-  set: (k,v) => localStorage.setItem(k, JSON.stringify(v)),
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-// ── App state ────────────────────────────────────────────────────────────────
 let watchlist = LS.get('wl_tickers') || ['AAPL','MSFT','NVDA'];
 let alerts = LS.get('wl_alerts') || [];
 let triggeredLog = LS.get('wl_triggered') || [];
 let notes = LS.get('wl_notes') || {};
 let quantities = LS.get('wl_qty') || {};
-let stockData = {}; // ticker → { price, change, changePct, high, low, volume, avgVol, history30, name, isDemo, updatedAt }
+let stockData = {};
 let selectedTicker = null;
+let gridCur = null;
 let activeTab = 'watchlist';
 let refreshTimer = null;
+let refreshSecs = 60;
 let perfPeriod = 30;
 let perfSelected = new Set();
+let animateChart = false;
+let lastShown = {};
+let freshLogs = new Set();
+let wipeBackup = null;
+let wipeTimer = null;
+const form = { condition: 'above', volumeX: 2 };
 
-// ── Demo data generator ──────────────────────────────────────────────────────
+function condText(c, th) {
+  if (c === 'above') return 'rises above ' + fmt$(th);
+  if (c === 'below') return 'falls below ' + fmt$(th);
+  if (c === 'pct_change') return 'moves more than ' + th + '%';
+  return 'trades on heavy volume (' + (th || 2) + 'x)';
+}
+
 function genDemoData(ticker, tickerIndex, days = 90) {
   const daySeed = Math.floor(Date.now() / 86400000);
   const rng = mulberry32(daySeed + tickerIndex * 1000);
   const base = BASE_PRICES[ticker] ?? 100;
   const prices = [];
-  let p = base * (0.88 + rng() * 0.12); // start 88-100% of base
+  let p = base * (0.88 + rng() * 0.12);
   for (let i = 0; i < days; i++) {
-    const dailyRet = (rng() - 0.49) * 0.028; // -1.4% to +1.5% daily
-    p = p * (1 + dailyRet);
-    p = Math.max(p, base * 0.5); // floor
+    p = p * (1 + (rng() - 0.49) * 0.028);
+    p = Math.max(p, base * 0.5);
     prices.push(Math.round(p * 100) / 100);
   }
   const last = prices[prices.length - 1];
@@ -1141,7 +649,6 @@ function genDemoData(ticker, tickerIndex, days = 90) {
   };
 }
 
-// ── Live data fetch via Twelve Data (user key) ───────────────────────────────
 function getApiKey() { try { return localStorage.getItem('wl_td_key') || ''; } catch { return ''; } }
 
 async function fetchLive(ticker) {
@@ -1184,44 +691,50 @@ async function fetchLive(ticker) {
 }
 
 function updateDataBadge(demoCount, total) {
-  const badge = document.getElementById('data-badge');
-  const text = document.getElementById('data-badge-text');
-  const note = document.getElementById('key-note');
   const live = total > 0 && demoCount === 0;
-  badge.classList.toggle('warn', !live);
-  text.textContent = live ? 'Live data' : demoCount < total ? 'Partly live' : 'Sample data';
-  note.textContent = getApiKey()
-    ? (live ? 'Live prices from Twelve Data.' : 'Key set, but some tickers could not be loaded. Showing sample data for those.')
-    : 'Sample data shown. Paste a free Twelve Data key to switch to live prices.';
+  $('data-badge-text').textContent = live
+    ? 'Live prices from Twelve Data.'
+    : demoCount < total ? 'Some symbols are chalked from sample prices.' : 'Chalked from sample prices until you add a data key.';
+  $('key-note').textContent = getApiKey()
+    ? (live ? 'Live prices from Twelve Data.' : 'Key set, but some symbols could not be loaded. Sample prices fill in for those.')
+    : 'No key set, so prices are samples. A free Twelve Data key switches the board to live prices.';
 }
 
 async function fetchTicker(ticker, tickerIndex) {
   try {
-    const data = await fetchLive(ticker);
-    stockData[ticker] = data;
-    return false; // live data
+    stockData[ticker] = await fetchLive(ticker);
+    return false;
   } catch {
     stockData[ticker] = genDemoData(ticker, tickerIndex);
-    return true; // demo fallback
+    return true;
   }
 }
 
 async function fetchAll() {
-  document.getElementById('refresh-status').textContent = 'Fetching…';
+  $('refresh-status').textContent = 'Chalking...';
   const results = await Promise.all(watchlist.map((t, i) => fetchTicker(t, i)));
   const demoCount = results.filter(Boolean).length;
-  document.getElementById('refresh-status').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  const stamp = 'Chalked at ' + timeNow();
+  $('refresh-status').textContent = stamp;
+  $('refresh-status-footer').textContent = stamp;
   updateDataBadge(demoCount, results.length);
   if (demoCount > 0 && getApiKey()) {
-    toast('Live data unavailable for ' + demoCount + ' ticker' + (demoCount > 1 ? 's' : '') + '. Showing sample data.', 'warn');
+    toast('Live prices unavailable for ' + demoCount + ' symbol' + (demoCount > 1 ? 's' : '') + '. Sample prices shown.', 'warn');
   }
   checkAlerts();
   render();
 }
 
-// ── Alert checker ────────────────────────────────────────────────────────────
+function ringBell() {
+  const bell = $('bell');
+  bell.classList.remove('ring');
+  void bell.getBoundingClientRect();
+  bell.classList.add('ring');
+  setTimeout(() => bell.classList.remove('ring'), 1400);
+}
+
 function checkAlerts() {
-  let triggered = false;
+  let fired = 0;
   for (const alert of alerts) {
     if (alert.status === 'triggered') continue;
     const d = stockData[alert.ticker];
@@ -1230,32 +743,26 @@ function checkAlerts() {
     if (alert.condition === 'above' && d.price > alert.threshold) fire = true;
     if (alert.condition === 'below' && d.price < alert.threshold) fire = true;
     if (alert.condition === 'pct_change' && Math.abs(d.changePct) >= alert.threshold) fire = true;
-    if (alert.condition === 'volume' && d.volume > d.avgVol * 2) fire = true;
-    if (fire) {
-      alert.status = 'triggered';
-      alert.firedAt = new Date().toISOString();
-      alert.firedPrice = d.price;
-      triggeredLog.unshift({
-        id: uid(),
-        alertId: alert.id,
-        ticker: alert.ticker,
-        condition: alert.condition,
-        threshold: alert.threshold,
-        firedPrice: d.price,
-        firedAt: alert.firedAt,
-        read: false,
-      });
-      triggered = true;
-    }
-  }
-  if (triggered) {
-    saveState();
-    toast('Alert triggered!', 'warn');
+    if (alert.condition === 'volume' && d.volume > d.avgVol * (alert.threshold || 2)) fire = true;
+    if (!fire) continue;
+    alert.status = 'triggered';
+    alert.firedAt = new Date().toISOString();
+    alert.firedPrice = d.price;
+    const entry = {
+      id: uid(), alertId: alert.id, ticker: alert.ticker, condition: alert.condition,
+      threshold: alert.threshold, firedPrice: d.price, firedAt: alert.firedAt, read: false,
+    };
+    freshLogs.add(entry.id);
+    triggeredLog.unshift(entry);
+    fired++;
   }
   saveState();
+  if (fired) {
+    ringBell();
+    toast('The bell rang for ' + fired + ' tripwire' + (fired > 1 ? 's' : '') + '.', 'warn');
+  }
 }
 
-// ── Save state ───────────────────────────────────────────────────────────────
 function saveState() {
   LS.set('wl_tickers', watchlist);
   LS.set('wl_alerts', alerts);
@@ -1264,708 +771,752 @@ function saveState() {
   LS.set('wl_qty', quantities);
 }
 
-// ── Sparkline SVG ────────────────────────────────────────────────────────────
-function buildSparkline(prices30, positive) {
-  if (!prices30 || prices30.length < 2) return '<svg viewBox="0 0 120 44"><line x1="0" y1="22" x2="120" y2="22" stroke="var(--color-border)" stroke-width="1"/></svg>';
-  const mn = Math.min(...prices30);
-  const mx = Math.max(...prices30);
-  const range = mx - mn || 1;
-  const w = 120, h = 44, pad = 4;
-  const pts = prices30.map((p, i) => {
-    const x = pad + (i / (prices30.length - 1)) * (w - pad * 2);
-    const y = h - pad - ((p - mn) / range) * (h - pad * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  }).join(' ');
-  const color = positive ? 'var(--color-success)' : 'var(--color-danger)';
-  const lastPt = prices30.map((p, i) => {
-    const x = pad + (i / (prices30.length - 1)) * (w - pad * 2);
-    const y = h - pad - ((p - mn) / range) * (h - pad * 2);
-    return [x, y];
-  });
-  const lx = lastPt[lastPt.length-1][0].toFixed(1);
-  const ly = lastPt[lastPt.length-1][1].toFixed(1);
-  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-    <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx="${lx}" cy="${ly}" r="2.5" fill="${color}"/>
-  </svg>`;
+function rangeOf(d) {
+  const h = d.history90 && d.history90.length ? d.history90 : [d.low, d.high];
+  let lo = Math.min(...h, d.low), hi = Math.max(...h, d.high);
+  if (!(hi > lo)) { lo = d.price * 0.95; hi = d.price * 1.05; }
+  return [lo, hi];
 }
 
-// ── Render watchlist cards ───────────────────────────────────────────────────
-function renderWatchlist() {
-  const grid = document.getElementById('watchlist-grid');
-  const empty = __liveOrKept('watchlist-empty');
-  if (!watchlist.length) {
-    grid.innerHTML = '';
-    grid.style.display = 'none';
-    empty.style.display = '';
-    return;
-  }
-  grid.style.display = '';
-  empty.style.display = 'none';
+function ensureSelected() {
+  if (!selectedTicker || !watchlist.includes(selectedTicker)) selectedTicker = watchlist[0] || null;
+  if (!gridCur || !watchlist.includes(gridCur)) gridCur = selectedTicker;
+}
 
-  grid.innerHTML = '';
-  for (const ticker of watchlist) {
-    const d = stockData[ticker];
-    const card = document.createElement('div');
-    card.className = 'stock-card';
-    card.setAttribute('role', 'article');
-    card.setAttribute('aria-label', ticker + ' stock card');
-
-    if (!d) {
-      card.innerHTML = `
-        <div class="card-header">
-          <div>
-            <div class="card-sym">${esc(ticker)}</div>
-            <div class="card-name">Loading…</div>
-          </div>
-          <div class="card-badges"><span class="badge badge-loading">Loading</span></div>
-        </div>`;
-      grid.appendChild(card);
-      continue;
-    }
-
+function rowHTML(ticker) {
+  const d = stockData[ticker];
+  const tab = ticker === gridCur ? 0 : -1;
+  const qty = quantities[ticker] ?? 0;
+  const t = esc(ticker);
+  let last = '...', chg = '', sub = 'Loading', rule = '', ends = '<span></span><span></span>', tw = '', hold = '';
+  const mine = alerts.filter(a => a.ticker === ticker);
+  if (d) {
     const pos = d.change >= 0;
-    const changeClass = pos ? 'pos' : 'neg';
-    const changeSign = pos ? '+' : '-';
-    const history30 = (d.history90 ?? []).slice(-30);
-    const spark = buildSparkline(history30, pos);
-
-    const rangeWidth = d.high > d.low
-      ? clamp(((d.price - d.low) / (d.high - d.low)) * 100, 0, 100)
-      : 50;
-
-    const volPct = d.avgVol > 0 ? clamp((d.volume / d.avgVol) * 50, 0, 100) : 50;
-    const volColor = d.volume > d.avgVol * 1.5 ? 'var(--color-warn)' : 'var(--color-ink-muted)';
-
-    const hasAlert = alerts.some(a => a.ticker === ticker && a.status !== 'triggered');
-    const alertBadge = hasAlert ? '<span class="badge badge-alert">Alert</span>' : '';
-    const demoBadge = d.isDemo ? '<span class="badge badge-sample">Sample data</span>' : '';
-
-    const timestamp = d.updatedAt
-      ? new Date(d.updatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})
-      : '';
-
-    card.innerHTML = `
-      <div class="card-header">
-        <div>
-          <div class="card-sym">${esc(ticker)}</div>
-          <div class="card-name">${esc(d.name)}</div>
-        </div>
-        <div class="card-badges">${alertBadge}${demoBadge}</div>
-      </div>
-      <div class="card-price-row">
-        <span class="card-price">${fmt$(d.price)}</span>
-        <span class="card-change ${changeClass}">${changeSign}${fmt$(Math.abs(d.change)).replace('$','')} (${changeSign}${Math.abs(d.changePct).toFixed(2)}%)</span>
-      </div>
-      <div class="day-range" aria-label="Day range">
-        <div class="range-bar-track" aria-hidden="true">
-          <div class="range-bar-fill" style="transform:scaleX(${rangeWidth / 100})"></div>
-        </div>
-        <div class="range-labels">
-          <span>L ${fmt$(d.low)}</span>
-          <span>H ${fmt$(d.high)}</span>
-        </div>
-      </div>
-      <div class="vol-row" aria-label="Volume">
-        <span style="flex-shrink:0;color:var(--color-ink-muted)">Vol</span>
-        <div class="vol-bar-track" aria-hidden="true">
-          <div class="vol-bar-fill" style="transform:scaleX(${volPct / 100});background:${volColor}"></div>
-        </div>
-        <span class="vol-val">${fmtVol(d.volume)}</span>
-      </div>
-      <div class="sparkline-wrap" aria-label="30-day price sparkline">${spark}</div>
-      <div class="card-footer">
-        <button class="btn-set-alert" data-ticker="${esc(ticker)}" aria-label="Set alert for ${esc(ticker)}">+ Alert</button>
-        <span class="card-timestamp">${esc(timestamp)}</span>
-      </div>`;
-
-    card.querySelector('.btn-set-alert').addEventListener('click', e => {
-      const t = e.currentTarget.dataset.ticker;
-      document.getElementById('alert-ticker').value = t;
-      document.getElementById('alert-condition').dispatchEvent(new Event('change'));
-      switchTab('alerts');
-      // scroll sidebar to alert builder
-      document.getElementById('alert-ticker').scrollIntoView({behavior:'smooth', block:'nearest'});
-    });
-
-    grid.appendChild(card);
+    const shown = fmt$(d.price);
+    const fresh = lastShown[ticker] !== shown;
+    if (fresh) { if (lastShown[ticker] !== undefined) announce(ticker + ' now ' + shown); lastShown[ticker] = shown; }
+    last = `<span class="last${fresh ? ' rechalk' : ''}">${shown}</span>`;
+    chg = `<span class="chg ${pos ? 'gain' : 'loss'}"><span class="dir" aria-hidden="true">${pos ? '&#9650;' : '&#9660;'}</span>${pos ? '+' : '-'}${Math.abs(d.change).toFixed(2)} (${pos ? '+' : '-'}${Math.abs(d.changePct).toFixed(2)}%)</span>`;
+    sub = esc(d.name) + ' &middot; vol ' + fmtVol(d.volume);
+    const [lo, hi] = rangeOf(d);
+    const at = v => clamp((v - lo) / (hi - lo), 0, 1) * 100;
+    let marks = `<span class="mark last-tick" style="--x:${at(d.price).toFixed(1)}"></span>`;
+    for (const a of mine) {
+      if (a.condition !== 'above' && a.condition !== 'below') continue;
+      const rung = a.status === 'triggered';
+      marks += `<span class="mark wire${rung ? ' rung' : ''}" style="--x:${at(a.threshold).toFixed(1)}">${rung ? '<svg class="mini-bell" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1C4 1 3 2.400 3 4.200V7L2 9h8L9 7V4.200C9 2.400 8 1 6 1zM4.700 10a1.300 1.300 0 0 0 2.600 0z"/></svg>' : ''}</span>`;
+    }
+    rule = marks;
+    ends = `<span>low ${fmt$(lo)}</span><span>high ${fmt$(hi)}</span>`;
+    tw = mine.map(a => `<span>${a.status === 'triggered' ? 'Rang' : 'Armed'}: ${esc(condText(a.condition, a.threshold))}</span>`).join('');
+    hold = qty > 0 ? fmt$(d.price * qty) : '';
   }
+  return `<div class="row data-row${ticker === selectedTicker ? ' selected' : ''}" role="row" aria-selected="${ticker === selectedTicker}" data-ticker="${t}">
+    <div role="gridcell" class="c-sym"><button type="button" class="sym-btn" data-cell data-fk="sym-${t}" tabindex="${tab}"><span class="sym">${t}</span><span class="name">${sub}</span></button></div>
+    <div role="gridcell" class="c-last">${last}</div>
+    <div role="gridcell" class="c-chg">${chg}</div>
+    <div role="gridcell" class="c-rng"><div class="rule" aria-hidden="true">${rule}</div><div class="rng-ends">${ends}</div><div class="tw-line">${tw}</div></div>
+    <div role="gridcell" class="c-qty"><div class="qty"><button type="button" class="step" tabindex="-1" aria-hidden="true" data-spin="qty" data-d="-1">&minus;</button><span class="times" aria-hidden="true">x</span><input type="text" class="input-qty" role="spinbutton" inputmode="numeric" autocomplete="off" placeholder="0" value="${qty > 0 ? qty : ''}" aria-label="Shares of ${t}" aria-valuemin="0" ${qty > 0 ? `aria-valuenow="${qty}"` : ''} data-cell data-fk="qty-${t}" data-ticker="${t}" tabindex="${tab}"><button type="button" class="step" tabindex="-1" aria-hidden="true" data-spin="qty" data-d="1">+</button></div><span class="hold" id="qty-val-${t}">${hold}</span></div>
+    <div role="gridcell" class="c-erase"><button type="button" class="erase" data-cell data-fk="erase-${t}" tabindex="${tab}" aria-label="Erase ${t}">Erase</button></div>
+  </div>`;
 }
 
-// ── Render sidebar watchlist items ───────────────────────────────────────────
+function renderWatchlist() {
+  ensureSelected();
+  $('wl-items').innerHTML = watchlist.map(rowHTML).join('');
+  const ghosts = Math.max(0, 5 - watchlist.length);
+  $('ghost-rows').innerHTML = Array.from({length: ghosts}, (_, i) => `<div class="row ghost-row"><span class="ghost-fig">${GHOSTS[(i + watchlist.length) % GHOSTS.length]}</span></div>`).join('');
+  $('watchlist-empty').hidden = watchlist.length > 0;
+  $('limit-note').textContent = watchlist.length >= 20
+    ? 'The board is full at twenty symbols. Erase one to put another up.'
+    : watchlist.length + ' of twenty symbols are up.';
+  updatePreview();
+}
+
 function renderSidebarList() {
-  const el = document.getElementById('wl-items');
-  el.innerHTML = '';
-  if (!watchlist.length) return;
-  for (const ticker of watchlist) {
-    const d = stockData[ticker];
-    const hasAlert = alerts.some(a => a.ticker === ticker && a.status !== 'triggered');
-    const item = document.createElement('div');
-    item.className = 'wl-item' + (ticker === selectedTicker ? ' selected' : '');
-    item.role = 'listitem';
-    item.tabIndex = 0;
-    item.setAttribute('aria-label', ticker);
-    item.innerHTML = `
-      <span class="wl-item-badge ${hasAlert ? 'alert-on' : 'alert-off'}" aria-hidden="true"></span>
-      <span class="wl-item-sym">${esc(ticker)}</span>
-      <span class="wl-item-price">${d ? fmt$(d.price) : '…'}</span>
-      <button class="btn-remove-ticker" aria-label="Remove ${esc(ticker)}" title="Remove" data-ticker="${esc(ticker)}">×</button>`;
-    item.addEventListener('click', (e) => {
-      if (e.target.classList.contains('btn-remove-ticker')) return;
-      selectTicker(ticker);
-    });
-    item.addEventListener('keydown', e => {
-      if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) selectTicker(ticker);
-    });
-    item.querySelector('.btn-remove-ticker').addEventListener('click', e => {
-      e.stopPropagation();
-      removeTicker(ticker);
-    });
-    el.appendChild(item);
-  }
-
-  // Alert ticker select
-  const sel = document.getElementById('alert-ticker');
-  const prev = sel.value;
-  sel.innerHTML = '<option value="">— Select ticker —</option>' +
-    watchlist.map(t => `<option value="${esc(t)}"${t===prev?' selected':''}>${esc(t)}</option>`).join('');
-
-  // Qty grid
-  renderQtyGrid();
+  ensureSelected();
+  const list = $('alert-ticker-list');
+  list.innerHTML = watchlist.map(t => `<li role="option" id="opt-${esc(t)}" data-value="${esc(t)}" aria-selected="${t === selectedTicker}">${esc(t)}</li>`).join('');
+  syncBuilderTicker();
 }
 
-// ── Select ticker (notes) ────────────────────────────────────────────────────
+function syncBuilderTicker() {
+  $('alert-ticker').dataset.value = selectedTicker || '';
+  $('alert-ticker-text').innerHTML = selectedTicker ? `for <span class="sym">${esc(selectedTicker)}</span>` : 'Choose a symbol';
+  $('alert-ticker-list').querySelectorAll('[role=option]').forEach(o => o.setAttribute('aria-selected', o.dataset.value === selectedTicker));
+  updateNotes();
+  updateAddButton();
+}
+
+function updateNotes() {
+  const ta = $('notes-textarea');
+  ta.disabled = !selectedTicker;
+  $('notes-label').textContent = selectedTicker ? 'Notes on ' + selectedTicker : 'Notes';
+  if (document.activeElement !== ta) ta.value = selectedTicker ? (notes[selectedTicker] ?? '') : '';
+}
+
+function syncSelection() {
+  document.querySelectorAll('#wl-items .data-row').forEach(r => {
+    const on = r.dataset.ticker === selectedTicker;
+    r.classList.toggle('selected', on);
+    r.setAttribute('aria-selected', on);
+  });
+}
+
+function updateRoving() {
+  document.querySelectorAll('#wl-items .data-row').forEach(r => {
+    const t = r.dataset.ticker === gridCur ? 0 : -1;
+    r.querySelectorAll('[data-cell]').forEach(c => { c.tabIndex = t; });
+  });
+}
+
 function selectTicker(ticker) {
   selectedTicker = ticker;
-  renderSidebarList();
-  const sec = document.getElementById('notes-section');
-  const lbl = document.getElementById('notes-label');
-  const ta = document.getElementById('notes-textarea');
-  sec.style.display = '';
-  lbl.textContent = ticker + ' Notes';
-  ta.value = notes[ticker] ?? '';
+  gridCur = ticker;
+  syncSelection();
+  updateRoving();
+  syncBuilderTicker();
+  updatePreview();
 }
 
-// ── Add / Remove ticker ──────────────────────────────────────────────────────
 async function addTicker(raw) {
   const ticker = raw.toUpperCase().trim().replace(/[^A-Z0-9\-\.]/g, '');
-  if (!ticker) { toast('Enter a valid ticker', 'error'); return; }
-  if (watchlist.length >= 20) { toast('Max 20 tickers', 'error'); return; }
-  if (watchlist.includes(ticker)) { toast(ticker + ' already in watchlist', 'error'); return; }
+  if (!ticker) { toast('Write a valid symbol first.', 'error'); return; }
+  if (watchlist.length >= 20) { toast('The board holds twenty symbols.', 'error'); return; }
+  if (watchlist.includes(ticker)) { toast(ticker + ' is already up.', 'error'); return; }
   watchlist.push(ticker);
   perfSelected.add(ticker);
   saveState();
-  renderSidebarList();
-  renderWatchlist();
+  render();
   await fetchTicker(ticker, watchlist.indexOf(ticker));
   checkAlerts();
   render();
-  toast(ticker + ' added', 'success');
+  toast(ticker + ' is up on the board.', 'success');
 }
 
 function removeTicker(ticker) {
+  const idx = watchlist.indexOf(ticker);
   watchlist = watchlist.filter(t => t !== ticker);
   delete stockData[ticker];
-  if (selectedTicker === ticker) {
-    selectedTicker = null;
-    document.getElementById('notes-section').style.display = 'none';
-  }
+  delete lastShown[ticker];
+  if (selectedTicker === ticker) selectedTicker = watchlist[Math.min(idx, watchlist.length - 1)] || null;
+  gridCur = selectedTicker;
   perfSelected.delete(ticker);
+  saveState();
+  render();
+  const next = selectedTicker && document.querySelector(`[data-fk="sym-${CSS.escape(selectedTicker)}"]`);
+  (next || $('input-ticker')).focus();
+  announce(ticker + ' erased');
+}
+
+function eraseAlert(id) {
+  alerts = alerts.filter(a => a.id !== id);
   saveState();
   render();
 }
 
-// ── Render alerts sidebar ────────────────────────────────────────────────────
 function renderSidebarAlerts() {
-  const el = document.getElementById('sidebar-alerts-list');
-  el.innerHTML = '';
-  if (!alerts.length) return;
-  for (const alert of alerts) {
-    const pill = document.createElement('div');
-    pill.className = 'alert-pill';
-    pill.role = 'listitem';
-    const condLabel = alert.condition === 'above' ? '>' : alert.condition === 'below' ? '<' : alert.condition === 'pct_change' ? '±%' : 'vol×2';
-    const threshLabel = alert.condition === 'volume' ? '' : alert.condition === 'pct_change' ? ' ' + alert.threshold + '%' : ' ' + fmt$(alert.threshold);
-    const isTriggered = alert.status === 'triggered';
-    pill.innerHTML = `
-      <span class="alert-pill-sym">${esc(alert.ticker)}</span>
-      <span class="alert-pill-cond">${condLabel}${threshLabel}</span>
-      <span class="alert-pill-status ${isTriggered ? 'triggered' : 'active'}" aria-label="${isTriggered ? 'Triggered' : 'Active'}"></span>
-      <button class="btn-remove-alert" aria-label="Remove alert" data-id="${esc(alert.id)}">×</button>`;
-    pill.querySelector('.btn-remove-alert').addEventListener('click', e => {
-      const id = e.currentTarget.dataset.id;
-      alerts = alerts.filter(a => a.id !== id);
-      saveState();
-      renderSidebarAlerts();
-      renderAlertsPanel();
-    });
-    el.appendChild(pill);
-  }
+  const el = $('sidebar-alerts-list');
+  $('tripwires-empty').hidden = alerts.length > 0;
+  el.innerHTML = alerts.map(a => {
+    const text = `${a.ticker} ${condText(a.condition, a.threshold)}`;
+    return `<li class="tw-item"><span><b>${esc(a.ticker)}</b> ${esc(condText(a.condition, a.threshold))} <span class="tw-state">${a.status === 'triggered' ? 'rang' : 'armed'}</span></span><button type="button" class="erase btn-remove-alert" data-id="${esc(a.id)}" aria-label="Erase tripwire: ${esc(text)}">Erase</button></li>`;
+  }).join('');
 }
 
-// ── Render alerts panel (main) ───────────────────────────────────────────────
-function renderAlertsPanel() {
-  // Active alerts table
-  const tbody = document.getElementById('active-alerts-tbody');
-  tbody.innerHTML = '';
-  if (!alerts.length) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--color-ink-muted);padding:var(--space-6)">No alerts set. Add one in the sidebar.</td></tr>';
-  } else {
-    for (const alert of alerts) {
-      const tr = document.createElement('tr');
-      if (alert.status === 'triggered') tr.classList.add('triggered');
-      const condLabel = alert.condition === 'above' ? 'Price above' : alert.condition === 'below' ? 'Price below' : alert.condition === 'pct_change' ? '% change >' : 'Volume spike';
-      const threshDisp = alert.condition === 'volume' ? '2× avg' : alert.condition === 'pct_change' ? alert.threshold + '%' : fmt$(alert.threshold);
-      const statusClass = alert.status === 'triggered' ? 'triggered' : 'active';
-      const statusLabel = alert.status === 'triggered' ? 'Triggered' : 'Active';
-      tr.innerHTML = `
-        <td><strong>${esc(alert.ticker)}</strong></td>
-        <td>${esc(condLabel)}</td>
-        <td>${threshDisp}</td>
-        <td><span class="alert-status-badge ${statusClass}">${esc(statusLabel)}</span></td>
-        <td>
-          <button class="btn-remove-alert" style="font-size:var(--text-xs);padding:2px 8px;background:var(--color-paper);border:1px solid var(--color-border);border-radius:var(--radius-sm);color:var(--color-ink-muted)" data-id="${esc(alert.id)}">Remove</button>
-        </td>`;
-      tr.querySelector('button').addEventListener('click', e => {
-        const id = e.currentTarget.dataset.id;
-        alerts = alerts.filter(a => a.id !== id);
-        saveState();
-        renderSidebarAlerts();
-        renderAlertsPanel();
-      });
-      tbody.appendChild(tr);
-    }
-  }
-
-  // Triggered log
-  const logEl = document.getElementById('triggered-log');
-  const emptyEl = __liveOrKept('triggered-empty');
-  logEl.innerHTML = '';
-  const unread = triggeredLog.filter(l => !l.read);
-  if (!triggeredLog.length) {
-    emptyEl.style.display = '';
-  } else {
-    emptyEl.style.display = 'none';
-    for (const log of triggeredLog) {
-      const item = document.createElement('div');
-      item.className = 'log-item' + (log.read ? ' read' : '');
-      const when = log.firedAt ? new Date(log.firedAt).toLocaleString() : '';
-      const condLabel = log.condition === 'above' ? 'rose above' : log.condition === 'below' ? 'fell below' : log.condition === 'pct_change' ? 'moved >' : 'hit volume spike';
-      const threshLabel = log.condition === 'volume' ? '2× avg volume' : log.condition === 'pct_change' ? log.threshold + '% in a day' : fmt$(log.threshold);
-      item.innerHTML = `
-        <span class="log-dot ${log.read ? 'read' : ''}" aria-hidden="true"></span>
-        <div class="log-body">
-          <div class="log-title">${esc(log.ticker)} ${condLabel} ${threshLabel}</div>
-          <div class="log-sub">Triggered at ${fmt$(log.firedPrice)} · ${esc(when)}</div>
-        </div>
-        <div class="log-actions">
-          <button class="btn-copy-email" data-id="${esc(log.id)}" aria-label="Copy alert email draft">Copy</button>
-          <button class="btn-copy-email" data-id="${esc(log.id)}" data-action="mailto" aria-label="Open in email client" style="background:var(--color-paper);color:var(--color-ink-muted);border-color:var(--color-border)">Send</button>
-          ${!log.read ? `<button class="btn-mark-read" data-id="${esc(log.id)}" aria-label="Mark as read">Mark read</button>` : ''}
-        </div>`;
-
-      const buildAlertEmail = (l) => {
-        const cond = l.condition === 'above' ? 'risen above' : l.condition === 'below' ? 'fallen below' : l.condition === 'pct_change' ? 'moved more than' : 'triggered a volume spike past';
-        const threshText = l.condition === 'volume' ? '2× average volume' : l.condition === 'pct_change' ? l.threshold + '% in a single day' : fmt$(l.threshold);
-        const subject = 'Stock Alert — ' + l.ticker + ' ' + (l.condition === 'above' ? 'Price Above' : l.condition === 'below' ? 'Price Below' : l.condition === 'pct_change' ? '% Change' : 'Volume Spike') + ' Alert';
-        const body =
+function buildAlertEmail(l) {
+  const subject = 'Tripwire rang: ' + l.ticker + ' ' + condText(l.condition, l.threshold);
+  const body =
 `Hi,
 
-This is an automated stock alert notification.
+A tripwire on your watchlist rang.
 
-Ticker: ${l.ticker}
-Alert: ${l.ticker} has ${cond} ${threshText}
-Triggered price: ${fmt$(l.firedPrice)}
-Date/time: ${new Date(l.firedAt).toLocaleString()}
+Symbol: ${l.ticker}
+Tripwire: ${l.ticker} ${condText(l.condition, l.threshold)}
+Price when it rang: ${fmt$(l.firedPrice)}
+Time: ${new Date(l.firedAt).toLocaleString()}
 
-Please review your position and take appropriate action.
+Review your position and decide what to do.
 
-Regards,
-Watchlist Alert Tool`;
-        return { subject, body };
-      };
+From the quotation board`;
+  return { subject, body };
+}
 
-      item.querySelectorAll('.btn-copy-email').forEach(btn => btn.addEventListener('click', e => {
-        const id = e.currentTarget.dataset.id;
-        const action = e.currentTarget.dataset.action;
-        const l = triggeredLog.find(x => x.id === id);
-        if (!l) return;
-        const { subject, body } = buildAlertEmail(l);
-        if (action === 'mailto') {
-          window.open('mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
-          toast('Opening email client…', 'success');
-          return;
-        }
-        const emailText = 'Subject: ' + subject + '\n\n' + body;
-        navigator.clipboard.writeText(emailText).then(() => {
-          toast('Alert email draft copied to clipboard', 'success');
-        }).catch(() => {
-          const ta = document.createElement('textarea');
-          ta.value = emailText;
-          ta.style.position = 'fixed'; ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
-          toast('Alert email draft copied', 'success');
-        });
-      }));
-      const markBtn = item.querySelector('.btn-mark-read');
-      if (markBtn) {
-        markBtn.addEventListener('click', e => {
-          const id = e.currentTarget.dataset.id;
-          const l = triggeredLog.find(x => x.id === id);
-          if (l) { l.read = true; saveState(); renderAlertsPanel(); updateAlertBadge(); }
-        });
-      }
-      logEl.appendChild(item);
-    }
-  }
-
+function renderAlertsPanel() {
+  const logEl = $('triggered-log');
+  $('triggered-empty').hidden = triggeredLog.length > 0;
+  logEl.innerHTML = triggeredLog.map(l => {
+    const when = l.firedAt ? new Date(l.firedAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+    return `<li class="log-item${l.read ? ' read' : ''}${freshLogs.has(l.id) ? ' fresh' : ''}">
+      <div class="log-title"><span class="sym">${esc(l.ticker)}</span><span class="log-time">${esc(when)}</span></div>
+      <p class="log-what"><span class="rung-mark">Rang:</span> ${esc(condText(l.condition, l.threshold))}, at ${fmt$(l.firedPrice)}</p>
+      <div class="log-actions">
+        <button type="button" class="link-btn" data-act="mail" data-id="${esc(l.id)}">Draft email</button>
+        <button type="button" class="link-btn" data-act="copy" data-id="${esc(l.id)}">Copy</button>
+        ${l.read ? '' : `<button type="button" class="link-btn" data-act="read" data-id="${esc(l.id)}">Mark read</button>`}
+      </div>
+    </li>`;
+  }).join('');
+  freshLogs.clear();
   updateAlertBadge();
 }
 
 function updateAlertBadge() {
   const unread = triggeredLog.filter(l => !l.read).length;
-  const badge = document.getElementById('alert-badge');
-  if (unread > 0) {
-    badge.textContent = unread;
-    badge.style.display = '';
-  } else {
-    badge.style.display = 'none';
-  }
-}
-
-// ── Qty grid ─────────────────────────────────────────────────────────────────
-function renderQtyGrid() {
-  const grid = document.getElementById('qty-grid');
-  grid.innerHTML = '';
-  if (!watchlist.length) return;
-  for (const ticker of watchlist) {
-    const row = document.createElement('div');
-    row.className = 'qty-row';
-    const qty = quantities[ticker] ?? 0;
-    const d = stockData[ticker];
-    const val = d && qty ? fmt$(d.price * qty) : '—';
-    row.innerHTML = `
-      <span class="qty-sym">${esc(ticker)}</span>
-      <input type="number" class="input-base input-qty" value="${qty > 0 ? qty : ''}" placeholder="Qty" min="0" step="1" aria-label="${esc(ticker)} quantity" data-ticker="${esc(ticker)}">
-      <span class="qty-val" id="qty-val-${esc(ticker)}">${val}</span>`;
-    row.querySelector('input').addEventListener('input', e => {
-      const t = e.target.dataset.ticker;
-      const q = parseFloat(e.target.value) || 0;
-      quantities[t] = q;
-      saveState();
-      updatePortfolio();
-    });
-    grid.appendChild(row);
-  }
-  updatePortfolio();
+  const badge = $('alert-badge');
+  badge.textContent = unread + ' new';
+  badge.style.visibility = unread > 0 ? 'visible' : 'hidden';
+  $('bell').classList.toggle('rang', unread > 0);
 }
 
 function updatePortfolio() {
-  let total = 0;
   for (const ticker of watchlist) {
     const qty = quantities[ticker] ?? 0;
     const d = stockData[ticker];
-    const val = d && qty ? d.price * qty : 0;
-    total += val;
-    const el = document.getElementById('qty-val-' + ticker);
-    if (el) el.textContent = val > 0 ? fmt$(val) : '—';
+    const el = $('qty-val-' + ticker);
+    if (el) el.textContent = d && qty > 0 ? fmt$(d.price * qty) : '';
   }
-  document.getElementById('portfolio-total').textContent = total > 0 ? fmt$(total) : '—';
 }
 
-// ── Performance chart ────────────────────────────────────────────────────────
-function renderPerfChart() {
-  const sel = document.getElementById('ticker-selector');
-  const legend = document.getElementById('perf-legend');
+function pendingThreshold() {
+  const v = parseFloat($('alert-threshold').value);
+  return isFinite(v) && v > 0 ? v : 0;
+}
 
-  // Ticker toggles
-  const toggles = sel.querySelectorAll('.ticker-toggle');
-  // rebuild toggles for current watchlist
-  // keep existing toggle states
-  sel.innerHTML = '<span class="ticker-selector-label">Compare:</span>';
-  let colorIdx = 0;
-  const colorMap = {};
+function formState() {
+  const ticker = selectedTicker;
+  const condition = form.condition;
+  const threshold = condition === 'volume' ? form.volumeX : pendingThreshold();
+  if (!ticker) return { ok: false, reason: 'Pick a symbol on the board first.' };
+  if (!threshold) return { ok: false, reason: condition === 'pct_change' ? 'Chalk a percentage for the tripwire.' : 'Chalk a price for the tripwire.' };
+  return { ok: true, ticker, condition, threshold, reason: `Ready: ${ticker} ${condText(condition, threshold)}.` };
+}
+
+function updateAddButton() {
+  const s = formState();
+  $('btn-add-alert').setAttribute('aria-disabled', String(!s.ok));
+  $('alert-hint').textContent = s.reason;
+}
+
+function updatePreview() {
+  document.querySelectorAll('.mark.preview').forEach(m => m.remove());
+  const d = stockData[selectedTicker];
+  const th = pendingThreshold();
+  if (!d || !th || (form.condition !== 'above' && form.condition !== 'below')) return;
+  const rule = document.querySelector(`#wl-items .data-row[data-ticker="${CSS.escape(selectedTicker)}"] .rule`);
+  if (!rule) return;
+  const [lo, hi] = rangeOf(d);
+  const m = document.createElement('span');
+  m.className = 'mark wire preview';
+  m.style.setProperty('--x', (clamp((th - lo) / (hi - lo), 0, 1) * 100).toFixed(1));
+  rule.appendChild(m);
+}
+
+function renderPerfChart() {
+  const sel = $('ticker-selector');
+  const legend = $('perf-legend');
+  sel.innerHTML = '<span class="ticker-selector-label">Compare up to five:</span>';
+  const colorOf = t => CHART_COLORS[watchlist.indexOf(t) % CHART_COLORS.length];
   for (const ticker of watchlist.slice(0, 8)) {
-    colorMap[ticker] = CHART_COLORS[colorIdx++];
     if (!perfSelected.has(ticker) && watchlist.length <= 5) perfSelected.add(ticker);
+    const on = perfSelected.has(ticker);
     const btn = document.createElement('button');
-    btn.className = 'ticker-toggle' + (perfSelected.has(ticker) ? '' : ' off');
+    btn.type = 'button';
+    btn.className = 'ticker-toggle' + (on ? '' : ' off');
     btn.textContent = ticker;
-    btn.style.borderColor = colorMap[ticker];
-    btn.style.color = perfSelected.has(ticker) ? colorMap[ticker] : 'var(--color-ink-muted)';
-    btn.setAttribute('aria-pressed', perfSelected.has(ticker));
-    btn.setAttribute('aria-label', ticker + ' toggle');
+    btn.style.borderColor = colorOf(ticker);
+    btn.style.color = colorOf(ticker);
+    btn.setAttribute('aria-pressed', on);
+    btn.dataset.fk = 'cmp-' + ticker;
     btn.addEventListener('click', () => {
       if (perfSelected.has(ticker)) {
-        if (perfSelected.size <= 1) return; // keep at least 1
+        if (perfSelected.size <= 1) return;
         perfSelected.delete(ticker);
       } else {
-        if (perfSelected.size >= 5) { toast('Compare up to 5 at a time', 'warn'); return; }
+        if (perfSelected.size >= 5) { toast('Compare up to five at a time.', 'warn'); return; }
         perfSelected.add(ticker);
       }
-      renderPerfChart();
+      animateChart = true;
+      render();
     });
     sel.appendChild(btn);
   }
 
-  // Build chart
-  const svg = document.getElementById('perf-chart');
-  const W = 800, H = 280;
-  const padL = 48, padR = 16, padT = 16, padB = 36;
+  const svg = $('perf-chart');
+  const W = Math.max(280, Math.round($('perf-chart-wrap').clientWidth || 800));
+  const H = 320;
+  const padL = 56, padR = 52, padT = 16, padB = 36;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const chartW = W - padL - padR;
   const chartH = H - padT - padB;
 
-  const period = perfPeriod;
-  const selectedArr = [...perfSelected].filter(t => watchlist.includes(t));
-
-  // Gather series
   const series = {};
-  for (const ticker of selectedArr) {
+  for (const ticker of [...perfSelected].filter(t => watchlist.includes(t))) {
     const d = stockData[ticker];
     if (!d || !d.history90 || d.history90.length < 2) continue;
-    const hist = d.history90.slice(-period);
+    const hist = d.history90.slice(-perfPeriod);
     if (hist.length < 2) continue;
-    const base = hist[0];
-    series[ticker] = hist.map(p => ((p - base) / base) * 100);
+    series[ticker] = hist.map(p => ((p - hist[0]) / hist[0]) * 100);
   }
 
   if (!Object.keys(series).length) {
-    svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--color-ink-muted)" font-size="14">No data — add tickers and wait for data to load.</text>`;
+    svg.innerHTML = `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#9ca69f" stroke-opacity="0.5"/><line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#9ca69f" stroke-opacity="0.5"/><text x="${W / 2}" y="${H / 2}" text-anchor="middle">Turn back and put up a symbol first.</text>`;
     legend.innerHTML = '';
     return;
   }
 
-  // Compute Y domain
   const allVals = Object.values(series).flat();
-  const yMin = Math.min(...allVals) * 1.1;
-  const yMax = Math.max(...allVals) * 1.1;
+  const yMin = Math.min(0, ...allVals) * 1.1;
+  const yMax = Math.max(0, ...allVals) * 1.1 || 1;
   const yRange = yMax - yMin || 1;
   const xCount = Math.max(...Object.values(series).map(s => s.length));
-
   const toX = i => padL + (i / (xCount - 1)) * chartW;
   const toY = v => padT + ((yMax - v) / yRange) * chartH;
 
-  // Grid lines
-  const gridLines = [];
-  const ySteps = 5;
-  for (let i = 0; i <= ySteps; i++) {
-    const v = yMin + (i / ySteps) * (yMax - yMin);
+  const parts = [];
+  for (let i = 0; i <= 5; i++) {
+    const v = yMin + (i / 5) * (yMax - yMin);
     const y = toY(v);
-    const label = (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
-    gridLines.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W-padR}" y2="${y.toFixed(1)}" stroke="var(--color-border)" stroke-width="1"/>`);
-    gridLines.push(`<text x="${padL - 4}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--color-ink-muted)" font-size="10">${esc(label)}</text>`);
+    parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#9ca69f" stroke-opacity="0.3"/>`);
+    parts.push(`<text x="${padL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end">${(v >= 0 ? '+' : '') + v.toFixed(1)}%</text>`);
   }
-
-  // Zero line
-  const zeroY = toY(0);
-  const zeroLine = `<line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W-padR}" y2="${zeroY.toFixed(1)}" stroke="var(--color-ink-muted)" stroke-width="1" stroke-dasharray="4,4"/>`;
-
-  // X axis labels
-  const xLabels = [];
-  const xSteps = Math.min(6, xCount - 1);
+  parts.push(`<line x1="${padL}" y1="${toY(0).toFixed(1)}" x2="${W - padR}" y2="${toY(0).toFixed(1)}" stroke="#ebe7dc" stroke-opacity="0.7" stroke-dasharray="5 5"/>`);
+  const xSteps = Math.min(W < 480 ? 3 : 6, xCount - 1);
   for (let i = 0; i <= xSteps; i++) {
     const idx = Math.round((i / xSteps) * (xCount - 1));
-    const x = toX(idx);
-    const daysAgo = period - idx;
-    const label = daysAgo === 0 ? 'Today' : daysAgo + 'd ago';
-    xLabels.push(`<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="var(--color-ink-muted)" font-size="10">${esc(label)}</text>`);
+    const ago = xCount - 1 - idx;
+    parts.push(`<text x="${toX(idx).toFixed(1)}" y="${H - 10}" text-anchor="middle">${ago === 0 ? 'Today' : ago + 'd ago'}</text>`);
   }
-
-  // Series lines
-  const lines = [];
-  colorIdx = 0;
-  const seriesColors = {};
-  for (const ticker of watchlist.slice(0, 8)) {
-    seriesColors[ticker] = CHART_COLORS[colorIdx++];
-  }
-
+  const ends = [];
   for (const [ticker, vals] of Object.entries(series)) {
-    const color = seriesColors[ticker] || CHART_COLORS[0];
+    const color = colorOf(ticker);
     const pts = vals.map((v, i) => `${toX(i).toFixed(1)},${toY(v).toFixed(1)}`).join(' ');
-    lines.push(`<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
-    // end dot
-    const lx = toX(vals.length-1).toFixed(1);
-    const ly = toY(vals[vals.length-1]).toFixed(1);
-    lines.push(`<circle cx="${lx}" cy="${ly}" r="3.5" fill="${color}"/>`);
+    parts.push(`<polyline class="${animateChart ? 'draw' : ''}" pathLength="1" points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`);
+    ends.push({ ticker, color, x: toX(vals.length - 1), y: toY(vals[vals.length - 1]) });
   }
+  ends.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+  for (const e of ends) {
+    parts.push(`<circle cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="3.5" fill="${e.color}"/>`);
+    parts.push(`<text class="end-label" x="${(e.x + 8).toFixed(1)}" y="${(e.y + 4).toFixed(1)}" style="fill:${e.color}">${esc(e.ticker)}</text>`);
+  }
+  svg.innerHTML = parts.join('');
+  animateChart = false;
 
-  svg.innerHTML = [
-    ...gridLines,
-    zeroLine,
-    ...xLabels,
-    ...lines,
-  ].join('\n');
-
-  // Legend
-  legend.innerHTML = '';
-  for (const [ticker, vals] of Object.entries(series)) {
-    const color = seriesColors[ticker] || CHART_COLORS[0];
+  legend.innerHTML = Object.entries(series).map(([ticker, vals]) => {
     const pct = vals[vals.length - 1];
-    const pctStr = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
-    const item = document.createElement('div');
-    item.className = 'legend-item';
-    item.innerHTML = `
-      <span class="legend-dot" style="background:${color}"></span>
-      <span class="legend-sym">${esc(ticker)}</span>
-      <span class="legend-pct" style="color:${pct >= 0 ? 'var(--color-success)' : 'var(--color-danger)'}">${pctStr}</span>`;
-    legend.appendChild(item);
-  }
+    return `<span class="legend-item"><span class="legend-line" style="background:${colorOf(ticker)}"></span><span class="legend-sym">${esc(ticker)}</span><span class="legend-pct ${pct >= 0 ? 'gain' : 'loss'}">${(pct >= 0 ? '+' : '-') + Math.abs(pct).toFixed(2)}%</span></span>`;
+  }).join('');
 }
 
-// ── Master render ────────────────────────────────────────────────────────────
 function render() {
+  const a = document.activeElement;
+  const fk = a && a.dataset ? a.dataset.fk : null;
+  const sel = fk && a.setSelectionRange && a.type === 'text' ? [a.selectionStart, a.selectionEnd] : null;
+  renderWatchlist();
   renderSidebarList();
   renderSidebarAlerts();
-  renderWatchlist();
   renderAlertsPanel();
   renderPerfChart();
   updatePortfolio();
+  if (fk) {
+    const n = document.querySelector(`[data-fk="${CSS.escape(fk)}"]`);
+    if (n && n !== document.activeElement) {
+      n.focus({ preventScroll: true });
+      if (sel && n.setSelectionRange) n.setSelectionRange(sel[0], sel[1]);
+    }
+  }
 }
 
-// ── Tab switching ────────────────────────────────────────────────────────────
-function switchTab(name) {
+function announce(msg) { $('live').textContent = msg; }
+
+function switchTab(name, focus) {
   activeTab = name;
   document.querySelectorAll('.tab-btn').forEach(btn => {
-    const active = btn.dataset.tab === name;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-selected', active);
+    const on = btn.dataset.tab === name;
+    btn.setAttribute('aria-selected', on);
+    btn.tabIndex = on ? 0 : -1;
+    if (on && focus) btn.focus();
   });
-  document.querySelectorAll('.tab-panel').forEach(panel => {
-    panel.classList.toggle('active', panel.id === 'tab-' + name);
-  });
-  if (name === 'performance') renderPerfChart();
+  $('pivot').classList.toggle('flipped', name === 'performance');
+  $('tab-watchlist').inert = name !== 'watchlist';
+  $('tab-performance').inert = name !== 'performance';
+  if (name === 'performance') { animateChart = true; renderPerfChart(); }
 }
 
-// ── Auto-refresh ─────────────────────────────────────────────────────────────
 function scheduleRefresh() {
   clearInterval(refreshTimer);
-  const secs = parseInt(document.getElementById('refresh-interval').value, 10) || 60;
-  refreshTimer = setInterval(fetchAll, secs * 1000);
+  refreshTimer = refreshSecs ? setInterval(fetchAll, refreshSecs * 1000) : null;
 }
 
-// ── Event wiring ─────────────────────────────────────────────────────────────
-document.getElementById('btn-add-ticker').addEventListener('click', () => {
-  const val = document.getElementById('input-ticker').value;
-  document.getElementById('input-ticker').value = '';
-  addTicker(val);
-});
-document.getElementById('input-ticker').addEventListener('keydown', e => {
-  if (e.key === 'Enter') document.getElementById('btn-add-ticker').click();
-});
+function bindRadiogroup(group, onPick) {
+  const radios = () => [...group.querySelectorAll('[role=radio]')];
+  const pick = (el, focus) => {
+    radios().forEach(r => { const on = r === el; r.setAttribute('aria-checked', on); r.tabIndex = on ? 0 : -1; });
+    if (focus) el.focus();
+    onPick(el);
+  };
+  group.addEventListener('click', e => { const r = e.target.closest('[role=radio]'); if (r) pick(r, false); });
+  group.addEventListener('keydown', e => {
+    const list = radios();
+    const i = list.indexOf(document.activeElement);
+    if (i < 0) return;
+    let n = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % list.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = (i - 1 + list.length) % list.length;
+    else if (e.key === 'Home') n = 0;
+    else if (e.key === 'End') n = list.length - 1;
+    if (n < 0) return;
+    e.preventDefault();
+    pick(list[n], true);
+  });
+}
 
-document.getElementById('alert-condition').addEventListener('change', () => {
-  const cond = document.getElementById('alert-condition').value;
-  const threshInput = document.getElementById('alert-threshold');
-  document.getElementById('alert-threshold-wrap').style.display = cond === 'volume' ? 'none' : '';
-  if (cond === 'pct_change') {
-    threshInput.placeholder = '% threshold (e.g. 5 for ±5%)';
-    threshInput.step = '0.1';
-  } else {
-    threshInput.placeholder = 'Threshold price (e.g. 200)';
-    threshInput.step = '0.01';
+function bindSpin(input, cfg) {
+  const apply = v => {
+    v = Math.max(cfg.min, Math.round(v * 100) / 100);
+    input.value = cfg.format ? cfg.format(v) : String(v);
+    input.setAttribute('aria-valuenow', v);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  input.bump = (dir, mult = 1) => {
+    const cur = parseFloat(input.value);
+    const start = isFinite(cur) ? cur : (cfg.start ? cfg.start() : 0);
+    const first = !isFinite(cur) && cfg.start;
+    apply(first && dir > 0 ? start : start + dir * cfg.step() * mult);
+  };
+  input.addEventListener('keydown', e => {
+    const map = { ArrowUp: [1, 1], ArrowDown: [-1, 1], PageUp: [1, 10], PageDown: [-1, 10] };
+    if (!map[e.key]) return;
+    e.preventDefault();
+    input.bump(map[e.key][0], map[e.key][1]);
+  });
+}
+
+function setAlertMode() {
+  const c = form.condition;
+  const vol = c === 'volume';
+  $('alert-threshold-wrap').hidden = vol;
+  $('alert-volume-wrap').hidden = !vol;
+  const pct = c === 'pct_change';
+  $('val-pre').hidden = pct;
+  $('val-suf').hidden = !pct;
+  $('lbl-val').textContent = pct ? 'Percent in a day' : 'Price';
+  const th = $('alert-threshold');
+  th.setAttribute('aria-valuetext', '');
+  th.value = '';
+  th.removeAttribute('aria-valuenow');
+  updateAddButton();
+  updatePreview();
+}
+
+function toast(msg, type = '') {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { el.className = 'toast'; }, 3200);
+}
+
+const lb = { btn: $('alert-ticker'), list: $('alert-ticker-list'), idx: 0, buf: '', bufTimer: null };
+function lbOptions() { return [...lb.list.children]; }
+function lbSetActive(i) {
+  const opts = lbOptions();
+  if (!opts.length) return;
+  lb.idx = clamp(i, 0, opts.length - 1);
+  opts.forEach((o, j) => o.classList.toggle('active', j === lb.idx));
+  lb.list.setAttribute('aria-activedescendant', opts[lb.idx].id);
+  opts[lb.idx].scrollIntoView({ block: 'nearest' });
+}
+function lbOpen() {
+  if (!watchlist.length) { toast('Put a symbol up first.', 'error'); return; }
+  lb.list.hidden = false;
+  lb.btn.setAttribute('aria-expanded', 'true');
+  lbSetActive(Math.max(0, watchlist.indexOf(selectedTicker)));
+  lb.list.focus();
+}
+function lbClose(refocus) {
+  if (lb.list.hidden) return;
+  lb.list.hidden = true;
+  lb.btn.setAttribute('aria-expanded', 'false');
+  if (refocus) lb.btn.focus();
+}
+function lbChoose(i) {
+  const o = lbOptions()[i];
+  if (o) selectTicker(o.dataset.value);
+  lbClose(true);
+}
+lb.btn.addEventListener('click', () => lb.list.hidden ? lbOpen() : lbClose(true));
+lb.btn.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); lbOpen(); }
+});
+lb.list.addEventListener('click', e => {
+  const o = e.target.closest('[role=option]');
+  if (o) lbChoose(lbOptions().indexOf(o));
+});
+lb.list.addEventListener('keydown', e => {
+  const n = lbOptions().length;
+  if (e.key === 'ArrowDown') { e.preventDefault(); lbSetActive((lb.idx + 1) % n); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); lbSetActive((lb.idx - 1 + n) % n); }
+  else if (e.key === 'Home') { e.preventDefault(); lbSetActive(0); }
+  else if (e.key === 'End') { e.preventDefault(); lbSetActive(n - 1); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lbChoose(lb.idx); }
+  else if (e.key === 'Escape') { e.preventDefault(); lbClose(true); }
+  else if (e.key === 'Tab') lbClose(false);
+  else if (e.key.length === 1 && /\S/.test(e.key)) {
+    lb.buf += e.key.toUpperCase();
+    clearTimeout(lb.bufTimer);
+    lb.bufTimer = setTimeout(() => { lb.buf = ''; }, 700);
+    const hit = watchlist.findIndex(t => t.startsWith(lb.buf));
+    if (hit >= 0) lbSetActive(hit);
   }
 });
+lb.list.addEventListener('blur', () => setTimeout(() => lbClose(false), 120));
 
-document.getElementById('btn-add-alert').addEventListener('click', () => {
-  const ticker = document.getElementById('alert-ticker').value;
-  const condition = document.getElementById('alert-condition').value;
-  const threshold = parseFloat(document.getElementById('alert-threshold').value) || 0;
-  if (!ticker) { toast('Select a ticker first', 'error'); return; }
-  if (condition !== 'volume' && !threshold) { toast('Enter a threshold price', 'error'); return; }
-  alerts.push({ id: uid(), ticker, condition, threshold, status: 'active', createdAt: new Date().toISOString() });
+$('btn-add-ticker').addEventListener('click', () => {
+  const input = $('input-ticker');
+  const val = input.value;
+  input.value = '';
+  addTicker(val);
+});
+$('new-form').addEventListener('submit', e => { e.preventDefault(); $('btn-add-ticker').click(); });
+$('input-ticker').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('btn-add-ticker').click(); } });
+
+const grid = $('watchlist-grid');
+grid.addEventListener('click', e => {
+  const row = e.target.closest('.data-row');
+  if (!row) return;
+  const t = row.dataset.ticker;
+  const erase = e.target.closest('.erase');
+  if (erase) { removeTicker(t); return; }
+  const step = e.target.closest('.step');
+  if (step) {
+    const input = row.querySelector('.input-qty');
+    input.bump(Number(step.dataset.d));
+    return;
+  }
+  if (e.target.closest('.input-qty')) return;
+  selectTicker(t);
+});
+grid.addEventListener('focusin', e => {
+  const row = e.target.closest('.data-row');
+  if (!row || row.dataset.ticker === gridCur) return;
+  gridCur = row.dataset.ticker;
+  updateRoving();
+});
+grid.addEventListener('input', e => {
+  if (!e.target.classList.contains('input-qty')) return;
+  const input = e.target;
+  const q = Math.max(0, parseFloat(input.value) || 0);
+  quantities[input.dataset.ticker] = q;
+  input.setAttribute('aria-valuenow', q);
   saveState();
-  renderSidebarAlerts();
-  renderAlertsPanel();
-  document.getElementById('alert-threshold').value = '';
-  toast('Alert added', 'success');
+  updatePortfolio();
+});
+grid.addEventListener('keydown', e => {
+  const t = e.target;
+  const row = t.closest('.data-row');
+  if (!row) return;
+  if (t.classList.contains('input-qty')) {
+    if (e.key === 'Escape') { e.preventDefault(); row.querySelector('.sym-btn').focus(); }
+    return;
+  }
+  const cells = [...row.querySelectorAll('[data-cell]')];
+  const ci = cells.indexOf(t);
+  const rows = [...document.querySelectorAll('#wl-items .data-row')];
+  const ri = rows.indexOf(row);
+  const go = el => { if (el) { e.preventDefault(); el.focus(); } };
+  if (e.key === 'ArrowDown') go(rows[ri + 1] && rows[ri + 1].querySelectorAll('[data-cell]')[ci]);
+  else if (e.key === 'ArrowUp') go(rows[ri - 1] && rows[ri - 1].querySelectorAll('[data-cell]')[ci]);
+  else if (e.key === 'ArrowRight') go(cells[ci + 1]);
+  else if (e.key === 'ArrowLeft') go(cells[ci - 1]);
+  else if (e.key === 'Home' && e.ctrlKey) go(rows[0].querySelectorAll('[data-cell]')[ci]);
+  else if (e.key === 'End' && e.ctrlKey) go(rows[rows.length - 1].querySelectorAll('[data-cell]')[ci]);
+  else if (e.key === 'Delete') { go(row.querySelector('.erase')); announce('Press Enter to erase ' + row.dataset.ticker); }
 });
 
-document.getElementById('notes-textarea').addEventListener('input', e => {
+document.querySelectorAll('.step[data-spin=alert]').forEach(b => {
+  b.addEventListener('click', () => $('alert-threshold').bump(Number(b.dataset.d)));
+});
+
+bindSpin($('alert-threshold'), {
+  min: 0,
+  step: () => form.condition === 'pct_change' ? 0.1 : 1,
+  start: () => {
+    if (form.condition === 'pct_change') return 5;
+    const d = stockData[selectedTicker];
+    return d ? Math.round(d.price) : 100;
+  },
+});
+$('alert-threshold').addEventListener('input', () => {
+  const v = pendingThreshold();
+  const th = $('alert-threshold');
+  if (v) th.setAttribute('aria-valuenow', v); else th.removeAttribute('aria-valuenow');
+  th.setAttribute('aria-valuetext', v ? (form.condition === 'pct_change' ? v + ' percent' : fmt$(v)) : '');
+  updateAddButton();
+  updatePreview();
+});
+$('alert-threshold').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-add-alert').click(); });
+
+bindRadiogroup($('alert-condition'), el => {
+  form.condition = el.dataset.value;
+  $('alert-condition').dataset.value = form.condition;
+  setAlertMode();
+});
+bindRadiogroup($('alert-volume'), el => {
+  form.volumeX = parseFloat(el.dataset.value);
+  updateAddButton();
+});
+bindRadiogroup($('refresh-interval'), el => {
+  refreshSecs = parseInt(el.dataset.value, 10);
+  setClockHand();
+  scheduleRefresh();
+});
+bindRadiogroup($('period-group'), el => {
+  perfPeriod = parseInt(el.dataset.period, 10);
+  animateChart = true;
+  renderPerfChart();
+});
+
+function setClockHand() {
+  const i = [...$('refresh-interval').children].findIndex(b => b.getAttribute('aria-checked') === 'true');
+  $('clock-hand').style.transform = `rotate(${i * 90 + 45}deg)`;
+}
+
+$('btn-add-alert').addEventListener('click', () => {
+  const s = formState();
+  if (!s.ok) { toast(s.reason, 'error'); return; }
+  alerts.push({ id: uid(), ticker: s.ticker, condition: s.condition, threshold: s.threshold, status: 'active', createdAt: new Date().toISOString() });
+  saveState();
+  $('alert-threshold').value = '';
+  $('alert-threshold').removeAttribute('aria-valuenow');
+  checkAlerts();
+  render();
+  toast('Tripwire set: ' + s.ticker + ' ' + condText(s.condition, s.threshold) + '.', 'success');
+});
+
+$('sidebar-alerts-list').addEventListener('click', e => {
+  const b = e.target.closest('.btn-remove-alert');
+  if (b) eraseAlert(b.dataset.id);
+});
+
+$('triggered-log').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const l = triggeredLog.find(x => x.id === b.dataset.id);
+  if (!l) return;
+  if (b.dataset.act === 'read') { l.read = true; saveState(); renderAlertsPanel(); return; }
+  const { subject, body } = buildAlertEmail(l);
+  if (b.dataset.act === 'mail') {
+    window.open('mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
+    toast('Opening your email app.', 'success');
+    return;
+  }
+  const text = 'Subject: ' + subject + '\n\n' + body;
+  navigator.clipboard.writeText(text).then(() => toast('Email draft copied.', 'success')).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('Email draft copied.', 'success');
+  });
+});
+
+$('btn-clear-read').addEventListener('click', () => {
+  const read = triggeredLog.filter(l => l.read);
+  if (!read.length) { toast('Mark a line read first, then wipe it.', 'warn'); return; }
+  wipeBackup = triggeredLog.slice();
+  triggeredLog = triggeredLog.filter(l => !l.read);
+  saveState();
+  renderAlertsPanel();
+  $('undo-text').textContent = 'Wiped ' + read.length + ' line' + (read.length > 1 ? 's' : '') + '.';
+  $('undo-line').hidden = false;
+  clearTimeout(wipeTimer);
+  wipeTimer = setTimeout(() => { $('undo-line').hidden = true; wipeBackup = null; }, 5000);
+});
+$('btn-undo-wipe').addEventListener('click', () => {
+  if (!wipeBackup) return;
+  triggeredLog = wipeBackup;
+  wipeBackup = null;
+  clearTimeout(wipeTimer);
+  $('undo-line').hidden = true;
+  saveState();
+  renderAlertsPanel();
+});
+
+$('notes-textarea').addEventListener('input', e => {
   if (!selectedTicker) return;
   notes[selectedTicker] = e.target.value;
   LS.set('wl_notes', notes);
 });
 
-const keyInput = document.getElementById('input-api-key');
+const keyInput = $('input-api-key');
 keyInput.value = getApiKey();
 keyInput.addEventListener('change', () => {
   try { localStorage.setItem('wl_td_key', keyInput.value.trim()); } catch {}
   fetchAll();
 });
-document.getElementById('btn-refresh-all').addEventListener('click', () => {
-  fetchAll();
+$('key-toggle').addEventListener('click', e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', on);
+  e.currentTarget.textContent = on ? 'Hide' : 'Show';
+  e.currentTarget.setAttribute('aria-label', on ? 'Hide data key' : 'Show data key');
+  keyInput.type = on ? 'text' : 'password';
 });
+$('btn-refresh-all').addEventListener('click', fetchAll);
 
-document.getElementById('refresh-interval').addEventListener('change', scheduleRefresh);
-
-document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-});
-
-document.querySelectorAll('.period-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    perfPeriod = parseInt(btn.dataset.period, 10);
-    renderPerfChart();
+const tabBtns = [...document.querySelectorAll('.tab-btn')];
+tabBtns.forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab, false));
+  btn.addEventListener('keydown', e => {
+    const i = tabBtns.indexOf(btn);
+    let n = -1;
+    if (e.key === 'ArrowRight') n = (i + 1) % tabBtns.length;
+    else if (e.key === 'ArrowLeft') n = (i - 1 + tabBtns.length) % tabBtns.length;
+    else if (e.key === 'Home') n = 0;
+    else if (e.key === 'End') n = tabBtns.length - 1;
+    if (n < 0) return;
+    e.preventDefault();
+    switchTab(tabBtns[n].dataset.tab, true);
   });
 });
 
-document.getElementById('btn-clear-read').addEventListener('click', () => {
-  triggeredLog = triggeredLog.filter(l => !l.read);
-  saveState();
-  renderAlertsPanel();
-});
-
-document.getElementById('btn-daily-summary').addEventListener('click', () => {
-  if (!watchlist.length) { toast('No tickers in watchlist', 'error'); return; }
+$('btn-daily-summary').addEventListener('click', () => {
+  if (!watchlist.length) { toast('Put a symbol up first.', 'error'); return; }
   const lines = watchlist.map(ticker => {
     const d = stockData[ticker];
-    if (!d) return ticker + ': no data';
-    const sign = d.changePct >= 0 ? '+' : '';
-    return ticker + ': ' + fmt$(d.price) + ' (' + sign + d.changePct.toFixed(2) + '%)';
+    if (!d) return ticker + ': no price yet';
+    const sign = d.changePct >= 0 ? '+' : '-';
+    return ticker + ': ' + fmt$(d.price) + ' (' + sign + Math.abs(d.changePct).toFixed(2) + '%)';
   });
-  const activeAlertCount = alerts.filter(a => a.status !== 'triggered').length;
-  const unreadCount = triggeredLog.filter(l => !l.read).length;
-  const subject = 'Daily Watchlist Summary — ' + new Date().toLocaleDateString();
+  const armed = alerts.filter(a => a.status !== 'triggered').length;
+  const unread = triggeredLog.filter(l => !l.read).length;
+  const subject = 'Watchlist summary for ' + new Date().toLocaleDateString();
   const body =
-'Daily Watchlist Summary\n' + new Date().toLocaleString() + '\n\n' +
+'Watchlist summary\n' + new Date().toLocaleString() + '\n\n' +
 lines.join('\n') +
-'\n\nActive Alerts: ' + activeAlertCount +
-'\nUnread Triggered Alerts: ' + unreadCount +
-'\n\nGenerated by Watchlist Alert Tool';
+'\n\nTripwires armed: ' + armed +
+'\nBell rings not yet read: ' + unread +
+'\n\nFrom the quotation board';
   window.open('mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
-  toast('Summary email draft opened', 'success');
+  toast('Summary email draft opened.', 'success');
 });
 
-// ── Toast ─────────────────────────────────────────────────────────────────────
-let toastTimer;
-function toast(msg, type = '') {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.className = 'toast show' + (type ? ' ' + type : '');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
-}
+let resizeRaf = 0;
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(resizeRaf);
+  resizeRaf = requestAnimationFrame(renderPerfChart);
+});
 
-// ── Init ──────────────────────────────────────────────────────────────────────
-// Pre-select up to 5 for performance chart
 for (const t of watchlist.slice(0, 5)) perfSelected.add(t);
-
-// Initial render with empty data to show the UI immediately
-renderSidebarList();
-renderWatchlist();
-renderSidebarAlerts();
-renderAlertsPanel();
-
-// Fetch data
-fetchAll().then(() => {
-  scheduleRefresh();
-});
-document.getElementById('alert-threshold').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-add-alert').click(); });
+setClockHand();
+render();
+updateAddButton();
+if (!watchlist.length) $('input-ticker').focus({ preventScroll: true });
+fetchAll().then(scheduleRefresh);
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>
