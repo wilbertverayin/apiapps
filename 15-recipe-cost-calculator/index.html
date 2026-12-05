@@ -371,8 +371,17 @@ button { cursor: pointer; }
   stroke: var(--iron-muted);
   stroke-width: 3;
   stroke-dasharray: 8 7;
-  transition: r 420ms var(--ease-out), stroke 200ms;
+  transition: stroke 200ms;
 }
+.ring-hit { fill: none; stroke: transparent; stroke-width: 30; pointer-events: stroke; cursor: grab; touch-action: none; outline: none; }
+.plate-svg.dragging .ring-hit { cursor: grabbing; }
+.ring-tip { font: 600 15px var(--font-body); font-variant-numeric: tabular-nums lining-nums; text-anchor: middle; fill: var(--iron); paint-order: stroke; stroke: var(--porcelain); stroke-width: 5px; stroke-linejoin: round; opacity: 0; transition: opacity 160ms; pointer-events: none; }
+.plate-svg.dragging .ring-tip, .ring-hit:focus-visible ~ .ring-tip { opacity: 1; }
+.ring-hit:focus-visible + .ring-focus, .plate-svg.dragging .ring-focus { opacity: 1; }
+.ring-focus { fill: none; stroke: var(--iron); stroke-width: 2; opacity: 0; pointer-events: none; transition: opacity 160ms; }
+.slice { transition: transform 220ms var(--ease-out), opacity 220ms; }
+.slice.lift { transform: translate(var(--dx), var(--dy)); }
+.food-dim .slice:not(.lift) { opacity: 0.4; }
 .plate-ring.spin { animation: ring-spin 700ms var(--ease-out); }
 @keyframes ring-spin { to { stroke-dashoffset: -45; } }
 .plate-svg[data-health="green"] .plate-ring { stroke: var(--herb); }
@@ -468,8 +477,6 @@ button { cursor: pointer; }
 .plate-name { font: 400 1.0625rem/1.2 var(--font-display); overflow-wrap: anywhere; }
 .plate-meta { font-size: 0.8125rem; font-variant-numeric: tabular-nums lining-nums; }
 .plate[aria-current="true"] .plate-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.plate-in { animation: plate-in 480ms var(--ease-out); }
-@keyframes plate-in { from { opacity: 0; transform: translateY(-26px) scale(0.9); } to { opacity: 1; transform: none; } }
 .ghost-plate {
   display: grid; place-items: center;
   width: 86px; height: 86px;
@@ -589,8 +596,8 @@ button { cursor: pointer; }
   .shelf-empty .ghost-plate:nth-child(n+2) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ing-row, .plate-in, .plate-ring.spin { animation: none; }
-  .plate-ring { transition: none; }
+  .ing-row, .plate-ring.spin { animation: none; }
+  .plate-ring, .slice, .ring-tip, .ring-focus { transition: none; }
 }
 </style>
 </head>
@@ -822,7 +829,10 @@ function plateMarkup(p) {
     <circle class="plate-well" cx="${CX}" cy="${CY}" r="${RW}" fill="url(#${p}-well)"/>
     <g id="${p}-food"></g>
     <circle class="plate-ring" id="${p}-ring" cx="${CX}" cy="${CY}" r="${RW * Math.sqrt(0.28)}"/>
-    <g class="plate-labels" id="${p}-labels"></g>
+    <g class="plate-labels" id="${p}-labels"></g>${p === 'live' ? `
+    <circle class="ring-hit" id="live-ring-hit" cx="${CX}" cy="${CY}" r="${RW * Math.sqrt(0.28)}" tabindex="0" role="slider" aria-label="Target food cost, drag or use arrow keys" aria-valuemin="10" aria-valuemax="60" aria-valuenow="28" aria-valuetext="28 percent"/>
+    <circle class="ring-focus" id="live-ring-focus" cx="${CX}" cy="${CY}" r="${RW * Math.sqrt(0.28)}"/>
+    <text class="ring-tip" id="live-ring-tip" x="${CX}" y="${CY}">28%</text>` : ''}
   </svg>`;
 }
 
@@ -830,10 +840,10 @@ function plateModel(r) {
   const c = calc(r);
   const servings = Math.max(1, Number(r.servings) || 1);
   const raw = r.ingredients
-    .map(i => ({ name: (i.name || '').trim() || 'ingredient', cost: (Number(i.qty) || 0) * (Number(i.pricePerUnit) || 0) }))
+    .map(i => ({ id: i.id, name: (i.name || '').trim() || 'ingredient', cost: (Number(i.qty) || 0) * (Number(i.pricePerUnit) || 0) }))
     .filter(i => i.cost > 0);
   const total = raw.reduce((s, i) => s + i.cost, 0);
-  const slices = raw.map(i => ({ name: i.name, share: i.cost / total, perServing: i.cost / servings }));
+  const slices = raw.map(i => ({ id: i.id, name: i.name, share: i.cost / total, perServing: i.cost / servings }));
   const ratio = c.actualPct != null ? c.actualPct / 100 : c.targetPct;
   return {
     c,
@@ -843,7 +853,7 @@ function plateModel(r) {
   };
 }
 
-const plate = { rf: 0, model: null, anim: null };
+const plate = { rf: 0, model: null, anim: null, lift: null };
 
 function labelMarkup(infos, rf) {
   const ranked = infos.filter(i => i.s.share >= 0.03).sort((a, b) => b.s.share - a.s.share).slice(0, 7);
@@ -886,19 +896,22 @@ function paintFood(rf) {
   m.slices.forEach((s, i) => {
     const a1 = a + s.share * 2 * Math.PI;
     const mid = n === 1 ? -Math.PI / 5 : (a + a1) / 2;
+    const lx = (Math.cos(mid) * 10).toFixed(1), ly = (Math.sin(mid) * 10).toFixed(1);
+    const sa = `class="slice${s.id === plate.lift ? ' lift' : ''}" data-id="${s.id}" style="--dx:${lx}px;--dy:${ly}px"`;
     const fill = STONES[n > 1 && i === n - 1 && i % 4 === 0 ? 2 : i % 4];
     if (n === 1) {
-      shapes += `<circle cx="${CX}" cy="${CY}" r="${rf.toFixed(1)}" fill="${fill}"/>`;
+      shapes += `<circle ${sa} cx="${CX}" cy="${CY}" r="${rf.toFixed(1)}" fill="${fill}"/>`;
     } else {
       const x0 = CX + rf * Math.cos(a), y0 = CY + rf * Math.sin(a);
       const x1 = CX + rf * Math.cos(a1), y1 = CY + rf * Math.sin(a1);
-      shapes += `<path d="M${CX} ${CY}L${x0.toFixed(1)} ${y0.toFixed(1)}A${rf.toFixed(1)} ${rf.toFixed(1)} 0 ${a1 - a > Math.PI ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}Z" fill="${fill}" stroke="var(--porcelain)" stroke-width="1.5" stroke-linejoin="round"/>`;
+      shapes += `<path ${sa} d="M${CX} ${CY}L${x0.toFixed(1)} ${y0.toFixed(1)}A${rf.toFixed(1)} ${rf.toFixed(1)} 0 ${a1 - a > Math.PI ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}Z" fill="${fill}" stroke="var(--porcelain)" stroke-width="1.5" stroke-linejoin="round"/>`;
     }
     infos.push({ s, mid });
     a = a1;
   });
   shapes += `<circle cx="${CX}" cy="${CY}" r="${rf.toFixed(1)}" fill="none" stroke="rgb(30 28 26 / 0.3)"/>`;
   food.innerHTML = shapes;
+  food.classList.toggle('food-dim', plate.lift != null && food.querySelector('.lift') != null);
   labels.innerHTML = labelMarkup(infos, rf);
 }
 
@@ -907,6 +920,14 @@ function updatePlate(r) {
   plate.model = m;
   const ring = $('live-ring');
   ring.setAttribute('r', m.rt.toFixed(1));
+  for (const id of ['live-ring-hit', 'live-ring-focus']) $(id).setAttribute('r', m.rt.toFixed(1));
+  const pct = Math.round(Number(r.targetFoodCostPct) || 28);
+  const hit = $('live-ring-hit');
+  hit.setAttribute('aria-valuenow', String(pct));
+  hit.setAttribute('aria-valuetext', `${pct} percent`);
+  const tip = $('live-ring-tip');
+  tip.textContent = pct + '%';
+  tip.setAttribute('y', (CY - m.rt - 10).toFixed(1));
   $('live-svg').dataset.health = m.c.health || '';
   if (motion && !reduceMotion.matches && Math.abs(m.rf - plate.rf) > 0.5) {
     plate.anim?.stop();
@@ -931,6 +952,89 @@ function initPlates() {
   compact.addEventListener('change', () => {
     document.querySelectorAll('.plate-svg').forEach(s => s.setAttribute('viewBox', compact.matches ? VB_COMPACT : VB_FULL));
   });
+}
+
+function liftSlice(id) {
+  plate.lift = id;
+  const food = $('live-food');
+  if (!food) return;
+  let any = false;
+  food.querySelectorAll('.slice').forEach(el => {
+    const on = id != null && el.dataset.id === id;
+    el.classList.toggle('lift', on);
+    any = any || on;
+  });
+  food.classList.toggle('food-dim', any);
+}
+
+(() => {
+  const rows = $('ing-rows');
+  const rowId = (e) => e.target.closest?.('.ing-row')?.dataset.id ?? null;
+  rows.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') liftSlice(rowId(e)); });
+  rows.addEventListener('pointerleave', () => liftSlice(null));
+  rows.addEventListener('focusin', (e) => liftSlice(rowId(e)));
+  rows.addEventListener('focusout', (e) => { if (!rows.contains(e.relatedTarget)) liftSlice(null); });
+})();
+
+function setTargetPct(v) {
+  if (!draft) return;
+  const next = Math.min(60, Math.max(10, Math.round(v)));
+  if (next === Number(draft.targetFoodCostPct)) return;
+  otherMode = false;
+  const field = $('recipe-target-pct');
+  field.value = next;
+  fire(field);
+}
+
+function initRingDrag() {
+  const hit = $('live-ring-hit'), svg = $('live-svg');
+  const pctAt = (e) => {
+    const b = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const k = Math.max(b.width / vb.width, b.height / vb.height);
+    const cx = b.left + b.width / 2 - (vb.x + vb.width / 2 - CX) * k;
+    const cy = b.top + b.height / 2 - (vb.y + vb.height / 2 - CY) * k;
+    const r = Math.hypot(e.clientX - cx, e.clientY - cy) / k;
+    return (r / RW) ** 2 * 100;
+  };
+  hit.addEventListener('pointerdown', (e) => {
+    if (!draft) return;
+    hit.setPointerCapture(e.pointerId);
+    svg.classList.add('dragging');
+    setTargetPct(pctAt(e));
+  });
+  hit.addEventListener('pointermove', (e) => {
+    if (svg.classList.contains('dragging')) setTargetPct(pctAt(e));
+  });
+  const end = () => svg.classList.remove('dragging');
+  hit.addEventListener('pointerup', end);
+  hit.addEventListener('pointercancel', end);
+  hit.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key];
+    if (step == null && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    const cur = Number(draft?.targetFoodCostPct) || 28;
+    setTargetPct(e.key === 'Home' ? 10 : e.key === 'End' ? 60 : cur + step);
+  });
+}
+
+function flyPlateToShelf() {
+  const el = document.querySelector('.plate[data-fly]');
+  if (!el) return;
+  delete el.dataset.fly;
+  if (reduceMotion.matches) return;
+  const disc = el.querySelector('.plate-disc');
+  const from = $('live-svg').getBoundingClientRect();
+  const to = disc.getBoundingClientRect();
+  const s = Math.min(from.width, from.height) * 0.72 / to.width;
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1 }], { duration: 620, easing: 'linear' });
+  disc.animate([
+    { transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: 0.9 },
+    { transform: 'translate(0, 0) scale(1.08)', opacity: 1, offset: 0.78 },
+    { transform: 'none', opacity: 1 },
+  ], { duration: 620, easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)' });
 }
 
 function spinRing() {
@@ -960,7 +1064,8 @@ function renderLibrary(justSaved) {
     item.setAttribute('role', 'listitem');
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'plate' + (r.id === justSaved ? ' plate-in' : '');
+    btn.className = 'plate';
+    if (r.id === justSaved) btn.dataset.fly = '1';
     btn.setAttribute('aria-label', `${name}, ${fmt$(c.costPerServing)} a serving, ${HEALTH_TEXT[c.health] ?? 'no menu price yet'}`);
     if (r.id === currentId) btn.setAttribute('aria-current', 'true');
     btn.innerHTML = `<span class="plate-disc" style="--rim:${HEALTH_RIM[c.health] ?? 'var(--porcelain)'};--f:${f.toFixed(3)}"></span>
@@ -1511,6 +1616,7 @@ function saveRecipe() {
   }
   db.recipes.save(recipes);
   renderLibrary(draft.id);
+  flyPlateToShelf();
   $('btn-delete').style.display = 'inline-flex';
   markSaved();
   toast('Dish saved', 'success');
@@ -1698,6 +1804,7 @@ apiKeyInput.addEventListener('keydown', (e) => {
 });
 
 initPlates();
+initRingDrag();
 updateUsageBadge();
 renderLibrary();
 
