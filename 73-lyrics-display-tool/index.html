@@ -226,6 +226,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .flag svg { fill: none; stroke: currentColor; stroke-width: 2; }
 .flag[aria-pressed="true"] svg { fill: currentColor; }
 .flag-note { font-weight: 400; color: #F0D9DC; }
+.flag { transform-origin: 50% 0; }
+.flag.flap { animation: flap 520ms var(--ease-out) both; }
+@keyframes flap { 0% { transform: translateY(-14px) rotate(-5deg); } 45% { transform: translateY(3px) rotate(2.5deg); } 75% { transform: translateY(-1px) rotate(-1deg); } 100% { transform: none; } }
+.ac-item { animation: leaf 220ms var(--ease-out) both; animation-delay: calc(var(--k, 0) * 40ms); }
+@keyframes leaf { from { opacity: 0; transform: translateX(-10px); } }
+.lyric-line { cursor: pointer; }
 
 .cue-row { padding: 12px 0 40px; }
 .lyrics-content { padding: 0 8% 62%; text-align: center; }
@@ -696,7 +702,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .toast { bottom: 76px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cue i, .attract-title, .title-card { animation: none !important; }
+  .cue i, .attract-title, .title-card, .flag, .ac-item { animation: none !important; }
   .toast { transition: none; }
 }
 </style>
@@ -1044,6 +1050,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
     state.saved.unshift({ artist, title, album, year });
     localStorage.setItem(KEY_SAVED, JSON.stringify(state.saved.slice(0, 20)));
     setFlag(true);
+    saveBtn.classList.remove('flap');
+    void saveBtn.offsetWidth;
+    saveBtn.classList.add('flap');
     renderSaved();
     toast('Flagged as a house favourite');
   }
@@ -1240,6 +1249,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
         const item = document.createElement('div');
         item.className = 'ac-item';
         item.id = `ac-opt-${k}`;
+        item.style.setProperty('--k', k);
         item.setAttribute('role', 'option');
         item.setAttribute('aria-selected', 'false');
         item.innerHTML = `<span class="ac-title">${esc(r.trackName)}</span><span class="leader" aria-hidden="true"></span><span class="ac-artist">${esc(r.artistName)}</span><span class="ac-year">${esc((r.releaseDate || '').slice(0, 4))}</span>`;
@@ -1494,6 +1504,31 @@ button { font: inherit; color: inherit; cursor: pointer; }
   previewAudio.addEventListener('ended', () => paintPreview(false));
 
   saveBtn.addEventListener('click', toggleSaved);
+  saveBtn.addEventListener('animationend', () => saveBtn.classList.remove('flap'));
+
+  function cueLine(line) {
+    const box = lyricsScroll.getBoundingClientRect();
+    const r = line.getBoundingClientRect();
+    const top = lyricsScroll.scrollTop + r.top - box.top - box.height * 0.42;
+    lyricsScroll.scrollTo({ top, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  }
+  function stepCue(dir) {
+    const lines = [...lyricsScroll.querySelectorAll('.lyric-line')];
+    if (!lines.length) return;
+    const box = lyricsScroll.getBoundingClientRect();
+    const band = box.top + box.height * 0.42;
+    const dist = l => Math.abs(l.getBoundingClientRect().top - band);
+    const now = lines.reduce((best, l, i) => (dist(l) < dist(lines[best]) ? i : best), 0);
+    cueLine(lines[Math.max(0, Math.min(lines.length - 1, now + dir))]);
+  }
+  lyricsScroll.addEventListener('click', e => {
+    const line = e.target.closest('.lyric-line');
+    if (line) cueLine(line);
+  });
+  lyricsScroll.addEventListener('keydown', e => {
+    if (e.target !== lyricsScroll || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); stepCue(e.key === 'ArrowDown' ? 1 : -1); }
+  });
 
   const menuItems = () => [...copyMenu.querySelectorAll('[role="menuitem"]')];
   function openMenu(at) {
