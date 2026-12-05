@@ -1,1152 +1,917 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="fun">
+<html lang="en" data-domain="booth">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LyricStage — Lyrics Display</title>
+<title>LyricStage: lyrics for the room screen</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Sen:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <style>
-/* Hallmark · macrostructure: Long Document · nav: N13 */
-/* Hallmark · pre-emit critique: P5 H4 E5 S4 R5 V4 */
-
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
 html { overflow-x: clip; }
 body {
   overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  min-height: 100vh;
+  padding-bottom: 128px;
+  color: var(--ink);
   font-family: var(--font-body);
   font-size: var(--text-base);
-  line-height: 1.6;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(rgb(29 26 23 / 0.05) 0.7px, transparent 0.9px) 0 0 / 7px 7px,
+    radial-gradient(rgb(29 26 23 / 0.04) 0.6px, transparent 0.8px) 3px 4px / 11px 11px,
+    var(--desk);
 }
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+a { color: inherit; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--wipe); }
+.screen :focus-visible, .fs :focus-visible { outline-color: var(--lyric); box-shadow: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* ── N13 Nav — Inline ⌘K-pill ── */
-.nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 200;
-  height: 52px;
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-6);
-  gap: var(--space-4);
-}
-.nav-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.nav-wordmark em {
-  font-style: normal;
-  color: var(--color-accent);
-}
-.nav-search-pill {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-}
-.nav-pill-inner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  padding: 5px var(--space-4);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  background: var(--color-paper-2);
-  pointer-events: none;
-  user-select: none;
-  max-width: 280px;
-  width: 100%;
-}
-.nav-pill-inner svg { flex-shrink: 0; opacity: 0.45; }
-.nav-back {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: color 0.15s var(--ease-out);
-}
-.nav-back:hover { color: var(--color-ink); }
-.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; border-radius: var(--radius-sm); }
-
-/* ── Long Document layout ── */
-.page {
-  max-width: 640px;
+.topline {
+  max-width: 1376px;
   margin: 0 auto;
-  padding: 88px var(--space-6) var(--space-16);
-}
-
-/* ── Page head ── */
-.page-head { margin-bottom: var(--space-6); }
-.page-title {
-  font-family: var(--font-display);
-  font-size: var(--text-4xl);
-  font-weight: 400;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  color: var(--color-ink);
-  margin-bottom: var(--space-3);
-}
-.page-title em {
-  font-style: normal;
-  color: var(--color-accent);
-}
-.page-desc {
-  font-size: var(--text-base);
-  color: var(--color-ink-muted);
-  line-height: 1.65;
-  max-width: 520px;
-}
-.page-rule {
-  border: none;
-  border-top: 1px solid var(--color-border);
-  margin: var(--space-6) 0;
-}
-
-/* ── Section chrome ── */
-.section {
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-6);
-  margin-top: var(--space-4);
-  margin-bottom: var(--space-8);
-}
-.section-title {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-  margin-bottom: var(--space-4);
-}
-
-/* ── Search field ── */
-.search-label {
-  display: block;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-2);
-}
-.search-input-wrap { position: relative; }
-.search-input {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-  padding-right: 48px;
-  transition: border-color 0.15s var(--ease-out);
-}
-.search-input:hover { border-color: var(--color-ink-muted); }
-.search-input:focus { outline: none; border-color: var(--color-accent); }
-.search-input::placeholder { color: var(--color-ink-muted); }
-.search-btn {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 32px; height: 32px;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: opacity 0.15s var(--ease-out), transform 0.1s var(--ease-out);
-}
-.search-btn:hover { opacity: 0.85; }
-.search-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-.search-btn:active { transform: translateY(-50%) scale(0.94); }
-
-/* ── Autocomplete dropdown ── */
-.ac-dropdown {
-  display: none;
-  position: absolute;
-  left: 0; right: 0;
-  top: calc(100% + 4px);
-  z-index: 300;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
-  overflow: hidden;
-  max-height: 280px;
-  overflow-y: auto;
-}
-.ac-dropdown.open { display: block; }
-.ac-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  cursor: pointer;
-  border-bottom: 1px solid var(--color-border);
-  transition: background 0.1s var(--ease-out);
-}
-.ac-item:last-child { border-bottom: none; }
-.ac-item:hover,
-.ac-item:focus-visible { background: var(--color-accent-subtle); outline: none; }
-.ac-art {
-  width: 36px; height: 36px;
-  border-radius: var(--radius-sm);
-  object-fit: cover;
-  flex-shrink: 0;
-  background: var(--color-border);
-}
-.ac-info { flex: 1; min-width: 0; }
-.ac-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--color-ink);
-}
-.ac-artist {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ac-message {
-  padding: var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  text-align: center;
-}
-
-/* ── Preview player ── */
-.preview-player {
-  display: none;
-  margin-top: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  align-items: center;
-  gap: var(--space-2);
-}
-.preview-player.visible { display: flex; }
-.preview-play-btn {
-  width: 28px; height: 28px;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: opacity 0.15s var(--ease-out);
-}
-.preview-play-btn:hover { opacity: 0.85; }
-.preview-play-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.preview-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ── States ── */
-.empty-state {
-  padding: var(--space-12) 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
-  text-align: center;
-}
-.empty-icon {
-  width: 48px; height: 48px;
-  color: var(--color-accent-line);
-}
-.empty-title {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-}
-.empty-sub {
-  font-size: var(--text-base);
-  color: var(--color-ink-muted);
-  max-width: 360px;
-  line-height: 1.7;
-}
-.loading-state {
-  display: none;
-  padding: var(--space-12) 0;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
-}
-.loading-state.visible { display: flex; }
-.spinner {
-  width: 32px; height: 32px;
-  border: 2px solid var(--color-border);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.75s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-.loading-msg {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-}
-.error-state {
-  display: none;
-  padding: var(--space-10) 0;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  text-align: center;
-}
-.error-state.visible { display: flex; }
-.error-icon { color: var(--color-warn); }
-.error-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-}
-.error-msg {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  max-width: 360px;
-  line-height: 1.7;
-}
-
-/* ── Lyrics panel ── */
-.lyrics-panel { display: none; }
-.lyrics-panel.visible { display: block; }
-
-/* Song header */
-.song-header {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-5);
-  padding: var(--space-5) 0 var(--space-4);
-  border-top: 1px solid var(--color-border);
-}
-.album-art-wrap { flex-shrink: 0; }
-.album-art {
-  width: 88px; height: 88px;
-  border-radius: var(--radius-md);
-  object-fit: cover;
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  display: block;
-}
-.album-art-fallback {
-  width: 88px; height: 88px;
-  border-radius: var(--radius-md);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-accent-line);
-  flex-shrink: 0;
-}
-.song-meta { flex: 1; min-width: 0; }
-.song-title {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  line-height: 1.15;
-  margin-bottom: var(--space-1);
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.song-artist {
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--color-accent);
-  margin-bottom: 2px;
-}
-.song-album {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-3);
-}
-.song-chips {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.genre-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px var(--space-3);
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  border-radius: 20px;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-}
-.save-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), background-color 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-}
-.save-btn:hover { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); }
-.save-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.save-btn:active { transform: scale(0.96); }
-.save-btn.saved { color: var(--color-accent); border-color: var(--color-accent-line); background: var(--color-accent-subtle); }
-
-/* Lyrics actions bar */
-.lyrics-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
-  flex-wrap: wrap;
-}
-.lyrics-stat {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 2px var(--space-3);
-  white-space: nowrap;
-}
-.btn-action {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), background-color 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-}
-.btn-action:hover { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); }
-.btn-action:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-action:active { transform: scale(0.96); }
-
-/* Lyrics content */
-.lyrics-scroll { padding: var(--space-6) 0; }
-.lyrics-content { }
-.verse {
-  margin-bottom: var(--space-6);
-  padding-left: var(--space-4);
-  border-left: 2px solid var(--color-accent-line);
-  white-space: pre-wrap;
-  font-size: var(--text-base);
-  line-height: 1.9;
-  color: var(--color-ink);
-  animation: fadeUp 0.3s var(--ease-out) both;
-}
-.verse:last-child { margin-bottom: 0; }
-
-/* ── History tabs ── */
-.sidebar-tabs {
-  display: flex;
-  border-bottom: 1px solid var(--color-border);
-  margin-bottom: var(--space-4);
-}
-.sidebar-tab {
-  padding: var(--space-2) var(--space-4);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-  margin-bottom: -1px;
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
-}
-.sidebar-tab:hover { color: var(--color-ink); }
-.sidebar-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
-.sidebar-tab.active { color: var(--color-accent); border-bottom-color: var(--color-accent); }
-.sidebar-tab-pane { display: none; }
-.sidebar-tab-pane.active { display: block; }
-
-/* ── History items ── */
-.history-list { }
-.history-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  cursor: pointer;
-  border-left: 2px solid transparent;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  margin-left: calc(-1 * var(--space-3));
-  transition: background 0.1s var(--ease-out), border-color 0.1s var(--ease-out);
-}
-.history-item:hover { background: var(--color-paper-2); border-left-color: var(--color-accent-line); }
-.history-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.history-dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--color-accent-line);
-  flex-shrink: 0;
-}
-.history-item.saved-item .history-dot { background: var(--color-accent); }
-.history-info { flex: 1; min-width: 0; }
-.history-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--color-ink);
-}
-.history-artist {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.history-remove {
-  background: none;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-base);
-  line-height: 1;
-  opacity: 0;
-  flex-shrink: 0;
-  transition: opacity 0.15s var(--ease-out), color 0.15s var(--ease-out);
-}
-.history-item:hover .history-remove { opacity: 1; }
-.history-remove:hover { color: var(--color-danger); }
-.history-remove:focus-visible { opacity: 1; outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.history-empty {
-  padding: var(--space-6) var(--space-3);
-  text-align: center;
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.7;
-}
-
-/* ── Page footer ── */
-.page-footer {
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-4);
-  margin-top: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
+  padding: 16px 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
 }
-.page-footer a {
-  color: var(--color-ink-muted);
-  text-decoration: underline;
-  text-decoration-color: var(--color-border);
-  transition: color 0.15s var(--ease-out);
+.wordmark-tab {
+  background: var(--screen);
+  border-radius: 12px 12px 12px 3px;
+  padding: 4px 16px 7px;
+  box-shadow: 0 3px 0 var(--screen-deep);
 }
-.page-footer a:hover { color: var(--color-ink); }
-.page-footer a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
-
-/* ── Toast ── */
-.toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.625rem;
+  line-height: 1.1;
+  color: var(--lyric);
+  text-shadow: -1.5px -1.5px 0 var(--screen-deep), 1.5px -1.5px 0 var(--screen-deep), -1.5px 1.5px 0 var(--screen-deep), 1.5px 1.5px 0 var(--screen-deep), 0 3px 0 var(--screen-deep);
+}
+.nav-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 8px;
   font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-2) var(--space-5);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+  font-weight: 600;
+  color: var(--ink-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--desk-edge);
+  text-underline-offset: 4px;
+}
+.nav-back:hover { color: var(--ink); }
+
+.booth {
+  max-width: 1376px;
+  margin: 0 auto;
+  padding: 0 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-areas: "screen rail" "strip rail" "book rail";
+  column-gap: 32px;
+  row-gap: 20px;
+  align-items: start;
+}
+
+.screen {
+  grid-area: screen;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 560px;
+  overflow: hidden;
+  color: var(--lyric);
+  border: 8px solid var(--ink);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 45%, var(--screen) 55%, var(--screen-deep) 135%);
+  box-shadow: 0 18px 32px -20px var(--color-shadow);
+}
+.screen-state {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px 40px;
+  text-align: center;
+}
+.screen-state.visible { display: flex; }
+.attract-title, .song-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.1;
+  -webkit-text-stroke: 4px var(--screen-deep);
+  paint-order: stroke fill;
+  overflow-wrap: anywhere;
+}
+.attract-title { font-size: clamp(2rem, 5vw, 3.5rem); animation: rise 240ms var(--ease-out) both; }
+.attract-sub, .loading-msg { max-width: 460px; color: var(--screen-soft); font-size: var(--text-base); }
+.error-card {
+  max-width: 440px;
+  padding: 16px 20px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--laminate);
+  border-left: 6px solid var(--error);
+  border-radius: 6px;
+}
+.error-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-md); color: var(--error); }
+.error-msg { font-size: var(--text-sm); }
+
+.cue { display: flex; gap: 10px; justify-content: center; }
+.cue i {
+  --n: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--wipe);
+  box-shadow: 0 0 0 2px var(--screen-deep);
+}
+.cue i:nth-child(2) { --n: 1; }
+.cue i:nth-child(3) { --n: 2; }
+.cue i:nth-child(4) { --n: 3; }
+.cue.loop i { animation: drain 1.6s ease-in-out infinite; animation-delay: calc(var(--n) * 0.25s); }
+.cue.idle i { animation: breathe 2.4s ease-in-out infinite; animation-delay: calc(var(--n) * 0.3s); }
+.cue.once i { animation: drain-once 1.2s ease-out both; animation-delay: calc(var(--n) * 0.3s); }
+.cue.off i { background: #8F97D6; }
+@keyframes drain { 0%, 15% { background: var(--wipe); } 35%, 85% { background: transparent; box-shadow: inset 0 0 0 2px var(--wipe), 0 0 0 2px var(--screen-deep); } 100% { background: var(--wipe); } }
+@keyframes drain-once { 0% { opacity: 1; } 30% { background: transparent; box-shadow: inset 0 0 0 2px var(--wipe), 0 0 0 2px var(--screen-deep); opacity: 1; } 100% { background: transparent; box-shadow: inset 0 0 0 2px var(--wipe), 0 0 0 2px var(--screen-deep); opacity: 0; } }
+@keyframes breathe { 50% { opacity: 0.35; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+.lyrics-panel { position: absolute; inset: 0; display: none; }
+.lyrics-panel.visible { display: block; }
+.lyrics-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--screen-soft) transparent;
+}
+.lyrics-scroll:focus-visible { outline-offset: -6px; }
+.band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 38%;
+  height: 12%;
+  z-index: 1;
   pointer-events: none;
+  background: rgb(247 244 236 / 0.07);
+  border-block: 1px solid rgb(247 244 236 / 0.2);
+}
+.title-card {
+  position: relative;
+  height: 58%;
+  padding: 28px 136px 0 40px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 24px;
+  animation: rise 240ms var(--ease-out) both;
+}
+.album-art, .album-art-fallback {
+  flex: none;
+  width: 124px;
+  height: 124px;
+  border-radius: 8px;
+  border: 3px solid var(--lyric);
+  object-fit: cover;
+  background: var(--screen-deep);
+  box-shadow: 0 8px 0 -3px var(--screen-deep);
+}
+.album-art-fallback { display: flex; align-items: center; justify-content: center; color: var(--screen-soft); }
+.song-meta { min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+.song-title { font-size: clamp(1.5rem, 3.4vw, 2.75rem); }
+.made { font-size: var(--text-sm); color: var(--screen-soft); }
+.made b { font-family: var(--font-display); font-weight: 500; font-size: var(--text-md); color: var(--lyric); }
+.song-album, .song-line { font-size: var(--text-sm); color: var(--screen-soft); }
+.song-line { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.song-line > span:not([hidden]) ~ span:not([hidden])::before { content: "\00b7"; margin-right: 8px; }
+
+.flag {
+  position: absolute;
+  top: 0;
+  right: 24px;
+  width: 92px;
+  min-height: 92px;
+  padding: 12px 8px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  line-height: 1.2;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--lyric);
+  background: var(--oxblood);
+  border: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 12px), 0 100%);
+}
+.flag:focus-visible { outline: 2px solid var(--wipe); outline-offset: -6px; box-shadow: none; }
+.flag svg { fill: none; stroke: currentColor; stroke-width: 2; }
+.flag[aria-pressed="true"] svg { fill: currentColor; }
+.flag-note { font-weight: 400; color: #F0D9DC; }
+
+.cue-row { padding: 12px 0 40px; }
+.lyrics-content { padding: 0 8% 62%; text-align: center; }
+.verse { margin-bottom: 1.6em; }
+.lyric-line {
+  position: relative;
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(1.25rem, 2.6vw, 2.1rem);
+  line-height: 1.3;
+  color: var(--lyric);
+  -webkit-text-stroke: 4px var(--screen-deep);
+  paint-order: stroke fill;
+}
+.lyric-line::after {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  position: absolute;
+  inset: 0;
+  color: var(--wipe);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.lyric-line.is-lit::after { clip-path: inset(0); }
+@keyframes wipe { to { clip-path: inset(0); } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lyric-line::after { animation: wipe linear both; animation-timeline: view(); animation-range: contain 50% contain 62%; }
+  }
+}
+
+.strip {
+  grid-area: strip;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-weight: 600;
+  background: var(--laminate);
+  border: 1px solid var(--desk-edge);
+  border-radius: 10px;
+  box-shadow: 0 2px 0 var(--desk-edge);
+}
+.key:hover:not(:disabled) { background: #fff9ea; }
+.key:disabled { opacity: 0.5; cursor: not-allowed; }
+.key svg { fill: none; stroke: currentColor; stroke-width: 2; }
+.key-primary {
+  min-height: 48px;
+  padding: 0 22px;
+  color: var(--lyric);
+  background: var(--screen);
+  border-color: var(--screen-deep);
+  box-shadow: 0 3px 0 var(--screen-deep);
+}
+.key-primary:hover:not(:disabled) { background: #2a3dbd; }
+.key-slip { background: var(--slip); border-color: var(--slip-print); box-shadow: 0 2px 0 var(--slip-print); }
+.key-slip:hover:not(:disabled) { background: #f9d9d5; }
+.copy-wrap { position: relative; }
+.copy-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 20;
+  min-width: 200px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: var(--laminate);
+  border: 1px solid var(--desk-edge);
+  border-radius: 10px;
+  box-shadow: 0 12px 24px -12px var(--color-shadow);
+}
+.copy-menu button {
+  min-height: 44px;
+  padding: 0 14px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.copy-menu button:hover { background: var(--desk); }
+.preview-player { display: none; align-items: center; gap: 10px; margin-left: auto; }
+.preview-player.visible { display: inline-flex; }
+.preview-track { width: 96px; height: 4px; background: var(--desk-edge); border-radius: 2px; overflow: hidden; }
+.preview-progress { display: block; height: 100%; background: var(--wipe); transform: scaleX(0); transform-origin: left; }
+.preview-label { min-width: 72px; font-size: var(--text-sm); color: var(--ink-muted); }
+
+.songbook {
+  grid-area: book;
+  padding: 14px;
+  background: var(--oxblood);
+  border-radius: 18px;
+  box-shadow: 0 14px 28px -18px var(--color-shadow);
+}
+.spread { display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); }
+.gutter {
+  background: radial-gradient(circle at 50% 50%, #D7D0C3 0 5px, transparent 5.5px) 0 0 / 24px 60px repeat-y;
+}
+.book-page {
+  min-height: 360px;
+  padding: 24px;
+  background: var(--laminate);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgb(29 26 23 / 0.06);
+}
+.page-index { border-radius: 8px 4px 4px 8px; }
+@media (min-width: 861px) { .page-index { background-image: repeating-linear-gradient(to bottom, transparent 0 31px, rgb(29 26 23 / 0.08) 31px 32px); background-repeat: no-repeat; background-position: 0 190px; background-size: 100% calc(100% - 190px); } }
+.page-dividers { padding-top: 0; border-radius: 4px 8px 8px 4px; }
+.index-label { display: block; font-family: var(--font-display); font-weight: 600; font-size: var(--text-lg); line-height: 1.2; }
+.index-hint { margin-top: 4px; font-size: var(--text-sm); color: var(--ink-muted); }
+.search-row { display: flex; align-items: flex-end; gap: 8px; margin-top: 16px; }
+.search-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 2px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: var(--text-md);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid var(--ink);
+  border-radius: 0;
+}
+.search-input::placeholder { color: var(--ink-muted); }
+.search-input:focus-visible { outline: none; box-shadow: 0 4px 0 -1px var(--wipe); }
+.search-btn {
+  min-height: 44px;
+  padding: 0 10px;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+}
+.ac-message { padding: 12px 2px 0; font-size: var(--text-sm); color: var(--ink-muted); }
+.ac-dropdown { display: none; margin-top: 8px; }
+.ac-dropdown.open { display: block; }
+
+.row-open, .ac-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 6px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ac-item { border-left: 4px solid transparent; }
+.ac-item[aria-selected="true"], .ac-item:hover { background: #ECE2C8; border-left-color: var(--ink); }
+.row-open:hover { background: #ECE2C8; }
+.row-title, .ac-title {
+  min-width: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.0625rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error { background: var(--color-danger); }
+.leader { flex: 1; min-width: 16px; align-self: flex-end; margin-bottom: 6px; border-bottom: 2px dotted var(--ink-muted); }
+.row-artist, .ac-artist, .ac-year { font-size: var(--text-sm); color: var(--ink-muted); white-space: nowrap; }
+.row-artist, .ac-artist { max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.row { display: flex; align-items: center; border-bottom: 1px solid rgb(29 26 23 / 0.1); }
+.row-flag { flex: none; align-self: center; width: 12px; height: 16px; fill: var(--oxblood); }
+.row-remove {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+.row-remove:hover { color: var(--ink); background: var(--desk); }
+.row-remove svg { stroke: currentColor; stroke-width: 2; fill: none; }
 
-/* ── Scrollbars ── */
-::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 2px; }
-::-webkit-scrollbar-thumb:hover { background: var(--color-ink-muted); }
+.dividers { display: flex; gap: 4px; margin: 0 -24px 16px; padding: 0 16px; }
+.divider-tab {
+  min-height: 48px;
+  padding: 0 16px;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background: var(--desk);
+  border: 1px solid var(--desk-edge);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+}
+.divider-tab[aria-selected="true"] { color: var(--ink); background: #fff9ea; box-shadow: inset 0 -4px 0 var(--ink); }
+.page-empty { padding: 12px 2px; max-width: 280px; color: var(--ink-muted); font-size: var(--text-sm); }
 
-/* ── Animations ── */
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
+.rail {
+  grid-area: rail;
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  max-height: calc(100dvh - 140px);
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  background: #D9D2C4;
+  border: 2px solid var(--desk-edge);
+  border-radius: 16px;
+}
+.rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rail-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-lg); line-height: 1.2; }
+.queue-badge {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  color: #fff;
+  background: var(--slip-print);
+  border-radius: 15px;
+}
+.rail-sub { margin: 4px 0 12px; font-size: var(--text-sm); color: var(--ink-muted); }
+.rail-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 4px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.queue-list, .starters { display: flex; flex-direction: column; gap: 14px; }
+.rail-empty-text { font-size: var(--text-sm); color: var(--ink-muted); }
+.starter {
+  min-height: 52px;
+  padding: 8px 14px;
+  text-align: left;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.0625rem;
+  background: var(--slip);
+  border: 2px dashed var(--slip-print);
+  border-radius: 4px;
+}
+.starter:hover { background: #f9d9d5; }
+.slip {
+  position: relative;
+  padding: 12px 12px 8px 54px;
+  background:
+    repeating-linear-gradient(transparent 0 27px, rgb(178 58 72 / 0.28) 27px 28px),
+    var(--slip);
+  border-radius: 3px;
+  box-shadow: 0 1px 0 rgb(29 26 23 / 0.1), 0 8px 12px -8px var(--color-shadow);
+  rotate: -0.6deg;
+}
+.slip:nth-child(even) { rotate: 0.6deg; }
+.slip-num {
+  position: absolute;
+  left: 14px;
+  top: 6px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  color: var(--slip-print);
+}
+.slip-open { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 3px; }
+.up-next { display: inline-block; margin-bottom: 2px; font-size: var(--text-xs); font-weight: 600; border-bottom: 2px solid var(--slip-print); }
+.slip-title { display: block; font-family: var(--font-display); font-weight: 600; font-size: 1.125rem; line-height: 1.25; overflow-wrap: anywhere; }
+.slip-artist { display: block; font-size: var(--text-sm); color: var(--ink-muted); }
+.slip-keys { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.nudge {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(255 255 255 / 0.55);
+  border: 1px solid var(--slip-print);
+  border-radius: 8px;
+}
+.nudge:disabled { opacity: 0.35; cursor: default; }
+.nudge svg { stroke: currentColor; stroke-width: 2.5; fill: none; }
+.tear {
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-muted);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tear:hover { color: var(--ink); }
+.slip.tearing { animation: tear 180ms ease-in both; }
+@keyframes tear {
+  from { clip-path: polygon(0 0, 100% 0, 100% 100%, 88% 92%, 76% 100%, 64% 92%, 52% 100%, 40% 92%, 28% 100%, 16% 92%, 4% 100%, 0 100%); }
+  to { transform: translateX(28px); opacity: 0; clip-path: polygon(0 0, 100% 0, 100% 0, 88% 0, 76% 0, 64% 0, 52% 0, 40% 0, 28% 0, 16% 0, 4% 0, 0 0); }
+}
+.slip-pad {
+  flex: none;
+  height: 36px;
+  margin: 8px 6px 0;
+  background: var(--slip);
+  border-radius: 3px;
+  box-shadow: 0 3px 0 #E7B6B2, 0 6px 0 #D9A29E;
 }
 
-/* ── Mobile ── */
-@media (max-width: 640px) {
-  .page { padding: 76px var(--space-4) var(--space-12); }
-  .page-title { font-size: var(--text-3xl); }
-  .nav-search-pill { display: none; }
-  .song-header { flex-direction: column; gap: var(--space-3); }
-  .album-art,
-  .album-art-fallback { width: 72px; height: 72px; }
-  .song-title { font-size: var(--text-xl); }
-  .toast { left: var(--space-4); right: var(--space-4); bottom: var(--space-4); white-space: normal; }
+.backcover {
+  max-width: 1376px;
+  margin: 56px auto 0;
+  padding: 0 32px;
 }
-
-@media (max-width: 380px) {
-  .nav-wordmark em { display: none; }
+.backcover-inner {
+  padding: 28px 32px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 40px;
+  color: var(--laminate);
+  background: var(--oxblood);
+  border-radius: 18px;
+  font-size: var(--text-sm);
 }
+.backcover p { max-width: 520px; }
+.backcover a { color: #fff; text-underline-offset: 3px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .verse { animation: none; }
-  .spinner { animation: none; border-top-color: var(--color-accent); }
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 10px 18px;
+  color: var(--laminate);
+  background: var(--ink);
+  border-radius: 4px;
+  border-bottom: 3px dashed var(--desk-edge);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  opacity: 0;
+  translate: -50% 14px;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out);
 }
+.toast.show { opacity: 1; translate: -50% 0; pointer-events: auto; }
+.toast.error { background: var(--error); color: #fff; }
+.toast button { min-height: 36px; padding: 0 6px; color: var(--wipe); background: none; border: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.toast.error button { color: #fff; }
 
-/* ── Fullscreen Overlay ── */
-.fullscreen-overlay {
-  display: none;
+.fs {
   position: fixed;
   inset: 0;
   z-index: 800;
-  background: color-mix(in oklch, var(--color-paper) 40%, black);
+  display: none;
   flex-direction: column;
-  overflow: hidden;
+  color: var(--lyric);
+  background: radial-gradient(ellipse at 50% 45%, var(--screen) 55%, var(--screen-deep) 135%);
 }
-.fullscreen-overlay.active { display: flex; }
-.fs-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-  min-height: 56px;
-}
-.fs-song-info { flex: 1; min-width: 0; }
-.fs-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 400;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.fs-artist {
-  font-size: var(--text-sm);
-  color: var(--color-accent);
-  font-weight: 600;
-}
-.fs-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-shrink: 0;
-  flex-wrap: nowrap;
-}
-.fs-queue-next {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.fs-queue-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.fs-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink-muted);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), background-color 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-}
-.fs-btn:hover { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); }
-.fs-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.fs-btn:active { transform: scale(0.96); }
+.fs.active { display: flex; }
 .fs-body {
+  position: relative;
   flex: 1;
   overflow-y: auto;
-  padding: var(--space-16) clamp(var(--space-6), 10vw, 12rem);
+  scrollbar-width: thin;
+  scrollbar-color: var(--screen-soft) transparent;
+}
+.fs-body:focus-visible { outline-offset: -6px; }
+.fs .band { position: fixed; bottom: auto; top: 38%; height: 12vh; z-index: 1; }
+.fs-titlecard {
+  min-height: 60vh;
+  padding: 8vh 8vw 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-}
-.fs-lyrics {
-  max-width: 860px;
-  width: 100%;
-}
-.fs-verse {
-  font-family: var(--font-display);
-  font-size: clamp(1.6rem, 3.5vw, 3rem);
-  font-weight: 400;
-  font-style: normal;
-  line-height: 1.75;
-  color: var(--color-ink);
-  white-space: pre-wrap;
-  margin-bottom: var(--space-10);
-  letter-spacing: -0.01em;
-  animation: fadeUp 0.4s var(--ease-out) both;
-}
-.fs-verse:last-child { margin-bottom: 0; }
-.fs-shortcuts {
-  flex-shrink: 0;
-  padding: var(--space-2) var(--space-6);
-  border-top: 1px solid var(--color-border);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  display: flex;
-  gap: var(--space-4);
-}
-.fs-shortcuts kbd {
-  display: inline-block;
-  padding: 1px 5px;
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: 3px;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
-/* ── Queue items ── */
-.queue-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  cursor: pointer;
-  border-left: 2px solid transparent;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  margin-left: calc(-1 * var(--space-3));
-  transition: background 0.1s var(--ease-out), border-color 0.1s var(--ease-out);
-}
-.queue-item:hover { background: var(--color-paper-2); border-left-color: var(--color-accent-line); }
-.queue-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.queue-pos {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  width: 16px;
-  text-align: right;
-  flex-shrink: 0;
-}
-.queue-info { flex: 1; min-width: 0; }
-.queue-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--color-ink);
-}
-.queue-artist {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.queue-reorder {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  flex-shrink: 0;
-  opacity: 0;
-  transition: opacity 0.1s;
-}
-.queue-item:hover .queue-reorder,
-.queue-item:focus-within .queue-reorder { opacity: 1; }
-.queue-order-btn {
-  background: none;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  padding: 1px 4px;
-  border-radius: var(--radius-sm);
-  line-height: 1;
-  font-size: 10px;
-  transition: color 0.1s;
-}
-.queue-order-btn:hover { color: var(--color-accent); }
-.queue-order-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-.queue-order-btn:disabled { opacity: 0.25; cursor: default; }
-.queue-remove {
-  background: none;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-base);
-  line-height: 1;
-  opacity: 0;
-  flex-shrink: 0;
-  transition: opacity 0.15s var(--ease-out), color 0.15s var(--ease-out);
-}
-.queue-item:hover .queue-remove,
-.queue-item:focus-within .queue-remove { opacity: 1; }
-.queue-remove:hover { color: var(--color-danger); }
-.queue-remove:focus-visible { opacity: 1; outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.queue-badge {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-size: 10px;
-  font-weight: 700;
-  border-radius: 8px;
-  margin-left: var(--space-1);
-  vertical-align: middle;
+  gap: 14px;
+  text-align: center;
 }
+.fs-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2.25rem, 6vw, 5rem);
+  line-height: 1.1;
+  -webkit-text-stroke: 4px var(--screen-deep);
+  paint-order: stroke fill;
+}
+.fs-artist { font-family: var(--font-display); font-weight: 500; font-size: clamp(1.25rem, 2.4vw, 2rem); }
+.fs-lyrics { padding: 0 8vw 60vh; text-align: center; }
+.fs-lyrics .lyric-line { font-size: clamp(1.75rem, 4vw, 4.5rem); line-height: 1.25; -webkit-text-stroke-width: 6px; }
+.fs-lyrics .verse { margin-bottom: 1.2em; }
+.fs-exit { position: absolute; top: 16px; right: 16px; z-index: 3; }
+.fs .key { color: var(--lyric); background: rgb(20 31 110 / 0.7); border-color: var(--screen-soft); box-shadow: none; }
+.fs .key:hover { background: var(--screen-deep); }
+.fs-foot {
+  flex: none;
+  min-height: 64px;
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px 24px;
+  flex-wrap: wrap;
+  background: var(--screen-deep);
+}
+.fs-next { display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 14px; color: var(--ink); background: var(--slip); border-radius: 3px; rotate: -0.6deg; }
+.fs-next-label { font-family: var(--font-display); font-weight: 500; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs .fs-next .key { color: var(--ink); background: #fff; border-color: var(--slip-print); }
+.fs-hint { margin-left: auto; font-size: var(--text-sm); color: var(--screen-soft); }
 
-@keyframes skPulse { 50% { opacity: 0.45; } }
-body { padding-bottom: 72px; }
-.skeleton-lines { display: flex; flex-direction: column; gap: var(--space-3); width: min(420px, 90%); margin-top: var(--space-2); }
-.skeleton-lines i { display: block; height: 14px; border-radius: 7px; background: var(--color-paper-3); animation: skPulse 1.2s ease-in-out infinite; }
-.skeleton-lines i:nth-child(2) { width: 85%; animation-delay: 0.1s; }
-.skeleton-lines i:nth-child(3) { width: 92%; animation-delay: 0.2s; }
-.skeleton-lines i:nth-child(4) { width: 60%; animation-delay: 0.3s; }
-.history-item { animation: fadeUp 0.26s var(--ease-out) backwards; }
-.save-btn:active, .btn-action:active { transform: scale(0.97); }
-.toast.error { color: var(--color-paper); }
-@media (max-width: 768px) {
-  .save-btn, .btn-action, .fs-btn, .sidebar-tab, .history-remove { min-height: 44px; }
-  .history-remove { min-width: 40px; }
-  .toast { right: var(--space-4); left: var(--space-4); bottom: 72px; max-width: none; }
+@media (max-width: 1000px) {
+  .booth {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "screen" "strip" "rail" "book";
+    padding: 0 16px;
+  }
+  .topline, .backcover { padding-left: 16px; padding-right: 16px; }
+  .rail { position: static; min-height: 0; max-height: none; }
+  .rail-body { flex-direction: row; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; padding-bottom: 14px; }
+  .queue-list, .starters { flex-direction: row; }
+  .slip, .starter { flex: none; width: 250px; scroll-snap-align: start; }
+  .rail-empty-text { max-width: 320px; }
+  .slip-pad { display: none; }
+}
+@media (max-width: 720px) {
+  .screen { aspect-ratio: 16 / 10; min-height: 300px; border-width: 6px; border-radius: 14px; }
+  .title-card { padding: 20px 20px 0; height: 54%; }
+  .song-album { display: none; }
+  .album-art, .album-art-fallback { display: none; }
+  .song-meta { padding-right: 84px; }
+  .flag { right: 12px; width: 76px; min-height: 84px; }
+  .flag-note { display: none; }
+  .song-title { font-size: 1.5rem; }
+  .screen-state { padding: 16px 20px; gap: 12px; }
+  .strip .key-primary { flex: 1 1 100%; }
+  .preview-player { margin-left: 0; }
+  .spread { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .gutter { display: none; }
+  .book-page { min-height: 0; padding: 18px; }
+  .dividers { margin: 0 -18px 12px; padding: 0 8px; }
+  .divider-tab { padding: 0 12px; font-size: var(--text-sm); }
+  .songbook { padding: 10px; }
+  .fs-foot { padding: 10px 16px; }
+  .fs-hint { margin-left: 0; }
+  .toast { bottom: 76px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-lines i, .history-item { animation: none; }
-}
-@media (max-width: 768px) {
-  .search-btn, .sidebar-tab { min-height: 44px; }
-  .search-btn { min-width: 44px; }
+  .cue i, .attract-title, .title-card { animation: none !important; }
+  .toast { transition: none; }
 }
 </style>
 </head>
 <body>
 
-<!-- N13 Nav -->
-<nav class="nav" aria-label="Application navigation">
-  <span class="nav-wordmark">Lyric<em>Stage</em></span>
-  <div class="nav-search-pill" aria-hidden="true">
-    <div class="nav-pill-inner">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-      Search or ⌘K…
-    </div>
-  </div>
+<div id="app">
+<header class="topline">
+  <div class="wordmark-tab"><h1 class="wordmark">LyricStage</h1></div>
   <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
-    All Apps
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+    All apps
   </a>
-</nav>
+</header>
 
-<div class="page">
+<main class="booth">
 
-  <!-- Page head -->
-  <div class="page-head">
-    <h1 class="page-title">Lyric<em>Stage</em></h1>
-    <p class="page-desc">Display synced, legally sourced lyrics on any screen so your karaoke night runs without the tech headaches.</p>
-  </div>
-  <hr class="page-rule">
+  <section class="screen" aria-label="Room screen">
+    <div class="screen-state visible" id="empty-state">
+      <h2 class="attract-title">The mic is open</h2>
+      <p class="attract-sub">Find a song, check the words, and put them on the room screen. The queue holds tonight's requests.</p>
+      <span class="cue idle" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </div>
 
-  <!-- Search -->
-  <label class="search-label" for="search-input">Search for a song</label>
-  <div class="search-input-wrap">
-    <input
-      type="text"
-      id="search-input"
-      class="search-input"
-      placeholder="e.g. Adele – Rolling in the Deep"
-      autocomplete="off"
-      spellcheck="false"
-      aria-label="Search for a song"
-      aria-autocomplete="list"
-      aria-expanded="false"
-      aria-controls="ac-dropdown"
-    >
-    <button class="search-btn" id="search-btn" aria-label="Search">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-    </button>
-    <div class="ac-dropdown" id="ac-dropdown" role="listbox" aria-label="Song suggestions"></div>
-  </div>
+    <div class="screen-state" id="loading-state" role="status">
+      <span class="cue loop" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <p class="loading-msg" id="loading-msg">Searching…</p>
+    </div>
 
-  <!-- 30-sec preview player -->
-  <div class="preview-player" id="preview-player" role="region" aria-label="Song preview">
-    <button class="preview-play-btn" id="preview-play-btn" aria-label="Play 30-second preview">
-      <svg id="preview-icon-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-      <svg id="preview-icon-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-    </button>
-    <span class="preview-label" id="preview-label">30s preview</span>
-    <audio id="preview-audio" preload="none" aria-hidden="true"></audio>
-  </div>
-
-  <!-- Empty state -->
-  <div class="empty-state" id="empty-state">
-    <svg class="empty-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-      <rect x="10" y="8" width="44" height="48" rx="4" stroke-width="1.5"/>
-      <line x1="18" y1="20" x2="46" y2="20"/>
-      <line x1="18" y1="28" x2="46" y2="28"/>
-      <line x1="18" y1="36" x2="36" y2="36"/>
-      <circle cx="44" cy="48" r="8" fill="none"/>
-      <line x1="49" y1="53" x2="54" y2="58"/>
-    </svg>
-    <p class="empty-title">Search for any song</p>
-    <p class="empty-sub">Type an artist and song title, or just a song name. Select from the autocomplete to load lyrics.</p>
-  </div>
-
-  <!-- Loading -->
-  <div class="loading-state" id="loading-state" role="status" aria-label="Loading">
-    <div class="spinner" aria-hidden="true"></div>
-    <div class="loading-msg" id="loading-msg">Searching…</div>
-    <div class="skeleton-lines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  </div>
-
-  <!-- Error -->
-  <div class="error-state" id="error-state" role="alert">
-    <svg class="error-icon" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-    <p class="error-title">Lyrics not found</p>
-    <p class="error-msg">Lyrics not found for this song. Try a slightly different title or artist spelling.</p>
-  </div>
-
-  <!-- Lyrics panel -->
-  <div class="lyrics-panel" id="lyrics-panel">
-
-    <!-- Song header -->
-    <header class="song-header" id="song-header">
-      <div class="album-art-wrap">
-        <img class="album-art" id="album-art" src="" alt="" aria-hidden="true" style="display:none">
-        <div class="album-art-fallback" id="album-art-fallback" aria-hidden="true">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-        </div>
+    <div class="screen-state" id="error-state" role="alert">
+      <span class="cue off" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <div class="error-card">
+        <p class="error-title">Lyrics not found</p>
+        <p class="error-msg">Lyrics.ovh has no words for this song. Try a slightly different title or artist spelling.</p>
       </div>
-      <div class="song-meta">
-        <h2 class="song-title" id="song-title">Song Title</h2>
-        <p class="song-artist" id="song-artist">Artist</p>
-        <p class="song-album" id="song-album">Album · Year</p>
-        <div class="song-chips">
-          <span class="genre-chip" id="genre-chip" style="display:none">Genre</span>
-          <button class="save-btn" id="save-btn" aria-label="Save song to library">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-            Save
+    </div>
+
+    <div class="lyrics-panel" id="lyrics-panel">
+      <div class="lyrics-scroll" id="lyrics-scroll" tabindex="0" aria-label="Lyrics, scroll to move the cue band">
+        <header class="title-card" id="song-header">
+          <img class="album-art" id="album-art" src="" alt="" hidden>
+          <div class="album-art-fallback" id="album-art-fallback" aria-hidden="true">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </div>
+          <div class="song-meta">
+            <h2 class="song-title" id="song-title">Song title</h2>
+            <p class="made">Made famous by <b id="song-artist">Artist</b></p>
+            <p class="song-album" id="song-album">Album</p>
+            <p class="song-line"><span id="genre-chip" hidden></span><span id="stat-lines">0 lines</span><span id="stat-words">0 words</span></p>
+          </div>
+          <button class="flag" id="save-btn" type="button" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            <span>House favourite</span>
+            <span class="flag-note" id="save-note">Not flagged</span>
           </button>
-        </div>
+        </header>
+        <div class="cue-row"><span class="cue once" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+        <div class="lyrics-content" id="lyrics-content" role="region" aria-label="Song lyrics"></div>
       </div>
-    </header>
-
-    <!-- Lyrics actions -->
-    <div class="lyrics-actions" id="lyrics-actions">
-      <span class="lyrics-stat" id="stat-words" aria-label="Word count">— words</span>
-      <span class="lyrics-stat" id="stat-lines" aria-label="Line count">— lines</span>
-      <button class="btn-action" id="btn-copy" aria-label="Copy lyrics to clipboard">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        Copy lyrics
-      </button>
-      <button class="btn-action" id="btn-copy-attr" aria-label="Copy lyrics with attribution">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-        Copy with credit
-      </button>
-      <button class="btn-action" id="btn-add-queue" aria-label="Add to song queue">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-        Add to Queue
-      </button>
-      <button class="btn-action" id="btn-fullscreen" aria-label="Enter fullscreen projection mode">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-        Fullscreen
-      </button>
-    </div>
-
-    <!-- Lyrics display -->
-    <div class="lyrics-scroll" id="lyrics-scroll" tabindex="0">
-      <div class="lyrics-content" id="lyrics-content" aria-label="Song lyrics" role="region">
-        <!-- verses inserted by JS -->
-      </div>
-    </div>
-
-  </div>
-
-  <!-- History section -->
-  <section class="section" aria-label="Search history">
-    <h2 class="section-title">History</h2>
-
-    <div class="sidebar-tabs" role="tablist" aria-label="History tabs">
-      <button class="sidebar-tab active" id="tab-recent" role="tab" aria-selected="true" aria-controls="pane-recent">Recent</button>
-      <button class="sidebar-tab" id="tab-saved" role="tab" aria-selected="false" aria-controls="pane-saved">Saved</button>
-      <button class="sidebar-tab" id="tab-queue" role="tab" aria-selected="false" aria-controls="pane-queue">Queue<span class="queue-badge" id="queue-badge" style="display:none" aria-label="songs in queue">0</span></button>
-    </div>
-
-    <div class="sidebar-tab-pane active" id="pane-recent" role="tabpanel" aria-labelledby="tab-recent">
-      <div class="history-list" id="recent-list" role="list" aria-label="Recent searches">
-        <div class="history-empty">No recent searches yet.<br>Search for a song above.</div>
-      </div>
-    </div>
-
-    <div class="sidebar-tab-pane" id="pane-saved" role="tabpanel" aria-labelledby="tab-saved">
-      <div class="history-list" id="saved-list" role="list" aria-label="Saved songs">
-        <div class="history-empty">No saved songs yet.<br>Click the bookmark icon after loading a song.</div>
-      </div>
-    </div>
-
-    <div class="sidebar-tab-pane" id="pane-queue" role="tabpanel" aria-labelledby="tab-queue">
-      <div class="history-list" id="queue-list" role="list" aria-label="Song queue">
-        <div class="history-empty">No songs in the queue.<br>Load a song and click "Add to Queue".</div>
-      </div>
+      <div class="band" aria-hidden="true"></div>
     </div>
   </section>
 
-  <!-- Footer -->
-  <footer class="page-footer" role="contentinfo">
-    <span>Lyrics via <a href="https://lyrics.ovh" target="_blank" rel="noopener noreferrer">Lyrics.ovh</a> · Search via iTunes · For production use, integrate the Genius API for full licensing compliance</span>
-    <span>App 73 of 100</span>
-  </footer>
-
-</div>
-
-<!-- Fullscreen Overlay -->
-<div class="fullscreen-overlay" id="fullscreen-overlay" role="dialog" aria-modal="true" aria-label="Fullscreen projection mode">
-  <div class="fs-header">
-    <div class="fs-song-info">
-      <div class="fs-title" id="fs-title"></div>
-      <div class="fs-artist" id="fs-artist"></div>
-    </div>
-    <div class="fs-controls">
-      <div class="fs-queue-next" id="fs-queue-next" style="display:none">
-        <span class="fs-queue-label" id="fs-queue-label">Next: —</span>
-        <button class="fs-btn" id="fs-load-next-btn">Load next</button>
-      </div>
-      <button class="fs-btn" id="fs-exit-btn" aria-label="Exit fullscreen">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
-        Exit
+  <div class="strip" id="lyrics-actions">
+    <button class="key key-primary" id="btn-fullscreen" type="button" disabled>
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+      Put it on the screen
+    </button>
+    <button class="key key-slip" id="btn-add-queue" type="button" disabled>Write a slip</button>
+    <div class="copy-wrap">
+      <button class="key" id="btn-copy-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="copy-menu" disabled>
+        Copy
+        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
+      <div class="copy-menu" id="copy-menu" role="menu" aria-label="Copy lyrics" hidden>
+        <button type="button" role="menuitem" tabindex="-1" id="btn-copy">Lyrics only</button>
+        <button type="button" role="menuitem" tabindex="-1" id="btn-copy-attr">Lyrics with credit</button>
+      </div>
+    </div>
+    <div class="preview-player" id="preview-player" role="group" aria-label="Song preview">
+      <button class="key" id="preview-play-btn" type="button" aria-pressed="false">Hear 30 seconds</button>
+      <span class="preview-track" aria-hidden="true"><span class="preview-progress" id="preview-progress"></span></span>
+      <span class="preview-label" id="preview-label">0:00 / 0:30</span>
+      <audio id="preview-audio" preload="none"></audio>
     </div>
   </div>
-  <div class="fs-body" id="fs-body" tabindex="0">
-    <div class="fs-lyrics" id="fs-lyrics" aria-label="Song lyrics" role="region"></div>
+
+  <aside class="rail" aria-labelledby="tab-queue">
+    <div class="rail-head">
+      <h2 class="rail-title" id="tab-queue">Slip rail</h2>
+      <span class="queue-badge" id="queue-badge" hidden>0</span>
+    </div>
+    <p class="rail-sub">Top slip sings next. Alt with the arrow keys moves a slip.</p>
+    <div class="rail-body" id="pane-queue">
+      <div class="queue-list" id="queue-list" role="list" aria-label="Song queue" hidden></div>
+      <div id="queue-empty">
+        <p class="rail-empty-text">No slips yet. Start with one of these, or look a song up in the songbook.</p>
+        <div class="starters" id="starters" style="margin-top:12px">
+          <button class="starter" type="button" data-title="Auld Lang Syne">Auld Lang Syne</button>
+          <button class="starter" type="button" data-title="Danny Boy">Danny Boy</button>
+          <button class="starter" type="button" data-title="Amazing Grace">Amazing Grace</button>
+        </div>
+      </div>
+    </div>
+    <div class="slip-pad" id="slip-pad" aria-hidden="true"></div>
+  </aside>
+
+  <section class="songbook" aria-label="Songbook">
+    <div class="spread">
+      <div class="book-page page-index">
+        <label class="index-label" for="search-input">Find a song or artist</label>
+        <p class="index-hint">Type a title, or artist then title. Pick a row to load the words.</p>
+        <div class="search-row">
+          <input
+            type="text"
+            id="search-input"
+            class="search-input"
+            placeholder="Danny Boy"
+            autocomplete="off"
+            spellcheck="false"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="ac-dropdown"
+          >
+          <button class="search-btn" id="search-btn" type="button">Look it up</button>
+        </div>
+        <p class="ac-message" id="ac-message" role="status" hidden></p>
+        <div class="ac-dropdown" id="ac-dropdown" role="listbox" aria-label="Songs in the book"></div>
+      </div>
+      <div class="gutter" aria-hidden="true"></div>
+      <div class="book-page page-dividers">
+        <div class="dividers" role="tablist" aria-label="Songbook dividers">
+          <button class="divider-tab" id="tab-recent" role="tab" type="button" aria-selected="true" aria-controls="pane-recent">Looked up tonight</button>
+          <button class="divider-tab" id="tab-saved" role="tab" type="button" aria-selected="false" aria-controls="pane-saved" tabindex="-1">House favourites</button>
+        </div>
+        <div class="pane-lines" id="pane-recent" role="tabpanel" aria-labelledby="tab-recent">
+          <div id="recent-list" role="list" aria-label="Looked up tonight"></div>
+          <p class="page-empty" id="recent-empty">Nothing looked up yet. Songs you load show up here.</p>
+        </div>
+        <div class="pane-lines" id="pane-saved" role="tabpanel" aria-labelledby="tab-saved" hidden>
+          <div id="saved-list" role="list" aria-label="House favourites"></div>
+          <p class="page-empty" id="saved-empty">No favourites yet. Flag a song from its title card.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="backcover">
+  <div class="backcover-inner">
+    <p>Lyrics from <a href="https://lyrics.ovh" target="_blank" rel="noopener noreferrer">Lyrics.ovh</a>, song details and previews from iTunes. Show lyrics only where your venue's licence allows.</p>
+    <p>On the room screen: arrows scroll, Page keys jump a verse, Esc leaves the screen.</p>
   </div>
-  <div class="fs-shortcuts" aria-hidden="true">
-    <span><kbd>↑</kbd><kbd>↓</kbd> Scroll</span>
-    <span><kbd>PgUp</kbd><kbd>PgDn</kbd> Page</span>
-    <span><kbd>Esc</kbd> Exit</span>
+</footer>
+</div>
+
+<div class="fs" id="fullscreen-overlay" role="dialog" aria-modal="true" aria-label="Room screen">
+  <button class="key fs-exit" id="fs-exit-btn" type="button">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
+    Leave the screen
+  </button>
+  <div class="fs-body" id="fs-body" tabindex="0">
+    <div class="fs-titlecard">
+      <h2 class="fs-title" id="fs-title"></h2>
+      <p class="fs-artist" id="fs-artist"></p>
+      <span class="cue once" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </div>
+    <div class="fs-lyrics" id="fs-lyrics" role="region" aria-label="Song lyrics"></div>
+  </div>
+  <div class="band" aria-hidden="true"></div>
+  <div class="fs-foot">
+    <div class="fs-next" id="fs-queue-next" hidden>
+      <span class="fs-next-label" id="fs-queue-label">Next up</span>
+      <button class="key" id="fs-load-next-btn" type="button">Load next</button>
+    </div>
+    <p class="fs-hint">Arrows scroll, Page keys jump a verse, Esc leaves the screen</p>
   </div>
 </div>
 
-<!-- Toast -->
-<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="sr-only" id="live" aria-live="polite"></div>
 
 <script>
 (function () {
   'use strict';
 
-  // ── Storage keys ──
   const KEY_RECENT = 'lyricstage_recent_v2';
   const KEY_SAVED  = 'lyricstage_saved_v2';
   const KEY_QUEUE  = 'lyricstage_queue_v2';
 
-  // ── Rate limiting ──
-  const MIN_API_INTERVAL = 600; // ms between lyrics fetch chains
-  let lastFetchStart = 0;
   let fetchInProgress = false;
+  let acSeq = 0;
+  let acItems = [];
+  let acIndex = -1;
 
-  // ── State ──
   const state = {
-    currentTrack: null,   // { artist, title, album, year, genre, artworkUrl, previewUrl }
+    currentTrack: null,
     currentLyrics: '',
     previewPlaying: false,
     acDebounceTimer: null,
     recent: [],
     saved: [],
-    queue: [],            // [{ artist, title, album, year }]
+    queue: [],
   };
 
-  // ── DOM ──
   const $ = (id) => document.getElementById(id);
   const searchInput   = $('search-input');
   const searchBtn     = $('search-btn');
   const acDropdown    = $('ac-dropdown');
+  const acMessage     = $('ac-message');
   const previewPlayer = $('preview-player');
   const previewPlayBtn= $('preview-play-btn');
-  const previewIconPlay  = $('preview-icon-play');
-  const previewIconPause = $('preview-icon-pause');
   const previewLabel  = $('preview-label');
+  const previewProgress = $('preview-progress');
   const previewAudio  = $('preview-audio');
   const tabRecent     = $('tab-recent');
   const tabSaved      = $('tab-saved');
@@ -1154,10 +919,14 @@ body { padding-bottom: 72px; }
   const paneSaved     = $('pane-saved');
   const recentList    = $('recent-list');
   const savedList     = $('saved-list');
-  const emptyState    = $('empty-state');
-  const loadingState  = $('loading-state');
-  const errorState    = $('error-state');
-  const lyricsPanel   = $('lyrics-panel');
+  const recentEmpty   = $('recent-empty');
+  const savedEmpty    = $('saved-empty');
+  const views = {
+    empty:   $('empty-state'),
+    loading: $('loading-state'),
+    error:   $('error-state'),
+    lyrics:  $('lyrics-panel'),
+  };
   const albumArt      = $('album-art');
   const albumArtFallback = $('album-art-fallback');
   const songTitle     = $('song-title');
@@ -1165,8 +934,11 @@ body { padding-bottom: 72px; }
   const songAlbum     = $('song-album');
   const genreChip     = $('genre-chip');
   const saveBtn       = $('save-btn');
+  const saveNote      = $('save-note');
   const statWords     = $('stat-words');
   const statLines     = $('stat-lines');
+  const btnCopyMenu   = $('btn-copy-menu');
+  const copyMenu      = $('copy-menu');
   const btnCopy       = $('btn-copy');
   const btnCopyAttr   = $('btn-copy-attr');
   const btnAddQueue   = $('btn-add-queue');
@@ -1174,12 +946,12 @@ body { padding-bottom: 72px; }
   const lyricsScroll  = $('lyrics-scroll');
   const lyricsContent = $('lyrics-content');
   const toastEl       = $('toast');
-  // Queue
-  const tabQueue      = $('tab-queue');
-  const paneQueue     = $('pane-queue');
+  const liveEl        = $('live');
+  const appRoot       = $('app');
   const queueList     = $('queue-list');
+  const queueEmpty    = $('queue-empty');
   const queueBadge    = $('queue-badge');
-  // Fullscreen
+  const slipPad       = $('slip-pad');
   const fsOverlay     = $('fullscreen-overlay');
   const fsTitle       = $('fs-title');
   const fsArtist      = $('fs-artist');
@@ -1190,273 +962,299 @@ body { padding-bottom: 72px; }
   const fsQueueLabel  = $('fs-queue-label');
   const fsLoadNextBtn = $('fs-load-next-btn');
 
-  // ── Toast ──
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const scrollDriven = CSS.supports('animation-timeline: view()');
+
   let toastTimer;
-  function toast(msg, type = '') {
-    toastEl.textContent = msg;
-    toastEl.className = 'toast show' + (type ? ' ' + type : '');
+  function toast(msg, kind = '', undo) {
+    toastEl.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    toastEl.className = 'toast show' + (kind ? ' ' + kind : '');
+    toastEl.replaceChildren(Object.assign(document.createElement('span'), { textContent: msg }));
+    if (undo) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Undo' });
+      b.addEventListener('click', () => { undo(); toastEl.className = 'toast'; });
+      toastEl.appendChild(b);
+    }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toastEl.className = 'toast'; }, 3000);
+    toastTimer = setTimeout(() => { toastEl.className = 'toast'; }, undo ? 6000 : 3000);
   }
 
-  // ── View management ──
+  function announce(msg) {
+    liveEl.textContent = '';
+    requestAnimationFrame(() => { liveEl.textContent = msg; });
+  }
+
+  const ord = (n) => {
+    const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  };
+
   function showView(view) {
-    emptyState.style.display   = view === 'empty'   ? ''   : 'none';
-    loadingState.classList.toggle('visible', view === 'loading');
-    errorState.classList.toggle('visible',   view === 'error');
-    lyricsPanel.classList.toggle('visible',  view === 'lyrics');
+    Object.entries(views).forEach(([name, el]) => el.classList.toggle('visible', name === view));
   }
 
-  function setLoadingMsg(msg) {
-    $('loading-msg').textContent = msg;
+  function setStrip(on) {
+    btnFullscreen.disabled = !on;
+    btnAddQueue.disabled = !on;
+    btnCopyMenu.disabled = !on;
   }
 
-  // ── Escape HTML ──
+  function setLoadingMsg(msg) { $('loading-msg').textContent = msg; }
+
   function esc(s) {
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
-  // ── localStorage helpers ──
-  function loadRecent() {
-    try { state.recent = JSON.parse(localStorage.getItem(KEY_RECENT) || '[]'); } catch { state.recent = []; }
-  }
-  function saveRecent() { localStorage.setItem(KEY_RECENT, JSON.stringify(state.recent.slice(0, 10))); }
-  function loadSaved() {
-    try { state.saved = JSON.parse(localStorage.getItem(KEY_SAVED) || '[]'); } catch { state.saved = []; }
-  }
-  function saveSaved() { localStorage.setItem(KEY_SAVED, JSON.stringify(state.saved.slice(0, 20))); }
+  const same = (a, b) => a.artist.toLowerCase() === b.artist.toLowerCase() && a.title.toLowerCase() === b.title.toLowerCase();
+  const slipKey = (q) => `${q.artist.toLowerCase()}|${q.title.toLowerCase()}`;
 
-  function loadQueue() {
-    try { state.queue = JSON.parse(localStorage.getItem(KEY_QUEUE) || '[]'); } catch { state.queue = []; }
+  function loadList(key) {
+    try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
   }
-  function saveQueue() { localStorage.setItem(KEY_QUEUE, JSON.stringify(state.queue.slice(0, 30))); }
 
   function addRecent(track) {
-    state.recent = state.recent.filter(r =>
-      !(r.artist.toLowerCase() === track.artist.toLowerCase() && r.title.toLowerCase() === track.title.toLowerCase())
-    );
+    state.recent = state.recent.filter(r => !same(r, track));
     state.recent.unshift({ artist: track.artist, title: track.title, album: track.album, year: track.year });
-    saveRecent();
+    localStorage.setItem(KEY_RECENT, JSON.stringify(state.recent.slice(0, 10)));
     renderRecent();
   }
 
-  function isSaved(artist, title) {
-    return state.saved.some(s =>
-      s.artist.toLowerCase() === artist.toLowerCase() && s.title.toLowerCase() === title.toLowerCase()
-    );
+  const isSaved = (artist, title) => state.saved.some(s => same(s, { artist, title }));
+
+  function setFlag(saved) {
+    saveBtn.setAttribute('aria-pressed', String(saved));
+    saveNote.textContent = saved ? 'On the favourites page' : 'Not flagged';
+  }
+
+  function removeSaved(item) {
+    state.saved = state.saved.filter(s => !same(s, item));
+    localStorage.setItem(KEY_SAVED, JSON.stringify(state.saved.slice(0, 20)));
+    renderSaved();
+    if (state.currentTrack && same(state.currentTrack, item)) setFlag(false);
   }
 
   function toggleSaved() {
     if (!state.currentTrack) return;
     const { artist, title, album, year } = state.currentTrack;
     if (isSaved(artist, title)) {
-      state.saved = state.saved.filter(s =>
-        !(s.artist.toLowerCase() === artist.toLowerCase() && s.title.toLowerCase() === title.toLowerCase())
-      );
-      saveBtn.textContent = '';
-      saveBtn.insertAdjacentHTML('afterbegin', `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Save`);
-      saveBtn.classList.remove('saved');
-      toast('Removed from saved songs');
-    } else {
-      state.saved.unshift({ artist, title, album, year });
-      saveBtn.textContent = '';
-      saveBtn.insertAdjacentHTML('afterbegin', `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Saved`);
-      saveBtn.classList.add('saved');
-      toast('Song saved', 'success');
+      removeSaved({ artist, title });
+      toast('Removed from house favourites');
+      return;
     }
-    saveSaved();
+    state.saved.unshift({ artist, title, album, year });
+    localStorage.setItem(KEY_SAVED, JSON.stringify(state.saved.slice(0, 20)));
+    setFlag(true);
     renderSaved();
+    toast('Flagged as a house favourite');
   }
 
-  // ── Render Recent ──
+  const flagSvg = '<svg class="row-flag" viewBox="0 0 12 16" aria-hidden="true"><path d="M0 0h12v16L6 12 0 16z"/></svg>';
+  const closeSvg = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+
+  function historyRow(item, saved) {
+    const el = document.createElement('div');
+    el.className = 'row';
+    el.setAttribute('role', 'listitem');
+    el.innerHTML = `${saved ? flagSvg : ''}<button class="row-open" type="button"><span class="row-title">${esc(item.title)}</span><span class="leader" aria-hidden="true"></span><span class="row-artist">${esc(item.artist)}</span></button>${saved ? `<button class="row-remove" type="button" aria-label="Remove ${esc(item.title)} from house favourites">${closeSvg}</button>` : ''}`;
+    el.querySelector('.row-open').addEventListener('click', () => loadByArtistTitle(item.artist, item.title));
+    if (saved) el.querySelector('.row-remove').addEventListener('click', () => { removeSaved(item); toast('Removed from house favourites'); });
+    return el;
+  }
+
   function renderRecent() {
-    if (!state.recent.length) {
-      recentList.innerHTML = '<div class="history-empty">No recent searches yet.<br>Search for a song above.</div>';
-      return;
-    }
-    recentList.innerHTML = '';
-    state.recent.forEach((item) => {
-      const el = document.createElement('div');
-      el.className = 'history-item';
-      el.setAttribute('role', 'listitem');
-      el.tabIndex = 0;
-      el.innerHTML = `
-        <div class="history-dot" aria-hidden="true"></div>
-        <div class="history-info">
-          <div class="history-title">${esc(item.title)}</div>
-          <div class="history-artist">${esc(item.artist)}</div>
-        </div>`;
-      el.addEventListener('click', () => loadByArtistTitle(item.artist, item.title));
-      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadByArtistTitle(item.artist, item.title); } });
-      recentList.appendChild(el);
-    });
+    recentEmpty.hidden = state.recent.length > 0;
+    recentList.hidden = !state.recent.length;
+    recentList.replaceChildren(...state.recent.map(i => historyRow(i, false)));
   }
 
-  // ── Render Saved ──
   function renderSaved() {
-    if (!state.saved.length) {
-      savedList.innerHTML = '<div class="history-empty">No saved songs yet.<br>Click the bookmark icon after loading a song.</div>';
-      return;
-    }
-    savedList.innerHTML = '';
-    state.saved.forEach((item) => {
-      const el = document.createElement('div');
-      el.className = 'history-item saved-item';
-      el.setAttribute('role', 'listitem');
-      el.tabIndex = 0;
-      el.innerHTML = `
-        <div class="history-dot" aria-hidden="true"></div>
-        <div class="history-info">
-          <div class="history-title">${esc(item.title)}</div>
-          <div class="history-artist">${esc(item.artist)}</div>
-        </div>
-        <button class="history-remove" aria-label="Remove ${esc(item.title)} from saved songs" title="Remove">×</button>`;
-      el.querySelector('.history-remove').addEventListener('click', (e) => {
-        e.stopPropagation();
-        state.saved = state.saved.filter(s =>
-          !(s.artist.toLowerCase() === item.artist.toLowerCase() && s.title.toLowerCase() === item.title.toLowerCase())
-        );
-        saveSaved();
-        renderSaved();
-        // Update save button if currently showing this song
-        if (state.currentTrack &&
-            state.currentTrack.artist.toLowerCase() === item.artist.toLowerCase() &&
-            state.currentTrack.title.toLowerCase() === item.title.toLowerCase()) {
-          saveBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Save`;
-          saveBtn.classList.remove('saved');
-        }
-        toast('Removed from saved songs');
-      });
-      el.addEventListener('click', (e) => { if (!e.target.classList.contains('history-remove')) loadByArtistTitle(item.artist, item.title); });
-      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadByArtistTitle(item.artist, item.title); } });
-      savedList.appendChild(el);
+    savedEmpty.hidden = state.saved.length > 0;
+    savedList.hidden = !state.saved.length;
+    savedList.replaceChildren(...state.saved.map(i => historyRow(i, true)));
+  }
+
+  function snapshotSlips() {
+    const m = new Map();
+    queueList.querySelectorAll('.slip').forEach(el => m.set(el.dataset.key, el.getBoundingClientRect()));
+    return m;
+  }
+
+  function flip(before, newKey) {
+    if (reduceMotion.matches) return;
+    queueList.querySelectorAll('.slip').forEach(el => {
+      const now = el.getBoundingClientRect();
+      const prev = before.get(el.dataset.key);
+      if (prev) {
+        const dx = prev.left - now.left, dy = prev.top - now.top;
+        if (dx || dy) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.2)' });
+      } else if (el.dataset.key === newKey) {
+        const pad = slipPad.getBoundingClientRect();
+        const fromX = pad.width ? pad.left - now.left : 0;
+        const fromY = pad.width ? pad.top - now.top : 40;
+        el.animate([{ transform: `translate(${fromX}px, ${fromY}px) scale(0.92)`, opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.25)' });
+      }
     });
   }
 
-  // ── Render Queue ──
-  function renderQueue() {
+  const chevron = (up) => `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><polyline points="${up ? '6 15 12 9 18 15' : '6 9 12 15 18 9'}"/></svg>`;
+
+  function slipEl(item, idx) {
+    const el = document.createElement('div');
+    const t = esc(item.title);
+    el.className = 'slip';
+    el.dataset.key = slipKey(item);
+    el.tabIndex = 0;
+    el.setAttribute('role', 'listitem');
+    el.innerHTML = `<span class="slip-num" aria-hidden="true">${idx + 1}</span>
+      <button class="slip-open" type="button">${idx === 0 ? '<span class="up-next">Up next</span>' : ''}<span class="slip-title">${t}</span><span class="slip-artist">${esc(item.artist)}</span></button>
+      <div class="slip-keys">
+        <button class="nudge nudge-up" type="button" aria-label="Move ${t} up" ${idx === 0 ? 'disabled' : ''}>${chevron(true)}</button>
+        <button class="nudge nudge-down" type="button" aria-label="Move ${t} down" ${idx === state.queue.length - 1 ? 'disabled' : ''}>${chevron(false)}</button>
+        <button class="tear" type="button" aria-label="Tear off ${t}">Tear off</button>
+      </div>`;
+    el.querySelector('.slip-open').addEventListener('click', () => loadByArtistTitle(item.artist, item.title));
+    el.querySelector('.nudge-up').addEventListener('click', () => moveSlip(idx, -1, '.nudge-up'));
+    el.querySelector('.nudge-down').addEventListener('click', () => moveSlip(idx, 1, '.nudge-down'));
+    el.querySelector('.tear').addEventListener('click', () => tearSlip(idx));
+    el.addEventListener('keydown', (e) => {
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        moveSlip(idx, e.key === 'ArrowUp' ? -1 : 1, null);
+      }
+    });
+    return el;
+  }
+
+  function renderQueue(newKey) {
+    const before = snapshotSlips();
     const count = state.queue.length;
     queueBadge.textContent = count;
-    queueBadge.style.display = count > 0 ? '' : 'none';
-    if (!count) {
-      queueList.innerHTML = '<div class="history-empty">No songs in the queue.<br>Load a song and click "Add to Queue".</div>';
-      return;
+    queueBadge.hidden = !count;
+    queueEmpty.hidden = count > 0;
+    queueList.hidden = !count;
+    queueList.replaceChildren(...state.queue.map(slipEl));
+    flip(before, newKey);
+  }
+
+  function commitQueue(newKey) {
+    localStorage.setItem(KEY_QUEUE, JSON.stringify(state.queue.slice(0, 30)));
+    renderQueue(newKey);
+    updateFsQueueIndicator();
+  }
+
+  function moveSlip(idx, dir, focusSel) {
+    const j = idx + dir;
+    if (j < 0 || j >= state.queue.length) return;
+    [state.queue[idx], state.queue[j]] = [state.queue[j], state.queue[idx]];
+    commitQueue();
+    announce(`Moved to ${j + 1} of ${state.queue.length}`);
+    const target = queueList.children[j];
+    const btn = focusSel && target.querySelector(focusSel);
+    (btn && !btn.disabled ? btn : target).focus();
+  }
+
+  function tearSlip(idx) {
+    const el = queueList.children[idx];
+    const finish = () => {
+      const [removed] = state.queue.splice(idx, 1);
+      commitQueue();
+      announce(`Tore off ${removed.title}`);
+      toast(`Tore off ${removed.title}`, '', () => {
+        state.queue.splice(Math.min(idx, state.queue.length), 0, removed);
+        commitQueue(slipKey(removed));
+      });
+    };
+    if (reduceMotion.matches) { finish(); return; }
+    el.classList.add('tearing');
+    setTimeout(finish, 180);
+  }
+
+  const dividerTabs = [[tabRecent, paneRecent], [tabSaved, paneSaved]];
+  function activateTab(tab) {
+    dividerTabs.forEach(([t, p]) => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      p.hidden = !on;
+    });
+  }
+  dividerTabs.forEach(([t]) => t.addEventListener('click', () => activateTab(t)));
+  $('tab-recent').parentElement.addEventListener('keydown', (e) => {
+    const i = dividerTabs.findIndex(([t]) => t === document.activeElement);
+    if (i < 0) return;
+    const keys = { ArrowRight: (i + 1) % 2, ArrowLeft: (i + 1) % 2, Home: 0, End: 1 };
+    if (!(e.key in keys)) return;
+    e.preventDefault();
+    const next = dividerTabs[keys[e.key]][0];
+    activateTab(next);
+    next.focus();
+  });
+
+  function setActive(i) {
+    acIndex = i;
+    acItems.forEach((el, k) => el.setAttribute('aria-selected', String(k === i)));
+    if (i >= 0) {
+      searchInput.setAttribute('aria-activedescendant', acItems[i].id);
+      acItems[i].scrollIntoView({ block: 'nearest' });
+    } else {
+      searchInput.removeAttribute('aria-activedescendant');
     }
-    queueList.innerHTML = '';
-    state.queue.forEach((item, idx) => {
-      const el = document.createElement('div');
-      el.className = 'queue-item';
-      el.setAttribute('role', 'listitem');
-      el.tabIndex = 0;
-      el.innerHTML = `
-        <span class="queue-pos" aria-label="Position ${idx + 1}">${idx + 1}</span>
-        <div class="queue-info">
-          <div class="queue-title">${esc(item.title)}</div>
-          <div class="queue-artist">${esc(item.artist)}</div>
-        </div>
-        <div class="queue-reorder" aria-label="Reorder">
-          <button class="queue-order-btn" aria-label="Move up" title="Move up" ${idx === 0 ? 'disabled' : ''}>▲</button>
-          <button class="queue-order-btn" aria-label="Move down" title="Move down" ${idx === state.queue.length - 1 ? 'disabled' : ''}>▼</button>
-        </div>
-        <button class="queue-remove" aria-label="Remove ${esc(item.title)} from queue" title="Remove">×</button>`;
-      const [upBtn, downBtn] = el.querySelectorAll('.queue-order-btn');
-      upBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (idx === 0) return;
-        [state.queue[idx - 1], state.queue[idx]] = [state.queue[idx], state.queue[idx - 1]];
-        saveQueue(); renderQueue(); updateFsQueueIndicator();
-      });
-      downBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (idx === state.queue.length - 1) return;
-        [state.queue[idx + 1], state.queue[idx]] = [state.queue[idx], state.queue[idx + 1]];
-        saveQueue(); renderQueue(); updateFsQueueIndicator();
-      });
-      el.querySelector('.queue-remove').addEventListener('click', (e) => {
-        e.stopPropagation();
-        state.queue.splice(idx, 1);
-        saveQueue(); renderQueue(); updateFsQueueIndicator();
-        toast('Removed from queue');
-      });
-      el.addEventListener('click', (e) => {
-        if (e.target.classList.contains('queue-order-btn') || e.target.classList.contains('queue-remove')) return;
-        loadByArtistTitle(item.artist, item.title);
-      });
-      el.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadByArtistTitle(item.artist, item.title); }
-      });
-      queueList.appendChild(el);
-    });
   }
 
-  // ── Tabs (3 tabs) ──
-  function activateTab(active) {
-    [tabRecent, tabSaved, tabQueue].forEach(t => {
-      t.classList.remove('active'); t.setAttribute('aria-selected', 'false');
-    });
-    [paneRecent, paneSaved, paneQueue].forEach(p => p.classList.remove('active'));
-    active.tab.classList.add('active'); active.tab.setAttribute('aria-selected', 'true');
-    active.pane.classList.add('active');
+  function openAc() { searchInput.setAttribute('aria-expanded', 'true'); }
+  function closeAc() {
+    acSeq++;
+    acDropdown.classList.remove('open');
+    acDropdown.replaceChildren();
+    acItems = [];
+    acMessage.hidden = true;
+    acMessage.textContent = '';
+    setActive(-1);
+    searchInput.setAttribute('aria-expanded', 'false');
   }
-  tabRecent.addEventListener('click', () => activateTab({ tab: tabRecent, pane: paneRecent }));
-  tabSaved.addEventListener('click',  () => activateTab({ tab: tabSaved,  pane: paneSaved  }));
-  tabQueue.addEventListener('click',  () => activateTab({ tab: tabQueue,  pane: paneQueue  }));
 
-  // ── Autocomplete (iTunes) ──
+  function acNote(text) {
+    acDropdown.classList.remove('open');
+    acDropdown.replaceChildren();
+    acItems = [];
+    acMessage.textContent = text;
+    acMessage.hidden = false;
+    openAc();
+  }
+
   async function fetchAutocomplete(query) {
     if (query.length < 2) { closeAc(); return; }
-    acDropdown.innerHTML = '<div class="ac-message">Searching…</div>';
-    openAc();
+    const seq = ++acSeq;
+    acNote('Searching…');
     try {
-      const term = encodeURIComponent(query);
-      const url = `https://itunes.apple.com/search?term=${term}&media=music&limit=8&entity=song`;
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=8&entity=song`;
       const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error('iTunes error');
       const data = await res.json();
+      if (seq !== acSeq) return;
       const results = data.results || [];
-      if (!results.length) {
-        acDropdown.innerHTML = '<div class="ac-message">No results found</div>';
-        return;
-      }
-      acDropdown.innerHTML = '';
-      results.forEach((r) => {
+      if (!results.length) { acNote('No songs in the book for that'); return; }
+      acMessage.hidden = true;
+      acDropdown.replaceChildren();
+      acItems = results.map((r, k) => {
         const item = document.createElement('div');
         item.className = 'ac-item';
+        item.id = `ac-opt-${k}`;
         item.setAttribute('role', 'option');
-        item.tabIndex = 0;
-        const thumb = r.artworkUrl100 ? r.artworkUrl100.replace('100x100', '36x36') : '';
-        item.innerHTML = `
-          ${thumb ? `<img class="ac-art" src="${esc(thumb)}" alt="" aria-hidden="true" loading="lazy">` : '<div class="ac-art"></div>'}
-          <div class="ac-info">
-            <div class="ac-title">${esc(r.trackName)}</div>
-            <div class="ac-artist">${esc(r.artistName)}${r.collectionName ? ' · ' + esc(r.collectionName) : ''}</div>
-          </div>`;
-        item.addEventListener('click', () => {
-          closeAc();
-          loadFromItunesResult(r);
-        });
-        item.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            closeAc();
-            loadFromItunesResult(r);
-          }
-        });
+        item.setAttribute('aria-selected', 'false');
+        item.innerHTML = `<span class="ac-title">${esc(r.trackName)}</span><span class="leader" aria-hidden="true"></span><span class="ac-artist">${esc(r.artistName)}</span><span class="ac-year">${esc((r.releaseDate || '').slice(0, 4))}</span>`;
+        item.addEventListener('click', () => { closeAc(); loadFromItunesResult(r); });
         acDropdown.appendChild(item);
+        return item;
       });
+      acDropdown.classList.add('open');
+      acIndex = -1;
     } catch {
-      acDropdown.innerHTML = '<div class="ac-message">Search unavailable</div>';
+      if (seq === acSeq) acNote('The songbook is out of reach right now');
     }
   }
 
-  function openAc() {
-    acDropdown.classList.add('open');
-    searchInput.setAttribute('aria-expanded', 'true');
-  }
-  function closeAc() {
-    acDropdown.classList.remove('open');
-    searchInput.setAttribute('aria-expanded', 'false');
-  }
+  acDropdown.addEventListener('mousedown', (e) => e.preventDefault());
 
   searchInput.addEventListener('input', () => {
     clearTimeout(state.acDebounceTimer);
@@ -1466,55 +1264,30 @@ body { padding-bottom: 72px; }
   });
 
   searchInput.addEventListener('keydown', (e) => {
+    const n = acItems.length;
     if (e.key === 'Escape') { closeAc(); return; }
+    if (e.key === 'ArrowDown' && n) { e.preventDefault(); setActive((acIndex + 1) % n); return; }
+    if (e.key === 'ArrowUp' && n) { e.preventDefault(); setActive((acIndex - 1 + n) % n); return; }
     if (e.key === 'Enter') {
-      closeAc();
-      handleManualSearch();
-    }
-    if (e.key === 'ArrowDown') {
       e.preventDefault();
-      const first = acDropdown.querySelector('.ac-item');
-      if (first) first.focus();
+      if (acIndex >= 0) acItems[acIndex].click();
+      else { closeAc(); handleManualSearch(); }
     }
-  });
-
-  // Navigate dropdown with keyboard
-  acDropdown.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      const focused = document.activeElement;
-      const next = focused.nextElementSibling;
-      if (next && next.classList.contains('ac-item')) next.focus();
-    }
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      const focused = document.activeElement;
-      const prev = focused.previousElementSibling;
-      if (prev && prev.classList.contains('ac-item')) prev.focus();
-      else searchInput.focus();
-    }
-    if (e.key === 'Escape') { closeAc(); searchInput.focus(); }
   });
 
   document.addEventListener('pointerdown', (e) => {
-    if (!acDropdown.contains(e.target) && e.target !== searchInput && e.target !== searchBtn) {
-      closeAc();
-    }
+    if (!acDropdown.contains(e.target) && e.target !== searchInput && e.target !== searchBtn) closeAc();
+    if (!copyMenu.hidden && !copyMenu.contains(e.target) && !btnCopyMenu.contains(e.target)) closeMenu(false);
   }, { passive: true });
 
-  searchBtn.addEventListener('click', () => {
-    closeAc();
-    handleManualSearch();
-  });
+  searchBtn.addEventListener('click', () => { closeAc(); handleManualSearch(); });
 
-  // ── Manual search ──
   async function handleManualSearch() {
-    if (fetchInProgress) { toast('Please wait — fetch in progress'); return; }
+    if (fetchInProgress) { toast('One lookup at a time, please wait'); return; }
     const raw = searchInput.value.trim();
-    if (!raw) { toast('Enter an artist or song to search', 'error'); searchInput.focus(); return; }
+    if (!raw) { toast('Type a song or artist first', 'error'); searchInput.focus(); return; }
 
     let artist = '', title = '';
-    // Try "Artist – Song" or "Artist - Song"
     const dashMatch = raw.match(/^(.+?)\s*[–—-]\s*(.+)$/);
     if (dashMatch) {
       artist = dashMatch[1].trim();
@@ -1523,12 +1296,10 @@ body { padding-bottom: 72px; }
       title = raw;
     }
 
-    // Search iTunes first
     setLoadingMsg('Searching iTunes…');
     showView('loading');
     try {
-      const term = encodeURIComponent(raw);
-      const url = `https://itunes.apple.com/search?term=${term}&media=music&limit=1&entity=song`;
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(raw)}&media=music&limit=1&entity=song`;
       const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
       if (res.ok) {
         const data = await res.json();
@@ -1537,88 +1308,68 @@ body { padding-bottom: 72px; }
           return;
         }
       }
-    } catch {
-      // fall through to direct lyrics lookup
-    }
+    } catch {}
 
-    // Fallback: use parsed artist/title
     if (!artist) {
-      toast('Song not found on iTunes. Try "Artist – Song" format.', 'error');
-      showView('empty');
+      toast('Not in the book. Try "Artist – Song".', 'error');
+      showView(state.currentTrack ? 'lyrics' : 'empty');
       return;
     }
     await fetchLyricsOnly(artist, title, {});
   }
 
-  // ── Load from iTunes result ──
-  async function loadFromItunesResult(r) {
-    closeAc();
-    const track = {
-      artist:     r.artistName || '',
-      title:      r.trackName || '',
+  function trackFrom(r, artist, title) {
+    return {
+      artist:     r.artistName || artist,
+      title:      r.trackName || title,
       album:      r.collectionName || '',
       year:       r.releaseDate ? r.releaseDate.slice(0, 4) : '',
       genre:      r.primaryGenreName || '',
       artworkUrl: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '200x200bb') : '',
       previewUrl: r.previewUrl || '',
     };
+  }
+
+  async function loadFromItunesResult(r) {
+    closeAc();
+    const track = trackFrom(r, '', '');
     searchInput.value = `${track.artist} – ${track.title}`;
     await fetchLyricsOnly(track.artist, track.title, track);
   }
 
-  // ── Load by artist + title (from history) ──
   async function loadByArtistTitle(artist, title) {
-    if (fetchInProgress) { toast('Please wait — fetch in progress'); return; }
+    if (fetchInProgress) { toast('One lookup at a time, please wait'); return; }
     searchInput.value = `${artist} – ${title}`;
     closeAc();
     setLoadingMsg('Fetching track info…');
     showView('loading');
 
-    // Try iTunes for metadata
-    let track = { artist, title, album: '', year: '', genre: '', artworkUrl: '', previewUrl: '' };
+    let track = trackFrom({}, artist, title);
     try {
-      const term = encodeURIComponent(`${artist} ${title}`);
-      const url = `https://itunes.apple.com/search?term=${term}&media=music&limit=1&entity=song`;
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(`${artist} ${title}`)}&media=music&limit=1&entity=song`;
       const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
       if (res.ok) {
         const data = await res.json();
-        if (data.results && data.results.length > 0) {
-          const r = data.results[0];
-          track = {
-            artist:     r.artistName || artist,
-            title:      r.trackName || title,
-            album:      r.collectionName || '',
-            year:       r.releaseDate ? r.releaseDate.slice(0, 4) : '',
-            genre:      r.primaryGenreName || '',
-            artworkUrl: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '200x200bb') : '',
-            previewUrl: r.previewUrl || '',
-          };
-        }
+        if (data.results && data.results.length > 0) track = trackFrom(data.results[0], artist, title);
       }
-    } catch { /* use defaults */ }
+    } catch {}
 
     await fetchLyricsOnly(artist, title, track);
   }
 
-  // ── Fetch lyrics from Lyrics.ovh ──
   async function fetchLyricsOnly(artist, title, trackMeta) {
     setLoadingMsg('Fetching lyrics…');
-    if (!loadingState.classList.contains('visible')) showView('loading');
+    if (!views.loading.classList.contains('visible')) showView('loading');
     fetchInProgress = true;
-    lastFetchStart = Date.now();
 
     let lyrics = null;
     try {
-      const encA = encodeURIComponent(artist);
-      const encT = encodeURIComponent(title);
-      const res = await fetch(`https://api.lyrics.ovh/v1/${encA}/${encT}`, { signal: AbortSignal.timeout(8000) });
+      const res = await fetch(`https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`, { signal: AbortSignal.timeout(8000) });
       if (res.ok) {
         const data = await res.json();
-        if (data.lyrics && data.lyrics.trim().length > 0) {
-          lyrics = data.lyrics.trim();
-        }
+        if (data.lyrics && data.lyrics.trim().length > 0) lyrics = data.lyrics.trim();
       }
-    } catch { /* network error */ } finally {
+    } catch {} finally {
       fetchInProgress = false;
     }
 
@@ -1627,7 +1378,6 @@ body { padding-bottom: 72px; }
       return;
     }
 
-    // Build final track state
     state.currentTrack = {
       artist,
       title,
@@ -1641,82 +1391,91 @@ body { padding-bottom: 72px; }
 
     renderLyrics(lyrics, state.currentTrack);
     addRecent(state.currentTrack);
-    setupPreview(state.currentTrack.previewUrl, title, artist);
+    setupPreview(state.currentTrack.previewUrl);
+    setStrip(true);
     showView('lyrics');
     lyricsScroll.scrollTop = 0;
-    toast(`Lyrics loaded — ${title}`);
+    watchLines(lyricsScroll, lyricsContent);
+    toast(`Loaded ${title}`);
   }
 
-  // ── Render lyrics ──
+  function buildVerses(text, cls) {
+    const frag = document.createDocumentFragment();
+    text.split(/\n{2,}/).forEach((section) => {
+      const lines = section.split('\n').map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return;
+      const verse = document.createElement('div');
+      verse.className = cls;
+      lines.forEach((line) => {
+        const span = document.createElement('span');
+        span.className = 'lyric-line';
+        span.dataset.text = line;
+        span.textContent = line;
+        verse.appendChild(span);
+      });
+      frag.appendChild(verse);
+    });
+    return frag;
+  }
+
+  const lineWatchers = new Map();
+  function watchLines(root, container) {
+    lineWatchers.get(root)?.disconnect();
+    lineWatchers.delete(root);
+    if (scrollDriven && !reduceMotion.matches) return;
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(({ target, isIntersecting, boundingClientRect, rootBounds }) => {
+        target.classList.toggle('is-lit', isIntersecting || (!!rootBounds && boundingClientRect.top < rootBounds.top));
+      });
+    }, { root, rootMargin: '-38% 0px -50% 0px' });
+    container.querySelectorAll('.lyric-line').forEach(l => io.observe(l));
+    lineWatchers.set(root, io);
+  }
+
   function renderLyrics(lyrics, track) {
-    // Song header
     songTitle.textContent  = track.title;
     songArtist.textContent = track.artist;
+    songAlbum.textContent  = [track.album, track.year].filter(Boolean).join(' · ') || 'Album not listed';
 
-    const albumYear = [track.album, track.year].filter(Boolean).join(' · ');
-    songAlbum.textContent = albumYear || 'Unknown album';
+    genreChip.textContent = track.genre;
+    genreChip.hidden = !track.genre;
 
-    if (track.genre) {
-      genreChip.textContent = track.genre;
-      genreChip.style.display = '';
-    } else {
-      genreChip.style.display = 'none';
-    }
-
-    // Album art
     if (track.artworkUrl) {
       albumArt.src = track.artworkUrl;
       albumArt.alt = `${track.title} album art`;
-      albumArt.style.display = 'block';
-      albumArtFallback.style.display = 'none';
-      albumArt.onerror = () => {
-        albumArt.style.display = 'none';
-        albumArtFallback.style.display = 'flex';
-      };
+      albumArt.hidden = false;
+      albumArtFallback.hidden = true;
+      albumArt.onerror = () => { albumArt.hidden = true; albumArtFallback.hidden = false; };
     } else {
-      albumArt.style.display = 'none';
-      albumArtFallback.style.display = 'flex';
+      albumArt.hidden = true;
+      albumArtFallback.hidden = false;
     }
 
-    // Save button state
-    const saved = isSaved(track.artist, track.title);
-    saveBtn.className = 'save-btn' + (saved ? ' saved' : '');
-    saveBtn.innerHTML = saved
-      ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Saved`
-      : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Save`;
+    setFlag(isSaved(track.artist, track.title));
+    lyricsContent.replaceChildren(buildVerses(lyrics, 'verse'));
 
-    // Parse and render verses
-    const sections = lyrics.split(/\n{2,}/);
-    lyricsContent.innerHTML = '';
-    sections.forEach((section, i) => {
-      const trimmed = section.trim();
-      if (!trimmed) return;
-      const div = document.createElement('div');
-      div.className = 'verse';
-      div.style.animationDelay = `${i * 0.04}s`;
-      div.textContent = trimmed;
-      lyricsContent.appendChild(div);
-    });
-
-    // Stats
     const words = lyrics.split(/\s+/).filter(Boolean).length;
-    const lines  = lyrics.split(/\n/).filter(l => l.trim()).length;
+    const lines = lyrics.split(/\n/).filter(l => l.trim()).length;
     statWords.textContent = `${words.toLocaleString()} words`;
     statLines.textContent = `${lines.toLocaleString()} lines`;
   }
 
-  // ── Preview player ──
-  function setupPreview(previewUrl, title, artist) {
-    // Stop any existing audio
+  const fmtTime = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+  function paintPreview(playing) {
+    state.previewPlaying = playing;
+    previewPlayBtn.setAttribute('aria-pressed', String(playing));
+    const t = previewAudio.currentTime || 0;
+    previewLabel.textContent = `${fmtTime(t)} / 0:30`;
+    previewProgress.style.transform = `scaleX(${Math.min(t / 30, 1)})`;
+  }
+
+  function setupPreview(previewUrl) {
     previewAudio.pause();
     previewAudio.currentTime = 0;
-    previewIconPlay.style.display = '';
-    previewIconPause.style.display = 'none';
-    state.previewPlaying = false;
-
+    paintPreview(false);
     if (previewUrl) {
       previewAudio.src = previewUrl;
-      previewLabel.textContent = `${artist} – ${title}`;
       previewPlayer.classList.add('visible');
     } else {
       previewPlayer.classList.remove('visible');
@@ -1726,109 +1485,113 @@ body { padding-bottom: 72px; }
   previewPlayBtn.addEventListener('click', () => {
     if (state.previewPlaying) {
       previewAudio.pause();
-      previewIconPlay.style.display = '';
-      previewIconPause.style.display = 'none';
-      state.previewPlaying = false;
+      paintPreview(false);
     } else {
-      previewAudio.play().then(() => {
-        previewIconPlay.style.display = 'none';
-        previewIconPause.style.display = '';
-        state.previewPlaying = true;
-      }).catch(() => {
-        toast('Preview unavailable', 'error');
-      });
+      previewAudio.play().then(() => paintPreview(true)).catch(() => toast('Preview unavailable', 'error'));
     }
   });
+  previewAudio.addEventListener('timeupdate', () => paintPreview(state.previewPlaying));
+  previewAudio.addEventListener('ended', () => paintPreview(false));
 
-  previewAudio.addEventListener('ended', () => {
-    previewIconPlay.style.display = '';
-    previewIconPause.style.display = 'none';
-    state.previewPlaying = false;
-  });
-
-  // ── Save button ──
   saveBtn.addEventListener('click', toggleSaved);
 
-  // ── Copy buttons ──
-  btnCopy.addEventListener('click', async () => {
+  const menuItems = () => [...copyMenu.querySelectorAll('[role="menuitem"]')];
+  function openMenu(at) {
+    copyMenu.hidden = false;
+    btnCopyMenu.setAttribute('aria-expanded', 'true');
+    const items = menuItems();
+    items[at < 0 ? items.length - 1 : at].focus();
+  }
+  function closeMenu(returnFocus) {
+    copyMenu.hidden = true;
+    btnCopyMenu.setAttribute('aria-expanded', 'false');
+    if (returnFocus) btnCopyMenu.focus();
+  }
+  btnCopyMenu.addEventListener('click', () => (copyMenu.hidden ? openMenu(0) : closeMenu(false)));
+  btnCopyMenu.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); openMenu(0); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); openMenu(-1); }
+  });
+  copyMenu.addEventListener('keydown', (e) => {
+    const items = menuItems();
+    const i = items.indexOf(document.activeElement);
+    const moves = { ArrowDown: (i + 1) % items.length, ArrowUp: (i - 1 + items.length) % items.length, Home: 0, End: items.length - 1 };
+    if (e.key in moves) { e.preventDefault(); items[moves[e.key]].focus(); }
+    if (e.key === 'Escape') { e.preventDefault(); closeMenu(true); }
+    if (e.key === 'Tab') closeMenu(false);
+  });
+
+  async function copyText(text, okMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(okMsg);
+    } catch {
+      toast('Clipboard not available', 'error');
+    }
+  }
+
+  btnCopy.addEventListener('click', () => {
+    closeMenu(true);
     if (!state.currentLyrics) { toast('No lyrics to copy', 'error'); return; }
-    try {
-      await navigator.clipboard.writeText(state.currentLyrics);
-      toast('Lyrics copied!', 'success');
-    } catch {
-      toast('Clipboard not available', 'error');
-    }
+    copyText(state.currentLyrics, 'Lyrics copied');
   });
 
-  btnCopyAttr.addEventListener('click', async () => {
+  btnCopyAttr.addEventListener('click', () => {
+    closeMenu(true);
     if (!state.currentLyrics || !state.currentTrack) { toast('No lyrics to copy', 'error'); return; }
-    const attribution = `Lyrics: ${state.currentTrack.artist} – ${state.currentTrack.title}\n\n${state.currentLyrics}`;
-    try {
-      await navigator.clipboard.writeText(attribution);
-      toast('Lyrics copied with attribution!', 'success');
-    } catch {
-      toast('Clipboard not available', 'error');
-    }
+    copyText(`Lyrics: ${state.currentTrack.artist} – ${state.currentTrack.title}\n\n${state.currentLyrics}`, 'Lyrics copied with credit');
   });
 
-  // ── Add to Queue ──
   btnAddQueue.addEventListener('click', () => {
     if (!state.currentTrack) { toast('Load a song first', 'error'); return; }
     const { artist, title, album, year } = state.currentTrack;
-    const alreadyInQueue = state.queue.some(q =>
-      q.artist.toLowerCase() === artist.toLowerCase() && q.title.toLowerCase() === title.toLowerCase()
-    );
-    if (alreadyInQueue) { toast('Already in queue'); return; }
+    if (state.queue.some(q => same(q, state.currentTrack))) { toast('Already on the rail'); return; }
     state.queue.push({ artist, title, album, year });
-    saveQueue();
-    renderQueue();
-    updateFsQueueIndicator();
-    toast(`Added to queue — ${title}`, 'success');
-    activateTab({ tab: tabQueue, pane: paneQueue });
+    commitQueue(slipKey({ artist, title }));
+    const msg = `Slip written, ${ord(state.queue.length)} in line`;
+    announce(msg);
+    toast(msg);
   });
 
-  // ── Fullscreen ──
+  document.getElementById('starters').addEventListener('click', (e) => {
+    const b = e.target.closest('.starter');
+    if (!b) return;
+    searchInput.value = b.dataset.title;
+    handleManualSearch();
+  });
+
   function updateFsQueueIndicator() {
     const next = state.queue[0];
-    if (next && fsOverlay.classList.contains('active')) {
-      fsQueueLabel.textContent = `Next: ${next.title} — ${next.artist}`;
-      fsQueueNext.style.display = '';
-    } else {
-      fsQueueNext.style.display = 'none';
-    }
+    const show = !!next && fsOverlay.classList.contains('active');
+    fsQueueNext.hidden = !show;
+    if (show) fsQueueLabel.textContent = `Next up: ${next.title}, ${next.artist}`;
   }
 
   function openFullscreen() {
     if (!state.currentTrack || !state.currentLyrics) { toast('Load a song first', 'error'); return; }
     fsTitle.textContent  = state.currentTrack.title;
     fsArtist.textContent = state.currentTrack.artist;
-    // Render verses
-    fsLyrics.innerHTML = '';
-    const sections = state.currentLyrics.split(/\n{2,}/);
-    sections.forEach((section, i) => {
-      const trimmed = section.trim();
-      if (!trimmed) return;
-      const div = document.createElement('div');
-      div.className = 'fs-verse';
-      div.style.animationDelay = `${i * 0.03}s`;
-      div.textContent = trimmed;
-      fsLyrics.appendChild(div);
-    });
+    fsLyrics.replaceChildren(buildVerses(state.currentLyrics, 'fs-verse verse'));
     fsOverlay.classList.add('active');
+    appRoot.inert = true;
     fsBody.scrollTop = 0;
+    watchLines(fsBody, fsLyrics);
     updateFsQueueIndicator();
-    // Request native fullscreen
     try {
       if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-    } catch { /* not supported */ }
+    } catch {}
     setTimeout(() => fsBody.focus(), 50);
   }
 
-  function closeFullscreen() {
+  function hideFullscreen() {
     fsOverlay.classList.remove('active');
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    }
+    appRoot.inert = false;
+    updateFsQueueIndicator();
+  }
+
+  function closeFullscreen() {
+    hideFullscreen();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     btnFullscreen.focus();
   }
 
@@ -1838,35 +1601,38 @@ body { padding-bottom: 72px; }
   fsLoadNextBtn.addEventListener('click', () => {
     if (!state.queue.length) return;
     const next = state.queue.shift();
-    saveQueue();
-    renderQueue();
+    commitQueue();
     closeFullscreen();
-    loadByArtistTitle(next.artist, next.title).then(() => {
-      openFullscreen();
-    });
+    loadByArtistTitle(next.artist, next.title).then(() => openFullscreen());
   });
 
-  // Keyboard navigation in fullscreen
+  function jumpVerse(dir) {
+    const band = fsBody.clientHeight * 0.38;
+    const tops = [...fsLyrics.querySelectorAll('.fs-verse')].map(v => v.offsetTop + fsLyrics.offsetTop - band);
+    const y = fsBody.scrollTop;
+    const target = dir > 0 ? tops.find(t => t > y + 4) : [...tops].reverse().find(t => t < y - 4);
+    fsBody.scrollTo({ top: target ?? (dir > 0 ? fsBody.scrollHeight : 0), behavior: 'smooth' });
+  }
+
   fsBody.addEventListener('keydown', (e) => {
     const STEP = 120;
-    const PAGE = fsBody.clientHeight * 0.85;
     if (e.key === 'ArrowDown')  { e.preventDefault(); fsBody.scrollBy({ top:  STEP, behavior: 'smooth' }); }
     if (e.key === 'ArrowUp')    { e.preventDefault(); fsBody.scrollBy({ top: -STEP, behavior: 'smooth' }); }
-    if (e.key === 'PageDown')   { e.preventDefault(); fsBody.scrollBy({ top:  PAGE, behavior: 'smooth' }); }
-    if (e.key === 'PageUp')     { e.preventDefault(); fsBody.scrollBy({ top: -PAGE, behavior: 'smooth' }); }
+    if (e.key === 'PageDown')   { e.preventDefault(); jumpVerse(1); }
+    if (e.key === 'PageUp')     { e.preventDefault(); jumpVerse(-1); }
     if (e.key === 'Home')       { e.preventDefault(); fsBody.scrollTo({ top: 0, behavior: 'smooth' }); }
     if (e.key === 'End')        { e.preventDefault(); fsBody.scrollTo({ top: fsBody.scrollHeight, behavior: 'smooth' }); }
-    if (e.key === 'Escape')     { closeFullscreen(); }
   });
 
-  // Exit fullscreen on browser Esc
+  fsOverlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFullscreen(); });
+
   document.addEventListener('fullscreenchange', () => {
     if (!document.fullscreenElement && fsOverlay.classList.contains('active')) {
-      fsOverlay.classList.remove('active');
+      hideFullscreen();
+      btnFullscreen.focus();
     }
   });
 
-  // ── URL params ──
   function handleUrlParams() {
     try {
       const params = new URLSearchParams(location.search);
@@ -1877,20 +1643,18 @@ body { padding-bottom: 72px; }
         loadByArtistTitle(artist, title);
         return true;
       }
-    } catch { /* ignore */ }
+    } catch {}
     return false;
   }
 
-  // ── Init ──
   function init() {
-    loadRecent();
-    loadSaved();
-    loadQueue();
+    state.recent = loadList(KEY_RECENT);
+    state.saved  = loadList(KEY_SAVED);
+    state.queue  = loadList(KEY_QUEUE);
     renderRecent();
     renderSaved();
     renderQueue();
-    const hasParams = handleUrlParams();
-    if (!hasParams) showView('empty');
+    if (!handleUrlParams()) showView('empty');
   }
 
   init();
