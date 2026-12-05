@@ -1,1213 +1,697 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="travel">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TrailWatch — Trail Condition Aggregator</title>
+<title>Trailwatch: trail condition board</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rokkitt:wght@700&family=Signika:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <style>
-/* Hallmark · macrostructure: Workbench · nav: N5 */
-
-/* ── Extended design tokens (condition & semantic colors) ── */
-:root {
-  /* Condition colors */
-  --color-excellent:       oklch(48% 0.18 155);
-  --color-excellent-dot:   oklch(55% 0.16 155);
-  --warn-text:             color-mix(in oklab, var(--color-warn) 62%, var(--color-ink));
-  --color-good:            oklch(52% 0.14 145);
-  --color-good-dot:        oklch(60% 0.15 145);
-  --color-poor:            oklch(52% 0.18 30);
-  --color-gauge-track:     var(--color-border);
-  --color-gauge-text:      var(--color-ink-muted);
-  /* Difficulty badges */
-  --badge-easy-bg:         oklch(95.5% 0.035 155);
-  --badge-easy-fg:         oklch(40% 0.12 155);
-  --badge-mod-bg:          oklch(95.5% 0.045 90);
-  --badge-mod-fg:          oklch(42% 0.10 80);
-  --badge-hard-bg:         oklch(95.5% 0.035 40);
-  --badge-hard-fg:         oklch(45% 0.16 35);
-  --badge-strn-bg:         oklch(95.5% 0.03 15);
-  --badge-strn-fg:         oklch(43% 0.18 15);
-  /* Season chips */
-  --season-chip-bg:        var(--color-paper-3);
-  --season-chip-border:    var(--color-border-2);
-  --season-chip-fg:        var(--color-ink-muted);
-  /* Alert & NPS */
-  --color-alert-bg:        var(--color-warn-bg);
-  --color-alert-border:    var(--color-warn-line);
-  --color-alert-fg:        var(--warn-text);
-  --color-nps-bg:          var(--color-warn-subtle);
-  --color-nps-border:      var(--color-warn-line);
-  --color-nps-title:       var(--warn-text);
-  /* Weather colors */
-  --color-rain:            oklch(52% 0.12 230);
-  --color-snow:            oklch(52% 0.08 230);
-  --color-precip:          oklch(58% 0.12 235);
-  /* Shadow tokens */
-  --shadow-nav:            0 2px 8px var(--color-shadow-card);
-  --shadow-card-hover:     0 4px 16px var(--color-shadow-card);
-  --shadow-btn-accent:     0 4px 12px var(--color-shadow);
-  --shadow-focus-ring:     0 0 0 3px color-mix(in oklab, var(--color-accent) 20%, transparent);
-  --shadow-toast:          0 8px 24px var(--color-shadow);
-}
-
-/* ── Reset ── */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { height: 100%; overflow-x: clip; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
 body {
-  height: 100%;
-  overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  margin: 0;
   font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── N5 Floating Pill Nav ── */
-.nav-pill {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 200;
-  height: 40px;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  padding: 0 var(--space-4);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  box-shadow: var(--shadow-nav);
-  white-space: nowrap;
-}
-.nav-pill-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-}
-.nav-pill-wordmark span { color: var(--color-accent); }
-.nav-pill-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-.nav-pill-back {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  transition: color 0.15s var(--ease-out);
-}
-.nav-pill-back:hover { color: var(--color-ink); }
-.nav-pill-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
-
-/* ── App shell ── */
-.app-shell {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  height: 100vh;
-  overflow: hidden;
-}
-
-/* ── Sidebar ── */
-.sidebar {
-  border-right: 2px solid var(--color-border);
-  background: var(--color-paper-2);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.sidebar-app-name {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  letter-spacing: 0.02em;
-  padding: var(--space-4) var(--space-4) 0;
-}
-.sidebar-head {
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-.sidebar-title {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-}
-.sidebar-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-3) var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-/* ── Sidebar inputs ── */
-.field-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: var(--color-ink-muted);
-  display: block;
-  margin-bottom: var(--space-2);
-}
-.input-search {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
-}
-.input-search:hover { border-color: var(--color-accent-line); }
-.input-search:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: var(--shadow-focus-ring);
-}
-.input-search::placeholder { color: var(--color-ink-muted); }
-
-.select-filter {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out);
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right var(--space-3) center;
-  padding-right: var(--space-8);
-}
-.select-filter:hover { border-color: var(--color-accent-line); }
-.select-filter:focus { outline: none; border-color: var(--color-accent); }
-
-/* ── Filter chip groups ── */
-.chip-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.chip {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--space-1) var(--space-3);
-  border-radius: 100px;
-  border: 1px solid var(--color-border);
-  background: var(--color-paper);
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out), color 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
-  user-select: none;
-}
-.chip:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.chip:active { transform: scale(0.97); }
-.chip.active {
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border-color: var(--color-accent);
-}
-
-/* ── Trip date ── */
-.date-input {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out);
-}
-.date-input:hover { border-color: var(--color-accent-line); }
-.date-input:focus { outline: none; border-color: var(--color-accent); }
-
-/* ── My Tours ── */
-.tour-section { display: flex; flex-direction: column; gap: var(--space-2); }
-.tour-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.btn-tour-new {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  background: transparent;
-  border: 1px dashed var(--color-accent-line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out);
-}
-.btn-tour-new:hover { background: var(--color-accent-subtle); }
-.btn-tour-new:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-tour-new:active { transform: scale(0.97); }
-
-.tour-item {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-}
-.tour-item-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-2);
-}
-.tour-name {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-}
-.btn-tour-delete {
-  background: transparent;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: var(--text-base);
-  line-height: 1;
-  padding: 0 var(--space-1);
-  transition: color 0.12s var(--ease-out);
-}
-.btn-tour-delete:hover { color: var(--color-danger); }
-.btn-tour-delete:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
-.tour-trail-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.tour-trail-entry {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.tour-trail-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-.tour-trail-dot.excellent { background: var(--color-excellent-dot); }
-.tour-trail-dot.good { background: var(--color-good-dot); }
-.tour-trail-dot.fair { background: var(--color-warn); }
-.tour-trail-dot.poor { background: var(--color-poor); }
-.tour-trail-dot.dangerous { background: var(--color-danger); }
-.tour-empty {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  text-align: center;
-  padding: var(--space-4) 0;
-  line-height: 1.6;
-}
-
-/* ── Sidebar divider ── */
-.sidebar-divider {
-  height: 1px;
-  background: var(--color-border);
-  margin: 0 calc(-1 * var(--space-4));
-}
-
-/* ── Main panel ── */
-.main {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--color-paper);
-}
-.main-toolbar {
-  padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-shrink: 0;
-}
-.main-toolbar-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-}
-.trail-count {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-3);
-}
-.btn-refresh {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-out), opacity 0.15s var(--ease-out);
-}
-.btn-refresh:hover { transform: translateY(-1px); }
-.btn-refresh:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-refresh:active { transform: translateY(0); }
-.btn-refresh:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
-.spin { animation: spin 0.8s linear infinite; }
-@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-
-/* ── Main scroll ── */
-.main-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-6);
-}
-
-/* ── Detail panel ── */
-.detail-panel {
-  display: none;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--color-paper);
-  border-left: 1px solid var(--color-border);
-  width: 380px;
-  flex-shrink: 0;
-}
-.detail-panel.open { display: flex; }
-.main-with-detail {
-  display: flex;
-  flex: 1;
-  overflow: hidden;
-}
-.main-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-/* ── Trail card grid ── */
-.trail-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-4);
-}
-
-/* ── Trail card ── */
-.trail-card {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-paper);
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), background-color 0.15s var(--ease-out), transform 0.12s var(--ease-out);
-  animation: card-in 0.2s var(--ease-out) both;
-}
-@keyframes card-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.trail-card:hover {
-  border-color: var(--color-accent-line);
-}
-.trail-card:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.trail-card:active { transform: scale(0.99); }
-.trail-card.selected {
-  border-color: var(--color-accent);
-  background: var(--color-accent-subtle);
-}
-.trail-card:nth-child(2) { animation-delay: 0.04s; }
-.trail-card:nth-child(3) { animation-delay: 0.08s; }
-.trail-card:nth-child(4) { animation-delay: 0.12s; }
-.trail-card:nth-child(5) { animation-delay: 0.16s; }
-.trail-card:nth-child(6) { animation-delay: 0.20s; }
-
-.card-top {
-  padding: var(--space-4);
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-.card-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.1rem;
-  flex-shrink: 0;
-  background: var(--color-paper-2);
-}
-.card-info { flex: 1; min-width: 0; }
-.card-name {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.card-park {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ── Difficulty badges ── */
-.diff-badge {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-}
-.diff-badge.easy { background: var(--badge-easy-bg); color: var(--badge-easy-fg); }
-.diff-badge.moderate { background: var(--badge-mod-bg); color: var(--badge-mod-fg); }
-.diff-badge.hard { background: var(--badge-hard-bg); color: var(--badge-hard-fg); }
-.diff-badge.strenuous { background: var(--badge-strn-bg); color: var(--badge-strn-fg); }
-
-.card-stats {
-  display: flex;
-  gap: var(--space-4);
-  padding: 0 var(--space-4) var(--space-3);
-}
-.card-stat-item { display: flex; flex-direction: column; gap: 1px; }
-.card-stat-val {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
+  font-size: 15px;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+  background-color: #d8d2c6;
+  background-image:
+    radial-gradient(circle at 20% 30%, #b9b1a3 0 1px, transparent 1.5px),
+    radial-gradient(circle at 70% 60%, #c4bdaf 0 1px, transparent 1.5px),
+    radial-gradient(circle at 45% 85%, #ece7db 0 1px, transparent 1.5px);
+  background-size: 23px 23px, 31px 31px, 17px 17px;
+  padding-bottom: 96px;
 }
-.card-stat-lbl {
-  font-size: 10px;
-  color: var(--color-ink-muted);
-  letter-spacing: 0.02em;
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #f3eee2;
 }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.glyph { flex: none; display: inline-block; vertical-align: middle; }
 
-/* ── Terrain/season chips ── */
-.card-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  padding: 0 var(--space-4) var(--space-3);
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 16px;
+  border: 2px solid transparent; border-radius: 3px;
+  font-weight: 600; font-size: 15px; line-height: 1;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast);
 }
-.terrain-chip, .season-chip {
-  font-size: 10px;
-  font-weight: 500;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  color: var(--color-ink-muted);
-  background: var(--color-paper-2);
-}
-.season-chip { background: var(--season-chip-bg); border-color: var(--season-chip-border); color: var(--season-chip-fg); }
+.btn-primary { background: var(--color-accent); color: #f3eee2; }
+.btn-primary:hover:not(:disabled) { background: var(--color-accent-hover); }
+.btn-primary:disabled { opacity: 0.7; cursor: progress; }
+.btn-quiet { background: transparent; border-color: currentColor; color: inherit; }
+.btn-quiet:hover { background: rgb(43 29 20 / 0.08); }
+.btn-link { min-height: 32px; padding: 0 4px; background: transparent; text-decoration: underline; text-underline-offset: 3px; color: var(--color-accent); font-weight: 600; border: 0; }
+.btn-link:hover { color: var(--color-accent-dim); }
 
-/* ── Condition gauge ── */
-.card-condition {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+.kiosk { max-width: 1344px; margin: 0 auto; padding: 0 clamp(6px, 2vw, 24px); }
+
+.roof { height: 56px; margin: 0 -20px; position: relative; z-index: 2; filter: drop-shadow(0 6px 5px rgb(43 29 20 / 0.35)); }
+.roof svg { display: block; width: 100%; height: 100%; }
+.fascia {
+  position: relative; z-index: 1;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px;
+  padding: 14px 28px 16px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7px, rgb(0 0 0 / 0.06) 7px 8px),
+    linear-gradient(#7a563b, #6b4a33 70%, #5d3f2a);
+  color: #efe6d6;
+  border-bottom: 4px solid var(--color-char);
 }
-.score-gauge {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
+.wordmark {
+  font-family: var(--font-display); font-weight: 700; font-size: 34px; line-height: 1;
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 0.55), 0 1px 0 rgb(255 255 255 / 0.18);
+  letter-spacing: 0.01em;
+}
+.fascia h1 {
+  flex: 1 1 320px;
+  font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1.1;
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 0.45);
+}
+.fascia-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.status-line { font-size: 14px; min-width: 150px; text-align: right; color: #efe6d6; }
+.status-line.warn { color: #ffd98f; }
+.status-line.success { color: #efe6d6; }
+.fascia .btn-quiet { color: #efe6d6; min-height: 36px; font-size: 14px; }
+.fascia .btn-quiet:hover { background: rgb(255 255 255 / 0.12); }
+.refresh-dot { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+.refresh-dot.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.kiosk-body {
+  background:
+    linear-gradient(90deg, var(--color-post) 0 28px, transparent 28px calc(100% - 28px), var(--color-post) calc(100% - 28px)),
+    var(--color-roof);
+  padding: 20px 28px 0;
   position: relative;
 }
-.score-gauge svg { width: 40px; height: 40px; }
-.score-text {
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  dominant-baseline: middle;
-  text-anchor: middle;
-}
-.condition-info { flex: 1; min-width: 0; }
-.condition-label {
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.condition-label.excellent { color: var(--color-excellent); }
-.condition-label.good { color: var(--color-good); }
-.condition-label.fair { color: var(--warn-text); }
-.condition-label.poor { color: var(--color-poor); }
-.condition-label.dangerous { color: var(--color-danger); }
-.condition-label.loading { color: var(--color-ink-muted); }
-.weather-summary {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.alert-flag {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-alert-bg);
-  border: 1px solid var(--color-alert-border);
-  color: var(--color-alert-fg);
-  flex-shrink: 0;
-}
-
-/* ── Card footer action ── */
-.card-footer {
-  padding: var(--space-2) var(--space-4) var(--space-3);
-  display: flex;
-  justify-content: flex-end;
-}
-.btn-view-detail {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  background: transparent;
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-3);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
-}
-.btn-view-detail:hover { background: var(--color-accent-subtle); border-color: var(--color-accent); }
-.btn-view-detail:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-view-detail:active { transform: scale(0.97); }
-
-/* ── Empty state ── */
-.empty-state {
-  text-align: center;
-  padding: var(--space-16) var(--space-8);
-  color: var(--color-ink-muted);
-  grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-}
-.empty-state-svg {
-  width: 48px;
-  height: 48px;
-  color: var(--color-border);
-  margin-bottom: var(--space-1);
-}
-.empty-state-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-}
-
-/* ── Detail panel header ── */
-.detail-head {
-  padding: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  flex-shrink: 0;
-}
-.detail-name {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  flex: 1;
-}
-.detail-park { font-size: var(--text-xs); color: var(--color-ink-muted); margin-top: 2px; }
-.btn-detail-close {
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: var(--text-base);
-  flex-shrink: 0;
-  transition: color 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
-}
-.btn-detail-close:hover { color: var(--color-ink); border-color: var(--color-accent-line); }
-.btn-detail-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-detail-close:active { transform: scale(0.95); }
-
-.detail-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-/* ── Detail sections ── */
-.detail-section-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-3);
-}
-
-/* ── 7-day forecast chart ── */
-.forecast-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: var(--space-1);
-}
-.forecast-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: var(--space-2) var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  font-size: 10px;
-  text-align: center;
-  cursor: pointer;
-  transition: border-color 0.12s var(--ease-out);
-}
-.forecast-day:hover { border-color: var(--color-accent-line); }
-.forecast-day:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.forecast-day:active { transform: scale(0.97); }
-.forecast-day.active { border-color: var(--color-accent); background: var(--color-accent-subtle); }
-.forecast-day-name { color: var(--color-ink-muted); font-weight: 600; letter-spacing: 0.03em; }
-.forecast-day-icon { font-size: 1rem; }
-.forecast-day-temp { color: var(--color-ink); font-weight: 600; }
-.forecast-day-precip { color: var(--color-rain); }
-.forecast-day-snow { color: var(--color-snow); }
-.forecast-day-score { font-weight: 700; }
-
-/* Precip bar */
-.precip-bar-wrap { width: 100%; height: 3px; background: var(--color-border); border-radius: 2px; overflow: hidden; }
-.precip-bar-fill { height: 100%; border-radius: 2px; background: var(--color-precip); transform-origin: left; animation: grow-x 400ms var(--ease-out) both; }
-@keyframes grow-x { from { transform: scaleX(0); } to { transform: none; } }
-
-/* ── Score legend ── */
-.score-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-}
-.score-big {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-.score-big.excellent { color: var(--color-excellent); }
-.score-big.good { color: var(--color-good); }
-.score-big.fair { color: var(--warn-text); }
-.score-big.poor { color: var(--color-poor); }
-.score-big.dangerous { color: var(--color-danger); }
-.score-detail { flex: 1; }
-.score-label-txt { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
-.score-factors { font-size: var(--text-xs); color: var(--color-ink-muted); margin-top: 2px; line-height: 1.5; }
-
-/* ── NPS alerts ── */
-.nps-alert-item {
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-nps-bg);
-  border: 1px solid var(--color-nps-border);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  color: var(--color-ink);
-}
-.nps-alert-title {
-  font-weight: 600;
-  color: var(--color-nps-title);
-  margin-bottom: 2px;
-}
-.nps-no-alerts {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-}
-
-/* ── Elevation profile ── */
-.elev-profile {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-paper-2);
-  padding: var(--space-3);
-}
-.elev-chart { width: 100%; height: 60px; }
-.elev-labels {
-  display: flex;
-  justify-content: space-between;
-  margin-top: var(--space-2);
-  font-size: 10px;
-  color: var(--color-ink-muted);
-}
-
-/* ── Safety checklist ── */
-.safety-list { display: flex; flex-direction: column; gap: var(--space-2); }
-.safety-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-}
-.safety-icon { font-size: 0.9rem; flex-shrink: 0; }
-
-/* ── Detail footer ── */
-.detail-footer {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-.btn-add-tour {
-  width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: opacity 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-}
-.btn-add-tour:hover { opacity: 0.88; transform: translateY(-1px); }
-.btn-add-tour:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-add-tour:active { transform: translateY(0); }
-
-/* ── Toast ── */
-.toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-toast);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+.kiosk-body::before, .kiosk-body::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 28px;
+  background: repeating-linear-gradient(0deg, transparent 0 40px, rgb(0 0 0 / 0.12) 40px 41px);
   pointer-events: none;
 }
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.warn { background: var(--color-warn); }
-.toast.error { background: var(--color-danger); }
+.kiosk-body::before { left: 0; }
+.kiosk-body::after { right: 0; }
+.interior { padding: 0 14px 18px; position: relative; }
 
-/* ── Mobile ── */
-@media (max-width: 768px) {
-  html, body { overflow: auto; height: auto; }
-  .app-shell { grid-template-columns: 1fr; height: auto; overflow: visible; }
-  .sidebar { border-right: none; border-bottom: 1px solid var(--color-border); max-height: 50vh; overflow-y: auto; }
-  .main-with-detail { flex-direction: column; }
-  .detail-panel { width: 100%; border-left: none; border-top: 1px solid var(--color-border); max-height: 80vh; }
-  .trail-grid { grid-template-columns: 1fr; }
-  .main-scroll { overflow: visible; }
-  .main-content { overflow: visible; }
-  .forecast-grid { grid-template-columns: repeat(4, 1fr); }
-  .nav-pill { top: 12px; right: 12px; }
+.dayrail {
+  display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 14px; align-items: end;
+  padding-top: 8px;
 }
+.days {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0;
+  background: var(--color-cedar-edge); padding: 14px 6px 0;
+  border-radius: 3px 3px 0 0;
+}
+.day {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 4px 9px;
+  background: var(--color-cedar); color: var(--color-char);
+  border: 0; border-left: 2px solid var(--color-cedar-edge);
+  border-radius: 0;
+  transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-fast);
+}
+.day:first-child { border-left: 0; }
+.day:hover { background: #d9b48d; }
+.day[aria-checked="true"] { background: var(--color-char); color: #f3eee2; transform: translateY(-3px); box-shadow: 0 -3px 0 var(--color-char); }
+.day-name { font-family: var(--font-display); font-weight: 700; font-size: 19px; line-height: 1; }
+.day-date { font-size: 13px; }
+.day-count { font-size: 13px; font-weight: 500; min-height: 18px; }
+.legend {
+  background: var(--color-paper-2); border: 2px solid var(--color-char); padding: 8px 12px 10px;
+  box-shadow: 2px 3px 0 rgb(0 0 0 / 0.25);
+}
+.legend h2 { font-family: var(--font-display); font-weight: 700; font-size: 17px; line-height: 1.1; margin-bottom: 6px; }
+.legend ul { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 12px; justify-content: space-between; font-size: 13px; }
+.legend li { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 
+.frame {
+  display: grid; grid-template-columns: 204px minmax(0, 1fr) 400px; gap: 18px; align-items: start;
+  background: #3a2e25; padding: 18px; border: 3px solid var(--color-char);
+}
+.fingerpost, .case { position: sticky; top: 12px; }
+.fingerpost { padding-left: 0; }
+.fingerpost::before {
+  content: ""; position: absolute; left: 10px; top: 0; bottom: 0; width: 14px;
+  background: linear-gradient(90deg, #6a5949, var(--color-post) 50%, #6a5949); border-radius: 2px;
+}
+.fp-item { position: relative; margin-bottom: 14px; }
+.fp-title, .fp-label { font-family: var(--font-display); font-weight: 700; font-size: 18px; line-height: 1; color: #efe6d6; display: block; margin: 0 0 6px 34px; }
+.find {
+  position: relative; display: flex; align-items: center; gap: 6px;
+  background: var(--color-cedar); color: var(--color-char);
+  border: 2px solid var(--color-cedar-edge); border-radius: 3px; padding: 6px 8px 6px 10px; margin-left: 34px;
+}
+.find label { font-family: var(--font-display); font-weight: 700; font-size: 17px; white-space: nowrap; }
+.find input { flex: 1; min-width: 0; width: 100%; background: transparent; border: 0; border-bottom: 2px solid var(--color-char); padding: 2px 0; font-size: 15px; outline-offset: 6px; }
+.find input::placeholder { color: #5b4128; opacity: 1; }
+.find input::-webkit-search-cancel-button { display: none; }
+.find-clear { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; background: transparent; border: 0; color: var(--color-char); }
+.find { flex-wrap: wrap; }
+.find label { flex: 1 0 100%; }
+.find input { flex: 1 1 0; }
+
+.blades { display: flex; flex-direction: column; gap: 6px; }
+.blade {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 22px 0 10px; margin-left: 30px;
+  background: none; border: 0; color: var(--color-char); font-weight: 600; text-align: left;
+  transform-origin: left center;
+  transition: transform 200ms var(--ease-out);
+}
+.blade::before {
+  content: ""; position: absolute; inset: 0; z-index: 0;
+  background: var(--color-cedar); border-left: 3px solid var(--color-cedar-edge);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%);
+  transition: background-color var(--dur-fast);
+}
+.blade > * { position: relative; z-index: 1; }
+.blade:hover::before { background: #d9b48d; }
+.blade[aria-checked="true"] { color: #f3eee2; transform: rotate(-6deg) translateX(6px); }
+.blade[aria-checked="true"]::before { background: var(--color-char); }
+
+.blaze-list { display: flex; flex-direction: column; gap: 4px; margin-left: 34px; }
+.blaze-opt {
+  display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 4px 10px;
+  background: var(--color-cedar); color: var(--color-char); border: 2px solid var(--color-cedar-edge); border-radius: 3px;
+  font-weight: 600; text-align: left;
+}
+.blaze-opt:hover { background: #d9b48d; }
+.blaze-opt[aria-checked="true"] { background: var(--color-char); color: #f3eee2; border-color: var(--color-char); }
+.blaze-opt .blazes { min-width: 40px; }
+.blazes { display: inline-flex; gap: 3px; align-items: center; }
+.blaze { width: 6px; height: 14px; background: var(--color-blaze); border: 1px solid var(--color-char); border-radius: 1px; }
+
+.lb { position: relative; margin-left: 34px; }
+.lb-btn {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 40px; padding: 6px 10px;
+  background: var(--color-cedar); color: var(--color-char); border: 2px solid var(--color-cedar-edge); border-radius: 3px; font-weight: 600;
+}
+.lb-btn:hover { background: #d9b48d; }
+.lb-list {
+  position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 260px; overflow: auto;
+  background: var(--color-paper-2); border: 2px solid var(--color-char); box-shadow: 3px 4px 0 rgb(0 0 0 / 0.3);
+}
+.lb-list:focus-visible { outline-offset: 2px; }
+.lb-opt { padding: 8px 12px; cursor: pointer; }
+.lb-opt[aria-selected="true"] { font-weight: 600; background: var(--color-paper-3); }
+.lb-opt.active { background: var(--color-char); color: #f3eee2; }
+.jump-wrap { display: none; }
+.clear-filters { margin-left: 34px; color: #efe6d6; }
+.fp-note { margin: 10px 0 0 34px; font-size: 13px; color: #d9cfbd; }
+
+.board-head { height: 28px; white-space: nowrap; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; color: #efe6d6; }
+.board-head .trail-count { font-family: var(--font-display); font-weight: 700; font-size: 20px; }
+.board-head span:last-child { font-size: 13px; color: #d9cfbd; }
+.park { margin-bottom: 14px; }
+.park-head { margin: 0; }
+.park-toggle {
+  width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+  padding: 12px 14px; min-height: 56px;
+  background: linear-gradient(#5a3f2b, #4f3625); color: #efe6d6;
+  border: 0; border-bottom: 3px solid var(--color-char); border-radius: 3px 3px 0 0;
+}
+.park-toggle:hover { background: linear-gradient(#654733, #583d2b); }
+.park-name { font-family: var(--font-display); font-weight: 700; font-size: 23px; line-height: 1; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 -1px 0 rgb(0 0 0 / 0.5); }
+.park-meta { font-size: 13.5px; color: #e4d8c3; }
+.park-act { font-size: 13.5px; font-weight: 600; min-width: 34px; text-align: right; }
+.park-toggle[aria-expanded="false"] { border-radius: 3px; }
+.planks li:nth-child(odd) .plank { background-color: var(--color-cedar); }
+.planks li:nth-child(even) .plank { background-color: var(--color-cedar-alt); }
+.planks li + li { border-top: 2px solid var(--color-char); }
+.plank {
+  position: relative; width: 100%; height: 58px; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 50px; gap: 12px; align-items: center;
+  padding: 6px 14px; text-align: left; color: var(--color-char);
+  background-image: repeating-linear-gradient(180deg, transparent 0 9px, rgb(90 55 20 / 0.07) 9px 10px);
+  border: 0; border-radius: 0;
+  overflow: hidden;
+  transition: background-color var(--dur-fast);
+}
+.plank:hover { background-color: #dcb995 !important; }
+.plank[aria-pressed="true"] { background-color: #e6c9a6 !important; box-shadow: inset 5px 0 0 var(--color-char), inset 0 0 0 2px var(--color-char); }
+.plank-main { display: flex; flex-direction: column; min-width: 0; }
+.plank-name { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 1.1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.plank-verdict { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; color: #3d2a1b; transition: opacity 150ms; }
+.plank-stats { display: flex; flex-direction: column; align-items: flex-end; font-size: 13.5px; line-height: 1.25; color: #3d2a1b; white-space: nowrap; }
+.plank .blazes { justify-content: flex-end; }
+.plank.closed::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
+  background: repeating-linear-gradient(45deg, #9e1f1a 0 6px, #f1ede4 6px 12px);
+}
+.plank.fade .plank-verdict { opacity: 0; }
+.planks:last-child .plank:last-child, .park .planks { border-bottom: 3px solid var(--color-char); }
+.cairn { display: block; overflow: visible; }
+.cairn .stone { stroke: var(--color-char); stroke-width: 0.9; }
+.cairn .stone.go { fill: var(--color-go); }
+.cairn .stone.caution { fill: var(--color-caution); }
+.cairn .stone.poor { fill: var(--color-poor); }
+.cairn .stone.danger { fill: var(--color-closure); }
+.cairn .stone.unknown { fill: none; stroke: var(--color-unknown); stroke-dasharray: 2.2 1.6; stroke-width: 1.1; }
+.cairn .ground { stroke: var(--color-char); stroke-width: 1.4; stroke-linecap: round; }
+.cairn .hatch { fill: url(#closure-hatch); stroke: var(--color-closure); stroke-width: 1.2; }
+.settle .stone { animation: stone-drop 160ms cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: calc(var(--i) * 50ms); }
+@keyframes stone-drop { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.empty-board { background: var(--color-paper-2); border: 3px solid var(--color-char); padding: 28px 24px 30px; text-align: center; }
+.empty-board svg { width: 100%; max-width: 360px; height: auto; margin-bottom: 8px; }
+.empty-board h3 { font-family: var(--font-display); font-size: 24px; font-weight: 700; margin-bottom: 10px; }
+
+.case { max-height: calc(100vh - 24px); overflow-y: auto; scrollbar-width: thin; }
+.case-glass {
+  position: relative; display: flex; flex-direction: column; gap: 12px;
+  padding: 14px; background: #2f261f; border: 8px solid var(--color-fascia); outline: 2px solid var(--color-char);
+  box-shadow: inset 0 0 24px rgb(0 0 0 / 0.55);
+}
+.case-glass::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  background: linear-gradient(115deg, rgb(255 255 255 / 0.08) 0 22%, transparent 22% 30%, rgb(255 255 255 / 0.05) 30% 36%, transparent 36%);
+}
+.slip, .closure-alert, .case-empty, .pin-card {
+  background: var(--color-paper-2); color: var(--color-ink);
+  box-shadow: 2px 3px 0 rgb(0 0 0 / 0.35);
+}
+.slip { position: relative; padding: 12px 40px 12px 14px; font-size: 14px; border-left: 6px solid var(--color-caution); }
+.slip p { margin-bottom: 8px; }
+.slip-dismiss, .btn-detail-close { background: transparent; border: 0; padding: 0; color: inherit; }
+.slip-dismiss { position: absolute; top: 4px; right: 4px; width: 40px; height: 40px; display: grid; place-items: center; }
+.closure-alert { position: relative; padding: 12px 40px 12px 14px; border-left: 6px solid var(--color-closure); font-weight: 500; }
+.closure-alert strong { font-family: var(--font-display); font-size: 18px; display: block; }
+.case-empty { padding: 22px 18px 24px; text-align: center; }
+.case-empty svg { width: 120px; height: auto; margin-bottom: 8px; color: var(--color-ink-muted); }
+.case-empty h2 { font-family: var(--font-display); font-weight: 700; font-size: 22px; margin-bottom: 6px; }
+.case-empty p { color: var(--color-ink-muted); font-size: 14px; }
+
+.pin-card { position: relative; display: none; padding: 16px 16px 14px; }
+.pin-card.open { display: block; }
+.pin-card.drop { animation: pin-drop 220ms var(--ease-out); }
+@keyframes pin-drop { from { transform: translateY(-12px) rotate(-1deg); opacity: 0.4; } to { transform: none; opacity: 1; } }
+.pin-card::before {
+  content: ""; position: absolute; top: -6px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #a4a9a5, #6f7471 60%, #4c504d); box-shadow: 0 3px 3px rgb(0 0 0 / 0.4);
+}
+.pin-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.detail-name { font-family: var(--font-display); font-weight: 700; font-size: 28px; line-height: 1.05; }
+.detail-park { color: var(--color-ink-muted); font-size: 14px; margin-top: 2px; }
+.btn-detail-close { min-height: 36px; padding: 0 10px; font-weight: 600; font-size: 14px; border: 2px solid var(--color-char); border-radius: 3px; flex: none; }
+.btn-detail-close:hover { background: var(--color-paper-3); }
+.verdict { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: start; padding: 10px 0 12px; border-top: 2px solid var(--color-ink); border-bottom: 1px solid var(--color-border); }
+.verdict-sentence { font-family: var(--font-display); font-weight: 600; font-size: 22px; line-height: 1.15; }
+.verdict-factors { margin-top: 6px; font-size: 14px; color: var(--color-ink-muted); }
+.verdict-factors li + li { margin-top: 1px; }
+.sec { padding: 12px 0 0; }
+.sec h3 { font-family: var(--font-display); font-weight: 700; font-size: 19px; line-height: 1; margin-bottom: 8px; }
+.strip { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; }
+.strip caption { text-align: left; font-family: var(--font-display); font-weight: 700; font-size: 19px; line-height: 1; margin-bottom: 8px; }
+.strip th, .strip td { padding: 4px 0; font-weight: 400; vertical-align: top; }
+.strip thead th { padding: 0; }
+.strip-day { width: 100%; background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 4px 0; font-size: 13px; font-weight: 600; }
+.strip-day:hover { background: var(--color-paper-3); }
+.strip-day.active { border-bottom-color: var(--color-ink); }
+.strip .hi { display: block; font-weight: 600; }
+.strip .lo { display: block; color: var(--color-ink-muted); font-size: 13px; }
+.strip .pr { display: block; color: var(--color-ink-muted); font-size: 12px; }
+.strip .cairn { margin: 0 auto; }
+.notice { padding: 8px 10px; margin-bottom: 8px; border-left: 5px solid var(--color-unknown); background: var(--color-paper-3); font-size: 14px; }
+.notice.closure { border-left-color: var(--color-closure); }
+.notice.caution { border-left-color: var(--color-caution); }
+.notice b { display: block; font-weight: 600; }
+.notice .kind { display: inline; font-weight: 600; color: var(--color-ink-muted); }
+.notice-none { font-size: 14px; color: var(--color-ink-muted); }
+.elev { position: relative; }
+.elev svg { display: block; width: 100%; height: 64px; }
+.elev-labels { display: flex; justify-content: space-between; font-size: 13px; color: var(--color-ink-muted); margin-top: 2px; }
+.facts { display: grid; gap: 6px; font-size: 14px; }
+.facts li { display: flex; align-items: center; gap: 8px; }
+.safety { display: grid; gap: 6px; font-size: 14px; }
+.safety li { display: flex; gap: 8px; align-items: flex-start; }
+.safety .glyph { margin-top: 2px; color: var(--color-ink-muted); }
+.pin-foot { display: flex; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 2px solid var(--color-ink); }
+.add-wrap { position: relative; flex: 1; }
+.add-wrap .btn { width: 100%; }
+.menu {
+  position: absolute; z-index: 40; bottom: calc(100% + 6px); left: 0; right: 0;
+  background: var(--color-paper-2); border: 2px solid var(--color-char); box-shadow: 3px 4px 0 rgb(0 0 0 / 0.3);
+}
+.menu button { display: block; width: 100%; text-align: left; padding: 10px 12px; background: transparent; border: 0; }
+.menu button:hover, .menu button:focus-visible { background: var(--color-char); color: #f3eee2; }
+.menu button + button { border-top: 1px solid var(--color-border); }
+.menu .menu-new { font-weight: 600; }
+.sheet-scrim { display: none; }
+
+.register { margin-top: 22px; background: var(--color-steel); border: 3px solid #4b4f4d; border-radius: 3px; box-shadow: 0 6px 0 rgb(0 0 0 / 0.25); }
+.register-lid {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 14px 18px;
+  background: repeating-linear-gradient(90deg, #a4a9a5 0 10px, #9a9f9b 10px 12px); color: #1d1a17; border-bottom: 3px solid #4b4f4d;
+}
+.register-lid h2 { font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1; }
+.digest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-left: auto; font-size: 15px; }
+.digest input { width: 230px; max-width: 100%; background: transparent; border: 0; border-bottom: 2px solid #1d1a17; padding: 4px 2px; font-size: 15px; }
+.digest input::placeholder { color: #3b3935; opacity: 1; }
+.digest .btn { min-height: 36px; color: #1d1a17; }
+.digest .btn:hover { background: rgb(255 255 255 / 0.3); }
+.digest-note { flex-basis: 100%; text-align: right; font-size: 13.5px; min-height: 0; }
+.digest-note.error { font-weight: 600; }
+.sheet { margin: 14px; padding: 6px 22px 16px; background: var(--color-paper-2); color: var(--color-ink); box-shadow: 0 2px 0 rgb(0 0 0 / 0.3); }
+.line {
+  display: grid; grid-template-columns: 28px minmax(140px, 220px) minmax(0, 1fr) auto; gap: 12px; align-items: baseline;
+  padding: 10px 0 9px; border-bottom: 1px solid #b6ad9a;
+}
+.line-no { color: var(--color-ink-muted); font-size: 14px; }
+.line-name { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 1.1; }
+.line-trails { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; }
+.line-trails li { display: flex; align-items: center; gap: 4px; }
+.line-trails .none { color: var(--color-ink-muted); }
+.strike { background: transparent; border: 0; padding: 4px 8px; min-height: 32px; font-weight: 600; font-size: 14px; color: var(--color-ink-muted); text-decoration: underline; text-underline-offset: 3px; }
+.strike:hover { color: var(--color-closure); }
+.line-form { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0 4px; }
+.line-form label { grid-column: 2; grid-row: 1; font-size: 13.5px; color: var(--color-ink-muted); }
+.line-form .line-no { grid-column: 1; grid-row: 2; }
+.line-form input { grid-column: 2; grid-row: 2; min-width: 0; background: transparent; border: 0; border-bottom: 2px dotted var(--color-ink); padding: 6px 2px; font-size: 16px; }
+.line-form .btn { grid-column: 3; grid-row: 2; }
+.reg-empty { display: flex; align-items: center; gap: 14px; padding: 14px 0 8px; color: var(--color-ink-muted); font-size: 14.5px; }
+.reg-empty svg { width: 120px; flex: none; }
+.tour-live { font-size: 13.5px; color: var(--color-ink-muted); min-height: 20px; padding-top: 6px; }
+
+.gravel {
+  margin: 24px auto 0; max-width: 1100px; padding: 18px 24px 26px; text-align: center;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 22px;
+  font-size: 15px; color: #3b362d;
+}
+.gravel p { font-family: var(--font-display); font-weight: 600; font-size: 20px; color: #2b241b; }
+.gravel .btn { border-color: #3b362d; color: #2b241b; }
+.legs { display: flex; justify-content: space-between; padding: 0 44px; margin-top: -2px; height: 26px; }
+.legs i { width: 26px; background: linear-gradient(90deg, #6a5949, var(--color-post), #6a5949); box-shadow: 0 8px 6px -2px rgb(43 29 20 / 0.4); }
+
+.keytag { border: 3px solid var(--color-char); padding: 0; background: var(--color-paper-2); color: var(--color-ink); max-width: min(440px, calc(100vw - 24px)); box-shadow: 6px 8px 0 rgb(0 0 0 / 0.35); }
+.keytag::backdrop { background: rgb(36 33 28 / 0.55); }
+.keytag form { padding: 22px 22px 18px; display: grid; gap: 12px; }
+.keytag h2 { font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 1; }
+.keytag p { font-size: 14px; color: var(--color-ink-muted); }
+.keytag input { width: 100%; padding: 8px 10px; border: 2px solid var(--color-char); background: #fff; font-size: 16px; }
+.keytag .acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.keytag .btn-quiet { color: var(--color-ink); }
+
+.print-header { display: none; }
+
+@media (max-width: 1180px) {
+  .frame { grid-template-columns: 190px minmax(0, 1fr) 340px; gap: 14px; padding: 14px; }
+  .dayrail { grid-template-columns: minmax(0, 1fr); }
+  .legend ul { grid-template-columns: repeat(7, auto); }
+}
+@media (max-width: 900px) {
+  .roof { height: 36px; margin: 0 -8px; }
+  .fascia { padding: 12px 16px; gap: 8px 16px; }
+  .wordmark { font-size: 28px; }
+  .fascia h1 { font-size: 20px; flex-basis: 100%; order: 3; min-height: 44px; }
+  .slip p { min-height: 6em; }
+  .plank { height: 92px; }
+  .plank-verdict { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .plank-name { -webkit-line-clamp: 2; }
+  .park-name { font-size: 20px; white-space: normal; line-height: 1.1; }
+  .fascia-tools { margin-left: auto; }
+  .status-line { text-align: left; min-width: 0; flex-basis: 100%; order: 5; font-size: 13px; }
+  .kiosk-body { padding: 14px 18px 0; }
+  .kiosk-body::before, .kiosk-body::after { width: 18px; }
+  .kiosk-body { background: linear-gradient(90deg, var(--color-post) 0 18px, transparent 18px calc(100% - 18px), var(--color-post) calc(100% - 18px)), var(--color-roof); }
+  .interior { padding: 0 4px 14px; }
+  .days { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 78px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .day { scroll-snap-align: start; }
+  .legend ul { grid-template-columns: repeat(2, auto); justify-content: start; gap: 4px 20px; }
+  .frame { display: flex; flex-direction: column; gap: 14px; padding: 12px; }
+  .frame > * { min-width: 0; max-width: 100%; }
+  .fingerpost, .case { position: static; max-height: none; overflow: visible; }
+  .fingerpost { order: 1; padding-bottom: 4px; }
+  .case { order: 2; }
+  .board { order: 3; width: 100%; }
+  .fingerpost::before { display: none; }
+  .fp-title, .fp-label, .find, .lb, .blaze-list, .clear-filters, .fp-note { margin-left: 0; }
+  .blades { flex-direction: row; overflow-x: auto; padding: 4px 8px 8px 0; gap: 8px; scrollbar-width: thin; }
+  .blade { margin-left: 0; flex: none; }
+  .blaze-list { flex-direction: row; overflow-x: auto; padding: 2px 4px 6px 0; }
+  .blaze-opt { flex: none; }
+  .jump-wrap { display: block; }
+  .plank { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 8px 12px; gap: 10px; }
+  .plank .blazes { display: none; }
+  .park-toggle { padding: 12px; }
+  .park-meta { display: none; }
+  .board-head span:last-child { display: none; }
+  .case-empty { display: none; }
+  .case-glass:not(:has(.slip:not([hidden]), .closure-alert:not([hidden]))) { display: none; }
+  .pin-card {
+    position: fixed; z-index: 100; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow-y: auto; padding-bottom: 90px;
+    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.4); border-top: 6px solid var(--color-fascia);
+  }
+  .pin-card::before { display: none; }
+  .pin-card.drop { animation: sheet-up 220ms var(--ease-out); }
+  @keyframes sheet-up { from { transform: translateY(40px); opacity: 0.5; } to { transform: none; opacity: 1; } }
+  .sheet-scrim.on { display: block; position: fixed; inset: 0; z-index: 90; background: rgb(36 33 28 / 0.5); }
+  .register-lid { padding: 12px 14px; }
+  .digest { margin-left: 0; }
+  .digest-note { text-align: left; }
+  .sheet { margin: 10px; padding: 4px 14px 14px; }
+  .line { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .line-trails { grid-column: 2 / -1; grid-row: 2; }
+  .gravel { padding: 16px 14px 20px; }
+  .legs { padding: 0 24px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .trail-card { animation: none; }
-  .btn-refresh:hover { transform: none; }
-  .precip-bar-fill { animation: none; }
-  .btn-add-tour:hover { transform: none; }
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
-
-/* ── API key warning banner ── */
-.api-banner {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 400;
-  background: var(--color-alert-bg);
-  border-top: 1px solid var(--color-alert-border);
-  color: var(--color-alert-fg);
-  font-size: var(--text-xs);
-  padding: var(--space-2) var(--space-6);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-.api-banner[hidden] { display: none; }
-.api-banner-text { flex: 1; }
-.btn-api-config {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-alert-fg);
-  background: transparent;
-  border: 1px solid var(--color-alert-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-3);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.12s var(--ease-out);
-}
-.btn-api-config:hover { background: var(--color-alert-border); }
-.btn-api-config:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-api-dismiss {
-  background: transparent;
-  border: none;
-  color: var(--color-alert-fg);
-  cursor: pointer;
-  font-size: var(--text-base);
-  line-height: 1;
-  opacity: 0.7;
-  padding: 0 var(--space-1);
-}
-.btn-api-dismiss:hover { opacity: 1; }
-.btn-api-dismiss:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
-
-/* ── Email digest form ── */
-.digest-form { display: flex; flex-direction: column; gap: var(--space-2); }
-.btn-subscribe {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border: none;
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  cursor: pointer;
-  transition: opacity 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-subscribe:hover { opacity: 0.85; }
-.btn-subscribe:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-subscribe:disabled { opacity: 0.5; cursor: not-allowed; }
-.digest-note {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.5;
-  margin: 0;
-}
-.digest-note.success { color: var(--color-success); }
-.digest-note.error { color: var(--color-danger); }
-
-/* ── Snapshot export button ── */
-.btn-snapshot {
-  width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  background: transparent;
-  color: var(--color-ink-muted);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-snapshot:hover { border-color: var(--color-accent-line); color: var(--color-ink); }
-.btn-snapshot:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-snapshot:active { transform: scale(0.98); }
-
-/* ── Print / snapshot ── */
 @media print {
-  .nav-pill, .api-banner, .toast, .btn-snapshot, .btn-add-tour,
-  .sidebar, .main-toolbar, .trail-grid, .detail-footer { display: none !important; }
-  html, body { background: white; color: black; }
-  .app-shell { display: block; }
-  .main-with-detail { display: block; }
-  .detail-panel { display: block !important; width: 100% !important;
-    border: none; box-shadow: none; }
-  .detail-scroll { overflow: visible; }
-  .print-header { display: block !important; }
-}
-body { padding-bottom: 72px; }
-.btn-refresh:disabled { box-shadow: none; }
-@media (max-width: 640px) { .btn-refresh { min-height: 44px; } .toast { bottom: 64px; } }
-@media (max-width: 768px) {
-  .btn-api-config, .btn-api-dismiss, .input-search, .date-input, .select-filter, .chip { min-height: 44px; }
-  .btn-api-dismiss { min-width: 44px; }
-}
-@media (max-width: 768px) {
-  .btn-subscribe, .btn-tour-new, .btn-view-detail { min-height: 44px; }
+  @page { margin: 14mm; }
+  body { background: #fff; padding: 0; color: #000; }
+  .roof, .fascia, .dayrail .days, .fingerpost, .register, .legs, .gravel .btn, .case-empty, .slip, .closure-alert, .sheet-scrim, .pin-foot, .btn-detail-close, .park-act { display: none !important; }
+  .kiosk, .kiosk-body, .interior, .frame, .case-glass { background: none !important; padding: 0 !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; max-width: none; }
+  .kiosk-body::before, .kiosk-body::after, .case-glass::after, .pin-card::before { display: none; }
+  .frame { display: block; }
+  .case { position: static; max-height: none; overflow: visible; margin-top: 16px; }
+  .print-header { display: block !important; margin-bottom: 12px; }
+  .board-head { color: #000; }
+  .board-head span:last-child { color: #333; }
+  .park-toggle { background: #eee !important; color: #000; border-bottom: 2px solid #000; }
+  .park-name { text-shadow: none; }
+  .park-meta { color: #333; }
+  .planks { display: block !important; }
+  .plank { background: #fff !important; box-shadow: none !important; border-bottom: 1px solid #999; break-inside: avoid; min-height: 40px; background-image: none; }
+  .pin-card { display: block; position: static; box-shadow: none; border: 2px solid #000; break-inside: avoid; }
+  .pin-card:not(.open) { display: none; }
+  .gravel { display: block; padding: 8px 0; }
+  .legend { display: block; border: 1px solid #000; box-shadow: none; margin: 8px 0; }
+  .dayrail { display: block; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 </style>
 </head>
 <body>
 
-<!-- Print header (hidden on screen, visible in print) -->
-<div class="print-header" style="display:none">
-  <h1 style="font-family:serif;font-size:1.4rem;margin-bottom:0.25rem">TrailWatch — Condition Snapshot</h1>
-  <p style="font-size:0.8rem;color:var(--color-ink-muted)" id="print-meta"></p>
-  <hr style="margin:0.75rem 0">
+<div class="print-header">
+  <p style="font-family:var(--font-display);font-size:1.5rem;font-weight:700">Trailwatch trail board</p>
+  <p id="print-meta"></p>
 </div>
 
-<!-- API key warning banner -->
-<div class="api-banner" id="api-banner" role="alert" hidden>
-  <span class="api-banner-text">NPS alerts are using the public demo API key — rate limits may apply. Add your own key for reliable production data.</span>
-  <button class="btn-api-config" id="btn-api-config">Set API Key</button>
-  <button class="btn-api-dismiss" id="btn-api-dismiss" aria-label="Dismiss banner">✕</button>
-</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="closure-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="6" fill="#f1ede4"/><rect width="3" height="6" fill="#9e1f1a"/>
+    </pattern>
+  </defs>
+</svg>
 
-<!-- N5 Floating Pill -->
-<nav class="nav-pill" aria-label="Application navigation">
-  <span class="nav-pill-wordmark">Trail<span>Watch</span></span>
-  <span class="nav-pill-sep" aria-hidden="true"></span>
-  <a href="../00-homepage/" class="nav-pill-back" aria-label="Back to all apps">← All Apps</a>
-</nav>
+<div class="kiosk">
+  <div class="roof" aria-hidden="true">
+    <svg viewBox="0 0 1344 56" preserveAspectRatio="none">
+      <defs>
+        <pattern id="shingle" width="26" height="14" patternUnits="userSpaceOnUse">
+          <rect width="26" height="14" fill="#4a3a2e"/>
+          <path d="M0 14 Q13 4 26 14" fill="#54422f" stroke="#2f241b" stroke-width="1.2"/>
+        </pattern>
+      </defs>
+      <polygon points="0,56 672,3 1344,56" fill="url(#shingle)" stroke="#2b1d14" stroke-width="2.5" stroke-linejoin="round"/>
+    </svg>
+  </div>
 
-<div class="app-shell">
-
-  <!-- Sidebar -->
-  <aside class="sidebar" aria-label="Trail filters and tour planner">
-    <div class="sidebar-app-name">TrailWatch</div>
-    <div class="sidebar-head">
-      <div class="sidebar-title">Trail Filters</div>
+  <header class="fascia">
+    <span class="wordmark">Trailwatch</span>
+    <h1>Trail board for <span id="board-date"></span></h1>
+    <div class="fascia-tools">
+      <p class="status-line" id="toast" role="status" aria-live="polite" aria-atomic="true">Checking the weather</p>
+      <button type="button" class="btn btn-quiet" id="btn-refresh"><span class="refresh-dot" id="refresh-icon" aria-hidden="true"></span>Check again</button>
+      <button type="button" class="btn btn-quiet" id="btn-api-config">Set API key</button>
     </div>
-    <div class="sidebar-scroll">
+  </header>
 
-      <!-- Search -->
-      <div>
-        <label class="field-label" for="search-input">Search trails</label>
-        <input type="search" class="input-search" id="search-input" placeholder="Name, park, or location…" autocomplete="off" aria-label="Search trails">
-      </div>
+  <div class="kiosk-body">
+    <div class="interior">
 
-      <!-- Trip date -->
-      <div>
-        <label class="field-label" for="trip-date">Trip date</label>
-        <input type="date" class="date-input" id="trip-date" aria-label="Select trip date for forecast">
-      </div>
+      <section class="dayrail" aria-label="Day and key">
+        <div class="days" id="trip-date" role="radiogroup" aria-label="Day of the trip"></div>
+        <section class="legend" aria-labelledby="legend-title">
+          <h2 id="legend-title">How to read the cairns</h2>
+          <ul id="legend-list"></ul>
+        </section>
+      </section>
 
-      <!-- State filter -->
-      <div>
-        <label class="field-label" for="state-filter">State</label>
-        <select class="select-filter" id="state-filter" aria-label="Filter by state">
-          <option value="">All states</option>
-        </select>
-      </div>
+      <div class="frame">
 
-      <!-- Difficulty -->
-      <div>
-        <span class="field-label" id="diff-label">Difficulty</span>
-        <div class="chip-group" role="group" aria-labelledby="diff-label">
-          <button class="chip active" data-filter="difficulty" data-value="" aria-pressed="true">All</button>
-          <button class="chip" data-filter="difficulty" data-value="easy" aria-pressed="false">Easy</button>
-          <button class="chip" data-filter="difficulty" data-value="moderate" aria-pressed="false">Moderate</button>
-          <button class="chip" data-filter="difficulty" data-value="hard" aria-pressed="false">Hard</button>
-          <button class="chip" data-filter="difficulty" data-value="strenuous" aria-pressed="false">Strenuous</button>
-        </div>
-      </div>
-
-      <!-- Terrain -->
-      <div>
-        <span class="field-label" id="terrain-label">Terrain</span>
-        <div class="chip-group" role="group" aria-labelledby="terrain-label">
-          <button class="chip active" data-filter="terrain" data-value="" aria-pressed="true">All</button>
-          <button class="chip" data-filter="terrain" data-value="forest" aria-pressed="false">Forest</button>
-          <button class="chip" data-filter="terrain" data-value="alpine" aria-pressed="false">Alpine</button>
-          <button class="chip" data-filter="terrain" data-value="desert" aria-pressed="false">Desert</button>
-          <button class="chip" data-filter="terrain" data-value="coastal" aria-pressed="false">Coastal</button>
-          <button class="chip" data-filter="terrain" data-value="canyon" aria-pressed="false">Canyon</button>
-        </div>
-      </div>
-
-      <div class="sidebar-divider"></div>
-
-      <!-- Morning digest -->
-      <div>
-        <label class="field-label" for="digest-email">Morning Digest</label>
-        <div class="digest-form">
-          <input type="email" class="input-search" id="digest-email" placeholder="guide-team@company.com" autocomplete="email" aria-label="Email address for morning digest">
-          <button class="btn-subscribe" id="btn-subscribe">Subscribe to Digest</button>
-          <p class="digest-note" id="digest-status" aria-live="polite"></p>
-        </div>
-      </div>
-
-      <div class="sidebar-divider"></div>
-
-      <!-- My Tours -->
-      <div class="tour-section">
-        <div class="tour-section-head">
-          <span class="field-label" style="margin:0">My Tours</span>
-          <button class="btn-tour-new" id="btn-new-tour" aria-label="Create new tour plan">+ New tour</button>
-        </div>
-        <div id="tour-list">
-          <div class="tour-empty">No tour plans yet.<br>Click "New tour" to create one.</div>
-        </div>
-      </div>
-
-    </div>
-  </aside>
-
-  <!-- Main panel -->
-  <main aria-label="Trail conditions" style="display:flex;flex-direction:column;overflow:hidden;">
-    <div class="main-toolbar">
-      <span class="main-toolbar-title">Trail Conditions</span>
-      <span class="trail-count" id="trail-count" aria-live="polite">Loading…</span>
-      <button class="btn-refresh" id="btn-refresh" aria-label="Refresh weather data">
-        <span id="refresh-icon" style="display:inline-block;">↻</span>
-        Refresh
-      </button>
-    </div>
-
-    <div class="main-with-detail">
-
-      <!-- Card grid -->
-      <div class="main-content">
-        <div class="main-scroll">
-          <div class="trail-grid" id="trail-grid" role="list" aria-label="Trail cards"></div>
-        </div>
-      </div>
-
-      <!-- Detail panel -->
-      <aside class="detail-panel" id="detail-panel" aria-label="Trail detail">
-        <div class="detail-head">
-          <div>
-            <div class="detail-name" id="detail-name">Trail name</div>
-            <div class="detail-park" id="detail-park">Park · State</div>
+        <aside class="fingerpost" aria-label="Find a trail">
+          <div class="fp-item">
+            <div class="find">
+              <label for="search-input">Find a trail</label>
+              <input type="search" id="search-input" placeholder="Name, park or state" autocomplete="off">
+              <button type="button" class="find-clear" id="search-clear" aria-label="Clear the search" hidden></button>
+            </div>
           </div>
-          <button class="btn-detail-close" id="btn-detail-close" aria-label="Close detail panel">✕</button>
-        </div>
+          <div class="fp-item">
+            <span class="fp-label" id="terrain-label">Terrain</span>
+            <div class="blades" id="terrain-group" role="radiogroup" aria-labelledby="terrain-label"></div>
+          </div>
+          <div class="fp-item">
+            <span class="fp-label" id="diff-label">Difficulty</span>
+            <div class="blaze-list" id="diff-group" role="radiogroup" aria-labelledby="diff-label"></div>
+          </div>
+          <div class="fp-item">
+            <span class="fp-label" id="state-label">State</span>
+            <div id="state-filter"></div>
+          </div>
+          <div class="fp-item jump-wrap">
+            <span class="fp-label" id="jump-label">Jump to a park</span>
+            <div id="park-jump"></div>
+          </div>
+          <button type="button" class="btn btn-link clear-filters" id="btn-clear-filters" hidden>Clear filters</button>
+        </aside>
 
-        <div class="detail-scroll" id="detail-scroll">
+        <main class="board" aria-label="Trail board">
+          <div class="board-head">
+            <span class="trail-count" id="trail-count" aria-live="polite">Loading the board</span>
+            <span>Grouped by park</span>
+          </div>
+          <div id="trail-grid"></div>
+        </main>
 
-          <!-- Condition score -->
-          <div class="detail-section">
-            <div class="detail-section-title">Condition Score</div>
-            <div class="score-row" id="detail-score-row">
-              <div class="score-big" id="detail-score-num">—</div>
-              <div class="score-detail">
-                <div class="score-label-txt" id="detail-score-label">—</div>
-                <div class="score-factors" id="detail-score-factors"></div>
+        <aside class="case" aria-label="Notice case">
+          <div class="case-glass">
+            <div class="slip" id="api-banner" hidden>
+              <p>Park notices use the shared demo key, which is rate limited. Add your own key for reliable notices.</p>
+              <button type="button" class="btn btn-primary" id="btn-api-key-slip">Set API key</button>
+              <button type="button" class="slip-dismiss" id="btn-api-dismiss" aria-label="Dismiss the key slip"></button>
+            </div>
+            <div class="closure-alert" id="closure-alert" role="alert" hidden>
+              <strong>New park closure</strong>
+              <span id="closure-text"></span>
+              <button type="button" class="slip-dismiss" id="btn-closure-dismiss" aria-label="Dismiss the closure notice"></button>
+            </div>
+            <div class="case-empty" id="case-empty">
+              <svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="14" y="10" width="92" height="60" rx="2"/><path d="M30 28h60M30 40h44M30 52h52" stroke-dasharray="5 4"/><circle cx="60" cy="10" r="4" fill="currentColor"/></svg>
+              <h2>Nothing pinned yet</h2>
+              <p>Pick a trail on the board and its card is pinned here, with the park notices.</p>
+            </div>
+            <article class="pin-card" id="detail-panel" aria-labelledby="detail-name">
+              <div class="pin-head">
+                <div>
+                  <h2 class="detail-name" id="detail-name">Trail</h2>
+                  <p class="detail-park" id="detail-park"></p>
+                </div>
+                <button type="button" class="btn-detail-close" id="btn-detail-close">Unpin</button>
               </div>
-            </div>
+              <div class="verdict">
+                <div id="detail-score-num"></div>
+                <div>
+                  <p class="verdict-sentence" id="detail-score-label"></p>
+                  <ul class="verdict-factors" id="detail-score-factors"></ul>
+                </div>
+              </div>
+              <div class="sec"><table class="strip" id="detail-forecast"></table></div>
+              <div class="sec">
+                <h3>Park notices</h3>
+                <div id="detail-alerts"></div>
+              </div>
+              <div class="sec">
+                <h3>Elevation</h3>
+                <div class="elev">
+                  <svg id="elev-svg" viewBox="0 0 340 64" preserveAspectRatio="none" role="img" aria-label="Elevation profile of the trail"></svg>
+                  <div class="elev-labels" id="elev-labels"></div>
+                </div>
+              </div>
+              <div class="sec">
+                <h3>Terrain and seasons</h3>
+                <ul class="facts" id="detail-chips"></ul>
+              </div>
+              <div class="sec">
+                <h3>Before you go</h3>
+                <ul class="safety" id="detail-safety"></ul>
+              </div>
+              <div class="pin-foot">
+                <div class="add-wrap">
+                  <button type="button" class="btn btn-primary" id="btn-add-to-tour" aria-haspopup="menu" aria-expanded="false" aria-controls="tour-menu">Add to a tour</button>
+                  <div class="menu" id="tour-menu" role="menu" aria-label="Choose a tour" hidden></div>
+                </div>
+              </div>
+            </article>
           </div>
+        </aside>
+      </div>
 
-          <!-- 7-day forecast -->
-          <div class="detail-section">
-            <div class="detail-section-title">7-Day Forecast</div>
-            <div class="forecast-grid" id="detail-forecast"></div>
-          </div>
-
-          <!-- NPS alerts -->
-          <div class="detail-section">
-            <div class="detail-section-title">Park Alerts</div>
-            <div id="detail-alerts">
-              <div class="nps-no-alerts">Loading park alerts…</div>
-            </div>
-          </div>
-
-          <!-- Elevation profile -->
-          <div class="detail-section">
-            <div class="detail-section-title">Elevation Profile</div>
-            <div class="elev-profile" id="detail-elev">
-              <svg class="elev-chart" id="elev-svg" viewBox="0 0 340 60" preserveAspectRatio="none"></svg>
-              <div class="elev-labels" id="elev-labels"></div>
-            </div>
-          </div>
-
-          <!-- Trail features -->
-          <div class="detail-section">
-            <div class="detail-section-title">Features &amp; Best Seasons</div>
-            <div class="card-chips" id="detail-chips" style="padding:0;gap:var(--space-2);"></div>
-          </div>
-
-          <!-- Safety checklist -->
-          <div class="detail-section">
-            <div class="detail-section-title">Safety Checklist</div>
-            <div class="safety-list" id="detail-safety"></div>
-          </div>
-
+      <section class="register" aria-labelledby="register-title">
+        <div class="register-lid">
+          <h2 id="register-title">Sign-out register</h2>
+          <form class="digest" id="digest-form" novalidate>
+            <label for="digest-email">Send the 6 am board to</label>
+            <input type="email" id="digest-email" placeholder="guides@yourcompany.com" autocomplete="email">
+            <button type="submit" class="btn btn-quiet" id="btn-subscribe">Send me the board</button>
+            <p class="digest-note" id="digest-status" aria-live="polite"></p>
+          </form>
         </div>
-
-        <div class="detail-footer" style="display:flex;flex-direction:column;gap:var(--space-2)">
-          <button class="btn-add-tour" id="btn-add-to-tour">+ Add to Tour Plan</button>
-          <button class="btn-snapshot" id="btn-snapshot">Export Condition Snapshot</button>
+        <div class="sheet">
+          <div id="tour-list"></div>
+          <form class="line-form" id="tour-form" novalidate>
+            <label for="tour-name" id="tour-name-label">Name the party</label>
+            <span class="line-no" id="next-line-no">1.</span>
+            <input type="text" id="tour-name" autocomplete="off" placeholder="Zion day hike">
+            <button type="submit" class="btn btn-primary" id="btn-new-tour">Sign out</button>
+          </form>
+          <p class="tour-live" id="tour-live" aria-live="polite"></p>
         </div>
-      </aside>
-
+      </section>
     </div>
-  </main>
+  </div>
+  <div class="legs" aria-hidden="true"><i></i><i></i></div>
+
+  <footer class="gravel">
+    <p id="closing-line"></p>
+    <button type="button" class="btn btn-quiet" id="btn-snapshot">Print the board</button>
+  </footer>
 </div>
 
-<!-- Toast -->
-<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
+<div class="sheet-scrim" id="sheet-scrim"></div>
+
+<dialog class="keytag" id="key-dialog" aria-labelledby="key-title">
+  <form method="dialog" id="key-form">
+    <h2 id="key-title">Park service key</h2>
+    <p>Paste your free key from developer.nps.gov for reliable notices. Leave it blank to go back to the shared demo key.</p>
+    <label class="sr-only" for="api-key-input">Park service API key</label>
+    <input type="text" id="api-key-input" autocomplete="off" spellcheck="false" placeholder="Your API key">
+    <div class="acts">
+      <button type="button" class="btn btn-quiet" id="key-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary" value="save">Save key</button>
+    </div>
+  </form>
+</dialog>
 
 <script>
 'use strict';
 
-// ── Trail database (50 US trails) ──────────────────────────────
 const TRAILS = [
   // Grand Canyon
   { id:1, name:'Bright Angel Trail', park:'Grand Canyon NP', state:'AZ', lat:36.0544, lon:-112.1401, difficulty:'hard', length_km:17.7, elevation_gain_m:1311, terrain_type:'canyon', nps_park_code:'grca', features:['wildlife','creek'], best_seasons:['spring','fall'], elevation_min:739, elevation_max:2090 },
@@ -1284,7 +768,7 @@ const TRAILS = [
   { id:42, name:'Rim Trail', park:'Crater Lake NP', state:'OR', lat:42.9446, lon:-122.1090, difficulty:'easy', length_km:11.2, elevation_gain_m:165, terrain_type:'alpine', nps_park_code:'crla', features:['lake'], best_seasons:['summer'], elevation_min:2101, elevation_max:2234 },
   { id:43, name:'Watchman Peak Trail', park:'Crater Lake NP', state:'OR', lat:42.9311, lon:-122.1338, difficulty:'moderate', length_km:3.7, elevation_gain_m:229, terrain_type:'alpine', nps_park_code:'crla', features:['summit','lake'], best_seasons:['summer'], elevation_min:1982, elevation_max:2781 },
   { id:44, name:'Angel Arch Trail', park:'Canyonlands NP', state:'UT', lat:38.1256, lon:-109.8542, difficulty:'hard', length_km:17.7, elevation_gain_m:366, terrain_type:'canyon', nps_park_code:'cany', features:['wildlife'], best_seasons:['spring','fall'], elevation_min:1372, elevation_max:1738 },
-  { id:45, name:'Narrows — Wall Street', park:'Zion NP', state:'UT', lat:37.2960, lon:-112.9450, difficulty:'hard', length_km:24.0, elevation_gain_m:244, terrain_type:'canyon', nps_park_code:'zion', features:['creek','wildlife'], best_seasons:['summer'], elevation_min:1160, elevation_max:1404 },
+  { id:45, name:'Narrows, Wall Street', park:'Zion NP', state:'UT', lat:37.2960, lon:-112.9450, difficulty:'hard', length_km:24.0, elevation_gain_m:244, terrain_type:'canyon', nps_park_code:'zion', features:['creek','wildlife'], best_seasons:['summer'], elevation_min:1160, elevation_max:1404 },
   { id:46, name:'Logan Pass Trail', park:'Glacier NP', state:'MT', lat:48.6957, lon:-113.7187, difficulty:'easy', length_km:5.0, elevation_gain_m:90, terrain_type:'alpine', nps_park_code:'glac', features:['lake','wildlife'], best_seasons:['summer'], elevation_min:2026, elevation_max:2110 },
   { id:47, name:'Observation Point', park:'Zion NP', state:'UT', lat:37.2711, lon:-112.9553, difficulty:'hard', length_km:12.6, elevation_gain_m:671, terrain_type:'canyon', nps_park_code:'zion', features:['summit'], best_seasons:['spring','fall'], elevation_min:1195, elevation_max:2150 },
   { id:48, name:'Timpanogos Cave Trail', park:'Timpanogos Cave NM', state:'UT', lat:40.4394, lon:-111.7078, difficulty:'moderate', length_km:4.8, elevation_gain_m:305, terrain_type:'mountain', nps_park_code:'tica', features:['wildlife'], best_seasons:['summer'], elevation_min:1590, elevation_max:1900 },
@@ -1295,73 +779,93 @@ const TRAILS = [
 // ── Safety checklists per terrain ──────────────────────────────
 const SAFETY = {
   alpine: ['Layers for rapid temperature change', 'Navigation (map + compass)', 'Turn back if thunderstorm approaches', 'Sunscreen and UV sunglasses', 'Trekking poles for stability', 'Emergency bivy or space blanket'],
-  desert: ['Carry 1L water per hour of hiking', 'Start early — avoid midday heat', 'Know your route before leaving', 'Wide-brim hat and sun-protective clothing', 'Electrolyte supplements', 'Tell someone your plan'],
+  desert: ['Carry 1L water per hour of hiking', 'Start early and avoid midday heat', 'Know your route before leaving', 'Wide-brim hat and sun-protective clothing', 'Electrolyte supplements', 'Tell someone your plan'],
   canyon: ['Check flash flood forecasts', 'Waterproof boots for water crossings', 'Avoid slot canyons in storms', 'Light + reliable headlamp', 'Downstream escape route awareness', 'Permit in advance if required'],
   forest: ['Bear canister or hang food', 'Tick check after every hike', 'Rain jacket (conditions change fast)', 'Trail map downloaded offline', 'Whistle for emergencies', 'Leave No Trace principles'],
-  coastal: ['Check tides before venturing on rocks', 'Non-slip footwear for wet surfaces', 'Watch for rogue waves', 'Wind chill factor — layer up', 'Weather may change suddenly', 'Binoculars for wildlife'],
+  coastal: ['Check tides before venturing on rocks', 'Non-slip footwear for wet surfaces', 'Watch for rogue waves', 'Wind chill, so layer up', 'Weather may change suddenly', 'Binoculars for wildlife'],
   mountain: ['Sign trailhead register', 'Descend before afternoon thunderstorms', 'Water filter for backcountry sources', 'First-aid kit essentials', 'Know rockfall risk areas', 'Cell coverage may be absent'],
 };
 
-// ── Centralized condition color map (mirrors CSS custom properties) ──
-const COND_COLORS = {
-  excellent: 'oklch(48% 0.18 155)',
-  good:      'oklch(52% 0.14 145)',
-  fair:      'oklch(54% 0.13 72)',
-  poor:      'oklch(52% 0.18 30)',
-  dangerous: 'oklch(50% 0.20 25)',
-  loading:   'oklch(46% 0.02 230)',
-  error:     'oklch(50% 0.20 25)',
-};
-const GAUGE_TRACK = 'oklch(89% 0.014 230)';
+const $ = id => document.getElementById(id);
+const isSheet = () => matchMedia('(max-width: 900px)').matches;
 
-// ── Weather code to icon ───────────────────────────────────────
-function weatherIcon(code) {
-  if (code === 0) return '☀️';
-  if (code <= 2) return '⛅';
-  if (code <= 3) return '☁️';
-  if (code <= 48) return '🌫️';
-  if (code <= 57) return '🌧️';
-  if (code <= 67) return '🌧️';
-  if (code <= 77) return '❄️';
-  if (code <= 82) return '🌦️';
-  if (code <= 86) return '❄️';
-  if (code <= 99) return '⛈️';
-  return '🌤️';
+const GLYPHS = {
+  all: '<path d="M12 3v18M7 6h9l3 2.5-3 2.5H7zM17 14H8l-3 2.5L8 19h9"/>',
+  forest: '<path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/>',
+  alpine: '<path d="M2 20l7-13 4 7 3-4 6 10z"/>',
+  desert: '<path d="M10 21V6a2 2 0 0 1 4 0v15M10 14H8a2 2 0 0 1-2-2V9M14 12h2a2 2 0 0 0 2-2V8M7 21h10"/>',
+  coastal: '<path d="M2 9c2.5-3 4.5 3 7 0s4.5 3 7 0 3.5 2 6 0M2 16c2.5-3 4.5 3 7 0s4.5 3 7 0 3.5 2 6 0"/>',
+  canyon: '<path d="M3 21V9h5v4h4v4h4v-6h5v10z"/>',
+  mountain: '<path d="M3 20L10 6l4 7 2-3 5 10z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  partly: '<circle cx="8" cy="8" r="3"/><path d="M8 2v1.500M2 8h1.500M3.7 3.700l1 1M12.3 3.700l-1 1"/><path d="M8 20h10a4 4 0 0 0 0-8 5 5 0 0 0-9.5 1A3.5 3.5 0 0 0 8 20z"/>',
+  cloud: '<path d="M7 19h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 1.500A3.3 3.3 0 0 0 7 19z"/>',
+  fog: '<path d="M3 9h18M5 13h14M3 17h18"/>',
+  rain: '<path d="M7 15h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 1.500A3.3 3.3 0 0 0 7 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+  snow: '<path d="M12 3v18M4.5 7.500l15 9M19.5 7.500l-15 9"/>',
+  storm: '<path d="M7 14h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 1.500A3.3 3.3 0 0 0 7 14z"/><path d="M12 14l-3 4h4l-2 4"/>',
+  check: '<path d="M5 12.500l4.5 4.500L19 7"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  chevron: '<path d="M6 9l6 6 6-6"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  cal: '<rect x="4" y="5" width="16" height="15" rx="1.5"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+};
+const glyph = (name, size = 20) => `<svg class="glyph" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GLYPHS[name] || ''}</svg>`;
+
+const SKY_WORDS = { sun: 'Clear', partly: 'Partly cloudy', cloud: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorms' };
+function skyKey(code) {
+  if (code === 0) return 'sun';
+  if (code <= 2) return 'partly';
+  if (code <= 3) return 'cloud';
+  if (code <= 48) return 'fog';
+  if (code <= 67) return 'rain';
+  if (code <= 77) return 'snow';
+  if (code <= 82) return 'rain';
+  if (code <= 86) return 'snow';
+  return 'storm';
 }
 
-// ── Condition scoring ──────────────────────────────────────────
+const TERRAIN_OPTS = [['', 'All terrain', 'all'], ['forest', 'Forest', 'forest'], ['alpine', 'Alpine', 'alpine'], ['desert', 'Desert', 'desert'], ['coastal', 'Coastal', 'coastal'], ['canyon', 'Canyon', 'canyon'], ['mountain', 'Mountain', 'mountain']];
+const DIFF_OPTS = [['', 'Any difficulty', 0], ['easy', 'Easy', 1], ['moderate', 'Moderate', 2], ['hard', 'Hard', 3], ['strenuous', 'Strenuous', 4]];
+const DIFF_BLAZES = { easy: 1, moderate: 2, hard: 3, strenuous: 4 };
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const lowerFirst = s => s.charAt(0).toLowerCase() + s.slice(1);
+const fmtT = n => String(Math.round(n));
+const blazesHTML = n => `<span class="blazes" aria-hidden="true">${'<i class="blaze"></i>'.repeat(n)}</span>`;
+
+const WORD = { excellent: 'Excellent', good: 'Good', fair: 'Caution', poor: 'Poor', dangerous: 'Do not go' };
+const STONES = { excellent: 5, good: 4, fair: 3, poor: 2 };
+const TONE = { excellent: 'go', good: 'go', fair: 'caution', poor: 'poor', dangerous: 'danger' };
+
 function scoreConditions(weather, dayIndex, trail) {
-  if (!weather) return { score: null, label: weather === null ? 'error' : 'loading', factors: [] };
-  if (weather._fetchError) return { score: null, label: 'error', factors: [] };
+  if (!weather) return { score: null, label: weather === null ? 'error' : 'loading', factors: [], tips: [] };
+  if (weather._fetchError) return { score: null, label: 'error', factors: [], tips: [] };
   const d = weather.daily;
   const i = Math.min(dayIndex, d.time.length - 1);
   let score = 10;
   const factors = [];
+  const tips = [];
+  const flag = (label, tip) => { factors.push(label); tips.push(tip); };
 
-  // Rain probability (hourly avg for the day)
   const hourStart = i * 24;
   const hourSlice = (weather.hourly?.precipitation_probability || []).slice(hourStart, hourStart + 24);
-  const avgRainProb = hourSlice.length ? hourSlice.reduce((a,b) => a+b, 0) / hourSlice.length : 0;
-  if (avgRainProb > 60) { score -= 2; factors.push('Rain likely'); }
+  const avgRainProb = hourSlice.length ? hourSlice.reduce((a, b) => a + b, 0) / hourSlice.length : 0;
+  if (avgRainProb > 60) { score -= 2; flag('Rain likely', 'Watch for rain through the day.'); }
 
-  // Snowfall
   const snow = d.snowfall_sum?.[i] ?? 0;
-  if (snow > 0 && trail.elevation_max > 2000) { score -= 3; factors.push(`Snow ${snow.toFixed(1)}cm`); }
-  else if (snow > 0) { score -= 1; factors.push(`Light snow`); }
+  if (snow > 0 && trail.elevation_max > 2000) { score -= 3; flag(`Snow ${snow.toFixed(1)} cm`, `Watch for snow underfoot (${snow.toFixed(1)} cm).`); }
+  else if (snow > 0) { score -= 1; flag('Light snow', 'Watch for light snow on the tread.'); }
 
-  // Wind
   const wind = d.windspeed_10m_max?.[i] ?? 0;
-  if (wind > 50) { score -= 2; factors.push(`High winds ${wind.toFixed(0)} km/h`); }
+  if (wind > 50) { score -= 2; flag(`High winds ${wind.toFixed(0)} km/h`, `Watch for exposed ridges (gusts to ${wind.toFixed(0)} km/h).`); }
 
-  // Temperature min
   const tempMin = d.temperature_2m_min?.[i] ?? 10;
   const tempMax = d.temperature_2m_max?.[i] ?? 15;
-  if (tempMin < 0) { score -= 2; factors.push('Freezing temps'); }
-  if (tempMax > 35) { score -= 2; factors.push('Extreme heat'); }
+  if (tempMin < 0) { score -= 2; flag(`Freezing temps (${fmtT(tempMin)}°C)`, `Watch for freezing temps at dawn (${fmtT(tempMin)}°C).`); }
+  if (tempMax > 35) { score -= 2; flag(`Extreme heat (${fmtT(tempMax)}°C)`, `Watch for the heat and start early (${fmtT(tempMax)}°C).`); }
 
-  // Precipitation sum
   const precip = d.precipitation_sum?.[i] ?? 0;
-  if (precip > 10 && factors.indexOf('Rain likely') === -1) { score -= 1; factors.push(`${precip.toFixed(1)}mm precip`); }
+  if (precip > 10 && factors.indexOf('Rain likely') === -1) { score -= 1; flag(`${precip.toFixed(1)} mm precip`, `Watch for wet going (${precip.toFixed(1)} mm).`); }
 
   score = Math.max(0, Math.min(10, score));
   let label = 'excellent';
@@ -1370,426 +874,676 @@ function scoreConditions(weather, dayIndex, trail) {
   if (score < 4) label = 'poor';
   if (score < 2) label = 'dangerous';
 
-  return { score, label, factors, tempMin, tempMax, precip, wind, snow, avgRainProb };
+  return { score, label, factors, tips, tempMin, tempMax, precip, wind, snow, avgRainProb };
 }
 
-// ── Gauge SVG ──────────────────────────────────────────────────
-function buildGauge(score, label) {
-  if (score === null) {
-    const glyph = label === 'error' ? '!' : '…';
-    return `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="${GAUGE_TRACK}" stroke-width="4"/><text x="20" y="21" class="score-text" fill="${COND_COLORS.loading}" font-size="9" font-family="system-ui" dominant-baseline="middle" text-anchor="middle">${glyph}</text></svg>`;
+function cairnSvg(cond, closed, width = 28, decorative = false) {
+  const h = Math.round(width * 33 / 28);
+  const unknown = cond.score === null;
+  let body = '';
+  let label;
+  if (closed) {
+    body = '<rect class="hatch" x="2" y="12" width="24" height="12" rx="1"/>';
+    label = 'Closed by the park';
+  } else if (unknown) {
+    for (let k = 0; k < 3; k++) body += `<ellipse class="stone unknown" cx="14" cy="${28 - k * 5.4}" rx="${(18 - k * 3.5) / 2}" ry="3.2"/>`;
+    body += '<path class="ground" d="M3 31h22"/>';
+    label = cond.label === 'error' ? 'Weather unavailable' : 'Not yet known';
+  } else if (cond.label === 'dangerous') {
+    body = '<ellipse class="stone danger" cx="8" cy="28" rx="7" ry="3" transform="rotate(-10 8 28)"/><ellipse class="stone danger" cx="19" cy="28.5" rx="5" ry="2.8" transform="rotate(8 19 28.5)"/><ellipse class="stone danger" cx="14" cy="23" rx="3.4" ry="2.2" transform="rotate(-25 14 23)"/><path class="ground" d="M3 31h22"/>';
+    label = 'Do not go, toppled cairn';
+  } else {
+    const n = STONES[cond.label];
+    for (let k = 0; k < n; k++) body += `<ellipse class="stone ${TONE[cond.label]}" style="--i:${k}" cx="${14 + (k % 2 ? 0.8 : -0.8)}" cy="${28 - k * 5.4}" rx="${(22 - k * 3) / 2}" ry="3.2"/>`;
+    body += '<path class="ground" d="M3 31h22"/>';
+    label = `${cap(cond.label)}, ${n} of 5 stones`;
   }
-  const pct = score / 10;
-  const circumference = 2 * Math.PI * 16;
-  const dashArray = pct * circumference;
-  const color = COND_COLORS[label] || COND_COLORS.fair;
-  return `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="${GAUGE_TRACK}" stroke-width="4"/><circle cx="20" cy="20" r="16" fill="none" stroke="${color}" stroke-width="4" stroke-dasharray="${dashArray.toFixed(1)} ${circumference.toFixed(1)}" stroke-dashoffset="${(circumference * 0.25).toFixed(1)}" stroke-linecap="round" transform="rotate(-90 20 20)"/><text x="20" y="21" class="score-text" fill="${color}" font-size="10" font-family="system-ui" font-weight="700" dominant-baseline="middle" text-anchor="middle">${score}</text></svg>`;
+  const a11y = decorative ? 'aria-hidden="true"' : `role="img" aria-label="${label}"`;
+  return `<svg class="cairn" viewBox="0 0 28 33" width="${width}" height="${h}" ${a11y}>${body}</svg>`;
 }
 
-// ── State ──────────────────────────────────────────────────────
 const appState = {
-  weather: {},      // trailId → Open-Meteo response
-  npsAlerts: {},    // parkCode → NPS alerts array
+  weather: {},
+  npsAlerts: {},
   npsSample: {},
   filters: { search: '', state: '', difficulty: '', terrain: '' },
   selectedId: null,
-  tripDateIndex: 0, // 0 = today, 1 = tomorrow, ...
-  tours: [],        // [{ id, name, trailIds }]
+  tripDateIndex: 0,
+  tours: [],
   loading: false,
+  settled: new Set(),
+  collapsed: new Set(),
+  pendingTrail: null,
+  shownId: null,
+  triggerId: null,
 };
 
-// ── LocalStorage ───────────────────────────────────────────────
 function saveTours() { localStorage.setItem('tw_tours', JSON.stringify(appState.tours)); }
 function loadTours() { try { appState.tours = JSON.parse(localStorage.getItem('tw_tours') || '[]'); } catch { appState.tours = []; } }
 
-// ── Date handling ──────────────────────────────────────────────
-function initDatePicker() {
-  const el = document.getElementById('trip-date');
-  const today = new Date();
-  const max = new Date(); max.setDate(today.getDate() + 6);
-  el.min = today.toLocaleDateString('en-CA');
-  el.max = max.toISOString().slice(0, 10);
-  el.value = today.toLocaleDateString('en-CA');
-  el.addEventListener('change', () => {
-    const picked = new Date(el.value);
-    const diff = Math.round((picked - today) / 86400000);
-    appState.tripDateIndex = Math.max(0, Math.min(6, diff));
-    renderGrid();
-    if (appState.selectedId) openDetail(appState.selectedId);
+const dayDate = i => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); return d; };
+const fmtLong = d => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+const dayName = (i, short) => i === 0 ? 'Today' : dayDate(i).toLocaleDateString('en-GB', { weekday: short ? 'short' : 'long' });
+const onDay = i => i === 0 ? 'today' : i === 1 ? 'tomorrow' : `on ${dayName(i)}`;
+const hhmm = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+function wireRadios(group, onSelect) {
+  const radios = () => [...group.querySelectorAll('[role="radio"]')];
+  function select(r, silent) {
+    radios().forEach(x => { const on = x === r; x.setAttribute('aria-checked', on ? 'true' : 'false'); x.tabIndex = on ? 0 : -1; });
+    if (!silent) onSelect(r);
+  }
+  group.addEventListener('click', e => { const r = e.target.closest('[role="radio"]'); if (r) select(r); });
+  group.addEventListener('keydown', e => {
+    const list = radios();
+    const i = list.indexOf(document.activeElement);
+    if (i < 0) return;
+    let n = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % list.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = (i - 1 + list.length) % list.length;
+    else if (e.key === 'Home') n = 0;
+    else if (e.key === 'End') n = list.length - 1;
+    if (n === null) return;
+    e.preventDefault();
+    list[n].focus();
+    select(list[n]);
   });
+  return { select, radios };
 }
 
-// ── State filter population ────────────────────────────────────
-function populateStateFilter() {
+function makeListbox(root, { labelId, options, value = '', fixedLabel, onChange }) {
+  const id = root.id;
+  root.classList.add('lb');
+  root.innerHTML = `<button type="button" class="lb-btn" id="${id}-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="${labelId} ${id}-btn"><span class="lb-val"></span>${glyph('chevron', 18)}</button><ul class="lb-list" role="listbox" tabindex="-1" aria-labelledby="${labelId}" hidden></ul>`;
+  const btn = root.querySelector('.lb-btn');
+  const list = root.querySelector('.lb-list');
+  const val = root.querySelector('.lb-val');
+  let current = value;
+  let active = 0;
+  let buffer = '';
+  let bufferTimer;
+
+  list.innerHTML = options.map((o, i) => `<li role="option" class="lb-opt" id="${id}-opt-${i}" data-value="${esc(o.value)}">${esc(o.label)}</li>`).join('');
+  const opts = [...list.children];
+
+  function paint() {
+    const sel = options.find(o => o.value === current) || options[0];
+    val.textContent = fixedLabel || sel.label;
+    opts.forEach((el, i) => el.setAttribute('aria-selected', options[i].value === current ? 'true' : 'false'));
+  }
+  function setActive(i) {
+    active = Math.max(0, Math.min(options.length - 1, i));
+    opts.forEach((el, k) => el.classList.toggle('active', k === active));
+    list.setAttribute('aria-activedescendant', opts[active].id);
+    opts[active].scrollIntoView({ block: 'nearest' });
+  }
+  function open() {
+    list.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    list.focus();
+    setActive(Math.max(0, options.findIndex(o => o.value === current)));
+  }
+  function close(refocus) {
+    list.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (refocus) btn.focus();
+  }
+  function choose(i) {
+    current = options[i].value;
+    paint();
+    close(true);
+    onChange(current);
+  }
+  btn.addEventListener('click', () => (list.hidden ? open() : close(true)));
+  btn.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
+  });
+  list.addEventListener('click', e => { const li = e.target.closest('.lb-opt'); if (li) choose(opts.indexOf(li)); });
+  list.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); setActive(0); }
+    else if (e.key === 'End') { e.preventDefault(); setActive(options.length - 1); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(active); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+    else if (e.key === 'Tab') { close(false); }
+    else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+      buffer += e.key.toLowerCase();
+      clearTimeout(bufferTimer);
+      bufferTimer = setTimeout(() => { buffer = ''; }, 600);
+      const hit = options.findIndex(o => o.label.toLowerCase().startsWith(buffer));
+      if (hit >= 0) setActive(hit);
+    }
+  });
+  document.addEventListener('pointerdown', e => { if (!list.hidden && !root.contains(e.target)) close(false); });
+  paint();
+  return { set(v) { current = v; paint(); } };
+}
+
+let stateBox, jumpBox, railApi, terrainApi, diffApi;
+
+function buildFilters() {
+  $('terrain-group').innerHTML = TERRAIN_OPTS.map(([v, label, g]) =>
+    `<button type="button" class="blade" role="radio" aria-checked="false" tabindex="-1" data-filter="terrain" data-value="${v}">${glyph(g, 20)}<span>${label}</span></button>`).join('');
+  $('diff-group').innerHTML = DIFF_OPTS.map(([v, label, n]) =>
+    `<button type="button" class="blaze-opt" role="radio" aria-checked="false" tabindex="-1" data-filter="difficulty" data-value="${v}" aria-label="${v ? `${label}, ${n} blaze${n > 1 ? 's' : ''}` : label}">${n ? blazesHTML(n) : '<span class="blazes" aria-hidden="true"></span>'}<span>${label}</span></button>`).join('');
+  const onFilter = r => { appState.filters[r.dataset.filter] = r.dataset.value; filtersChanged(); };
+  terrainApi = wireRadios($('terrain-group'), onFilter);
+  diffApi = wireRadios($('diff-group'), onFilter);
+  terrainApi.select(terrainApi.radios()[0], true);
+  diffApi.select(diffApi.radios()[0], true);
+
   const states = [...new Set(TRAILS.map(t => t.state))].sort();
-  const sel = document.getElementById('state-filter');
-  states.forEach(s => {
-    const opt = document.createElement('option');
-    opt.value = s; opt.textContent = s;
-    sel.appendChild(opt);
+  stateBox = makeListbox($('state-filter'), {
+    labelId: 'state-label',
+    options: [{ value: '', label: 'All states' }, ...states.map(s => ({ value: s, label: s }))],
+    onChange: v => { appState.filters.state = v; filtersChanged(); },
   });
-  sel.addEventListener('change', () => { appState.filters.state = sel.value; renderGrid(); });
-}
 
-// ── Chip filter wiring ─────────────────────────────────────────
-function wireChips() {
-  document.querySelectorAll('.chip[data-filter]').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const filter = chip.dataset.filter;
-      const value = chip.dataset.value;
-      chip.closest('.chip-group').querySelectorAll('.chip').forEach(c => {
-        c.classList.remove('active'); c.setAttribute('aria-pressed', 'false');
-      });
-      chip.classList.add('active'); chip.setAttribute('aria-pressed', 'true');
-      appState.filters[filter] = value;
-      renderGrid();
-    });
+  const search = $('search-input');
+  const clear = $('search-clear');
+  clear.innerHTML = glyph('close', 16);
+  search.addEventListener('input', () => {
+    appState.filters.search = search.value.trim().toLowerCase();
+    clear.hidden = !search.value;
+    filtersChanged();
   });
+  clear.addEventListener('click', () => { search.value = ''; search.dispatchEvent(new Event('input')); search.focus(); });
+  $('btn-clear-filters').addEventListener('click', clearFilters);
 }
 
-// ── Search wiring ──────────────────────────────────────────────
-function wireSearch() {
-  const input = document.getElementById('search-input');
-  input.addEventListener('input', () => { appState.filters.search = input.value.trim().toLowerCase(); renderGrid(); });
+function anyFilter() { return Object.values(appState.filters).some(Boolean); }
+
+function filtersChanged() {
+  appState.collapsed.clear();
+  renderGrid();
+  $('btn-clear-filters').hidden = !anyFilter();
 }
 
-// ── Visible trails ─────────────────────────────────────────────
+function clearFilters() {
+  appState.filters = { search: '', state: '', difficulty: '', terrain: '' };
+  $('search-input').value = '';
+  $('search-clear').hidden = true;
+  terrainApi.select(terrainApi.radios()[0], true);
+  diffApi.select(diffApi.radios()[0], true);
+  stateBox.set('');
+  filtersChanged();
+}
+
 function visibleTrails() {
+  const f = appState.filters;
   return TRAILS.filter(t => {
-    if (appState.filters.search && !t.name.toLowerCase().includes(appState.filters.search) && !t.park.toLowerCase().includes(appState.filters.search) && !t.state.toLowerCase().includes(appState.filters.search)) return false;
-    if (appState.filters.state && t.state !== appState.filters.state) return false;
-    if (appState.filters.difficulty && t.difficulty !== appState.filters.difficulty) return false;
-    if (appState.filters.terrain && t.terrain_type !== appState.filters.terrain) return false;
+    if (f.search && !t.name.toLowerCase().includes(f.search) && !t.park.toLowerCase().includes(f.search) && !t.state.toLowerCase().includes(f.search)) return false;
+    if (f.state && t.state !== f.state) return false;
+    if (f.difficulty && t.difficulty !== f.difficulty) return false;
+    if (f.terrain && t.terrain_type !== f.terrain) return false;
     return true;
   });
 }
 
-// ── Render grid ────────────────────────────────────────────────
+const isClosureAlert = a => a.category === 'Park Closure';
+const parkClosed = code => !appState.npsSample[code] && (appState.npsAlerts[code] || []).some(isClosureAlert);
+
+function plankVerdict(cond, closed) {
+  if (closed) return 'Closed by the park';
+  if (cond.score === null) return cond.label === 'error' ? 'Weather unavailable' : 'Checking the weather';
+  const f = cond.factors[0];
+  return `${WORD[cond.label]} · ${f ? lowerFirst(f) : 'no hazards'}`;
+}
+
+function rowLabel(trail, cond, closed) {
+  return `${trail.name}, ${trail.park}, ${trail.difficulty} (${DIFF_BLAZES[trail.difficulty]} blazes), ${plankVerdict(cond, closed)}`;
+}
+
+function rowHTML(trail) {
+  const cond = scoreConditions(appState.weather[trail.id], appState.tripDateIndex, trail);
+  const closed = parkClosed(trail.nps_park_code);
+  const sel = trail.id === appState.selectedId;
+  return `<li><button type="button" class="plank trail-card${closed ? ' closed' : ''}${sel ? ' selected' : ''}" data-id="${trail.id}" aria-pressed="${sel}" aria-label="${esc(rowLabel(trail, cond, closed))}">
+    <span class="cairn-wrap">${cairnSvg(cond, closed, 30, true)}</span>
+    <span class="plank-main"><span class="plank-name">${esc(trail.name)}</span><span class="plank-verdict">${esc(plankVerdict(cond, closed))}</span></span>
+    <span class="plank-stats"><span>${trail.length_km} km</span><span>${trail.elevation_gain_m.toLocaleString()} m gain</span></span>
+    ${blazesHTML(DIFF_BLAZES[trail.difficulty])}
+  </button></li>`;
+}
+
+function parkMeta(code, count) {
+  const n = (appState.npsAlerts[code] || []).length;
+  const trails = `${count} trail${count !== 1 ? 's' : ''}`;
+  if (appState.npsSample[code]) return `${trails} · notices offline`;
+  if (appState.npsAlerts[code] === undefined) return trails;
+  return `${trails} · ${n} notice${n !== 1 ? 's' : ''}`;
+}
+
 function renderGrid() {
   const trails = visibleTrails();
-  const grid = document.getElementById('trail-grid');
-  const countEl = document.getElementById('trail-count');
-  countEl.textContent = `${trails.length} trail${trails.length !== 1 ? 's' : ''}`;
+  const grid = $('trail-grid');
+  $('trail-count').textContent = `${trails.length} trail${trails.length !== 1 ? 's' : ''} on the board`;
 
   if (!trails.length) {
-    grid.innerHTML = `<div class="empty-state"><svg class="empty-state-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="24" cy="24" r="20" stroke="currentColor" stroke-width="2"/><path d="M16 32 L24 20 L32 32" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="16" r="2" fill="currentColor"/></svg><div class="empty-state-title">No trails match</div><p style="font-size:var(--text-sm);color:var(--color-ink-muted)">Adjust filters or search terms.</p></div>`;
+    grid.innerHTML = `<div class="empty-board">
+      <svg viewBox="0 0 360 150" fill="none" stroke="#2b1d14" stroke-width="3" aria-hidden="true">
+        <rect x="20" y="14" width="320" height="122" fill="#c9a27a" stroke="#8c6243"/>
+        <g fill="#2b1d14"><circle cx="62" cy="34" r="5"/><circle cx="180" cy="34" r="5"/><circle cx="298" cy="34" r="5"/></g>
+        <path d="M62 40v14M180 40v14M298 40v14" stroke-width="2"/>
+        <path d="M40 54h44l10 12-10 12H40zM158 54h44l10 12-10 12h-44zM276 54h44l10 12-10 12h-44z" fill="#d4b08a" stroke="#8c6243" stroke-width="2"/>
+        <path d="M40 104h44l10 12-10 12H40zM158 104h44l10 12-10 12h-44z" fill="#d4b08a" stroke="#8c6243" stroke-width="2"/>
+      </svg>
+      <h3>No trail on the board fits those filters.</h3>
+      <button type="button" class="btn btn-primary" id="empty-clear">Clear filters</button>
+    </div>`;
+    $('empty-clear').addEventListener('click', clearFilters);
     return;
   }
 
-  grid.innerHTML = '';
-  trails.forEach((trail, idx) => {
-    const card = buildCard(trail, idx);
-    grid.appendChild(card);
+  const groups = new Map();
+  trails.forEach(t => { if (!groups.has(t.nps_park_code)) groups.set(t.nps_park_code, []); groups.get(t.nps_park_code).push(t); });
+  grid.innerHTML = [...groups].map(([code, list]) => {
+    const collapsed = appState.collapsed.has(code);
+    const first = list[0];
+    return `<section class="park" data-park="${code}" data-count="${list.length}">
+      <h2 class="park-head"><button type="button" class="park-toggle" aria-expanded="${!collapsed}" aria-controls="park-${code}">
+        <span class="park-name">${esc(first.park)}, ${esc(first.state)}</span>
+        <span class="park-meta">${esc(parkMeta(code, list.length))}</span>
+        <span class="park-act">${collapsed ? 'Show' : 'Hide'}</span>
+      </button></h2>
+      <ul class="planks" id="park-${code}"${collapsed ? ' hidden' : ''}>${list.map(rowHTML).join('')}</ul>
+    </section>`;
+  }).join('');
+}
+
+function updateCard(id) {
+  const trail = TRAILS.find(t => t.id === id);
+  const row = trail && document.querySelector(`.plank[data-id="${id}"]`);
+  if (!row) return;
+  const cond = scoreConditions(appState.weather[id], appState.tripDateIndex, trail);
+  const closed = parkClosed(trail.nps_park_code);
+  row.classList.toggle('closed', closed);
+  row.setAttribute('aria-label', rowLabel(trail, cond, closed));
+  row.querySelector('.cairn-wrap').innerHTML = cairnSvg(cond, closed, 30, true);
+  row.querySelector('.plank-verdict').textContent = plankVerdict(cond, closed);
+  if (cond.score !== null && !appState.settled.has(id)) {
+    appState.settled.add(id);
+    row.classList.add('settle');
+    setTimeout(() => row.classList.remove('settle'), 900);
+  }
+}
+
+function updateAllCards() { TRAILS.forEach(t => updateCard(t.id)); }
+
+function updateParkHeads() {
+  document.querySelectorAll('.park').forEach(p => {
+    p.querySelector('.park-meta').textContent = parkMeta(p.dataset.park, Number(p.dataset.count));
   });
 }
 
-function buildCard(trail, idx) {
-  const w = appState.weather[trail.id];
-  const cond = scoreConditions(w, appState.tripDateIndex, trail);
-  const hasAlerts = (appState.npsAlerts[trail.nps_park_code] || []).length > 0;
-
-  const tempStr = cond.score !== null
-    ? `${cond.tempMin?.toFixed(0) ?? '?'}–${cond.tempMax?.toFixed(0) ?? '?'}°C`
-    : '…';
-  const precipStr = cond.score !== null ? `${cond.precip?.toFixed(1) ?? 0}mm` : '';
-  const weatherSummary = cond.score !== null ? `${tempStr} · ${precipStr} precip` : cond.label === 'error' ? 'Weather data unavailable' : 'Fetching weather…';
-
-  const art = document.createElement('article');
-  art.className = 'trail-card' + (trail.id === appState.selectedId ? ' selected' : '');
-  art.role = 'listitem';
-  art.tabIndex = 0;
-  art.style.animationDelay = `${Math.min(idx, 6) * 0.04}s`;
-  art.setAttribute('aria-label', `${trail.name}, ${trail.park}`);
-
-  const terrainIcons = { forest:'🌲', alpine:'🏔️', desert:'🌵', coastal:'🌊', canyon:'🏜️', mountain:'⛰️' };
-
-  art.innerHTML = `
-    <div class="card-top">
-      <div class="card-icon">${terrainIcons[trail.terrain_type] || '🥾'}</div>
-      <div class="card-info">
-        <div class="card-name">${esc(trail.name)}</div>
-        <div class="card-park">${esc(trail.park)} · ${esc(trail.state)}</div>
-      </div>
-      <span class="diff-badge ${trail.difficulty}">${trail.difficulty.charAt(0).toUpperCase() + trail.difficulty.slice(1)}</span>
-    </div>
-    <div class="card-stats">
-      <div class="card-stat-item">
-        <span class="card-stat-val">${trail.length_km} km</span>
-        <span class="card-stat-lbl">Distance</span>
-      </div>
-      <div class="card-stat-item">
-        <span class="card-stat-val">${trail.elevation_gain_m}m</span>
-        <span class="card-stat-lbl">Gain</span>
-      </div>
-    </div>
-    <div class="card-chips">
-      <span class="terrain-chip">${trail.terrain_type}</span>
-      ${trail.features.slice(0,2).map(f => `<span class="terrain-chip">${f}</span>`).join('')}
-      ${trail.best_seasons.map(s => `<span class="season-chip">${s}</span>`).join('')}
-    </div>
-    <div class="card-condition">
-      <div class="score-gauge">${buildGauge(cond.score, cond.label)}</div>
-      <div class="condition-info">
-        <div class="condition-label ${cond.label}">${cond.label.charAt(0).toUpperCase() + cond.label.slice(1)}</div>
-        <div class="weather-summary">${weatherSummary}</div>
-      </div>
-      ${hasAlerts ? `<span class="alert-flag" aria-label="Active NPS alerts">⚑ Alert</span>` : ''}
-    </div>
-    <div class="card-footer">
-      <button class="btn-view-detail">View Details</button>
-    </div>`;
-
-  art.addEventListener('click', () => openDetail(trail.id));
-  art.addEventListener('keydown', e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(trail.id); } });
-
-  return art;
+function crossfade() {
+  const rows = document.querySelectorAll('.plank');
+  rows.forEach(r => r.classList.add('fade'));
+  setTimeout(() => { updateAllCards(); rows.forEach(r => r.classList.remove('fade')); }, 150);
 }
 
-// ── Open detail panel ──────────────────────────────────────────
+function dayStats(i) {
+  let go = 0, known = 0;
+  const counts = {};
+  TRAILS.forEach(t => {
+    const w = appState.weather[t.id];
+    if (!w || w._fetchError) return;
+    known++;
+    const c = scoreConditions(w, i, t);
+    if ((c.label === 'excellent' || c.label === 'good') && !parkClosed(t.nps_park_code)) go++;
+    const k = skyKey(w.daily.weathercode?.[i] ?? 0);
+    counts[k] = (counts[k] || 0) + 1;
+  });
+  const sky = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+  return { go, known, sky };
+}
+
+function buildRail() {
+  const rail = $('trip-date');
+  rail.innerHTML = Array.from({ length: 7 }, (_, i) => {
+    const d = dayDate(i);
+    return `<button type="button" class="day" role="radio" aria-checked="false" tabindex="-1" data-day="${i}">
+      <span class="day-name">${dayName(i, true)}</span>
+      <span class="day-date">${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })}</span>
+      <span class="day-sky" aria-hidden="true">${glyph('cloud', 24)}</span>
+      <span class="day-count"></span>
+    </button>`;
+  }).join('');
+  railApi = wireRadios(rail, r => setDay(Number(r.dataset.day)));
+  railApi.select(railApi.radios()[0], true);
+}
+
+function updateRail() {
+  railApi.radios().forEach((btn, i) => {
+    const { go, known, sky } = dayStats(i);
+    btn.querySelector('.day-sky').innerHTML = glyph(sky || 'cloud', 24);
+    btn.querySelector('.day-count').textContent = known ? `${go} go` : 'Checking';
+    btn.setAttribute('aria-label', `${fmtLong(dayDate(i))}${sky ? `, ${SKY_WORDS[sky].toLowerCase()}` : ''}${known ? `, ${go} trails good to go` : ''}`);
+  });
+}
+
+function setDay(i, fromStrip) {
+  appState.tripDateIndex = i;
+  $('board-date').textContent = fmtLong(dayDate(i));
+  if (fromStrip) railApi.select(railApi.radios()[i], true);
+  crossfade();
+  renderTours();
+  if (appState.selectedId) openDetail(appState.selectedId);
+}
+
+function buildLegend() {
+  const items = [
+    [{ score: 10, label: 'excellent' }, false, 'Excellent'],
+    [{ score: 8, label: 'good' }, false, 'Good'],
+    [{ score: 5, label: 'fair' }, false, 'Caution'],
+    [{ score: 3, label: 'poor' }, false, 'Poor'],
+    [{ score: 0, label: 'dangerous' }, false, 'Do not go'],
+    [{ score: 5, label: 'fair' }, true, 'Park closed'],
+    [{ score: null, label: 'loading' }, false, 'Not known'],
+  ];
+  $('legend-list').innerHTML = items.map(([c, closed, word]) => `<li>${cairnSvg(c, closed, 20, true)}<span>${word}</span></li>`).join('');
+}
+
+function verdictSentence(trail, cond, closed) {
+  const when = onDay(appState.tripDateIndex);
+  if (closed) return `The park has posted a closure. Read the notices before you plan ${when}.`;
+  if (cond.score === null) return cond.label === 'error' ? 'The weather could not be loaded, so there is no verdict yet.' : 'Checking the weather for this trail.';
+  const lead = {
+    excellent: `Excellent going ${when}.`,
+    good: `Good to go ${when}.`,
+    fair: `Go with care ${when}.`,
+    poor: `Poor going ${when}, think twice.`,
+    dangerous: `Do not go ${when}.`,
+  }[cond.label];
+  return `${lead} ${cond.tips[0] || 'Nothing on the forecast works against you.'}`;
+}
+
 function openDetail(id) {
-  appState.selectedId = id;
   const trail = TRAILS.find(t => t.id === id);
   if (!trail) return;
+  const panel = $('detail-panel');
+  const fresh = appState.shownId !== id;
+  appState.selectedId = id;
+  appState.shownId = id;
 
-  // Mark selected card
-  document.querySelectorAll('.trail-card').forEach(c => c.classList.remove('selected'));
-  document.querySelectorAll('.trail-card').forEach(c => {
-    if (c.getAttribute('aria-label')?.startsWith(trail.name)) c.classList.add('selected');
+  document.querySelectorAll('.plank').forEach(p => {
+    const on = p.dataset.id === String(id);
+    p.classList.toggle('selected', on);
+    p.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
 
-  // Show panel
-  document.getElementById('detail-panel').classList.add('open');
+  panel.classList.add('open');
+  $('case-empty').hidden = true;
+  if (fresh) {
+    panel.classList.remove('drop');
+    void panel.offsetWidth;
+    panel.classList.add('drop');
+  }
+  if (isSheet()) {
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    $('sheet-scrim').classList.add('on');
+    if (fresh) { panel.scrollTop = 0; $('btn-detail-close').focus(); }
+  } else {
+    panel.removeAttribute('role');
+    panel.removeAttribute('aria-modal');
+    $('sheet-scrim').classList.remove('on');
+  }
 
-  // Header
-  document.getElementById('detail-name').textContent = trail.name;
-  document.getElementById('detail-park').textContent = `${trail.park} · ${trail.state}`;
+  $('detail-name').textContent = trail.name;
+  $('detail-park').textContent = `${trail.park}, ${trail.state}`;
 
   renderDetailScore(trail);
   renderDetailForecast(trail);
   renderDetailAlerts(trail);
   renderDetailElevation(trail);
-  renderDetailChips(trail);
+  renderDetailFacts(trail);
   renderDetailSafety(trail);
 }
 
-function renderDetailScore(trail) {
-  const w = appState.weather[trail.id];
-  const cond = scoreConditions(w, appState.tripDateIndex, trail);
-  const scoreEl = document.getElementById('detail-score-num');
-  const labelEl = document.getElementById('detail-score-label');
-  const factorsEl = document.getElementById('detail-score-factors');
+function closeDetail(refocus = true) {
+  const id = appState.selectedId;
+  const panel = $('detail-panel');
+  closeMenu(false);
+  panel.classList.remove('open', 'drop');
+  panel.removeAttribute('role');
+  panel.removeAttribute('aria-modal');
+  $('sheet-scrim').classList.remove('on');
+  $('case-empty').hidden = false;
+  appState.selectedId = null;
+  appState.shownId = null;
+  document.querySelectorAll('.plank').forEach(p => { p.classList.remove('selected'); p.setAttribute('aria-pressed', 'false'); });
+  if (refocus && id) document.querySelector(`.plank[data-id="${id}"]`)?.focus();
+}
 
-  const labelCap = cond.label.charAt(0).toUpperCase() + cond.label.slice(1);
-  scoreEl.textContent = cond.score !== null ? `${cond.score}/10` : '…';
-  scoreEl.className = `score-big ${cond.label}`;
-  labelEl.textContent = cond.score !== null ? labelCap : 'Loading…';
-  factorsEl.textContent = cond.factors.length ? cond.factors.join(' · ') : cond.score !== null ? 'No hazards detected' : '';
+function renderDetailScore(trail) {
+  const cond = scoreConditions(appState.weather[trail.id], appState.tripDateIndex, trail);
+  const closed = parkClosed(trail.nps_park_code);
+  $('detail-score-num').innerHTML = cairnSvg(cond, closed, 56);
+  $('detail-score-label').textContent = verdictSentence(trail, cond, closed);
+  const lines = [];
+  if (cond.score !== null) {
+    lines.push(`Temperature ${cond.tempMin !== undefined ? `${fmtT(cond.tempMin)} to ${fmtT(cond.tempMax)}°C` : ''}`);
+    lines.push(...cond.factors.slice(0, 4));
+    if (!cond.factors.length) lines.push('No hazards on the forecast');
+  }
+  $('detail-score-factors').innerHTML = lines.map(l => `<li>${esc(l)}</li>`).join('');
 }
 
 function renderDetailForecast(trail) {
   const w = appState.weather[trail.id];
-  const container = document.getElementById('detail-forecast');
-  if (!w) {
-    const isError = w !== undefined;
-    container.innerHTML = `<div style="grid-column:1/-1;font-size:var(--text-xs);color:${isError ? 'var(--color-danger)' : 'var(--color-ink-muted)'};text-align:center;padding:var(--space-4)">${isError ? 'Weather data unavailable — try refreshing.' : 'Fetching forecast…'}</div>`;
-    return;
-  }
-  if (w._fetchError) {
-    container.innerHTML = `<div style="grid-column:1/-1;font-size:var(--text-xs);color:var(--color-danger);text-align:center;padding:var(--space-4)">Weather data unavailable — try refreshing.</div>`;
+  const table = $('detail-forecast');
+  if (!w || w._fetchError) {
+    const msg = w ? 'The forecast could not be loaded. Try checking again.' : 'Checking the forecast';
+    table.innerHTML = `<caption>Seven-day outlook</caption><tbody><tr><td>${msg}</td></tr></tbody>`;
     return;
   }
   const d = w.daily;
-  const days = d.time.slice(0, 7);
-  container.innerHTML = '';
-  days.forEach((dateStr, i) => {
-    const date = new Date(dateStr);
-    const dayName = i === 0 ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'short' });
-    const code = d.weathercode?.[i] ?? 0;
-    const tMax = d.temperature_2m_max?.[i] ?? 0;
-    const tMin = d.temperature_2m_min?.[i] ?? 0;
-    const precip = d.precipitation_sum?.[i] ?? 0;
-    const snow = d.snowfall_sum?.[i] ?? 0;
-    const cond = scoreConditions(w, i, trail);
-    const barWidth = Math.min(100, (precip / 20) * 100);
+  const idx = d.time.slice(0, 7).map((_, i) => i);
+  const cell = (i, fn) => `<td>${fn(i)}</td>`;
+  const sky = i => { const k = skyKey(d.weathercode?.[i] ?? 0); return `${glyph(k, 22)}<span class="sr-only">${SKY_WORDS[k]}</span>`; };
+  const temps = i => {
+    const hi = d.temperature_2m_max?.[i] ?? 0, lo = d.temperature_2m_min?.[i] ?? 0, pr = d.precipitation_sum?.[i] ?? 0, sn = d.snowfall_sum?.[i] ?? 0;
+    return `<span class="hi">${fmtT(hi)}°</span><span class="lo">${fmtT(lo)}°</span>${pr >= 1 ? `<span class="pr">${fmtT(pr)} mm</span>` : ''}${sn >= 1 ? `<span class="pr">${fmtT(sn)} cm snow</span>` : ''}`;
+  };
+  const peb = i => cairnSvg(scoreConditions(w, i, trail), parkClosed(trail.nps_park_code), 18);
+  table.innerHTML = `<caption>Seven-day outlook</caption>
+    <thead><tr>${idx.map(i => `<th scope="col"><button type="button" class="strip-day${i === appState.tripDateIndex ? ' active' : ''}" data-day="${i}" aria-label="${fmtLong(dayDate(i))}"${i === appState.tripDateIndex ? ' aria-current="date"' : ''}>${dayName(i, true)}</button></th>`).join('')}</tr></thead>
+    <tbody><tr>${idx.map(i => cell(i, sky)).join('')}</tr><tr>${idx.map(i => cell(i, temps)).join('')}</tr><tr>${idx.map(i => cell(i, peb)).join('')}</tr></tbody>`;
+}
 
-    const div = document.createElement('div');
-    div.className = 'forecast-day' + (i === appState.tripDateIndex ? ' active' : '');
-    div.innerHTML = `
-      <span class="forecast-day-name">${dayName}</span>
-      <span class="forecast-day-icon">${weatherIcon(code)}</span>
-      <span class="forecast-day-temp">${tMax.toFixed(0)}°</span>
-      <span class="forecast-day-precip">${precip.toFixed(0)}mm</span>
-      ${snow > 0 ? `<span class="forecast-day-snow">❄${snow.toFixed(0)}cm</span>` : ''}
-      <div class="precip-bar-wrap"><div class="precip-bar-fill" style="width:${barWidth}%"></div></div>
-      <span class="forecast-day-score" style="color:${COND_COLORS[cond.label] || COND_COLORS.loading}">${cond.score !== null ? cond.score : '?'}</span>`;
-    div.addEventListener('click', () => {
-      appState.tripDateIndex = i;
-      document.getElementById('trip-date').value = dateStr;
-      renderGrid();
-      openDetail(trail.id);
-    });
-    container.appendChild(div);
-  });
+function noticeHTML(a) {
+  const kind = isClosureAlert(a) ? 'closure' : /caution|danger/i.test(a.category || '') ? 'caution' : '';
+  const word = kind === 'closure' ? 'Closure' : kind === 'caution' ? 'Caution' : 'Notice';
+  return `<div class="notice ${kind}"><b><span class="kind">${word}: </span>${esc(a.title || 'Park notice')}</b>${esc((a.description || '').slice(0, 140))}${(a.description || '').length > 140 ? '…' : ''}</div>`;
 }
 
 function renderDetailAlerts(trail) {
-  const container = document.getElementById('detail-alerts');
+  const container = $('detail-alerts');
   const alerts = appState.npsAlerts[trail.nps_park_code];
   if (alerts === undefined) {
-    container.innerHTML = `<div class="nps-no-alerts">Loading park alerts…</div>`;
-    fetchNPSAlerts([trail.nps_park_code]).then(() => renderDetailAlerts(trail));
+    container.innerHTML = '<p class="notice-none">Checking park notices</p>';
+    fetchNPSAlerts([trail.nps_park_code]).then(() => { renderDetailAlerts(trail); updateParkHeads(); updateAllCards(); });
     return;
   }
   if (appState.npsSample[trail.nps_park_code]) {
     container.innerHTML = `
-      <div class="nps-alert-item" style="margin-bottom:var(--space-2)">
-        <div class="nps-alert-title">Sample data: seasonal conditions notice</div>
-        <div>Check the visitor center for current trail, weather and road conditions before you set out.</div>
-      </div>
-      <div class="nps-no-alerts">Live NPS alerts are unavailable right now because the shared demo key is rate limited. Use Set API Key with your own free NPS key to switch to live alerts.</div>`;
-    const retryBtn = document.createElement('button');
-    retryBtn.textContent = 'Retry live alerts';
-    retryBtn.style.cssText = 'margin-top:var(--space-2);font-size:var(--text-xs);font-weight:600;color:var(--color-accent);background:transparent;border:1px solid var(--color-accent-line);border-radius:4px;padding:2px 8px;cursor:pointer;';
-    retryBtn.addEventListener('click', () => {
-      appState.npsAlerts[trail.nps_park_code] = undefined;
-      renderDetailAlerts(trail);
-    });
-    container.appendChild(retryBtn);
+      <div class="notice"><b><span class="kind">Sample: </span>Seasonal conditions notice</b>Check the visitor center for current trail, weather and road conditions before you set out.</div>
+      <p class="notice-none">Live notices are unavailable because the shared demo key is rate limited. Use Set API key with your own free key to switch to live notices.</p>`;
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn btn-link';
+    retry.textContent = 'Retry live notices';
+    retry.addEventListener('click', () => { appState.npsAlerts[trail.nps_park_code] = undefined; renderDetailAlerts(trail); });
+    container.appendChild(retry);
     return;
   }
   if (!alerts.length) {
-    container.innerHTML = `<div class="nps-no-alerts">No active alerts for ${esc(trail.park)}</div>`;
+    container.innerHTML = `<p class="notice-none">No active notices for ${esc(trail.park)}.</p>`;
     return;
   }
-  container.innerHTML = alerts.slice(0, 3).map(a => `
-    <div class="nps-alert-item" style="margin-bottom:var(--space-2)">
-      <div class="nps-alert-title">${esc(a.title || 'Alert')}</div>
-      <div>${esc(a.description?.slice(0, 140) || '')}${(a.description?.length > 140) ? '…' : ''}</div>
-    </div>`).join('');
+  container.innerHTML = alerts.slice(0, 3).map(noticeHTML).join('');
 }
 
 function renderDetailElevation(trail) {
-  const svg = document.getElementById('elev-svg');
-  const labels = document.getElementById('elev-labels');
   const min = trail.elevation_min;
   const max = trail.elevation_max;
   const range = max - min;
-
-  // Simulate elevation profile with 10 points
   const points = [0, 0.1, 0.2, 0.4, 0.6, 0.75, 0.85, 0.9, 0.7, 0.5].map((frac, i) => {
     const x = (i / 9) * 340;
-    const elev = min + frac * range;
-    const y = 60 - ((elev - min) / (range || 1)) * 50;
+    const y = 62 - ((min + frac * range - min) / (range || 1)) * 50;
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
-
-  svg.innerHTML = `
-    <defs>
-      <linearGradient id="elevGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" style="stop-color: var(--color-accent); stop-opacity: 0.3"/>
-        <stop offset="100%" style="stop-color: var(--color-accent); stop-opacity: 0.02"/>
-      </linearGradient>
-    </defs>
-    <polygon points="${points.join(' ')} 340,60 0,60" fill="url(#elevGrad)"/>
-    <polyline points="${points.join(' ')}" fill="none" style="stroke: var(--color-accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-
-  labels.innerHTML = `<span>${min.toLocaleString()}m</span><span>${max.toLocaleString()}m</span>`;
+  $('elev-svg').innerHTML = `<polygon points="${points.join(' ')} 340,64 0,64" fill="#2b1d14" fill-opacity="0.12"/><polyline points="${points.join(' ')}" fill="none" stroke="#2b1d14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+  $('elev-labels').innerHTML = `<span>${min.toLocaleString()} m</span><span>${max.toLocaleString()} m</span>`;
 }
 
-function renderDetailChips(trail) {
-  const container = document.getElementById('detail-chips');
-  container.innerHTML = [
-    ...trail.features.map(f => `<span class="terrain-chip">${f}</span>`),
-    ...trail.best_seasons.map(s => `<span class="season-chip">Best: ${s}</span>`),
-    `<span class="terrain-chip">${trail.terrain_type}</span>`,
-  ].join('');
+function renderDetailFacts(trail) {
+  $('detail-chips').innerHTML = `
+    <li>${glyph(trail.terrain_type in GLYPHS ? trail.terrain_type : 'mountain', 20)}<span>${cap(trail.terrain_type)} terrain</span></li>
+    <li>${glyph('eye', 20)}<span>Look for ${trail.features.join(', ')}</span></li>
+    <li>${glyph('cal', 20)}<span>Best in ${trail.best_seasons.join(', ')}</span></li>`;
 }
 
 function renderDetailSafety(trail) {
-  const container = document.getElementById('detail-safety');
   const items = SAFETY[trail.terrain_type] || SAFETY.forest;
-  const icons = ['🎒','🗺️','⛈️','🧴','🥾','🧃','💧','🐻','🔦','📞','🩹','🧭'];
-  container.innerHTML = items.map((item, i) =>
-    `<div class="safety-item"><span class="safety-icon">${icons[i % icons.length]}</span><span>${esc(item)}</span></div>`
-  ).join('');
+  $('detail-safety').innerHTML = items.map(item => `<li>${glyph('check', 16)}<span>${esc(item)}</span></li>`).join('');
 }
 
-// ── Tour planner ───────────────────────────────────────────────
 function renderTours() {
-  const container = document.getElementById('tour-list');
+  const container = $('tour-list');
+  $('next-line-no').textContent = `${appState.tours.length + 1}.`;
   if (!appState.tours.length) {
-    container.innerHTML = `<div class="tour-empty">No tour plans yet.<br>Click "New tour" to create one.</div>`;
+    container.innerHTML = `<div class="reg-empty">
+      <svg viewBox="0 0 120 50" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h112M4 26h112M4 40h112" stroke-dasharray="4 4"/><path d="M96 46l16-30 4 2-14 30z" fill="currentColor"/></svg>
+      <div><p>No parties signed out yet. Name the first tour on line 1.</p><button type="button" class="btn btn-link" id="reg-empty-act">Start line 1</button></div>
+    </div>`;
     return;
   }
-  container.innerHTML = '';
-  appState.tours.forEach(tour => {
-    const div = document.createElement('div');
-    div.className = 'tour-item';
-    const trailEntries = tour.trailIds.map(tid => {
+  container.innerHTML = appState.tours.map((tour, n) => {
+    const entries = tour.trailIds.map(tid => {
       const t = TRAILS.find(tr => tr.id === tid);
       if (!t) return '';
-      const w = appState.weather[t.id];
-      const cond = scoreConditions(w, appState.tripDateIndex, t);
-      return `<div class="tour-trail-entry"><span class="tour-trail-dot ${cond.label}"></span>${esc(t.name)}</div>`;
+      const cond = scoreConditions(appState.weather[t.id], appState.tripDateIndex, t);
+      const closed = parkClosed(t.nps_park_code);
+      const word = closed ? 'closed' : cond.score === null ? 'checking' : WORD[cond.label].toLowerCase();
+      return `<li>${cairnSvg(cond, closed, 16, true)}<span>${esc(t.name)}, ${word}</span></li>`;
     }).join('');
-    div.innerHTML = `
-      <div class="tour-item-head">
-        <span class="tour-name">${esc(tour.name)}</span>
-        <button class="btn-tour-delete" data-id="${tour.id}" aria-label="Delete tour ${esc(tour.name)}">×</button>
-      </div>
-      <div class="tour-trail-list">${trailEntries || '<div style="font-size:10px;color:var(--color-ink-muted)">No trails added yet</div>'}</div>`;
-    container.appendChild(div);
-  });
-  container.querySelectorAll('.btn-tour-delete').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.id;
-      appState.tours = appState.tours.filter(t => t.id !== id);
-      saveTours();
-      renderTours();
-    });
-  });
+    return `<div class="line"><span class="line-no">${n + 1}.</span><span class="line-name">${esc(tour.name)}</span>
+      <ul class="line-trails">${entries || '<li class="none">No trails added yet</li>'}</ul>
+      <button type="button" class="strike" data-id="${tour.id}" aria-label="Strike ${esc(tour.name)}">Strike</button></div>`;
+  }).join('');
 }
 
-document.getElementById('btn-new-tour').addEventListener('click', () => {
-  const name = prompt('Tour plan name (e.g. "Zion Day Hike"):');
-  if (!name?.trim()) return;
-  appState.tours.push({ id: Date.now().toString(), name: name.trim(), trailIds: [] });
-  saveTours();
-  renderTours();
-  toast(`Tour "${name.trim()}" created`, 'success');
-});
-
-document.getElementById('btn-add-to-tour').addEventListener('click', () => {
-  if (!appState.selectedId) return;
-  if (!appState.tours.length) { toast('Create a tour plan first', 'warn'); return; }
-  const trail = TRAILS.find(t => t.id === appState.selectedId);
-  if (appState.tours.length === 1) {
-    addTrailToTour(appState.tours[0], trail);
-  } else {
-    const names = appState.tours.map((t, i) => `${i+1}. ${t.name}`).join('\n');
-    const choice = prompt(`Add "${trail.name}" to which tour?\n${names}\n\nEnter number:`);
-    const idx = parseInt(choice) - 1;
-    if (isNaN(idx) || idx < 0 || idx >= appState.tours.length) { toast('Invalid choice', 'warn'); return; }
-    addTrailToTour(appState.tours[idx], trail);
-  }
-});
-
 function addTrailToTour(tour, trail) {
-  if (tour.trailIds.includes(trail.id)) { toast(`"${trail.name}" already in "${tour.name}"`, 'warn'); return; }
+  if (tour.trailIds.includes(trail.id)) { toast(`${trail.name} is already on ${tour.name}`, 'warn'); return; }
   tour.trailIds.push(trail.id);
   saveTours();
   renderTours();
-  toast(`Added "${trail.name}" to "${tour.name}"`, 'success');
+  toast(`Added ${trail.name} to ${tour.name}`, 'success');
 }
 
-// ── Close detail ───────────────────────────────────────────────
-document.getElementById('btn-detail-close').addEventListener('click', () => {
-  document.getElementById('detail-panel').classList.remove('open');
-  appState.selectedId = null;
-  document.querySelectorAll('.trail-card').forEach(c => c.classList.remove('selected'));
+const menu = $('tour-menu');
+const addBtn = $('btn-add-to-tour');
+function closeMenu(refocus) {
+  menu.hidden = true;
+  addBtn.setAttribute('aria-expanded', 'false');
+  if (refocus) addBtn.focus();
+}
+function openMenu() {
+  const trail = TRAILS.find(t => t.id === appState.selectedId);
+  if (!trail) return;
+  menu.innerHTML = appState.tours.map(t => `<button type="button" role="menuitem" tabindex="-1" data-id="${t.id}">${esc(t.name)}${t.trailIds.includes(trail.id) ? ' (already on it)' : ''}</button>`).join('')
+    + '<button type="button" role="menuitem" tabindex="-1" class="menu-new" data-new="1">New tour line</button>';
+  menu.hidden = false;
+  addBtn.setAttribute('aria-expanded', 'true');
+  menu.querySelector('button').focus();
+}
+addBtn.addEventListener('click', () => (menu.hidden ? openMenu() : closeMenu(true)));
+addBtn.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && menu.hidden) { e.preventDefault(); openMenu(); } });
+menu.addEventListener('click', e => {
+  const item = e.target.closest('[role="menuitem"]');
+  if (!item) return;
+  const trail = TRAILS.find(t => t.id === appState.selectedId);
+  if (item.dataset.new) {
+    appState.pendingTrail = trail.id;
+    closeMenu(false);
+    if (isSheet()) closeDetail(false);
+    $('tour-name').focus();
+    $('tour-form').scrollIntoView({ block: 'center' });
+    $('tour-live').textContent = `Name the party and ${trail.name} goes on line ${appState.tours.length + 1}.`;
+    return;
+  }
+  addTrailToTour(appState.tours.find(t => t.id === item.dataset.id), trail);
+  closeMenu(true);
+});
+menu.addEventListener('keydown', e => {
+  const items = [...menu.querySelectorAll('[role="menuitem"]')];
+  const i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
+  else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+  else if (e.key === 'Tab') closeMenu(false);
+});
+document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && e.target !== addBtn) closeMenu(false); });
+
+$('tour-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = $('tour-name');
+  const name = input.value.trim();
+  if (!name) { $('tour-live').textContent = 'Name the party first.'; input.focus(); return; }
+  const tour = { id: Date.now().toString(), name, trailIds: [] };
+  appState.tours.push(tour);
+  const pending = appState.pendingTrail && TRAILS.find(t => t.id === appState.pendingTrail);
+  appState.pendingTrail = null;
+  if (pending) tour.trailIds.push(pending.id);
+  saveTours();
+  renderTours();
+  input.value = '';
+  $('tour-live').textContent = `${name} signed out on line ${appState.tours.length}${pending ? ` with ${pending.name}` : ''}.`;
+  toast(`Signed out ${name}`, 'success');
 });
 
-// ── Weather fetch ──────────────────────────────────────────────
+$('tour-list').addEventListener('click', e => {
+  const strike = e.target.closest('.strike');
+  if (strike) {
+    const tour = appState.tours.find(t => t.id === strike.dataset.id);
+    appState.tours = appState.tours.filter(t => t.id !== strike.dataset.id);
+    saveTours();
+    renderTours();
+    $('tour-live').textContent = `Struck ${tour?.name || 'the line'} from the register.`;
+    return;
+  }
+  if (e.target.closest('#reg-empty-act')) { $('tour-name').focus(); }
+});
+
+$('btn-detail-close').addEventListener('click', () => closeDetail());
+
+$('trail-grid').addEventListener('click', e => {
+  const plank = e.target.closest('.plank');
+  if (plank) {
+    const id = Number(plank.dataset.id);
+    openDetail(id);
+    return;
+  }
+  const toggle = e.target.closest('.park-toggle');
+  if (toggle) {
+    const code = toggle.closest('.park').dataset.park;
+    const open = toggle.getAttribute('aria-expanded') === 'true';
+    if (open) appState.collapsed.add(code); else appState.collapsed.delete(code);
+    toggle.setAttribute('aria-expanded', String(!open));
+    toggle.querySelector('.park-act').textContent = open ? 'Show' : 'Hide';
+    $(`park-${code}`).hidden = open;
+  }
+});
+$('detail-forecast').addEventListener('click', e => {
+  const b = e.target.closest('.strip-day');
+  if (b) setDay(Number(b.dataset.day), true);
+});
+
 async function fetchWeather(trail) {
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${trail.lat}&longitude=${trail.lon}&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,windspeed_10m_max&hourly=precipitation_probability&timezone=auto&forecast_days=7`;
@@ -1820,212 +1574,225 @@ async function fetchNPSAlerts(parkCodes) {
   }
 }
 
-// ── Load all weather ───────────────────────────────────────────
 async function loadAll() {
   if (appState.loading) return;
   appState.loading = true;
-  const btn = document.getElementById('btn-refresh');
-  const icon = document.getElementById('refresh-icon');
+  const btn = $('btn-refresh');
+  const icon = $('refresh-icon');
   btn.disabled = true;
   icon.classList.add('spin');
+  setStatus('Checking the weather');
 
   const BATCH = 5;
-  // Collect unique park codes
   const parkCodes = [...new Set(TRAILS.map(t => t.nps_park_code))];
+  fetchNPSAlerts(parkCodes).then(() => { updateParkHeads(); updateAllCards(); updateRail(); renderTours(); });
 
-  // Fetch NPS alerts in parallel (non-blocking)
-  fetchNPSAlerts(parkCodes);
-
-  // Fetch weather in batches
   for (let i = 0; i < TRAILS.length; i += BATCH) {
     const batch = TRAILS.slice(i, i + BATCH);
     await Promise.all(batch.map(async trail => {
-      const w = await fetchWeather(trail);
-      appState.weather[trail.id] = w;
-      // Update card if rendered
+      appState.weather[trail.id] = await fetchWeather(trail);
       updateCard(trail.id);
     }));
+    updateRail();
   }
 
-  renderGrid();
+  updateAllCards();
+  updateRail();
   renderTours();
   if (appState.selectedId) openDetail(appState.selectedId);
 
   appState.loading = false;
   btn.disabled = false;
   icon.classList.remove('spin');
-  toast('Conditions updated', 'success');
+  setStatus(`Checked ${hhmm(new Date())}`);
 }
 
-function updateCard(id) {
-  const trail = TRAILS.find(t => t.id === id);
-  if (!trail) return;
-  // Find by aria-label prefix
-  const cards = document.querySelectorAll('.trail-card');
-  cards.forEach(card => {
-    if (card.getAttribute('aria-label')?.startsWith(trail.name + ',')) {
-      // Re-render condition section
-      const condDiv = card.querySelector('.card-condition');
-      if (!condDiv) return;
-      const w = appState.weather[id];
-      const cond = scoreConditions(w, appState.tripDateIndex, trail);
-      const hasAlerts = (appState.npsAlerts[trail.nps_park_code] || []).length > 0;
-      const tempStr = cond.score !== null ? `${cond.tempMin?.toFixed(0) ?? '?'}–${cond.tempMax?.toFixed(0) ?? '?'}°C` : '…';
-      const precipStr = cond.score !== null ? `${cond.precip?.toFixed(1) ?? 0}mm` : '';
-      condDiv.innerHTML = `
-        <div class="score-gauge">${buildGauge(cond.score, cond.label)}</div>
-        <div class="condition-info">
-          <div class="condition-label ${cond.label}">${cond.label.charAt(0).toUpperCase() + cond.label.slice(1)}</div>
-          <div class="weather-summary">${cond.score !== null ? `${tempStr} · ${precipStr} precip` : cond.label === 'error' ? 'Weather unavailable' : 'Fetching…'}</div>
-        </div>
-        ${hasAlerts ? `<span class="alert-flag">⚑ Alert</span>` : ''}`;
-    }
-  });
-}
-
-// ── Refresh button ─────────────────────────────────────────────
-document.getElementById('btn-refresh').addEventListener('click', async () => {
+$('btn-refresh').addEventListener('click', async () => {
   appState.weather = {};
   appState.npsAlerts = {};
+  appState.npsSample = {};
+  appState.settled.clear();
   renderGrid();
+  updateRail();
   await loadAll();
 });
 
-// ── Toast ──────────────────────────────────────────────────────
+let statusBase = 'Checking the weather';
 let toastTimer;
+function setStatus(text) {
+  statusBase = text;
+  const el = $('toast');
+  el.textContent = text;
+  el.className = 'status-line';
+}
 function toast(msg, type = '') {
-  const el = document.getElementById('toast');
+  const el = $('toast');
   el.textContent = msg;
-  el.className = 'toast show' + (type ? ' ' + type : '');
+  el.className = 'status-line' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3000);
+  toastTimer = setTimeout(() => { el.textContent = statusBase; el.className = 'status-line'; }, 4000);
 }
 
-// ── Escape html ────────────────────────────────────────────────
-function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
-// ── Keyboard ESC to close detail ──────────────────────────────
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && appState.selectedId) {
-    document.getElementById('btn-detail-close').click();
+  if (e.key === 'Escape' && appState.selectedId && !document.querySelector('dialog[open]')) closeDetail();
+  if (e.key === 'Tab' && isSheet() && $('detail-panel').classList.contains('open') && $('detail-panel').contains(document.activeElement)) {
+    const f = [...$('detail-panel').querySelectorAll('button:not([disabled]):not([tabindex="-1"])')].filter(b => b.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 });
+$('sheet-scrim').addEventListener('click', () => closeDetail());
 
-// ── DEMO_KEY banner ────────────────────────────────────────────
 function initApiBanner() {
-  const stored = localStorage.getItem('nps_api_key');
-  const banner = document.getElementById('api-banner');
-  if (!stored) banner.hidden = false;
+  const banner = $('api-banner');
+  const dlg = $('key-dialog');
+  const input = $('api-key-input');
+  let trigger = null;
+  banner.hidden = !!localStorage.getItem('nps_api_key') ? true : false;
+  $('btn-api-dismiss').innerHTML = glyph('close', 18);
+  $('btn-closure-dismiss').innerHTML = glyph('close', 18);
+  $('btn-api-dismiss').addEventListener('click', () => { banner.hidden = true; });
+  $('btn-closure-dismiss').addEventListener('click', () => { $('closure-alert').hidden = true; });
 
-  document.getElementById('btn-api-dismiss').addEventListener('click', () => {
-    banner.hidden = true;
-  });
-
-  document.getElementById('btn-api-config').addEventListener('click', () => {
-    const current = localStorage.getItem('nps_api_key') || '';
-    const key = prompt('Enter your NPS API key (get one free at developer.nps.gov):\n\nLeave blank to continue using the demo key.', current);
-    if (key === null) return; // cancelled
-    if (key.trim()) {
-      localStorage.setItem('nps_api_key', key.trim());
-      banner.hidden = true;
-      appState.npsAlerts = {};
-      toast('NPS API key saved — reloading alerts', 'success');
-      loadAll();
-    } else {
-      localStorage.removeItem('nps_api_key');
-      banner.hidden = false;
-      toast('Using demo API key', 'warn');
+  const openKey = e => {
+    trigger = e.currentTarget;
+    input.value = localStorage.getItem('nps_api_key') || '';
+    dlg.showModal();
+    input.focus();
+  };
+  $('btn-api-config').addEventListener('click', openKey);
+  $('btn-api-key-slip').addEventListener('click', openKey);
+  $('key-cancel').addEventListener('click', () => dlg.close('cancel'));
+  dlg.addEventListener('close', () => {
+    if (dlg.returnValue === 'save') {
+      const key = input.value.trim();
+      if (key) {
+        localStorage.setItem('nps_api_key', key);
+        banner.hidden = true;
+        appState.npsAlerts = {};
+        appState.npsSample = {};
+        toast('Key saved, reloading notices', 'success');
+        loadAll();
+      } else {
+        localStorage.removeItem('nps_api_key');
+        banner.hidden = false;
+        toast('Using the shared demo key', 'warn');
+      }
     }
+    dlg.returnValue = '';
+    trigger?.focus();
   });
 }
 
-// ── Email digest subscription ──────────────────────────────────
 function initDigestForm() {
-  const emailInput = document.getElementById('digest-email');
-  const btn = document.getElementById('btn-subscribe');
-  const status = document.getElementById('digest-status');
-
-  // Restore saved subscription
+  const emailInput = $('digest-email');
+  const status = $('digest-status');
   const saved = localStorage.getItem('digest_email');
   if (saved) {
     emailInput.value = saved;
-    status.textContent = 'Subscribed. Morning digest requires backend setup (Resend API).';
+    status.textContent = 'Saved. Sending the board by email needs a mail service connected on the backend.';
     status.className = 'digest-note';
   }
-
-  btn.addEventListener('click', () => {
+  $('digest-form').addEventListener('submit', e => {
+    e.preventDefault();
     const val = emailInput.value.trim();
-    if (!val) {
-      status.textContent = 'Please enter an email address.';
-      status.className = 'digest-note error';
-      emailInput.focus();
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
-      status.textContent = 'Please enter a valid email address.';
+    if (!val || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+      status.textContent = val ? 'That email address does not look right.' : 'Add an email address first.';
       status.className = 'digest-note error';
       emailInput.focus();
       return;
     }
     localStorage.setItem('digest_email', val);
-    status.textContent = 'Saved! To enable daily digest emails, connect a Resend API key in your backend.';
+    status.textContent = 'Saved. Sending the board by email needs a mail service connected on the backend.';
     status.className = 'digest-note success';
-    toast('Digest email saved', 'success');
+    toast('Email saved', 'success');
   });
 }
 
-// ── Print / PDF snapshot ───────────────────────────────────────
-document.getElementById('btn-snapshot').addEventListener('click', () => {
+$('btn-snapshot').addEventListener('click', () => {
   const trail = TRAILS.find(t => t.id === appState.selectedId);
-  if (!trail) return;
-  const meta = document.getElementById('print-meta');
-  const date = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-  meta.textContent = `${trail.name} · ${trail.park} · Generated ${date}`;
+  const date = new Date().toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  $('print-meta').textContent = `${fmtLong(dayDate(appState.tripDateIndex))}${trail ? ` · ${trail.name}, ${trail.park}` : ''} · printed ${date}`;
   window.print();
 });
 
-// ── Real-time closure polling (every 5 min) ────────────────────
+let nextCheckAt = Date.now() + 5 * 60 * 1000;
+function updateClosingLine() {
+  const parks = new Set(TRAILS.map(t => t.nps_park_code)).size;
+  $('closing-line').textContent = `End of board: ${TRAILS.length} trails across ${parks} parks. Next closure check ${hhmm(new Date(nextCheckAt))}.`;
+}
+
+function showClosure(park, title) {
+  $('closure-text').textContent = `${park}: ${title}`;
+  $('closure-alert').hidden = false;
+}
+
 function startClosurePolling() {
   setInterval(async () => {
     const parkCodes = [...new Set(TRAILS.map(t => t.nps_park_code))];
     for (const code of parkCodes) {
       const prev = appState.npsAlerts[code];
-      if (!Array.isArray(prev)) continue; // skip if not yet loaded or errored
-      appState.npsAlerts[code] = undefined; // allow re-fetch
+      if (!Array.isArray(prev)) continue;
+      appState.npsAlerts[code] = undefined;
       await fetchNPSAlerts([code]);
       const curr = appState.npsAlerts[code];
       if (!Array.isArray(curr)) continue;
       const newAlerts = curr.filter(a => !prev.some(p => p.id === a.id));
-      const closures = newAlerts.filter(a =>
-        a.category === 'Park Closure' || /clos(ed|ure)/i.test(a.title || '')
-      );
+      const closures = newAlerts.filter(a => a.category === 'Park Closure' || /clos(ed|ure)/i.test(a.title || ''));
       if (closures.length) {
         const park = TRAILS.find(t => t.nps_park_code === code)?.park || code;
-        toast(`Closure alert: ${park} — ${closures[0].title}`, 'warn');
+        showClosure(park, closures[0].title);
+        toast(`Closure at ${park}`, 'warn');
       }
     }
-    renderGrid();
+    updateParkHeads();
+    updateAllCards();
+    updateRail();
     if (appState.selectedId) openDetail(appState.selectedId);
+    nextCheckAt = Date.now() + 5 * 60 * 1000;
+    updateClosingLine();
   }, 5 * 60 * 1000);
 }
 
-// ── Init ───────────────────────────────────────────────────────
 function init() {
   loadTours();
-  initDatePicker();
-  populateStateFilter();
-  wireChips();
-  wireSearch();
+  $('board-date').textContent = fmtLong(dayDate(0));
+  buildLegend();
+  buildRail();
+  buildFilters();
+  if (isSheet()) {
+    const codes = [...new Set(TRAILS.map(t => t.nps_park_code))];
+    codes.slice(1).forEach(c => appState.collapsed.add(c));
+  }
+  const parks = [];
+  TRAILS.forEach(t => { if (!parks.some(p => p.value === t.nps_park_code)) parks.push({ value: t.nps_park_code, label: `${t.park}, ${t.state}` }); });
+  jumpBox = makeListbox($('park-jump'), {
+    labelId: 'jump-label',
+    options: parks,
+    fixedLabel: 'Choose a park',
+    onChange: code => {
+      appState.collapsed.delete(code);
+      renderGrid();
+      const head = document.querySelector(`.park[data-park="${code}"] .park-toggle`);
+      head?.scrollIntoView({ block: 'start' });
+      head?.focus();
+    },
+  });
   renderGrid();
   renderTours();
+  updateRail();
   initApiBanner();
   initDigestForm();
+  updateClosingLine();
   loadAll();
   startClosurePolling();
 }
 
 init();
-document.getElementById('digest-email').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-subscribe').click(); });
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>
