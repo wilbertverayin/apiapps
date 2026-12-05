@@ -3,1555 +3,872 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>The Shelf — Book Recommendation Engine</title>
+<title>Face out: book recommendations for bookshops</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Instrument+Sans:wght@400;500;600&family=Young+Serif&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <style>
-/* Hallmark · macrostructure: Long Document · nav: N13 */
-
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-html { overflow-x: clip; }
-
+html { overflow-x: clip; --k: 1; --k2: 1; }
 body {
   overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  min-height: 100vh;
+  background-color: var(--wall);
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 78px, rgb(0 0 0 / 0.07) 78px 80px),
+    linear-gradient(180deg, rgb(255 255 255 / 0.03), rgb(0 0 0 / 0.25));
+  color: var(--wall-text);
   font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: 1.6;
+  font-size: 1rem;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-}
-
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-button { font-family: var(--font-body); }
-
-:root {
-  --color-star: color-mix(in oklch, var(--color-warn) 85%, black);
-}
-
-:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-/* ── N13 Nav: three-section fixed bar ── */
-.nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 200;
-  height: 52px;
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  padding: 0 var(--space-6);
-}
-
-.nav-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-.nav-wordmark span { color: var(--color-accent); }
-
-.nav-search-pill {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 32px;
-  padding: 0 var(--space-4);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 100px;
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-  cursor: default;
-  user-select: none;
-  min-width: 220px;
-  justify-content: center;
-}
-
-.nav-search-pill-icon {
-  width: 14px;
-  height: 14px;
-  opacity: 0.45;
-  flex-shrink: 0;
-}
-
-.nav-back-wrap {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.nav-back {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
-}
-.nav-back:hover { color: var(--color-ink); }
-.nav-back:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: 3px;
-}
-
-/* ── Document wrapper ── */
-.doc-wrap {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: calc(52px + var(--space-12)) var(--space-6) var(--space-16);
-}
-
-/* ── Document header ── */
-.doc-header {
-  margin-bottom: var(--space-8);
-}
-
-.doc-title {
-  font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  font-style: normal;
-}
-
-.doc-desc {
-  margin-top: var(--space-3);
-  font-size: var(--text-base);
-  color: var(--color-ink-muted);
-  line-height: 1.65;
-}
-
-.doc-rule {
-  border: none;
-  border-top: 1px solid var(--color-border);
-  margin-bottom: var(--space-10);
-}
-
-/* ── Document sections ── */
-.doc-section {
-  border-top: 1px solid var(--color-border);
-  padding: var(--space-8) 0;
-}
-
-.doc-section-title {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  color: var(--color-ink);
-  margin-bottom: var(--space-5);
-  font-style: normal;
-  letter-spacing: -0.01em;
-}
-
-/* ── Seed Book Search ── */
-.search-wrap {
-  position: relative;
-}
-
-.input-search {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-search:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-line);
-}
-.input-search:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 0;
-}
-.input-search::placeholder { color: var(--color-ink-muted); }
-
-.search-results {
-  display: none;
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0; right: 0;
-  z-index: 300;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow-card);
-  max-height: 260px;
-  overflow-y: auto;
-}
-.search-results.open { display: block; }
-
-.search-result-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  cursor: pointer;
-  transition: background 0.1s var(--ease-out);
-  border-bottom: 1px solid var(--color-border);
-}
-.search-result-item:last-child { border-bottom: none; }
-.search-result-item:hover,
-.search-result-item:focus { background: var(--color-accent-subtle); outline: none; }
-
-.search-result-thumb {
-  width: 28px;
-  height: 40px;
-  border-radius: 2px;
-  object-fit: cover;
-  flex-shrink: 0;
-  background: var(--color-border);
-}
-
-.search-result-info { flex: 1; min-width: 0; }
-
-.search-result-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.search-result-meta {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.search-message {
-  padding: var(--space-4);
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  text-align: center;
-}
-
-/* ── Seed Card ── */
-.seed-card {
-  margin-top: var(--space-5);
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-6);
-  padding: var(--space-5);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  position: relative;
-}
-
-.seed-cover {
-  width: 64px;
-  flex-shrink: 0;
-  border-radius: 4px;
-  box-shadow: 0 4px 12px var(--color-shadow-card);
-  aspect-ratio: 2/3;
-  object-fit: cover;
-  background: var(--color-border);
-}
-
-.seed-cover-placeholder {
-  width: 64px;
-  height: 96px;
-  border-radius: 4px;
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 24px;
-  color: var(--color-accent);
-}
-
-.seed-info { flex: 1; min-width: 0; }
-
-.seed-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-  font-style: normal;
-}
-
-.seed-author {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  margin-top: var(--space-1);
-}
-
-.seed-year {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 2px;
-}
-
-.seed-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.subject-tag {
-  padding: 2px var(--space-2);
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  color: var(--color-accent);
-  font-weight: 500;
-  white-space: nowrap;
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.subject-tag.plain {
-  background: var(--color-paper);
-  border-color: var(--color-border);
-  color: var(--color-ink-muted);
-}
-
-.seed-clear {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-  width: 24px; height: 24px;
-  display: flex; align-items: center; justify-content: center;
-  background: transparent;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  font-size: 16px;
-  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-}
-.seed-clear:hover { color: var(--color-danger); background: var(--color-danger-subtle); }
-.seed-clear:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Genre Chips ── */
-.genre-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.chip {
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 100px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out), color 0.12s var(--ease-out);
-  white-space: nowrap;
-}
-.chip:hover { background: var(--color-accent-subtle); border-color: var(--color-accent-line); color: var(--color-accent); }
-.chip:active { opacity: 0.8; }
-.chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.chip.active { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-paper); }
-
-/* ── Preference Controls ── */
-.pref-group { display: flex; flex-direction: column; gap: var(--space-5); }
-
-.pref-sub-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  display: block;
-  margin-bottom: var(--space-2);
-}
-
-.pref-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.pref-btn {
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out), color 0.12s var(--ease-out);
-}
-.pref-btn:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.pref-btn:active { opacity: 0.8; }
-.pref-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.pref-btn.active { background: var(--color-accent-subtle); border-color: var(--color-accent); color: var(--color-accent); font-weight: 600; }
-
-/* ── Customer Profile fields ── */
-.profile-fields { display: flex; flex-direction: column; gap: var(--space-3); }
-
-.field-label {
-  display: block;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin-bottom: var(--space-2);
-}
-
-.input-sm {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3) var(--space-4);
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-sm:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-line); }
-.input-sm:focus-visible { outline: 2px solid var(--color-focus); }
-.input-sm::placeholder { color: var(--color-ink-muted); }
-
-select.input-sm {
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23888' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  padding-right: 32px;
-  cursor: pointer;
-}
-
-/* ── Action buttons ── */
-.action-row {
-  display: flex;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-3) var(--space-6);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-out), opacity 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-primary:hover { transform: translateY(-1px); background: var(--color-accent-hover); }
-.btn-primary:active { transform: translateY(0); box-shadow: none; }
-.btn-primary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
-
-.btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-3) var(--space-5);
-  background: transparent;
-  color: var(--color-ink-muted);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: border-color 0.12s var(--ease-out), color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-secondary:hover { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); }
-.btn-secondary:active { opacity: 0.8; }
-.btn-secondary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Saved Profiles ── */
-.profiles-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.profile-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-paper);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out);
-}
-.profile-item:hover { background: var(--color-accent-subtle); }
-.profile-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.profile-item.active { border-color: var(--color-accent); background: var(--color-accent-subtle); }
-
-.profile-item-name {
-  flex: 1;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.profile-item-meta {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-}
-
-.btn-icon {
-  width: 24px; height: 24px;
-  display: flex; align-items: center; justify-content: center;
-  background: transparent;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  line-height: 1;
-  flex-shrink: 0;
-  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-}
-.btn-icon:hover { color: var(--color-danger); background: var(--color-danger-subtle); }
-.btn-icon:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.profiles-empty {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  padding: var(--space-2) 0;
-}
-
-/* ── Sessions ── */
-.sessions-list { display: flex; flex-direction: column; gap: var(--space-2); }
-
-.session-item {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-paper);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out);
-}
-.session-item:hover { background: var(--color-accent-subtle); }
-.session-item:active { opacity: 0.8; }
-.session-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.session-item-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.session-item-meta {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 2px;
-}
-
-/* ── Recommendations area ── */
-.recs-area { padding: var(--space-8) 0; border-top: 1px solid var(--color-border); }
-
-/* ── Empty State ── */
-.empty-state {
-  text-align: center;
-  padding: var(--space-10) 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.empty-state-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  font-style: normal;
-}
-
-.empty-state-sub {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  max-width: 360px;
-  line-height: 1.65;
-}
-
-/* Genre grid inside empty-state is hidden in Long Doc — genre chips above serve that purpose */
-.empty-genre-grid { display: none; }
-
-/* ── main-content (seed card + recs) ── */
-.main-scroll {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-}
-
-/* ── Seed Section (inside main-content) ── */
-.seed-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.seed-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-/* ── Recs Header ── */
-.recs-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-bottom: var(--space-5);
-}
-
-.recs-title {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  font-style: normal;
-}
-
-.recs-meta {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-}
-
-/* ── Book Grid ── */
-.book-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-5);
-}
-
-/* ── Book Card ── */
-.book-card {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  transition: transform 0.2s var(--ease-out);
-  cursor: pointer;
-  position: relative;
-}
-.book-card:hover {
-  box-shadow: 0 6px 20px var(--color-shadow-card);
-  transform: translateY(-2px);
-}
-.book-card:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.book-card-cover-wrap {
-  height: 160px;
-  background: var(--color-paper-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.book-card-cover {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.book-card-cover-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  background: var(--color-accent-subtle);
-  gap: var(--space-2);
-}
-
-.book-card-cover-placeholder-icon {
-  font-size: 28px;
-  color: var(--color-accent);
-  opacity: 0.6;
-}
-
-.book-card-cover-placeholder-title {
-  font-size: var(--text-xs);
-  color: var(--color-accent);
-  font-weight: 600;
-  text-align: center;
-  padding: 0 var(--space-3);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.book-card-body {
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  flex: 1;
-}
-
-.book-card-title {
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-style: normal;
-}
-
-.book-card-author {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.book-card-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.rating-stars {
-  font-size: var(--text-xs);
-  color: var(--color-star);
-  letter-spacing: 1px;
-}
-
-.rating-value {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
   font-variant-numeric: tabular-nums;
 }
-
-.pages-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px var(--space-2);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+ol, ul { list-style: none; }
+h1, h2, h3 { font-weight: 400; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.talker :focus-visible, .slip :focus-visible, .bag-panel :focus-visible, .note :focus-visible, .slips :focus-visible, .age-list :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
 }
 
-.book-card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.book-card-tag {
-  padding: 1px var(--space-2);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-size: 10px;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.book-card-footer {
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border-top: 1px solid var(--color-border);
+.fascia {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 32px;
+  padding: 18px max(24px, calc((100vw - 1320px) / 2 + 24px));
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.08) 0 2px, transparent 2px 9px),
+    var(--walnut);
+  border-bottom: 6px solid var(--walnut-lip);
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.55);
 }
-
-.btn-recommend {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: opacity 0.15s var(--ease-out);
+.wordmark {
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  line-height: 1;
+  color: #f1e3c2;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.55), 0 0 1px rgb(241 227 194 / 0.6);
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
-.btn-recommend:hover { opacity: 0.85; }
-.btn-recommend:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.btn-add-list {
-  width: 28px; height: 28px;
-  display: flex; align-items: center; justify-content: center;
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: 14px;
-  transition: border-color 0.12s var(--ease-out), color 0.12s var(--ease-out), background 0.12s var(--ease-out);
+.voice { flex: 1; font-size: 1.0625rem; color: #e6d7bd; max-width: 46ch; }
+.nav-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  color: #f1e3c2;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: rgb(241 227 194 / 0.45);
 }
-.btn-add-list:hover { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); }
-.btn-add-list:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-add-list.added { background: var(--color-success); border-color: var(--color-success); color: var(--color-paper); }
+.nav-back:hover { text-decoration-color: currentColor; }
 
-/* ── Loading skeletons ── */
-.loading-grid {
+.shop {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-5);
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 44px 24px 0;
 }
+.counter { display: flex; flex-direction: column; gap: 40px; }
 
-.skeleton {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  animation: pulse 1.5s ease-in-out infinite;
+.talker {
+  position: relative;
+  background: var(--talker);
+  color: var(--ink);
+  padding: 34px 26px 24px;
+  border-radius: 3px;
+  transform: rotate(0.6deg);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 18px 32px -14px rgb(0 0 0 / 0.65);
 }
-
-.skeleton-cover {
-  height: 160px;
-  background: var(--color-border);
+.talker::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 62px;
+  height: 26px;
+  translate: -50% 0;
+  border-radius: 5px 5px 3px 3px;
+  background: linear-gradient(180deg, #3b3a39, #1d1c1b);
+  box-shadow: 0 3px 5px rgb(0 0 0 / 0.4);
 }
-
-.skeleton-body {
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+.sentence { font-size: 1.125rem; line-height: 2.1; }
+.hand { font-family: var(--font-hand); font-weight: 500; font-size: 1.65rem; line-height: 1.1; }
+.blank { display: inline-grid; vertical-align: baseline; min-width: 6.5ch; }
+.blank::after {
+  content: attr(data-v);
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: pre;
+  padding: 0 4px;
+  font: 500 1.65rem/1.1 var(--font-hand);
 }
-
-.skeleton-line {
-  height: 12px;
-  border-radius: var(--radius-sm);
-  background: var(--color-border);
+.blank input {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0 4px;
+  font: 500 1.65rem/1.1 var(--font-hand);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1.5px solid var(--ink);
+  border-radius: 0;
+  caret-color: var(--ink);
 }
-.skeleton-line.short { width: 60%; }
-.skeleton-line.shorter { width: 40%; }
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+.blank input::placeholder { color: var(--ink-soft); opacity: 1; }
+.blank input:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-bottom-width: 2px; }
+.blank.full { display: grid; width: 100%; margin-top: 2px; }
+.blank.full::after { content: none; }
+.line-who { position: relative; }
+.sentence .row { display: block; }
+.age-wrap { position: relative; display: inline-block; }
+.age-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0 4px;
+  min-height: 32px;
+  border-bottom: 1.5px dashed var(--ink);
+  font: 500 1.65rem/1.1 var(--font-hand);
+  color: var(--ink);
 }
-
-/* ── Reading List Toggle (FAB) ── */
-.reading-list-toggle {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 100;
+.age-btn svg { width: 12px; height: 12px; align-self: center; flex: none; }
+.age-list, .slips {
+  position: absolute;
+  z-index: 30;
+  background: #fff7f2;
+  color: var(--ink);
+  border: 1px solid var(--talker-edge);
+  border-radius: 3px;
+  box-shadow: 0 16px 28px -10px rgb(0 0 0 / 0.55);
+}
+.age-list { top: calc(100% + 6px); left: 0; min-width: 230px; padding: 6px; }
+.age-list [role="option"] {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-ink);
-  color: var(--color-paper);
-  border: none;
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 2px;
   cursor: pointer;
-  box-shadow: 0 4px 16px var(--color-shadow-card);
-  transition: transform 0.15s var(--ease-out);
-  white-space: nowrap;
+  font-size: 1rem;
+  line-height: 1.2;
 }
-.reading-list-toggle:hover { transform: translateY(-2px); box-shadow: 0 8px 20px var(--color-shadow); }
-.reading-list-toggle:active { transform: translateY(0); box-shadow: none; opacity: 0.9; }
-.reading-list-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.age-list [role="option"]::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-soft);
+  flex: none;
+}
+.age-list [role="option"][aria-selected="true"]::before { background: var(--marigold); border-color: var(--ink); }
+.age-list [role="option"]:hover, .age-list [role="option"]:focus { background: var(--talker); }
+.slips { top: 100%; left: -4px; right: -4px; max-height: 360px; overflow: auto; padding: 6px; margin-top: 4px; }
+.slip-status { padding: 14px 12px; font-size: 0.9375rem; color: var(--ink-soft); }
+.slip-status.err { color: #8f2f20; }
+.search-result-item {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 2px;
+  cursor: pointer;
+  border-left: 4px solid transparent;
+}
+.search-result-item + .search-result-item { border-top: 1px dashed var(--talker-edge); }
+.search-result-item[aria-selected="true"], .search-result-item:hover { background: var(--talker); border-left-color: var(--marigold); }
+.search-result-thumb { width: 34px; height: 50px; object-fit: cover; border-radius: 1px; background: var(--era-unknown); box-shadow: 0 2px 4px rgb(0 0 0 / 0.3); }
+.search-result-title { font-weight: 600; font-size: 0.9375rem; line-height: 1.25; }
+.search-result-meta { font-size: 0.8125rem; color: var(--ink-soft); }
 
-.reading-list-count {
+.line { display: flex; align-items: flex-start; gap: 12px; margin-top: 18px; }
+.lead { flex: none; width: 58px; padding-top: 10px; font-family: var(--font-display); font-size: 1rem; line-height: 1.2; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.after { align-self: center; font-size: 1rem; padding-top: 0; }
+.pref-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 20px; height: 20px;
-  background: var(--color-accent);
-  border-radius: 50%;
-  font-size: var(--text-xs);
-  font-weight: 700;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  line-height: 1.15;
+  text-align: left;
+  transition: background 120ms, transform 120ms;
 }
-
-/* ── Reading List Panel ── */
-.reading-list-panel {
-  display: none;
-  position: fixed;
-  top: 52px; right: 0; bottom: 0;
-  z-index: 350;
-  width: min(380px, 100vw);
-  background: var(--color-paper);
-  border-left: 1px solid var(--color-border);
-  flex-direction: column;
-  box-shadow: -8px 0 32px var(--color-shadow-card);
-  animation: slide-in 0.25s var(--ease-out);
+.pref-btn:hover { background: rgb(255 255 255 / 0.45); }
+.pref-btn .pb-label { font-size: 0.9375rem; font-weight: 600; }
+.pref-btn .pb-hint { display: block; font-size: 0.75rem; color: var(--ink-soft); font-weight: 400; }
+.pref-btn.active { background: var(--marigold); box-shadow: 0 2px 0 var(--marigold-deep); }
+.pref-btn.active .pb-hint { color: var(--ink); }
+.glyph { flex: none; display: block; width: calc(var(--gw, 8) * 1px); height: 24px; border: 1.5px solid var(--ink); border-radius: 1px 1px 0 0; background: var(--gc, transparent); }
+.glyph.stripes { background: linear-gradient(90deg, var(--era-classic) 0 25%, var(--era-modern) 25% 50%, var(--era-new) 50% 75%, var(--era-unknown) 75%); }
+.card-foot { margin-top: 26px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.btn-primary {
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: 4px;
+  background: var(--marigold);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 1.0625rem;
+  box-shadow: 0 3px 0 var(--marigold-deep);
+  transition: translate 120ms, box-shadow 120ms;
 }
-.reading-list-panel.open { display: flex; }
+.btn-primary:hover { translate: 0 -1px; box-shadow: 0 4px 0 var(--marigold-deep); }
+.btn-primary[aria-disabled="true"] {
+  background: transparent;
+  color: var(--ink-soft);
+  border: 1.5px dashed var(--ink-soft);
+  box-shadow: none;
+  cursor: not-allowed;
+  translate: none;
+}
+.btn-text {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.btn-outline {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.btn-outline:hover { background: rgb(255 255 255 / 0.45); }
 
-.reading-list-head {
-  padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
+.slip-block h2 { font-family: var(--font-display); font-size: 1.375rem; margin-bottom: 14px; }
+.slip-list { display: flex; flex-direction: column; gap: 10px; }
+.slip {
   display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 14px;
+  background: var(--talker);
+  color: var(--ink);
+  border-radius: 2px;
+  box-shadow: 0 6px 12px -8px rgb(0 0 0 / 0.7);
+}
+.slip:nth-child(odd) { transform: rotate(-0.8deg); }
+.slip:nth-child(even) { transform: rotate(0.6deg); }
+.slip-main { flex: 1; min-height: 48px; text-align: left; display: flex; align-items: baseline; gap: 10px; }
+.slip-name { font: 500 1.65rem/1.1 var(--font-hand); }
+.slip-meta { font-size: 0.8125rem; color: var(--ink-soft); }
+.slip-del { width: 44px; height: 44px; font-size: 1.25rem; border-radius: 2px; color: var(--ink-soft); }
+.slip-del:hover { background: rgb(0 0 0 / 0.08); color: var(--ink); }
+.slip.empty { padding: 12px 16px; font-size: 0.9375rem; color: var(--ink-soft); }
+.slip.session { background: transparent; color: var(--wall-text); border: 1px dashed rgb(169 189 179 / 0.5); box-shadow: none; transform: none; padding: 10px 14px; display: block; }
+.slip.session .slip-title { font-weight: 600; font-size: 0.9375rem; }
+.slip.session .slip-meta { color: var(--wall-muted); }
+
+.bookcase {
+  position: relative;
+  min-width: 0;
+  background: linear-gradient(180deg, #11221d, var(--wall-deep) 30%);
+  border: solid var(--walnut);
+  border-width: 0 22px;
+  box-shadow: inset 0 0 70px rgb(0 0 0 / 0.5), 0 24px 40px -20px rgb(0 0 0 / 0.6);
+}
+.bookcase::before {
+  content: "";
+  display: block;
+  height: 18px;
+  margin: 0 -22px;
+  background: var(--walnut-lip);
+  border-bottom: 4px solid var(--walnut);
+  box-shadow: 0 6px 12px rgb(0 0 0 / 0.4);
+}
+.rail { display: none; flex-wrap: wrap; gap: 22px 12px; padding: 0 24px 22px; }
+.shop[data-state="results"] .rail { display: flex; }
+.chip {
+  position: relative;
+  min-height: 40px;
+  padding: 0 16px;
+  margin-top: 16px;
+  background: #f3efe4;
+  color: var(--ink);
+  border: 2px solid #cfc7b2;
+  border-radius: 6px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  transform-origin: 50% -16px;
+  transition: rotate 160ms var(--ease-out);
+  box-shadow: 0 8px 12px -8px rgb(0 0 0 / 0.8);
+}
+.chip::before, .chip::after { content: ""; position: absolute; top: -14px; width: 1.5px; height: 14px; background: var(--brass); }
+.chip::before { left: 22%; }
+.chip::after { right: 22%; }
+.chip:hover { rotate: 2deg; }
+.chip[aria-pressed="true"] { background: var(--marigold); border-color: var(--marigold-deep); font-weight: 600; }
+
+.bay { padding: 0 24px; }
+.plate {
+  display: inline-block;
+  padding: 5px 12px;
+  background: #3a2417;
+  color: var(--brass);
+  border: 1px solid #8a6a3a;
+  border-radius: 2px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+.lip { padding: 10px 24px 12px; background: var(--walnut-lip); border-top: 3px solid #86593c; border-bottom: 3px solid var(--walnut); margin: 18px 0 0; }
+.lip h2 { display: inline-block; font-size: inherit; }
+.recs-meta { margin: 8px 0 0; font-size: 0.9375rem; color: var(--wall-text); min-height: 1.4em; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; font-size: 0.8125rem; color: var(--wall-text); }
+.legend li { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 11px; height: 17px; border-radius: 1px 1px 0 0; border: 1px solid rgb(0 0 0 / 0.5); background: var(--c); display: block; }
+
+.shelf {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 0 44px;
+  min-height: calc(262px * var(--k2));
+  border-bottom: 16px solid var(--walnut-lip);
+  box-shadow: 0 10px 14px -8px rgb(0 0 0 / 0.65), inset 0 -2px 0 #86593c;
+}
+.shelf::before, .shelf::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 12px;
+  height: 96px;
+  background: linear-gradient(90deg, #0e1916, #2a3a35);
+  border-radius: 3px 3px 0 0;
+}
+.shelf::before { left: 20px; }
+.shelf::after { right: 20px; }
+.shelf li { display: block; flex: none; }
+.spine {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  flex-shrink: 0;
+  padding: 16px 0 12px;
+  width: calc(var(--w) * var(--k) * 1px);
+  height: calc(var(--h) * var(--k2) * 1px);
+  background: var(--sc, var(--era-unknown));
+  color: var(--st, var(--ink));
+  border-radius: 2px 2px 0 0;
+  box-shadow: inset 3px 0 0 rgb(0 0 0 / 0.2), inset -2px 0 0 rgb(255 255 255 / 0.14), 0 0 0 1px rgb(0 0 0 / 0.25);
+  transition: translate 160ms var(--ease-out);
+  transform-origin: 50% 100%;
 }
-
-.reading-list-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  color: var(--color-ink);
-  font-style: normal;
-}
-
-.reading-list-scroll {
+.spine[data-era="classic"] { --sc: var(--era-classic); --st: #fbeee0; }
+.spine[data-era="modern"] { --sc: var(--era-modern); --st: #eaf4fa; }
+.spine[data-era="new"] { --sc: var(--era-new); --st: var(--ink); }
+.spine[data-era="unknown"] { --sc: var(--era-unknown); --st: var(--ink); }
+.spine::before, .spine::after { content: ""; position: absolute; left: 6px; right: 6px; height: 2px; background: currentColor; opacity: 0.45; }
+.spine::before { top: 8px; }
+.spine::after { bottom: 34px; }
+.spine:hover, .spine:focus-visible { translate: 0 -6px; }
+.spine-title {
   flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4) var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.reading-list-empty {
-  text-align: center;
-  padding: var(--space-12) 0;
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.65;
-}
-
-.reading-list-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.reading-list-item-cover {
-  width: 36px;
-  border-radius: 3px;
-  aspect-ratio: 2/3;
-  object-fit: cover;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-
-.reading-list-item-cover-placeholder {
-  width: 36px;
-  height: 54px;
-  border-radius: 3px;
-  background: var(--color-accent-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-
-.reading-list-item-info { flex: 1; min-width: 0; }
-
-.reading-list-item-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  min-height: 0;
   overflow: hidden;
-  line-height: 1.35;
+  writing-mode: vertical-rl;
+  font-family: var(--font-display);
+  font-size: calc(1rem * (0.4 + var(--k) * 0.6));
+  line-height: 1.15;
+  padding-top: 14px;
 }
-
-.reading-list-item-author {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.reading-list-item-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex-shrink: 0;
-}
-
-.reading-list-footer {
-  padding: var(--space-4) var(--space-6);
-  border-top: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-
-/* ── Detail Slide-in Panel ── */
-.detail-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 400;
-  background: var(--color-shadow);
-  animation: fade-in 0.2s var(--ease-out);
-}
-.detail-overlay.open { display: block; }
-
-@keyframes fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-@keyframes slide-in {
-  from { transform: translateX(100%); }
-  to   { transform: translateX(0); }
-}
-
-.detail-panel {
+.spine-year { font-size: 0.75rem; font-weight: 500; padding-top: 14px; }
+.sticker {
   position: absolute;
-  top: 0; right: 0; bottom: 0;
-  width: min(520px, 100vw);
-  background: var(--color-paper);
-  border-left: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  animation: slide-in 0.25s var(--ease-out);
+  top: -9px;
+  left: 50%;
+  translate: -50% 0;
+  width: 22px;
+  height: 22px;
+  display: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--marigold);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  z-index: 2;
 }
+.sticker svg { width: 12px; height: 12px; }
+.spine.in-bag .sticker { display: grid; }
+.ghost { display: block; width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k2) * 1px); border: 1.5px dashed rgb(233 239 233 / 0.22); border-bottom: 0; border-radius: 2px 2px 0 0; animation: breathe 1.4s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.4; } }
+.shelf-note { position: absolute; left: 44px; right: 44px; top: 50%; translate: 0 -50%; text-align: center; color: var(--wall-text); max-width: 40ch; margin: 0 auto; }
 
-.detail-head {
-  padding: var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-}
-
-.detail-head-cover {
-  width: 64px;
-  border-radius: 4px;
-  box-shadow: 0 4px 12px var(--color-shadow-card);
-  aspect-ratio: 2/3;
-  object-fit: cover;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-
-.detail-head-cover-placeholder {
-  width: 64px;
-  height: 96px;
-  border-radius: 4px;
-  background: var(--color-accent-subtle);
+.dust { display: block; border: 1.5px dashed rgb(233 239 233 / 0.16); border-bottom: 0; border-radius: 2px 2px 0 0; width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k2) * 1px); }
+.empty-head { padding: 34px 24px 6px; max-width: 38rem; }
+.empty-head h2 { font-family: var(--font-display); font-size: 2.2rem; line-height: 1.1; margin-bottom: 8px; }
+.empty-head p { font-size: 1.0625rem; color: var(--wall-text); max-width: 34ch; }
+.start-bay { padding: 22px 24px 0; }
+.empty-genre-grid .shelf { margin-top: 12px; }
+.empty-genre-btn {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
-  color: var(--color-accent);
-  flex-shrink: 0;
-}
-
-.detail-head-info { flex: 1; min-width: 0; }
-
-.detail-title {
+  width: calc(var(--w, 54) * var(--k) * 1px);
+  height: calc(var(--h, 200) * var(--k2) * 1px);
+  padding: 14px 0;
+  background: var(--walnut-lip);
+  color: #f0dcae;
+  border: 1px solid #8a6a3a;
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  writing-mode: vertical-rl;
   font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-  font-style: normal;
+  font-size: calc(1rem * (0.4 + var(--k) * 0.6));
+  transform-origin: 50% 100%;
+  transition: translate 160ms var(--ease-out);
 }
+.empty-genre-btn:hover, .empty-genre-btn:focus-visible { translate: 0 -8px; }
+.empty-genre-btn.lean { rotate: 5deg; margin-left: 10px; }
 
-.detail-author {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  margin-top: var(--space-1);
+.seed-shelf { padding: 22px 24px 0; }
+.seed-shelf .shelf { margin-top: 12px; align-items: flex-end; padding-bottom: 0; min-height: 0; padding-top: 24px; }
+.seed-card { display: flex; align-items: flex-end; gap: 32px; width: 100%; padding-bottom: 0; }
+.seed-book { flex: none; width: 130px; height: 195px; rotate: -2deg; transform-origin: 50% 100%; box-shadow: 8px 10px 18px -6px rgb(0 0 0 / 0.7); }
+.seed-cover { width: 130px; height: 195px; object-fit: cover; display: block; background: var(--era-unknown); }
+.cover-blank { display: grid; place-items: center; padding: 14px; width: 100%; height: 100%; background: var(--sc, var(--era-unknown)); color: var(--st, var(--ink)); font-family: var(--font-display); text-align: center; font-size: 1.1rem; line-height: 1.2; border: 1px solid rgb(0 0 0 / 0.3); }
+.cover-blank[data-era="classic"] { --sc: var(--era-classic); --st: #fbeee0; }
+.cover-blank[data-era="modern"] { --sc: var(--era-modern); --st: #eaf4fa; }
+.cover-blank[data-era="new"] { --sc: var(--era-new); --st: var(--ink); }
+.seed-info { flex: 1; min-width: 0; padding-bottom: 18px; }
+.seed-title { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1; }
+.seed-author { margin-top: 4px; color: var(--wall-muted); }
+.seed-year { color: var(--wall-muted); font-size: 0.9375rem; }
+.strips { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 14px; }
+.strip { padding: 3px 9px; background: var(--talker); color: var(--ink); font-size: 0.8125rem; line-height: 1.3; border-radius: 1px; box-shadow: 0 3px 5px -3px rgb(0 0 0 / 0.7); }
+.strip:nth-child(odd) { rotate: -1deg; }
+.strip:nth-child(even) { rotate: 1deg; }
+.seed-clear { margin-top: 10px; min-height: 44px; padding: 0 2px; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 4px; color: var(--wall-text); }
+
+.plinth {
+  margin-top: 44px;
+  padding: 26px 24px 96px;
+  background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.08) 0 2px, transparent 2px 9px), var(--walnut);
+  border-top: 6px solid var(--walnut-lip);
+  box-shadow: 0 -10px 24px -10px rgb(0 0 0 / 0.5);
 }
-
-.detail-year-rating {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 4px;
-  display: flex;
+.plinth-inner { width: 100%; max-width: 1272px; margin: 0 auto; display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+.bag-btn {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 14px;
+  min-height: 64px;
+  padding: 0 22px 0 14px;
+  background: #c9a977;
+  color: var(--ink);
+  border-radius: 3px 3px 6px 6px;
+  box-shadow: inset 0 10px 0 rgb(0 0 0 / 0.1), 0 6px 0 #8f7448;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  transform-origin: 50% 100%;
 }
+.bag-btn .stamp { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border: 2px solid var(--ink); border-radius: 50%; font-size: 1rem; rotate: -8deg; }
+.plinth .btn-primary { min-height: 52px; }
+.credit { margin-left: auto; font-size: 0.875rem; color: #e6d7bd; text-align: right; }
+.credit a { color: #f1e3c2; text-underline-offset: 3px; }
+.credit .ts { display: block; color: #cdbd9f; }
 
-.detail-close {
-  width: 32px; height: 32px;
-  display: flex; align-items: center; justify-content: center;
-  background: transparent;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  font-size: 20px;
-  flex-shrink: 0;
-  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-}
-.detail-close:hover { color: var(--color-ink); background: var(--color-paper-2); }
-.detail-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.detail-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-6);
+.scrim { position: fixed; inset: 0; z-index: 60; background: rgb(12 24 20 / 0.82); opacity: 0; visibility: hidden; transition: opacity 180ms, visibility 0s 180ms; }
+.scrim.open { opacity: 1; visibility: visible; transition: opacity 180ms; }
+.bag-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 70;
+  width: min(420px, 100vw);
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  background: var(--talker);
+  color: var(--ink);
+  box-shadow: -20px 0 40px -12px rgb(0 0 0 / 0.6);
+  translate: 100% 0;
+  visibility: hidden;
+  transition: translate 260ms var(--ease-out), visibility 0s 260ms;
 }
+.bag-panel.open { translate: 0 0; visibility: visible; transition: translate 260ms var(--ease-out); }
+.bag-head { display: flex; align-items: center; justify-content: space-between; padding: 24px 24px 12px; }
+.bag-title { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.15; }
+.bag-close { width: 44px; height: 44px; font-size: 1.5rem; border-radius: 3px; }
+.bag-close:hover { background: rgb(0 0 0 / 0.08); }
+.bag-scroll { flex: 1; overflow: auto; padding: 0 24px; }
+.bag-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--talker-edge); }
+.bag-item:first-child { border-top: 1px dashed var(--talker-edge); }
+.bag-item .info { flex: 1; min-width: 0; }
+.bag-item .t { font-family: var(--font-display); font-size: 1.0625rem; line-height: 1.2; }
+.bag-item .a { font-size: 0.875rem; color: var(--ink-soft); }
+.bag-item .rm { width: 44px; height: 44px; font-size: 1.25rem; border-radius: 3px; color: var(--ink-soft); }
+.bag-item .rm:hover { background: rgb(0 0 0 / 0.08); color: var(--ink); }
+.bag-empty { padding: 20px 0; color: var(--ink-soft); }
+.bag-foot { display: flex; flex-direction: column; gap: 6px; padding: 18px 24px 24px; }
 
-.detail-section-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+.detail-overlay { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgb(12 24 20 / 0.88); opacity: 0; visibility: hidden; transition: opacity 160ms, visibility 0s 160ms; overflow: auto; }
+.detail-overlay.open { opacity: 1; visibility: visible; transition: opacity 160ms; }
+.detail-panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  column-gap: 40px;
+  width: min(900px, 100%);
+  padding: 40px;
+  background: var(--wall-deep);
+  border: 10px solid var(--walnut);
+  border-radius: 4px;
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.8);
 }
-
-.detail-subjects {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.detail-head { display: contents; }
+.cover-stage { grid-column: 1; grid-row: 1 / 4; perspective: 1100px; align-self: center; }
+.cover-face { width: 260px; height: 390px; transform-origin: 0 50%; box-shadow: 14px 18px 30px -10px rgb(0 0 0 / 0.8); background: var(--era-unknown); }
+.cover-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-face.pull { animation: pull 420ms var(--ease-out); }
+@keyframes pull { from { transform: rotateY(80deg); opacity: 0.3; } }
+.note {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  padding: 26px 26px 20px;
+  background: var(--talker);
+  color: var(--ink);
+  border-radius: 3px;
+  rotate: 0.5deg;
+  box-shadow: 0 14px 26px -12px rgb(0 0 0 / 0.7);
 }
+.detail-title { font-family: var(--font-display); font-size: 1.9rem; line-height: 1.1; padding-right: 36px; }
+.detail-author { margin-top: 4px; font-size: 1.0625rem; }
+.detail-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 0.9375rem; color: var(--ink-soft); }
+.rating-stars { letter-spacing: 1px; margin-right: 6px; }
+.pick-note { margin-top: 14px; font: 500 1.65rem/1.15 var(--font-hand); }
+.detail-close { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; font-size: 1.5rem; border-radius: 3px; color: var(--ink); }
+.detail-close:hover { background: rgb(0 0 0 / 0.08); }
+.detail-scroll { grid-column: 2; grid-row: 2; margin-top: 22px; max-height: 190px; overflow: auto; }
+.detail-subjects { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.detail-scroll p { color: var(--wall-muted); }
+.detail-actions { grid-column: 2; grid-row: 3; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 22px; }
+.detail-actions .btn-outline { color: var(--wall-text); border-color: var(--wall-text); }
+.detail-actions .btn-outline:hover { background: rgb(255 255 255 / 0.08); }
 
-.detail-actions {
-  padding: var(--space-4) var(--space-6);
-  border-top: 1px solid var(--color-border);
-  display: flex;
-  gap: var(--space-3);
-}
-
-/* ── Toast ── */
 .toast {
   position: fixed;
-  bottom: var(--space-6);
   left: 50%;
-  transform: translateX(-50%) translateY(8px);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
-  opacity: 0;
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-  pointer-events: none;
-  white-space: nowrap;
-}
-.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error { background: var(--color-danger); }
-
-/* ── Doc footer ── */
-.doc-footer {
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-6);
-  margin-top: var(--space-4);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
+  bottom: 76px;
+  z-index: 2147482000;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: 14px;
+  max-width: min(92vw, 460px);
+  padding: 10px 16px;
+  background: #fff7f2;
+  color: var(--ink);
+  border-radius: 3px;
+  border-left: 8px solid var(--marigold);
+  font-size: 0.9375rem;
+  box-shadow: 0 14px 24px -8px rgb(0 0 0 / 0.6);
+  translate: -50% 20px;
+  opacity: 0;
+  visibility: hidden;
+  transition: translate 220ms var(--ease-out), opacity 160ms, visibility 0s 220ms;
 }
+.toast.show { translate: -50% 0; opacity: 1; visibility: visible; transition: translate 220ms var(--ease-out), opacity 160ms; }
+.toast.error { border-left-color: #8f2f20; }
+.toast button { min-height: 44px; padding: 0 6px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: var(--ink); }
 
-.doc-footer-ts { font-variant-numeric: tabular-nums; }
-
-/* ── Mobile ── */
-@media (max-width: 640px) {
-  html, body { overflow-x: clip; }
-
-  .doc-wrap { padding-left: var(--space-4); padding-right: var(--space-4); }
-
-  .nav-search-pill { min-width: 0; width: 100%; max-width: 140px; }
-
-  .book-grid { grid-template-columns: 1fr; }
-  .loading-grid { grid-template-columns: 1fr; }
-
-  .reading-list-panel { top: 0; z-index: 500; }
-  .detail-panel { width: 100vw; }
-
-  .doc-title { font-size: var(--text-2xl); }
+@media (max-width: 1100px) {
+  .shop { grid-template-columns: 340px minmax(0, 1fr); gap: 32px; }
+  .voice { display: none; }
+  .fascia { justify-content: space-between; }
 }
-
-@media (max-width: 480px) {
-  .seed-card { flex-direction: column; }
-  .action-row { flex-direction: column; }
+@media (max-width: 860px) {
+  .shop { grid-template-columns: 1fr; gap: 36px; padding-top: 28px; }
+  .counter { display: contents; }
+  .talker { order: 1; transform: none; }
+  .bookcase { order: 2; }
+  .slip-block.regulars { order: 3; }
+  .slip-block.earlier { order: 4; }
 }
-
-/* ── Reduced motion ── */
+@media (max-width: 700px) {
+  html { --k: 0.6; --k2: 0.86; }
+  .spine-title, .empty-genre-btn { font-size: 0.8125rem; }
+  .chip { padding: 0 12px; font-size: 0.875rem; }
+  .rail { gap: 20px 6px; }
+  .fascia { padding: 14px 20px; }
+  .wordmark { font-size: 1.9rem; }
+  .shop { padding: 24px 16px 0; }
+  .bookcase { border-width: 0 12px; }
+  .bookcase::before { margin: 0 -12px; }
+  .rail { padding: 0 14px 18px; gap: 20px 8px; }
+  .bay, .lip, .start-bay, .seed-shelf, .empty-head { padding-left: 14px; padding-right: 14px; }
+  .shelf { padding: 0 30px; gap: 3px; }
+  .shelf::before { left: 12px; width: 10px; }
+  .shelf::after { right: 12px; width: 10px; }
+  .shelf-note { left: 30px; right: 30px; }
+  .empty-head h2 { font-size: 1.8rem; }
+  .seed-card { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .seed-shelf .shelf { padding-left: 24px; padding-right: 24px; }
+  .seed-title { font-size: 1.5rem; }
+  .plinth { margin-top: 32px; padding: 22px 16px 110px; }
+  .credit { margin-left: 0; text-align: left; }
+  .detail-panel { grid-template-columns: 1fr; padding: 20px; border-width: 6px; }
+  .cover-stage { grid-column: 1; grid-row: 1; justify-self: center; }
+  .cover-face { width: 170px; height: 255px; }
+  .note, .detail-scroll, .detail-actions { grid-column: 1; }
+  .note { grid-row: 2; margin-top: 20px; }
+  .detail-scroll { grid-row: 3; }
+  .detail-actions { grid-row: 4; }
+  .detail-overlay { align-items: flex-start; padding: 12px; }
+  .chip { min-height: 44px; }
+  .toast { bottom: 24px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .book-card:hover { transform: none; }
-  .btn-primary:hover { transform: none; box-shadow: none; }
-  .reading-list-toggle:hover { transform: none; }
-  .detail-panel { animation: none; }
-  .detail-overlay { animation: none; }
-  .reading-list-panel { animation: none; }
-  .toast { transition: opacity 0.15s var(--ease-out); }
-  .skeleton { animation: none; }
+  .spine, .empty-genre-btn, .chip, .btn-primary { transition: none; }
+  .ghost { animation: none; }
+  .cover-face.pull { animation: fade 120ms linear; }
+  .bag-panel, .bag-panel.open { transition: opacity 120ms; translate: 0 0; opacity: 0; }
+  .bag-panel.open { opacity: 1; }
+  @keyframes fade { from { opacity: 0; } }
 }
-@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.book-card { animation: rise-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.book-card:nth-child(2) { animation-delay: 40ms; }
-.book-card:nth-child(3) { animation-delay: 80ms; }
-.book-card:nth-child(4) { animation-delay: 120ms; }
-.book-card:nth-child(5) { animation-delay: 160ms; }
-.book-card:nth-child(6) { animation-delay: 200ms; }
-.book-card:nth-child(7) { animation-delay: 240ms; }
-.book-card:nth-child(n+8) { animation-delay: 280ms; }
-.book-card:active, .btn-primary:active { transform: scale(0.98); }
-.btn-primary:disabled { background: var(--color-paper-3); color: var(--color-ink-muted); opacity: 1; }
-.doc-wrap { padding-bottom: 96px; }
-.toast { bottom: 72px; }
-@media (max-width: 640px) {
-  .nav-search-pill { display: none; }
-  .btn-primary, .btn-secondary { min-height: 44px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .book-card { animation: none; }
-}
-@media (max-width: 768px) {
-  .chip, .pref-btn, .nav-back { min-height: 44px; }
-  .nav-back { display: inline-flex; align-items: center; }
-}
-
 </style>
 </head>
 <body>
 
-<!-- N13 Nav -->
-<nav class="nav" aria-label="Application navigation">
-  <span class="nav-wordmark">The Shelf<span>.</span></span>
-  <div class="nav-search-pill" aria-hidden="true">
-    <svg class="nav-search-pill-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="6.5" cy="6.5" r="4.5"/>
-      <path d="M10 10l3.5 3.5"/>
-    </svg>
-    Search or press ⌘K…
-  </div>
-  <div class="nav-back-wrap">
-    <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">← All Apps</a>
-  </div>
-</nav>
+<header class="fascia">
+  <h1 class="wordmark">Face out</h1>
+  <p class="voice">Tell us one book they loved. We'll fill a shelf.</p>
+  <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">← All apps</a>
+</header>
 
-<!-- Document -->
-<div class="doc-wrap">
+<main class="shop" id="shop" data-state="empty">
 
-  <!-- Header -->
-  <header class="doc-header">
-    <h1 class="doc-title">Book Recommendation Engine</h1>
-    <p class="doc-desc">Give every customer a personalized reading list in seconds — powered by their favorite titles and Open Library's catalogue.</p>
-  </header>
-
-  <hr class="doc-rule">
-
-  <!-- Section: Seed Book -->
-  <section class="doc-section" aria-label="Seed book search">
-    <h2 class="doc-section-title">Seed Book</h2>
-    <div class="search-wrap">
-      <input
-        type="search"
-        class="input-search"
-        id="seed-search"
-        placeholder="Search by title or author…"
-        autocomplete="off"
-        aria-label="Search for a seed book"
-        aria-expanded="false"
-        aria-autocomplete="list"
-        aria-controls="seed-results"
-      >
-      <div class="search-results" id="seed-results" role="listbox" aria-label="Book search results"></div>
-    </div>
-  </section>
-
-  <!-- Section: Browse by Genre -->
-  <section class="doc-section" aria-label="Browse by genre">
-    <h2 class="doc-section-title">Browse by Genre</h2>
-    <div class="genre-chips" id="genre-chips" role="group" aria-label="Genre quick-select">
-      <!-- populated by JS -->
-    </div>
-  </section>
-
-  <!-- Section: Reading Preferences -->
-  <section class="doc-section" aria-label="Reading preferences">
-    <h2 class="doc-section-title">Reading Preferences</h2>
-    <div class="pref-group">
-      <div>
-        <span class="pref-sub-label">Length</span>
-        <div class="pref-row" role="group" aria-label="Book length preference" id="pref-length">
-          <button class="pref-btn" data-value="any">Any</button>
-          <button class="pref-btn active" data-value="short">Short &lt;250</button>
-          <button class="pref-btn" data-value="medium">250–400</button>
-          <button class="pref-btn" data-value="long">Long 400+</button>
+  <div class="counter">
+    <div class="talker" role="group" aria-label="Shelf-talker card">
+      <div class="line-who">
+        <p class="sentence"><span class="row">For <span class="blank" data-v="their name"><input type="text" id="customer-name" placeholder="their name" aria-label="Customer name" maxlength="60" autocomplete="off"></span>,</span>
+          <span class="row">a <span class="age-wrap">
+            <button type="button" class="age-btn" id="age-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="age-list">
+              <span id="age-btn-text">reader of any age</span>
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>
+            </button>
+            <ul class="age-list" id="age-list" role="listbox" aria-label="Reader age group" hidden>
+              <li role="option" tabindex="-1" data-value="" aria-selected="true">reader of any age</li>
+              <li role="option" tabindex="-1" data-value="young_adult" aria-selected="false">young adult reader</li>
+              <li role="option" tabindex="-1" data-value="adult" aria-selected="false">grown-up reader</li>
+              <li role="option" tabindex="-1" data-value="senior" aria-selected="false">senior reader</li>
+            </ul>
+          </span> who loved</span></p>
+        <span class="blank full"><input type="text" id="seed-search" placeholder="a favourite book" autocomplete="off" role="combobox" aria-label="Search for a seed book" aria-expanded="false" aria-autocomplete="list" aria-controls="seed-results"></span>
+        <div class="slips" id="seed-slips" hidden>
+          <div class="slip-status" id="seed-status" role="status" hidden></div>
+          <div id="seed-results" role="listbox" aria-label="Book search results" hidden></div>
         </div>
-      </div>
-      <div>
-        <span class="pref-sub-label">Era</span>
-        <div class="pref-row" role="group" aria-label="Publication era preference" id="pref-era">
-          <button class="pref-btn active" data-value="any">Any</button>
-          <button class="pref-btn" data-value="classic">Classic</button>
-          <button class="pref-btn" data-value="modern">Modern</button>
-          <button class="pref-btn" data-value="contemporary">Now</button>
-        </div>
-      </div>
-      <div>
-        <span class="pref-sub-label">Min Rating</span>
-        <div class="pref-row" role="group" aria-label="Minimum rating preference" id="pref-rating">
-          <button class="pref-btn active" data-value="3.0">★ 3.0+</button>
-          <button class="pref-btn" data-value="3.5">★ 3.5+</button>
-          <button class="pref-btn" data-value="4.0">★ 4.0+</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Section: Customer Profile -->
-  <section class="doc-section" aria-label="Customer profile">
-    <h2 class="doc-section-title">Customer Profile</h2>
-    <div class="profile-fields">
-      <div>
-        <label class="field-label" for="customer-name">Name</label>
-        <input
-          type="text"
-          class="input-sm"
-          id="customer-name"
-          placeholder="Customer name"
-          aria-label="Customer name"
-          maxlength="60"
-        >
-      </div>
-      <div>
-        <label class="field-label" for="customer-age">Age Group</label>
-        <select class="input-sm" id="customer-age" aria-label="Age group">
-          <option value="">Select age group…</option>
-          <option value="young_adult">Young Adult</option>
+        <select id="customer-age" hidden aria-label="Age group">
+          <option value="">Any age</option>
+          <option value="young_adult">Young adult</option>
           <option value="adult">Adult</option>
           <option value="senior">Senior</option>
         </select>
       </div>
-    </div>
-    <div class="action-row">
-      <button class="btn-primary" id="btn-find-recs" disabled>Find Recommendations</button>
-      <button class="btn-secondary" id="btn-save-profile">Save Profile</button>
-    </div>
-  </section>
 
-  <!-- Section: Saved Profiles -->
-  <section class="doc-section" id="saved-profiles-section" aria-label="Saved profiles">
-    <h2 class="doc-section-title">Saved Profiles</h2>
-    <div class="profiles-list" id="profiles-list" role="list" aria-label="Saved customer profiles">
-      <!-- populated by JS -->
-    </div>
-  </section>
+      <div class="line">
+        <span class="lead">Keep it</span>
+        <div class="seg" role="radiogroup" aria-label="Book length preference" id="pref-length">
+          <button type="button" class="pref-btn active" data-value="any" role="radio" aria-checked="true"><span class="pb-label">Any length</span></button>
+          <button type="button" class="pref-btn" data-value="short" role="radio" aria-checked="false"><i class="glyph" style="--gw:6" aria-hidden="true"></i><span><span class="pb-label">Slim</span><span class="pb-hint">under 250</span></span></button>
+          <button type="button" class="pref-btn" data-value="medium" role="radio" aria-checked="false"><i class="glyph" style="--gw:11" aria-hidden="true"></i><span><span class="pb-label">Middling</span><span class="pb-hint">250 to 400</span></span></button>
+          <button type="button" class="pref-btn" data-value="long" role="radio" aria-checked="false"><i class="glyph" style="--gw:18" aria-hidden="true"></i><span><span class="pb-label">Doorstop</span><span class="pb-hint">400 and up</span></span></button>
+        </div>
+      </div>
+      <div class="line">
+        <span class="lead">From</span>
+        <div class="seg" role="radiogroup" aria-label="Publication era preference" id="pref-era">
+          <button type="button" class="pref-btn active" data-value="any" role="radio" aria-checked="true"><i class="glyph stripes" style="--gw:12" aria-hidden="true"></i><span class="pb-label">Any era</span></button>
+          <button type="button" class="pref-btn" data-value="classic" role="radio" aria-checked="false"><i class="glyph" style="--gw:12;--gc:var(--era-classic)" aria-hidden="true"></i><span><span class="pb-label">Classic</span><span class="pb-hint">before 1960</span></span></button>
+          <button type="button" class="pref-btn" data-value="modern" role="radio" aria-checked="false"><i class="glyph" style="--gw:12;--gc:var(--era-modern)" aria-hidden="true"></i><span><span class="pb-label">Modern</span><span class="pb-hint">1960 to 2000</span></span></button>
+          <button type="button" class="pref-btn" data-value="contemporary" role="radio" aria-checked="false"><i class="glyph" style="--gw:12;--gc:var(--era-new)" aria-hidden="true"></i><span><span class="pb-label">New</span><span class="pb-hint">2000 on</span></span></button>
+        </div>
+      </div>
+      <div class="line">
+        <span class="lead">Rated</span>
+        <div class="seg" role="radiogroup" aria-label="Minimum rating preference" id="pref-rating" style="flex:none">
+          <button type="button" class="pref-btn active" data-value="3.0" role="radio" aria-checked="true" aria-label="3 or better"><span class="pb-label">3</span></button>
+          <button type="button" class="pref-btn" data-value="3.5" role="radio" aria-checked="false" aria-label="3.5 or better"><span class="pb-label">3.5</span></button>
+          <button type="button" class="pref-btn" data-value="4.0" role="radio" aria-checked="false" aria-label="4 or better"><span class="pb-label">4</span></button>
+        </div>
+        <span class="after">or better</span>
+      </div>
 
-  <!-- Section: Recent Sessions -->
-  <section class="doc-section" id="recent-sessions-section" aria-label="Recent sessions">
-    <h2 class="doc-section-title">Recent Sessions</h2>
-    <div class="sessions-list" id="sessions-list" role="list" aria-label="Recent recommendation sessions">
-      <!-- populated by JS -->
-    </div>
-  </section>
-
-  <!-- Recommendations area -->
-  <div class="recs-area" aria-label="Book recommendations">
-
-    <!-- Empty State -->
-    <div class="empty-state" id="empty-state">
-      <p class="empty-state-title">Ready when you are</p>
-      <p class="empty-state-sub">Search for a seed book above, or select a genre to generate recommendations.</p>
-      <div class="empty-genre-grid" id="empty-genre-grid" role="group" aria-label="Browse by genre" aria-hidden="true">
-        <!-- populated by JS, hidden in Long Doc layout -->
+      <div class="card-foot">
+        <button type="button" class="btn-primary" id="btn-find-recs" aria-disabled="true">Write a book above first</button>
+        <button type="button" class="btn-text" id="btn-save-profile">Keep as a regular</button>
       </div>
     </div>
 
-    <!-- Main Content (hidden initially) -->
-    <div class="main-scroll" id="main-content" style="display:none">
+    <section class="slip-block regulars" id="saved-profiles-section" aria-labelledby="regulars-h">
+      <h2 id="regulars-h">Regulars</h2>
+      <div class="slip-list" id="profiles-list" role="list" aria-label="Saved customer profiles"></div>
+    </section>
 
-      <!-- Seed Book Card -->
-      <div class="seed-section" id="seed-section" style="display:none">
-        <span class="seed-label">Recommending based on</span>
-        <div class="seed-card" id="seed-card" aria-label="Seed book">
-          <!-- populated by JS -->
-        </div>
-      </div>
-
-      <!-- Recommendations -->
-      <div id="recs-section" style="display:none">
-        <div class="recs-header">
-          <h2 class="recs-title" id="recs-title">Recommendations</h2>
-          <span class="recs-meta" id="recs-meta"></span>
-        </div>
-        <div id="recs-container">
-          <!-- loading or grid -->
-        </div>
-      </div>
-
-    </div>
+    <section class="slip-block earlier" id="recent-sessions-section" aria-labelledby="earlier-h">
+      <h2 id="earlier-h">Earlier at the counter</h2>
+      <div class="slip-list" id="sessions-list" role="list" aria-label="Recent recommendation sessions"></div>
+    </section>
   </div>
 
-  <!-- Footer -->
-  <footer class="doc-footer">
-    <span>Powered by <a href="https://openlibrary.org" target="_blank" rel="noopener" style="color:var(--color-accent);">Open Library API</a></span>
-    <span class="doc-footer-ts" id="footer-ts"></span>
+  <section class="bookcase" aria-label="Bookcase">
+    <div class="rail" id="genre-chips" role="group" aria-label="Genre quick-select"></div>
+
+    <div id="empty-state">
+      <div class="empty-head">
+        <h2>This bay is bare.</h2>
+        <p>Write a book on the card, or pull a genre to start.</p>
+      </div>
+      <div class="start-bay">
+        <span class="plate">Start here</span>
+        <div class="empty-genre-grid" id="empty-genre-grid" role="group" aria-label="Browse by genre"></div>
+      </div>
+      <div class="start-bay">
+        <div class="shelf" aria-hidden="true">
+          <i class="dust" style="--w:70;--h:190"></i><i class="dust" style="--w:54;--h:215"></i><i class="dust" style="--w:92;--h:180"></i><i class="dust" style="--w:60;--h:205"></i><i class="dust" style="--w:78;--h:195"></i>
+        </div>
+      </div>
+    </div>
+
+    <div id="main-content" style="display:none">
+      <div class="seed-shelf" id="seed-section" style="display:none">
+        <span class="plate">Their favourite</span>
+        <div class="shelf"><div class="seed-card" id="seed-card" role="group" aria-label="Seed book"></div></div>
+      </div>
+
+      <div id="recs-section" style="display:none">
+        <div class="lip">
+          <h2 class="plate" id="recs-title">Recommendations</h2>
+          <p class="recs-meta" id="recs-meta" aria-live="polite"></p>
+          <ul class="legend" aria-label="How to read the spines">
+            <li><i style="--c:var(--era-classic)"></i>Classic, before 1960</li>
+            <li><i style="--c:var(--era-modern)"></i>Modern, 1960 to 2000</li>
+            <li><i style="--c:var(--era-new)"></i>New, 2000 on</li>
+            <li><i style="--c:var(--era-unknown)"></i>No year listed</li>
+            <li>Thicker spine, more pages</li>
+          </ul>
+        </div>
+        <div id="recs-container" aria-busy="false"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+<footer class="plinth">
+    <div class="plinth-inner">
+      <button type="button" class="bag-btn" id="reading-list-toggle" aria-expanded="false" aria-controls="reading-list-panel" aria-haspopup="dialog">
+        <span class="stamp" id="rl-count" aria-live="polite">0</span><span>The bag</span><span class="sr-only" id="rl-unit">books</span>
+      </button>
+      <button type="button" class="btn-primary" id="plinth-print">Print a bookmark</button>
+      <p class="credit">Catalogue and covers from <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a><span class="ts" id="footer-ts"></span></p>
+    </div>
   </footer>
 
-</div>
-
-<!-- Reading List Toggle -->
-<button class="reading-list-toggle" id="reading-list-toggle" aria-label="Open reading list" style="display:none">
-  Reading List
-  <span class="reading-list-count" id="rl-count" aria-live="polite">0</span>
-</button>
-
-<!-- Reading List Panel -->
-<div class="reading-list-panel" id="reading-list-panel" role="dialog" aria-label="Customer reading list" aria-modal="true">
-  <div class="reading-list-head">
-    <span class="reading-list-title" id="rl-title">Reading List</span>
-    <button class="btn-icon" id="rl-close" aria-label="Close reading list" style="width:28px;height:28px;font-size:18px">×</button>
+<div class="scrim" id="rl-scrim"></div>
+<div class="bag-panel" id="reading-list-panel" role="dialog" aria-modal="true" aria-labelledby="rl-title">
+  <div class="bag-head">
+    <h2 class="bag-title" id="rl-title">The bag</h2>
+    <button type="button" class="bag-close" id="rl-close" aria-label="Close the bag">×</button>
   </div>
-  <div class="reading-list-scroll" id="rl-scroll" role="list" aria-label="Books in reading list">
-    <!-- populated by JS -->
-  </div>
-  <div class="reading-list-footer">
-    <button class="btn-primary" id="btn-print-list">Print Recommendation Card</button>
-    <button class="btn-secondary" id="btn-clear-list">Clear List</button>
+  <div class="bag-scroll" id="rl-scroll" role="list" aria-label="Books in the bag"></div>
+  <div class="bag-foot">
+    <button type="button" class="btn-primary" id="btn-print-list">Print a bookmark</button>
+    <button type="button" class="btn-text" id="btn-clear-list">Empty the bag</button>
   </div>
 </div>
 
-<!-- Detail Panel -->
-<div class="detail-overlay" id="detail-overlay" role="dialog" aria-modal="true" aria-label="Book details">
-  <div class="detail-panel" id="detail-panel">
-    <div class="detail-head" id="detail-head">
-      <!-- populated by JS -->
-    </div>
-    <div class="detail-scroll" id="detail-scroll">
-      <!-- populated by JS -->
-    </div>
+<div class="detail-overlay" id="detail-overlay" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+  <div class="detail-panel" id="detail-panel" tabindex="-1">
+    <div class="detail-head" id="detail-head"></div>
+    <div class="detail-scroll" id="detail-scroll"></div>
     <div class="detail-actions">
-      <button class="btn-primary" id="detail-recommend-btn">Recommend to Customer</button>
-      <button class="btn-secondary" id="detail-add-list-btn">+ Reading List</button>
+      <button type="button" class="btn-primary" id="detail-add-list-btn">Add to the bag</button>
+      <button type="button" class="btn-outline" id="detail-recommend-btn">Recommend</button>
     </div>
   </div>
 </div>
 
-<!-- Toast -->
-<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script>
 function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
 
-// ── Constants ─────────────────────────────────────────────────────────────
 const GENRES = [
-  'Mystery', 'Literary Fiction', 'Science Fiction', 'Historical',
-  'Biography', 'Fantasy', 'Thriller', 'Romance', 'Philosophy', 'Self-Help'
+  'Mystery', 'Literary fiction', 'Science fiction', 'Historical',
+  'Biography', 'Fantasy', 'Thriller', 'Romance', 'Philosophy', 'Self-help'
 ];
 
 const GENRE_SUBJECTS = {
   'Mystery': 'mystery and detective stories',
-  'Literary Fiction': 'literary fiction',
-  'Science Fiction': 'science fiction',
+  'Literary fiction': 'literary fiction',
+  'Science fiction': 'science fiction',
   'Historical': 'historical fiction',
   'Biography': 'biography',
   'Fantasy': 'fantasy fiction',
   'Thriller': 'suspense fiction',
   'Romance': 'romance fiction',
   'Philosophy': 'philosophy',
-  'Self-Help': 'self-help',
+  'Self-help': 'self-help',
 };
+
+const AGE_LABELS = { '': 'reader of any age', young_adult: 'young adult reader', adult: 'grown-up reader', senior: 'senior reader' };
+const AGE_SHORT = { young_adult: 'Young adult', adult: 'Grown-up', senior: 'Senior' };
 
 const OL_SEARCH = 'https://openlibrary.org/search.json';
 const OL_COVER  = 'https://covers.openlibrary.org/b/id/';
+const MOTION_URL = 'https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm';
 
-// ── State ─────────────────────────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const narrow = matchMedia('(max-width: 700px)');
+
 const state = {
   seedBook: null,
   activeGenre: null,
-  prefs: {
-    length: 'short',
-    era: 'any',
-    minRating: 3.0,
-  },
+  prefs: { length: 'any', era: 'any', minRating: 3.0 },
   customer: { name: '', ageGroup: '' },
   recommendations: [],
+  recsLabel: '',
   detailBook: null,
 };
 
-// ── Storage Helpers ────────────────────────────────────────────────────────
+const fx = { lib: null, loading: false };
+function loadMotion() {
+  if (reduced || fx.lib || fx.loading) return;
+  fx.loading = true;
+  import(MOTION_URL).then(m => { fx.lib = m; }).catch(() => { fx.loading = false; });
+}
+
 const storage = {
   profiles: {
     get: () => { try { return JSON.parse(localStorage.getItem('shelf_profiles') || '[]'); } catch { return []; } },
@@ -1578,7 +895,6 @@ const storage = {
   },
 };
 
-// ── Helpers ────────────────────────────────────────────────────────────────
 const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 function coverUrl(coverId) {
@@ -1589,7 +905,20 @@ function starsHtml(rating) {
   if (!rating) return '';
   const full = Math.round(rating);
   const stars = '★'.repeat(Math.min(5, full)) + '☆'.repeat(Math.max(0, 5 - full));
-  return `<span class="rating-stars">${stars}</span><span class="rating-value">${Number(rating).toFixed(1)}</span>`;
+  return `<span class="rating-stars" aria-hidden="true">${stars}</span><span>${Number(rating).toFixed(1)} rating</span>`;
+}
+
+function eraOf(year) {
+  if (!year) return 'unknown';
+  if (year < 1960) return 'classic';
+  if (year <= 2000) return 'modern';
+  return 'new';
+}
+
+function hashOf(s) {
+  let h = 0;
+  for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return Math.abs(h);
 }
 
 function filterByPrefs(books) {
@@ -1598,17 +927,14 @@ function filterByPrefs(books) {
     const year  = b.first_publish_year;
     const rating = b.ratings_average;
 
-    // Length filter
     if (state.prefs.length === 'short' && pages && pages > 250) return false;
     if (state.prefs.length === 'medium' && pages && (pages < 250 || pages > 400)) return false;
     if (state.prefs.length === 'long' && pages && pages < 400) return false;
 
-    // Era filter
     if (state.prefs.era === 'classic' && year && year >= 1960) return false;
     if (state.prefs.era === 'modern' && year && (year < 1960 || year > 2000)) return false;
     if (state.prefs.era === 'contemporary' && year && year <= 2000) return false;
 
-    // Rating filter
     if (rating && rating < state.prefs.minRating) return false;
 
     return true;
@@ -1630,154 +956,211 @@ function readingListKey() {
   return state.customer.name.trim() || '_default';
 }
 
-// ── Toast ──────────────────────────────────────────────────────────────────
 let toastTimer;
-function toast(msg, type = '') {
-  const el = document.getElementById('toast');
+function toast(msg, type = '', action = null) {
+  const el = $('toast');
+  el.className = 'toast' + (type ? ' ' + type : '');
   el.textContent = msg;
-  el.className = 'toast show' + (type ? ' ' + type : '');
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = action.label;
+    b.addEventListener('click', () => { el.classList.remove('show'); action.fn(); });
+    el.appendChild(b);
+  }
+  requestAnimationFrame(() => el.classList.add('show'));
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3000);
+  toastTimer = setTimeout(() => el.classList.remove('show'), action ? 7000 : 3200);
 }
 
-// ── Genre Chips (sidebar + empty state) ───────────────────────────────────
+function fitBlank(input) {
+  input.parentElement.dataset.v = input.value || input.placeholder;
+}
+
+function setState(name) {
+  $('shop').dataset.state = name;
+}
+
 function renderGenreChips() {
-  const sidebar = document.getElementById('genre-chips');
-  const empty   = __liveOrKept('empty-genre-grid');
+  const rail  = $('genre-chips');
+  const empty = __liveOrKept('empty-genre-grid');
 
-  sidebar.innerHTML = '';
-  empty.innerHTML   = '';
+  rail.innerHTML = '';
+  empty.innerHTML = '';
 
-  GENRES.forEach(genre => {
-    // Sidebar chip
+  const heights = [205, 188, 218, 196, 210, 184, 222, 192, 202, 214];
+  const perRow = narrow.matches ? 5 : 10;
+  let row = null;
+  GENRES.forEach((genre, i) => {
+    if (i % perRow === 0) {
+      row = document.createElement('div');
+      row.className = 'shelf';
+      empty.appendChild(row);
+    }
     const chip = document.createElement('button');
-    chip.className = 'chip' + (state.activeGenre === genre ? ' active' : '');
+    chip.type = 'button';
+    chip.className = 'chip';
     chip.textContent = genre;
     chip.setAttribute('aria-pressed', state.activeGenre === genre ? 'true' : 'false');
     chip.addEventListener('click', () => selectGenre(genre));
-    sidebar.appendChild(chip);
+    rail.appendChild(chip);
 
-    // Empty state button
     const btn = document.createElement('button');
-    btn.className = 'empty-genre-btn';
+    btn.type = 'button';
+    btn.className = 'empty-genre-btn' + (i % perRow === perRow - 1 ? ' lean' : '');
+    btn.style.setProperty('--h', heights[i]);
+    btn.style.setProperty('--w', 50 + (i % 3) * 6);
     btn.textContent = genre;
+    btn.setAttribute('aria-label', `${genre}, pull this genre`);
     btn.addEventListener('click', () => selectGenre(genre));
-    empty.appendChild(btn);
+    row.appendChild(btn);
   });
 }
 
 function selectGenre(genre) {
-  if (state.activeGenre === genre) {
-    state.activeGenre = null;
-    state.seedBook = null;
-  } else {
-    state.activeGenre = genre;
-    state.seedBook = null;
-  }
+  state.activeGenre = state.activeGenre === genre ? null : genre;
+  state.seedBook = null;
+  $('seed-search').value = '';
   updateFindButton();
   renderGenreChips();
   renderSeedCard();
   if (state.activeGenre) fetchGenreRecs(state.activeGenre);
+  else { state.recommendations = []; hideMainContent(); }
 }
 
-// ── Seed Book Search ───────────────────────────────────────────────────────
+const seedInput  = $('seed-search');
+const seedList   = $('seed-results');
+const seedStatus = $('seed-status');
+const seedSlips  = $('seed-slips');
 let searchDebounce = null;
+let searchSeq = 0;
+let optIndex = -1;
 
-document.getElementById('seed-search').addEventListener('input', (e) => {
+seedInput.addEventListener('input', (e) => {
   clearTimeout(searchDebounce);
   const q = e.target.value.trim();
-  if (q.length < 2) {
-    closeSearchResults();
-    return;
-  }
+  if (q.length < 2) { closeSearchResults(); return; }
   searchDebounce = setTimeout(() => doBookSearch(q), 350);
 });
 
-document.getElementById('seed-search').addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeSearchResults();
+function options() { return [...seedList.querySelectorAll('[role="option"]')]; }
+
+function setActiveOption(i) {
+  const opts = options();
+  if (!opts.length) return;
+  optIndex = (i + opts.length) % opts.length;
+  opts.forEach((o, n) => o.setAttribute('aria-selected', n === optIndex ? 'true' : 'false'));
+  seedInput.setAttribute('aria-activedescendant', opts[optIndex].id);
+  opts[optIndex].scrollIntoView({ block: 'nearest' });
+}
+
+seedInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeSearchResults(); return; }
+  const opts = options();
+  if (!opts.length || seedList.hidden) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); setActiveOption(optIndex + 1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveOption(optIndex < 0 ? opts.length - 1 : optIndex - 1); }
+  else if (e.key === 'Enter' && optIndex >= 0) { e.preventDefault(); opts[optIndex].click(); }
 });
 
 document.addEventListener('pointerdown', (e) => {
-  if (!document.getElementById('seed-results').contains(e.target) &&
-      e.target !== document.getElementById('seed-search')) {
-    closeSearchResults();
-  }
+  if (!seedSlips.contains(e.target) && e.target !== seedInput) closeSearchResults();
+  const ageList = $('age-list');
+  if (!ageList.hidden && !ageList.contains(e.target) && !$('age-btn').contains(e.target)) closeAge(false);
 }, { passive: true });
 
+function openSlips() {
+  seedSlips.hidden = false;
+  seedInput.setAttribute('aria-expanded', 'true');
+}
+
+function setSeedStatus(msg, err) {
+  seedStatus.textContent = msg;
+  seedStatus.hidden = !msg;
+  seedStatus.classList.toggle('err', !!err);
+}
+
 async function doBookSearch(query) {
-  const resultsEl = document.getElementById('seed-results');
-  resultsEl.innerHTML = '<div class="search-message">Searching…</div>';
-  resultsEl.classList.add('open');
-  document.getElementById('seed-search').setAttribute('aria-expanded', 'true');
+  const seq = ++searchSeq;
+  openSlips();
+  seedList.hidden = true;
+  seedList.innerHTML = '';
+  optIndex = -1;
+  setSeedStatus('Searching the catalogue…');
 
   try {
     const url = `${OL_SEARCH}?q=${encodeURIComponent(query)}&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average,ratings_count&limit=20`;
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error('Network error');
     const data = await res.json();
+    if (seq !== searchSeq) return;
     const docs = data.docs || [];
 
-    if (!docs.length) {
-      resultsEl.innerHTML = '<div class="search-message">No results found.</div>';
-      return;
-    }
+    if (!docs.length) { setSeedStatus('No books found. Try the author’s name.'); return; }
 
-    resultsEl.innerHTML = '';
-    docs.slice(0, 8).forEach(doc => {
+    setSeedStatus('');
+    seedList.hidden = false;
+    docs.slice(0, 8).forEach((doc, i) => {
       const item = document.createElement('div');
       item.className = 'search-result-item';
-      item.role = 'option';
-      item.tabIndex = 0;
-      item.setAttribute('aria-label', `${doc.title} by ${(doc.author_name || ['Unknown'])[0]}`);
-
-      const cover = coverUrl(doc.cover_i);
+      item.id = `seed-opt-${i}`;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', 'false');
       const author = (doc.author_name || ['Unknown author'])[0];
+      item.setAttribute('aria-label', `${doc.title} by ${author}`);
+      const cover = coverUrl(doc.cover_i);
 
       item.innerHTML = `
         ${cover
-          ? `<img class="search-result-thumb" src="${esc(cover)}" alt="" loading="lazy" onerror="this.style.display='none'">`
-          : `<div class="search-result-thumb" aria-hidden="true"></div>`
+          ? `<img class="search-result-thumb" src="${esc(cover)}" alt="" width="34" height="50" loading="lazy" onerror="this.style.visibility='hidden'">`
+          : `<span class="search-result-thumb" aria-hidden="true"></span>`
         }
-        <div class="search-result-info">
-          <div class="search-result-title">${esc(doc.title)}</div>
-          <div class="search-result-meta">${esc(author)}${doc.first_publish_year ? ' · ' + doc.first_publish_year : ''}</div>
-        </div>`;
+        <span>
+          <span class="search-result-title" style="display:block">${esc(doc.title)}</span>
+          <span class="search-result-meta">${esc(author)}${doc.first_publish_year ? ', ' + doc.first_publish_year : ''}</span>
+        </span>`;
 
-      const select = () => {
-        selectSeedBook(doc);
+      item.addEventListener('click', () => {
         closeSearchResults();
-        document.getElementById('seed-search').value = '';
-      };
-      item.addEventListener('click', select);
-      item.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') select(); });
-      resultsEl.appendChild(item);
+        selectSeedBook(doc);
+      });
+      item.addEventListener('pointermove', () => setActiveOption(i));
+      seedList.appendChild(item);
     });
-
   } catch {
-    resultsEl.innerHTML = '<div class="search-message">Search failed. Check your connection.</div>';
+    if (seq !== searchSeq) return;
+    setSeedStatus('Search failed. Check your connection and try again.', true);
   }
 }
 
 function closeSearchResults() {
-  const el = document.getElementById('seed-results');
-  el.classList.remove('open');
-  el.innerHTML = '';
-  document.getElementById('seed-search').setAttribute('aria-expanded', 'false');
+  searchSeq++;
+  seedSlips.hidden = true;
+  seedList.hidden = true;
+  seedList.innerHTML = '';
+  setSeedStatus('');
+  optIndex = -1;
+  seedInput.setAttribute('aria-expanded', 'false');
+  seedInput.removeAttribute('aria-activedescendant');
 }
 
 function selectSeedBook(doc) {
   state.seedBook = doc;
   state.activeGenre = null;
+  seedInput.value = doc.title;
   renderGenreChips();
   renderSeedCard();
   updateFindButton();
   fetchSeedRecs(doc);
 }
 
-// ── Seed Card ──────────────────────────────────────────────────────────────
+function coverBlankHtml(title, year) {
+  return `<div class="cover-blank" data-era="${eraOf(year)}"><span>${esc(title)}</span></div>`;
+}
+
 function renderSeedCard() {
-  const section = document.getElementById('seed-section');
-  const card    = document.getElementById('seed-card');
+  const section = $('seed-section');
+  const card    = $('seed-card');
 
   if (!state.seedBook) {
     section.style.display = 'none';
@@ -1793,70 +1176,77 @@ function renderSeedCard() {
   const subjects = (book.subject || []).slice(0, 8);
 
   card.innerHTML = `
-    ${cover
-      ? `<img class="seed-cover" src="${esc(cover)}" alt="${esc(book.title)} cover" loading="lazy">`
-      : `<div class="seed-cover-placeholder" aria-hidden="true">📖</div>`
-    }
-    <div class="seed-info">
-      <div class="seed-title">${esc(book.title)}</div>
-      <div class="seed-author">${esc(author)}</div>
-      ${book.first_publish_year ? `<div class="seed-year">${book.first_publish_year}</div>` : ''}
-      <div class="seed-tags">
-        ${subjects.map(s => `<span class="subject-tag">${esc(s)}</span>`).join('')}
-      </div>
+    <div class="seed-book">
+      ${cover
+        ? `<img class="seed-cover" src="${esc(cover)}" alt="${esc(book.title)} cover" width="130" height="195" loading="lazy" onerror="this.parentElement.innerHTML=coverBlank(this.alt)">`
+        : coverBlankHtml(book.title, book.first_publish_year)
+      }
     </div>
-    <button class="seed-clear" aria-label="Clear seed book" title="Clear">×</button>
+    <div class="seed-info">
+      <h3 class="seed-title">${esc(book.title)}</h3>
+      <p class="seed-author">${esc(author)}</p>
+      ${book.first_publish_year ? `<p class="seed-year">${book.first_publish_year}</p>` : ''}
+      ${subjects.length ? `<ul class="strips" aria-label="Subjects">${subjects.map(s => `<li class="strip">${esc(s)}</li>`).join('')}</ul>` : ''}
+      <button type="button" class="seed-clear">Take it down</button>
+    </div>
   `;
 
   card.querySelector('.seed-clear').addEventListener('click', () => {
     state.seedBook = null;
     state.recommendations = [];
+    seedInput.value = '';
     renderSeedCard();
     updateFindButton();
     hideMainContent();
+    seedInput.focus();
   });
 }
+window.coverBlank = (alt) => coverBlankHtml(String(alt).replace(/ cover$/, ''), null);
 
-// ── Main Content Show/Hide ─────────────────────────────────────────────────
 function showMainContent() {
-  document.getElementById('empty-state').style.display = 'none';
-  document.getElementById('main-content').style.display = '';
+  $('empty-state').style.display = 'none';
+  $('main-content').style.display = '';
+  setState('results');
 }
 
 function hideMainContent() {
-  document.getElementById('empty-state').style.display = '';
-  document.getElementById('main-content').style.display = 'none';
-  document.getElementById('recs-section').style.display = 'none';
+  $('empty-state').style.display = '';
+  $('main-content').style.display = 'none';
+  $('recs-section').style.display = 'none';
+  setState('empty');
 }
 
-// ── Find Button ────────────────────────────────────────────────────────────
 function updateFindButton() {
-  const btn = document.getElementById('btn-find-recs');
-  btn.disabled = !state.seedBook && !state.activeGenre;
+  const btn = $('btn-find-recs');
+  const ready = !!(state.seedBook || state.activeGenre);
+  btn.setAttribute('aria-disabled', ready ? 'false' : 'true');
+  btn.textContent = ready ? 'Fill the shelf' : 'Write a book above first';
 }
 
-document.getElementById('btn-find-recs').addEventListener('click', () => {
+$('btn-find-recs').addEventListener('click', () => {
+  if ($('btn-find-recs').getAttribute('aria-disabled') === 'true') {
+    seedInput.focus();
+    return;
+  }
   if (state.seedBook) fetchSeedRecs(state.seedBook);
   else if (state.activeGenre) fetchGenreRecs(state.activeGenre);
 });
 
-// ── Fetch Recommendations (Seed) ──────────────────────────────────────────
 async function fetchSeedRecs(seedBook) {
   showMainContent();
-  document.getElementById('seed-section').style.display = '';
+  $('seed-section').style.display = '';
 
-  const recsSection = document.getElementById('recs-section');
-  recsSection.style.display = '';
-  showLoading();
+  $('recs-section').style.display = '';
+  const label = `If you liked ${seedBook.title}`;
+  showLoading(label);
 
   const subjects = (seedBook.subject || []).slice(0, 3);
   if (!subjects.length) {
-    showRecs([], `No subjects found for "${seedBook.title}"`);
+    showRecs([], `No subjects found for “${seedBook.title}”`, label);
     return;
   }
 
   try {
-    // Fetch books for each of the top 3 subjects in parallel
     const fetches = subjects.map(subj =>
       fetch(`${OL_SEARCH}?subject=${encodeURIComponent(subj)}&limit=12&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average`, { signal: AbortSignal.timeout(8000) })
         .then(r => r.ok ? r.json() : { docs: [] })
@@ -1865,22 +1255,13 @@ async function fetchSeedRecs(seedBook) {
     );
 
     const results = await Promise.all(fetches);
-    let combined = results.flat();
-
-    // Deduplicate and remove seed book
-    combined = deduplicateBooks(combined, seedBook.key);
-
-    // Filter by preferences
+    let combined = deduplicateBooks(results.flat(), seedBook.key);
     let filtered = filterByPrefs(combined);
-
-    // Sort by rating descending (treat missing rating as 0)
     filtered.sort((a, b) => (b.ratings_average || 0) - (a.ratings_average || 0));
-
     const top12 = filtered.slice(0, 12);
 
     state.recommendations = top12;
 
-    // Save session
     storage.sessions.push({
       seedTitle: seedBook.title,
       seedKey: seedBook.key,
@@ -1890,31 +1271,26 @@ async function fetchSeedRecs(seedBook) {
     });
     renderSessions();
 
-    showRecs(top12, `Based on subjects from "${seedBook.title}"`);
-
+    showRecs(top12, `Based on the subjects of “${seedBook.title}”`, label);
   } catch (err) {
-    showRecs([], 'Could not load recommendations. Check your connection.');
+    showRecs([], 'Could not load recommendations. Check your connection.', label);
     toast('Failed to load recommendations', 'error');
   }
 }
 
-// ── Fetch Recommendations (Genre) ─────────────────────────────────────────
 async function fetchGenreRecs(genre) {
   showMainContent();
-  document.getElementById('seed-section').style.display = 'none';
+  $('seed-section').style.display = 'none';
 
-  const recsSection = document.getElementById('recs-section');
-  recsSection.style.display = '';
-  showLoading();
+  $('recs-section').style.display = '';
+  showLoading(genre);
 
   const subject = GENRE_SUBJECTS[genre] || genre.toLowerCase();
 
   try {
     const res  = await fetch(`${OL_SEARCH}?subject=${encodeURIComponent(subject)}&limit=20&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average`, { signal: AbortSignal.timeout(8000) });
     const data = res.ok ? await res.json() : { docs: [] };
-    let books = data.docs || [];
-
-    books = deduplicateBooks(books);
+    let books = deduplicateBooks(data.docs || []);
     let filtered = filterByPrefs(books);
     filtered.sort((a, b) => (b.ratings_average || 0) - (a.ratings_average || 0));
     const top12 = filtered.slice(0, 12);
@@ -1922,7 +1298,7 @@ async function fetchGenreRecs(genre) {
     state.recommendations = top12;
 
     storage.sessions.push({
-      seedTitle: genre + ' (genre)',
+      seedTitle: genre + ' shelf',
       seedKey: null,
       customer: state.customer.name || null,
       count: top12.length,
@@ -1930,265 +1306,287 @@ async function fetchGenreRecs(genre) {
     });
     renderSessions();
 
-    showRecs(top12, `Top picks in ${genre}`);
-
+    showRecs(top12, `Top picks in ${genre.toLowerCase()}`, genre);
   } catch {
-    showRecs([], 'Could not load genre books. Check your connection.');
+    showRecs([], 'Could not load genre books. Check your connection.', genre);
     toast('Failed to load books', 'error');
   }
 }
 
-// ── Loading Skeleton ───────────────────────────────────────────────────────
-function showLoading() {
-  document.getElementById('recs-title').textContent = 'Finding recommendations…';
-  document.getElementById('recs-meta').textContent = '';
-  const container = document.getElementById('recs-container');
+const perShelf = () => narrow.matches ? 4 : 7;
+
+function showLoading(label) {
+  $('recs-title').textContent = label || 'Looking along the shelves';
+  $('recs-meta').textContent = 'Looking along the shelves';
+  const container = $('recs-container');
+  container.setAttribute('aria-busy', 'true');
+  const ghosts = (n, seed) => Array.from({ length: n }, (_, i) => `<li><i class="ghost" style="--w:${58 + ((i + seed) * 17) % 40};--h:${186 + ((i + seed) * 13) % 36}"></i></li>`).join('');
   container.innerHTML = `
-    <div class="loading-grid">
-      ${Array.from({length: 6}).map(() => `
-        <div class="skeleton">
-          <div class="skeleton-cover"></div>
-          <div class="skeleton-body">
-            <div class="skeleton-line"></div>
-            <div class="skeleton-line short"></div>
-            <div class="skeleton-line shorter"></div>
-          </div>
-        </div>
-      `).join('')}
-    </div>`;
+    <ol class="shelf" role="list" aria-hidden="true">${ghosts(perShelf(), 1)}</ol>
+    <ol class="shelf" role="list" aria-hidden="true">${ghosts(Math.min(5, perShelf()), 4)}</ol>`;
 }
 
-// ── Render Recs Grid ───────────────────────────────────────────────────────
-function showRecs(books, subtitle) {
-  document.getElementById('recs-title').textContent = 'Recommendations';
-  document.getElementById('recs-meta').textContent = subtitle || '';
-
-  const container = document.getElementById('recs-container');
-  document.getElementById('recs-section').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-
-  if (!books.length) {
-    container.innerHTML = `<div style="color:var(--color-ink-muted);font-size:var(--text-sm);padding:var(--space-8) 0;">
-      No recommendations matched your preferences. Try adjusting the filters.
-    </div>`;
-    return;
+function showRecs(books, subtitle, label) {
+  state.recsLabel = label || state.recsLabel;
+  $('recs-title').textContent = state.recsLabel || 'Recommendations';
+  $('recs-meta').textContent = subtitle || '';
+  const container = $('recs-container');
+  container.setAttribute('aria-busy', 'false');
+  if (narrow.matches) {
+    $('recs-section').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   }
 
-  const grid = document.createElement('div');
-  grid.className = 'book-grid';
-
-  books.forEach(book => {
-    grid.appendChild(buildBookCard(book));
-  });
-
-  container.innerHTML = '';
-  container.appendChild(grid);
+  if (!books.length) {
+    container.innerHTML = `
+      <div class="shelf"><p class="shelf-note">No spines matched this card. Try any length or any era, or a lower rating.</p></div>
+      <div class="shelf" aria-hidden="true"></div>`;
+    return;
+  }
+  renderShelves(books, true);
+  loadMotion();
 }
 
-// ── Book Card ──────────────────────────────────────────────────────────────
-function buildBookCard(book) {
-  const card    = document.createElement('div');
-  card.className = 'book-card';
-  card.setAttribute('tabindex', '0');
-  card.setAttribute('role', 'article');
-  card.setAttribute('aria-label', `${book.title} by ${(book.author_name || ['Unknown'])[0]}`);
+function shortTitle(t) {
+  const s = String(t);
+  return s.length > 30 ? s.slice(0, 29).trimEnd() + '…' : s;
+}
 
-  const cover  = coverUrl(book.cover_i);
+function buildSpine(book) {
+  const li = document.createElement('li');
+  const pages = book.number_of_pages_median;
+  const year = book.first_publish_year;
   const author = (book.author_name || ['Unknown author'])[0];
-  const subjects = (book.subject || []).slice(0, 2);
+  const w = pages ? Math.max(52, Math.min(112, Math.round(28 + pages / 4.2))) : 62;
+  const h = 188 + (hashOf(book.key || book.title) % 44);
 
-  card.innerHTML = `
-    <div class="book-card-cover-wrap">
-      ${cover
-        ? `<img class="book-card-cover" src="${esc(cover)}" alt="${esc(book.title)} cover" loading="lazy" onerror="this.parentElement.innerHTML=bookCardPlaceholder('${esc(book.title)}')">`
-        : `<div class="book-card-cover-placeholder"><div class="book-card-cover-placeholder-icon">📚</div><div class="book-card-cover-placeholder-title">${esc(book.title)}</div></div>`
-      }
-    </div>
-    <div class="book-card-body">
-      <div class="book-card-title">${esc(book.title)}</div>
-      <div class="book-card-author">${esc(author)}</div>
-      <div class="book-card-row">
-        ${starsHtml(book.ratings_average)}
-        ${book.number_of_pages_median ? `<span class="pages-badge">${book.number_of_pages_median}p</span>` : ''}
-        ${book.first_publish_year ? `<span class="pages-badge">${book.first_publish_year}</span>` : ''}
-      </div>
-      ${subjects.length ? `<div class="book-card-tags">${subjects.map(s => `<span class="book-card-tag">${esc(s)}</span>`).join('')}</div>` : ''}
-    </div>
-    <div class="book-card-footer">
-      <button class="btn-recommend" aria-label="Recommend ${esc(book.title)}">Recommend</button>
-      <button class="btn-add-list" aria-label="Add to reading list" title="Add to reading list">+</button>
-    </div>`;
-
-  // Open detail on card click (not on button click)
-  card.addEventListener('click', (e) => {
-    if (e.target.closest('.btn-recommend') || e.target.closest('.btn-add-list')) return;
-    openDetail(book);
-  });
-  card.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') openDetail(book);
-  });
-
-  // Recommend button
-  card.querySelector('.btn-recommend').addEventListener('click', (e) => {
-    e.stopPropagation();
-    addToReadingList(book);
-  });
-
-  // Add to list button
-  const addBtn = card.querySelector('.btn-add-list');
-  addBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    addToReadingList(book);
-    addBtn.textContent = '✓';
-    addBtn.classList.add('added');
-    setTimeout(() => { addBtn.textContent = '+'; addBtn.classList.remove('added'); }, 2000);
-  });
-
-  return card;
+  const label = `${book.title} by ${author}${year ? ', ' + year : ''}${pages ? ', ' + pages + ' pages' : ''}`;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'rec-card spine';
+  btn.dataset.era = eraOf(year);
+  btn.dataset.key = book.key || '';
+  btn.dataset.label = label;
+  btn.setAttribute('aria-label', label);
+  btn.style.setProperty('--w', w);
+  btn.style.setProperty('--h', h);
+  btn.innerHTML = `
+    <span class="spine-title">${esc(shortTitle(book.title))}</span>
+    <span class="spine-year">${year || ''}</span>
+    <span class="sticker" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5l2.5 2.5L10 3.5"/></svg></span>`;
+  btn.addEventListener('click', () => openDetail(book, btn));
+  li.appendChild(btn);
+  return li;
 }
 
-function bookCardPlaceholder(title) {
-  return `<div class="book-card-cover-placeholder"><div class="book-card-cover-placeholder-icon">📚</div><div class="book-card-cover-placeholder-title">${esc(title)}</div></div>`;
+function renderShelves(books, animateIn) {
+  const container = $('recs-container');
+  const size = perShelf();
+  container.innerHTML = '';
+  for (let i = 0; i < books.length; i += size) {
+    const shelf = document.createElement('ol');
+    shelf.className = 'shelf';
+    shelf.setAttribute('role', 'list');
+    books.slice(i, i + size).forEach(b => shelf.appendChild(buildSpine(b)));
+    container.appendChild(shelf);
+  }
+  const spines = [...container.querySelectorAll('.spine')];
+  spines.forEach((s, i) => { s.tabIndex = i === 0 ? 0 : -1; });
+  container.onkeydown = (e) => {
+    const cur = spines.indexOf(document.activeElement);
+    if (cur < 0) return;
+    const map = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: size, ArrowUp: -size };
+    let next = null;
+    if (e.key in map) next = cur + map[e.key];
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = spines.length - 1;
+    if (next === null || next < 0 || next >= spines.length) return;
+    e.preventDefault();
+    spines[cur].tabIndex = -1;
+    spines[next].tabIndex = 0;
+    spines[next].focus();
+  };
+  markBagged();
+  if (animateIn && fx.lib && !reduced) {
+    fx.lib.animate(spines, { x: [48, 0], opacity: [0, 1] }, { type: 'spring', stiffness: 260, damping: 24, delay: fx.lib.stagger(0.04) });
+  }
 }
-window.bookCardPlaceholder = bookCardPlaceholder;
 
-// ── Detail Panel ───────────────────────────────────────────────────────────
-function openDetail(book) {
+narrow.addEventListener('change', () => {
+  renderGenreChips();
+  if (state.recommendations.length && $('recs-section').style.display !== 'none') renderShelves(state.recommendations, false);
+});
+
+function markBagged() {
+  const keys = new Set(storage.readingList.get(readingListKey()).map(b => b.key));
+  document.querySelectorAll('.spine').forEach(s => {
+    const inBag = keys.has(s.dataset.key);
+    s.classList.toggle('in-bag', inBag);
+    s.setAttribute('aria-label', s.dataset.label + (inBag ? ', in the bag' : ''));
+  });
+}
+
+let lastTrigger = null;
+
+function focusables(root) {
+  return [...root.querySelectorAll('button, [href], input, select, [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.disabled && !el.hidden && el.offsetParent !== null);
+}
+
+function openDetail(book, trigger) {
   state.detailBook = book;
+  lastTrigger = trigger || document.activeElement;
   const cover  = coverUrl(book.cover_i);
   const author = (book.author_name || ['Unknown author'])[0];
   const subjects = book.subject || [];
+  const year = book.first_publish_year;
+  const pages = book.number_of_pages_median;
+  const who = state.customer.name.trim();
+  const eraPhrase = { classic: 'A classic', modern: 'A modern read', new: 'A recent one', unknown: 'A good one' }[eraOf(year)];
+  const note = `${who ? 'For ' + who + '. ' : ''}${eraPhrase}${pages ? ', ' + pages + ' pages' : ''}${book.ratings_average ? ', readers rate it ' + Number(book.ratings_average).toFixed(1) : ''}.`;
 
-  const head = document.getElementById('detail-head');
-  head.innerHTML = `
-    ${cover
-      ? `<img class="detail-head-cover" src="${esc(cover)}" alt="${esc(book.title)} cover" loading="lazy">`
-      : `<div class="detail-head-cover-placeholder" aria-hidden="true">📖</div>`
-    }
-    <div class="detail-head-info">
-      <div class="detail-title">${esc(book.title)}</div>
-      <div class="detail-author">${esc(author)}</div>
-      <div class="detail-year-rating">
-        ${book.first_publish_year ? `<span>${book.first_publish_year}</span>` : ''}
-        ${book.ratings_average ? starsHtml(book.ratings_average) : ''}
-        ${book.number_of_pages_median ? `<span>${book.number_of_pages_median} pages</span>` : ''}
+  $('detail-head').innerHTML = `
+    <div class="cover-stage">
+      <div class="cover-face" id="detail-cover">
+        ${cover
+          ? `<img src="${esc(cover)}" alt="${esc(book.title)} cover" width="260" height="390" onerror="this.parentElement.innerHTML=coverBlank(this.alt)">`
+          : coverBlankHtml(book.title, year)
+        }
       </div>
     </div>
-    <button class="detail-close" aria-label="Close detail panel" id="detail-close-btn">×</button>
+    <div class="note">
+      <h2 class="detail-title" id="detail-title">${esc(book.title)}</h2>
+      <p class="detail-author">${esc(author)}</p>
+      <p class="detail-facts">
+        ${year ? `<span>${year}</span>` : ''}
+        ${pages ? `<span>${pages} pages</span>` : ''}
+        ${book.ratings_average ? `<span>${starsHtml(book.ratings_average)}</span>` : ''}
+      </p>
+      <p class="pick-note">${esc(note)}</p>
+      <button type="button" class="detail-close" aria-label="Close book details" id="detail-close-btn">×</button>
+    </div>
   `;
+  $('detail-close-btn').addEventListener('click', closeDetail);
 
-  document.getElementById('detail-close-btn').addEventListener('click', closeDetail);
+  $('detail-scroll').innerHTML = subjects.length
+    ? `<ul class="detail-subjects" aria-label="Subjects">${subjects.slice(0, 20).map(s => `<li class="strip">${esc(s)}</li>`).join('')}</ul>`
+    : '<p>No subject data on file for this title.</p>';
 
-  const scroll = document.getElementById('detail-scroll');
-  scroll.innerHTML = `
-    ${subjects.length ? `
-      <div>
-        <div class="detail-section-label">Subjects</div>
-        <div class="detail-subjects">
-          ${subjects.slice(0, 20).map(s => `<span class="subject-tag plain">${esc(s)}</span>`).join('')}
-        </div>
-      </div>
-    ` : ''}
-    ${!subjects.length ? `<p style="color:var(--color-ink-muted);font-size:var(--text-sm)">No subject data available for this title.</p>` : ''}
-  `;
+  $('detail-recommend-btn').onclick = () => { addToReadingList(book); closeDetail(); };
+  $('detail-add-list-btn').onclick = () => { addToReadingList(book); closeDetail(); };
 
-  document.getElementById('detail-recommend-btn').onclick = () => {
-    addToReadingList(book);
-    closeDetail();
-  };
-  document.getElementById('detail-add-list-btn').onclick = () => {
-    addToReadingList(book);
-    closeDetail();
-  };
-
-  document.getElementById('detail-overlay').classList.add('open');
-  document.getElementById('detail-panel').focus?.();
+  $('detail-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  const face = $('detail-cover');
+  if (fx.lib && !reduced) {
+    fx.lib.animate(face, { rotateY: [90, 0] }, { type: 'spring', stiffness: 130, damping: 17 });
+    if (trigger) fx.lib.animate(trigger, { rotate: [0, 8, 0], y: [0, -14, 0] }, { duration: 0.5 });
+  } else {
+    face.classList.add('pull');
+  }
+  $('detail-close-btn').focus();
 }
 
 function closeDetail() {
-  document.getElementById('detail-overlay').classList.remove('open');
+  const overlay = $('detail-overlay');
+  if (!overlay.classList.contains('open')) return;
+  overlay.classList.remove('open');
+  document.body.style.overflow = '';
   state.detailBook = null;
+  if (lastTrigger && document.contains(lastTrigger)) lastTrigger.focus();
 }
 
-document.getElementById('detail-overlay').addEventListener('click', (e) => {
-  if (e.target === document.getElementById('detail-overlay')) closeDetail();
+$('detail-overlay').addEventListener('click', (e) => {
+  if (e.target === $('detail-overlay')) closeDetail();
 });
 
 document.addEventListener('keydown', (e) => {
+  const detailOpen = $('detail-overlay').classList.contains('open');
+  const bagOpen = $('reading-list-panel').classList.contains('open');
   if (e.key === 'Escape') {
-    if (document.getElementById('detail-overlay').classList.contains('open')) closeDetail();
-    if (document.getElementById('reading-list-panel').classList.contains('open')) closeReadingList();
+    if (detailOpen) closeDetail();
+    else if (bagOpen) closeReadingList();
+    return;
   }
+  if (e.key !== 'Tab' || (!detailOpen && !bagOpen)) return;
+  const root = detailOpen ? $('detail-panel') : $('reading-list-panel');
+  const items = focusables(root);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  if (!root.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
 
-// ── Reading List ───────────────────────────────────────────────────────────
 function addToReadingList(book) {
   const key  = readingListKey();
   const list = storage.readingList.get(key);
   if (list.some(b => b.key === book.key)) {
-    toast('Already in the reading list');
+    toast('Already in the bag');
     return;
   }
   list.push(book);
   storage.readingList.save(key, list);
   updateReadingListToggle();
-  toast(`Added "${book.title}" to reading list`, 'success');
+  toast(`“${book.title}” is in the bag`, 'success');
+  if (fx.lib && !reduced) fx.lib.animate($('reading-list-toggle'), { rotate: [0, -4, 3, 0], scale: [1, 1.06, 1] }, { duration: 0.5 });
 }
 
 function updateReadingListToggle() {
-  const key   = readingListKey();
-  const list  = storage.readingList.get(key);
-  const count = list.length;
-  const toggle = document.getElementById('reading-list-toggle');
-  toggle.style.display = count > 0 ? 'flex' : 'none';
-  document.getElementById('rl-count').textContent = count;
+  const count = storage.readingList.get(readingListKey()).length;
+  $('rl-count').textContent = count;
+  $('rl-unit').textContent = count === 1 ? 'book' : 'books';
+  markBagged();
 }
 
 function openReadingList() {
   const key  = readingListKey();
   const list = storage.readingList.get(key);
-  const customerName = state.customer.name.trim() || 'Customer';
+  const customerName = state.customer.name.trim();
 
-  document.getElementById('rl-title').textContent = `${customerName}'s Reading List`;
+  $('rl-title').textContent = customerName ? `${customerName}’s bag` : 'The bag';
 
-  const scroll = document.getElementById('rl-scroll');
+  const scroll = $('rl-scroll');
   if (!list.length) {
-    scroll.innerHTML = '<div class="reading-list-empty">No books added yet.<br>Click "Recommend" on any book to add it here.</div>';
+    scroll.innerHTML = '<p class="bag-empty" role="listitem">Nothing in the bag yet. Pull a spine off the shelf and add it.</p>';
   } else {
     scroll.innerHTML = '';
     list.forEach(book => {
       const item = document.createElement('div');
-      item.className = 'reading-list-item';
-      item.role = 'listitem';
-      const cover  = coverUrl(book.cover_i);
+      item.className = 'bag-item';
+      item.setAttribute('role', 'listitem');
       const author = (book.author_name || ['Unknown'])[0];
 
       item.innerHTML = `
-        ${cover
-          ? `<img class="reading-list-item-cover" src="${esc(cover)}" alt="" loading="lazy">`
-          : `<div class="reading-list-item-cover-placeholder" aria-hidden="true">📖</div>`
-        }
-        <div class="reading-list-item-info">
-          <div class="reading-list-item-title">${esc(book.title)}</div>
-          <div class="reading-list-item-author">${esc(author)}${book.first_publish_year ? ' · ' + book.first_publish_year : ''}</div>
+        <div class="info">
+          <div class="t">${esc(book.title)}</div>
+          <div class="a">${esc(author)}${book.first_publish_year ? ', ' + book.first_publish_year : ''}</div>
         </div>
-        <div class="reading-list-item-actions">
-          <button class="btn-icon" aria-label="Remove ${esc(book.title)} from list" title="Remove" data-key="${esc(book.key)}">×</button>
-        </div>`;
+        <button type="button" class="rm" aria-label="Take ${esc(book.title)} out of the bag" data-key="${esc(book.key)}">×</button>`;
 
-      item.querySelector('.btn-icon').addEventListener('click', () => {
+      item.querySelector('.rm').addEventListener('click', () => {
         removeFromReadingList(book.key);
-        openReadingList(); // refresh
+        if (storage.readingList.get(readingListKey()).length) {
+          openReadingList();
+          (scroll.querySelector('.rm') || $('rl-close')).focus();
+        }
       });
-
       scroll.appendChild(item);
     });
   }
 
-  document.getElementById('reading-list-panel').classList.add('open');
+  const panel = $('reading-list-panel');
+  if (!panel.classList.contains('open')) lastTrigger = document.activeElement;
+  panel.classList.add('open');
+  $('rl-scrim').classList.add('open');
+  $('reading-list-toggle').setAttribute('aria-expanded', 'true');
+  $('rl-close').focus();
 }
 
 function closeReadingList() {
-  document.getElementById('reading-list-panel').classList.remove('open');
+  $('reading-list-panel').classList.remove('open');
+  $('rl-scrim').classList.remove('open');
+  $('reading-list-toggle').setAttribute('aria-expanded', 'false');
+  if (lastTrigger && document.contains(lastTrigger)) lastTrigger.focus();
 }
 
 function removeFromReadingList(bookKey) {
@@ -2199,137 +1597,184 @@ function removeFromReadingList(bookKey) {
   if (!list.length) closeReadingList();
 }
 
-// Print Reading List
-document.getElementById('btn-print-list').addEventListener('click', () => {
-  const key  = readingListKey();
-  const list = storage.readingList.get(key);
-  if (!list.length) { toast('No books in the reading list', 'error'); return; }
-  printRecommendationCard(list, state.customer.name || 'Customer');
-});
+function printBookmark() {
+  const list = storage.readingList.get(readingListKey());
+  if (!list.length) { toast('Put a book in the bag first', 'error'); return; }
+  printRecommendationCard(list, state.customer.name || 'a good reader');
+}
+$('btn-print-list').addEventListener('click', printBookmark);
+$('plinth-print').addEventListener('click', printBookmark);
 
 function printRecommendationCard(books, customerName) {
   const win = window.open('', '_blank');
-  if (!win) { toast('Pop-up blocked — allow pop-ups and try again', 'error'); return; }
+  if (!win) { toast('Pop-up blocked. Allow pop-ups and try again.', 'error'); return; }
 
   const date = new Date().toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
+  const lovedTitle = state.seedBook ? state.seedBook.title : state.activeGenre;
 
   win.document.write(`<!DOCTYPE html><html lang="en"><head>
     <meta charset="UTF-8">
-    <title>Reading List — ${esc(customerName)}</title>
+    <title>Bookmark for ${esc(customerName)}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Instrument+Sans:wght@400;600&family=Young+Serif&display=swap" rel="stylesheet">
     <style>
-      body { font-family: Georgia, serif; max-width: 600px; margin: 40px auto; padding: 24px; color: #1a1a1a; }
-      h1 { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
-      .sub { color: #666; font-size: 14px; margin-bottom: 32px; }
-      hr { border: none; border-top: 1px solid #ccc; margin: 24px 0; }
-      .book { display: flex; gap: 16px; margin-bottom: 24px; align-items: flex-start; }
-      .num { font-size: 20px; font-weight: 700; color: #ccc; width: 28px; flex-shrink: 0; }
-      .info h3 { font-size: 16px; margin-bottom: 2px; }
-      .info p { font-size: 13px; color: #555; margin: 0; }
-      .footer { margin-top: 48px; font-size: 12px; color: #999; text-align: center; }
-      @media print { body { margin: 0; } }
-    
-</style>
+      @page { size: 2.5in 8in; margin: 0; }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { width: 2.5in; height: 8in; padding: 0.3in 0.22in; background: #f4d8d0; color: #22201f; font-family: 'Instrument Sans', Helvetica, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+      .mark { font-family: 'Young Serif', Georgia, serif; font-size: 20px; }
+      .rule { border: 0; border-top: 1.5px solid #22201f; margin: 8px 0 14px; }
+      .for { font-family: 'Caveat', cursive; font-size: 30px; line-height: 1; }
+      .loved { font-size: 11px; margin-top: 6px; color: #5a4f4b; }
+      ol { list-style: none; margin-top: 16px; flex: 1; }
+      li { margin-bottom: 11px; }
+      li b { display: block; font-family: 'Young Serif', Georgia, serif; font-weight: 400; font-size: 13px; line-height: 1.2; }
+      li span { font-size: 10px; color: #5a4f4b; }
+      .shop { font-size: 10px; border-top: 1.5px solid #22201f; padding-top: 8px; }
+    </style>
   </head><body>
-    <h1>Reading List for ${esc(customerName)}</h1>
-    <p class="sub">Curated by The Shelf &nbsp;·&nbsp; ${date}</p>
-    <hr>
-    ${books.map((b, i) => {
+    <div class="mark">Face out</div>
+    <hr class="rule">
+    <div class="for">For ${esc(customerName)}</div>
+    ${lovedTitle ? `<p class="loved">Because they loved ${esc(lovedTitle)}</p>` : ''}
+    <ol>
+    ${books.slice(0, 9).map((b) => {
       const author = (b.author_name || ['Unknown author'])[0];
-      const year   = b.first_publish_year ? ` (${b.first_publish_year})` : '';
-      const rating = b.ratings_average ? ` — ★ ${Number(b.ratings_average).toFixed(1)}` : '';
-      const pages  = b.number_of_pages_median ? `, ${b.number_of_pages_median} pages` : '';
-      return `<div class="book">
-        <div class="num">${i + 1}</div>
-        <div class="info">
-          <h3>${esc(b.title)}${esc(year)}</h3>
-          <p>${esc(author)}${esc(pages)}${esc(rating)}</p>
-        </div>
-      </div>`;
+      const year   = b.first_publish_year ? `, ${b.first_publish_year}` : '';
+      return `<li><b>${esc(b.title)}</b><span>${esc(author)}${esc(year)}</span></li>`;
     }).join('')}
-    <hr>
-    <div class="footer">Generated by The Shelf Book Recommendation Engine</div>
-    <script>window.onload = function() { window.print(); }<\/script>
+    </ol>
+    <p class="shop">Picked at the counter, ${date}</p>
+    <script>(document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){ setTimeout(function(){ window.print(); }, 150); });<\/script>
   </body></html>`);
   win.document.close();
 }
 
-document.getElementById('btn-clear-list').addEventListener('click', () => {
-  if (!confirm('Clear the entire reading list?')) return;
+$('btn-clear-list').addEventListener('click', () => {
   const key = readingListKey();
+  const backup = storage.readingList.get(key);
+  if (!backup.length) { toast('The bag is already empty'); return; }
   storage.readingList.save(key, []);
   updateReadingListToggle();
   closeReadingList();
-  toast('Reading list cleared');
+  toast('The bag is empty', '', {
+    label: 'Undo',
+    fn: () => { storage.readingList.save(key, backup); updateReadingListToggle(); },
+  });
 });
 
-document.getElementById('reading-list-toggle').addEventListener('click', openReadingList);
-document.getElementById('rl-close').addEventListener('click', closeReadingList);
+$('reading-list-toggle').addEventListener('click', openReadingList);
+$('rl-close').addEventListener('click', closeReadingList);
+$('rl-scrim').addEventListener('click', closeReadingList);
 
-// ── Customer Profile ───────────────────────────────────────────────────────
-document.getElementById('customer-name').addEventListener('input', (e) => {
+$('customer-name').addEventListener('input', (e) => {
   state.customer.name = e.target.value;
+  fitBlank(e.target);
   updateReadingListToggle();
 });
 
-document.getElementById('customer-age').addEventListener('change', (e) => {
+$('customer-age').addEventListener('change', (e) => {
   state.customer.ageGroup = e.target.value;
+  syncAge();
 });
 
-// Save Profile
-document.getElementById('btn-save-profile').addEventListener('click', () => {
-  const name = document.getElementById('customer-name').value.trim();
-  if (!name) { toast('Enter a customer name first', 'error'); return; }
+const ageBtn = $('age-btn');
+const ageListEl = $('age-list');
+const ageOpts = () => [...ageListEl.querySelectorAll('[role="option"]')];
+
+function syncAge() {
+  const v = $('customer-age').value || '';
+  $('age-btn-text').textContent = AGE_LABELS[v] || AGE_LABELS[''];
+  ageOpts().forEach(o => o.setAttribute('aria-selected', o.dataset.value === v ? 'true' : 'false'));
+}
+
+function openAge() {
+  ageListEl.hidden = false;
+  ageBtn.setAttribute('aria-expanded', 'true');
+  const opts = ageOpts();
+  (opts.find(o => o.getAttribute('aria-selected') === 'true') || opts[0]).focus();
+}
+
+function closeAge(refocus) {
+  ageListEl.hidden = true;
+  ageBtn.setAttribute('aria-expanded', 'false');
+  if (refocus) ageBtn.focus();
+}
+
+function chooseAge(opt) {
+  const select = $('customer-age');
+  select.value = opt.dataset.value;
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  closeAge(true);
+}
+
+ageBtn.addEventListener('click', () => (ageListEl.hidden ? openAge() : closeAge(false)));
+ageBtn.addEventListener('keydown', (e) => {
+  if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); openAge(); }
+});
+
+let typeahead = '', typeaheadTimer;
+ageListEl.addEventListener('keydown', (e) => {
+  const opts = ageOpts();
+  const cur = opts.indexOf(document.activeElement);
+  const go = (i) => { e.preventDefault(); opts[(i + opts.length) % opts.length].focus(); };
+  if (e.key === 'ArrowDown') go(cur + 1);
+  else if (e.key === 'ArrowUp') go(cur - 1);
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'End') go(opts.length - 1);
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chooseAge(document.activeElement); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeAge(true); }
+  else if (e.key === 'Tab') closeAge(false);
+  else if (e.key.length === 1) {
+    typeahead += e.key.toLowerCase();
+    clearTimeout(typeaheadTimer);
+    typeaheadTimer = setTimeout(() => { typeahead = ''; }, 600);
+    const hit = opts.find(o => o.textContent.toLowerCase().startsWith(typeahead));
+    if (hit) hit.focus();
+  }
+});
+ageOpts().forEach(o => o.addEventListener('click', () => chooseAge(o)));
+
+$('btn-save-profile').addEventListener('click', () => {
+  const name = $('customer-name').value.trim();
+  if (!name) { toast('Write a name on the card first', 'error'); $('customer-name').focus(); return; }
 
   const profiles = storage.profiles.get();
-  const age = document.getElementById('customer-age').value;
+  const age = $('customer-age').value;
 
-  // Check for duplicate
   const existing = profiles.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
   const profile = { name, ageGroup: age, savedAt: Date.now() };
-  if (existing >= 0) {
-    profiles[existing] = profile;
-  } else {
-    profiles.unshift(profile);
-  }
+  if (existing >= 0) profiles[existing] = profile;
+  else profiles.unshift(profile);
   storage.profiles.save(profiles);
   renderProfiles();
-  toast(`Profile saved for ${name}`, 'success');
+  toast(`${name} is now a regular`, 'success');
 });
 
-// ── Profiles ───────────────────────────────────────────────────────────────
 function renderProfiles() {
   const profiles = storage.profiles.get();
-  const list = document.getElementById('profiles-list');
+  const list = $('profiles-list');
 
   if (!profiles.length) {
-    list.innerHTML = '<div class="profiles-empty">No saved profiles yet.</div>';
+    list.innerHTML = '<div class="slip empty" role="listitem">No regulars yet. Keep a card and they’ll wait here.</div>';
     return;
   }
 
   list.innerHTML = '';
   profiles.forEach(profile => {
     const item = document.createElement('div');
-    item.className = 'profile-item';
-    item.role = 'listitem';
-    item.setAttribute('aria-label', `Load profile for ${profile.name}`);
-
-    const ageMap = { young_adult: 'YA', adult: 'Adult', senior: 'Senior' };
-    const ageLabel = ageMap[profile.ageGroup] || '';
+    item.className = 'slip';
+    item.setAttribute('role', 'listitem');
+    const ageLabel = AGE_SHORT[profile.ageGroup] || '';
 
     item.innerHTML = `
-      <span class="profile-item-name">${esc(profile.name)}</span>
-      ${ageLabel ? `<span class="profile-item-meta">${esc(ageLabel)}</span>` : ''}
-      <button class="btn-icon" aria-label="Delete ${esc(profile.name)} profile" title="Delete" data-action="delete">×</button>
-    `;
+      <button type="button" class="slip-main" aria-label="Load the card for ${esc(profile.name)}">
+        <span class="slip-name">${esc(profile.name)}</span>
+        ${ageLabel ? `<span class="slip-meta">${esc(ageLabel)}</span>` : ''}
+      </button>
+      <button type="button" class="slip-del" aria-label="Delete ${esc(profile.name)}'s slip">×</button>`;
 
-    item.addEventListener('click', (e) => {
-      if (e.target.dataset.action === 'delete') {
-        deleteProfile(profile.name);
-        return;
-      }
-      loadProfile(profile);
-    });
-
+    item.querySelector('.slip-main').addEventListener('click', () => loadProfile(profile));
+    item.querySelector('.slip-del').addEventListener('click', () => deleteProfile(profile.name));
     list.appendChild(item);
   });
 }
@@ -2337,58 +1782,64 @@ function renderProfiles() {
 function loadProfile(profile) {
   state.customer.name = profile.name;
   state.customer.ageGroup = profile.ageGroup;
-  document.getElementById('customer-name').value = profile.name;
-  document.getElementById('customer-age').value = profile.ageGroup || '';
+  const nameInput = $('customer-name');
+  nameInput.value = profile.name;
+  fitBlank(nameInput);
+  $('customer-age').value = profile.ageGroup || '';
+  syncAge();
   updateReadingListToggle();
-  toast(`Loaded profile: ${profile.name}`);
+  toast(`${profile.name}’s card is on the counter`);
 }
 
 function deleteProfile(name) {
-  const profiles = storage.profiles.get().filter(p => p.name !== name);
-  storage.profiles.save(profiles);
+  storage.profiles.save(storage.profiles.get().filter(p => p.name !== name));
   renderProfiles();
-  toast(`Deleted profile: ${name}`);
+  toast(`${name}’s slip is gone`);
 }
 
-// ── Sessions ───────────────────────────────────────────────────────────────
 function renderSessions() {
   const sessions = storage.sessions.get();
-  const list = document.getElementById('sessions-list');
+  const list = $('sessions-list');
 
   if (!sessions.length) {
-    list.innerHTML = '<div class="profiles-empty">No recent sessions yet.</div>';
+    list.innerHTML = '<div class="slip session" role="listitem"><div class="slip-meta">Nothing yet. Searches you run land here.</div></div>';
     return;
   }
 
   list.innerHTML = '';
   sessions.forEach(session => {
     const item = document.createElement('div');
-    item.className = 'session-item';
-    item.role = 'listitem';
-
+    item.className = 'slip session';
+    item.setAttribute('role', 'listitem');
     const date = new Date(session.timestamp).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
-
     item.innerHTML = `
-      <div class="session-item-title">${esc(session.seedTitle)}</div>
-      <div class="session-item-meta">${session.count} books · ${date}${session.customer ? ' · ' + esc(session.customer) : ''}</div>
-    `;
-
+      <div class="slip-title">${esc(session.seedTitle)}</div>
+      <div class="slip-meta">${session.count} ${session.count === 1 ? 'book' : 'books'}, ${date}${session.customer ? ', ' + esc(session.customer) : ''}</div>`;
     list.appendChild(item);
   });
 }
 
-// ── Preference Buttons ─────────────────────────────────────────────────────
 function setupPrefGroup(groupId, stateKey, valueTransform) {
-  const group = document.getElementById(groupId);
-  group.querySelectorAll('.pref-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      group.querySelectorAll('.pref-btn').forEach(b => {
-        b.classList.remove('active');
-        b.setAttribute('aria-pressed', 'false');
-      });
-      btn.classList.add('active');
-      btn.setAttribute('aria-pressed', 'true');
-      state.prefs[stateKey] = valueTransform ? valueTransform(btn.dataset.value) : btn.dataset.value;
+  const group = $(groupId);
+  const radios = [...group.querySelectorAll('.pref-btn')];
+  const pick = (btn, focus) => {
+    radios.forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    state.prefs[stateKey] = valueTransform ? valueTransform(btn.dataset.value) : btn.dataset.value;
+    if (focus) btn.focus();
+  };
+  radios.forEach((btn, i) => {
+    btn.tabIndex = btn.classList.contains('active') ? 0 : -1;
+    btn.addEventListener('click', () => pick(btn, false));
+    btn.addEventListener('keydown', (e) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      pick(radios[(i + step + radios.length) % radios.length], true);
     });
   });
 }
@@ -2397,20 +1848,15 @@ setupPrefGroup('pref-length', 'length');
 setupPrefGroup('pref-era', 'era');
 setupPrefGroup('pref-rating', 'minRating', (v) => parseFloat(v));
 
-// ── Footer timestamp ───────────────────────────────────────────────────────
-(function() {
-  const ts = document.getElementById('footer-ts');
-  if (ts) {
-    ts.textContent = new Date().toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
-  }
-})();
+$('footer-ts').textContent = new Date().toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
 
-// ── Init ───────────────────────────────────────────────────────────────────
+fitBlank($('customer-name'));
 renderGenreChips();
 renderProfiles();
 renderSessions();
 updateReadingListToggle();
 updateFindButton();
+syncAge();
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>
