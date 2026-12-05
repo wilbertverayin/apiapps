@@ -188,6 +188,23 @@ ul { list-style: none; }
   to { opacity: 1; transform: none; }
 }
 
+.dealing tr:not(.detail-row) { animation: deal 300ms var(--ease-out) both; animation-delay: calc(var(--r, 0) * 35ms); }
+@keyframes deal { from { opacity: 0; translate: 0 14px; } }
+.dealing .stamp { animation: thump 240ms var(--ease-out) both; animation-delay: calc(var(--r, 0) * 35ms + 160ms); }
+@keyframes thump { from { opacity: 0; scale: 1.35; rotate: -9deg; } }
+.hole .stack { transition: translate var(--dur-base) var(--ease-out); }
+.hole[aria-checked="true"] .stack { translate: 0 -7px; }
+.hole:active:not([aria-disabled="true"]) { translate: 0 1px; }
+.btn-send-export { position: relative; overflow: hidden; }
+.btn-send-export:active:not(:disabled) { transform: scale(0.98); }
+.btn-send-export::before, .btn-send-export::after { content: ""; position: absolute; pointer-events: none; opacity: 0; }
+.btn-send-export::before { left: 0; right: 0; top: 50%; height: 3px; margin-top: -1px; background: var(--bench); transform: scaleX(0); transform-origin: left; }
+.btn-send-export::after { left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 3px solid var(--bench); transform: scale(0); }
+.btn-send-export.tying::before { animation: twine 520ms var(--ease-out) both; }
+.btn-send-export.tying::after { animation: knot 520ms var(--ease-out) both; }
+@keyframes twine { 0% { opacity: 1; transform: scaleX(0); } 70% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes knot { 0%, 55% { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: scale(1.4); } 85% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+
 .ruler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-3); padding: var(--space-3) var(--space-1) 0; border-top: 2px solid var(--birch-edge); font-size: 0.9375rem; }
 .case[data-state="empty"] .ruler { display: none; }
 .ruler-band { display: flex; flex-direction: column; gap: 6px; }
@@ -412,8 +429,8 @@ th[aria-sort="descending"] .th-btn::after { border-top-color: var(--ink); opacit
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sorting .env, .postmark, .detail-panel.visible { animation: none; }
-  .hole, .tab, .toast, .score-bar-fill, .progress-bar-fill, .typo-item, .sack-art .flap { transition: none; }
+  .sorting .env, .postmark, .detail-panel.visible, .dealing tr, .dealing .stamp, .tying::before, .tying::after { animation: none; }
+  .hole, .tab, .toast, .score-bar-fill, .progress-bar-fill, .typo-item, .sack-art .flap, .hole .stack { transition: none; }
 }
 </style>
 </head>
@@ -1283,6 +1300,7 @@ async function runAnalysis() {
   btn.disabled = false;
   btn.textContent = 'Sort the sack';
 
+  dealNext = true;
   refreshAll({ animate: true });
   saveSession(results);
   switchTab('results');
@@ -1311,6 +1329,19 @@ function applyFilterAndSort() {
   filteredResults = filtered;
 }
 
+let tickNext = false;
+let dealNext = false;
+function tickCount(el, to) {
+  const t0 = performance.now(), dur = 520;
+  el.textContent = 0;
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / dur);
+    el.textContent = Math.round(to * (1 - (1 - k) ** 3));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function updateChipCounts() {
   if (!results.length) return;
   const n = (fn) => results.filter(fn).length;
@@ -1326,7 +1357,9 @@ function updateChipCounts() {
     shared: n(r => r.isRoleBased),
     'unknown-tld': n(r => !r.tldKnown),
   };
-  Object.entries(counts).forEach(([k, v]) => { $('chip-' + k).textContent = v; });
+  const tick = tickNext && !reduceMotion.matches;
+  tickNext = false;
+  Object.entries(counts).forEach(([k, v]) => { tick ? tickCount($('chip-' + k), v) : ($('chip-' + k).textContent = v); });
   document.querySelectorAll('#filter-chips .hole').forEach(h => {
     const f = h.dataset.filter;
     h.setAttribute('aria-label', `${HOLE_NAME[f]}, ${plural(counts[f], 'address', 'addresses')}`);
@@ -1431,6 +1464,13 @@ function renderResults() {
     tbody.appendChild(tr);
     if (open) placeDetail(r, tr);
   }
+  tbody.classList.remove('dealing');
+  if (dealNext && !reduceMotion.matches) {
+    [...tbody.rows].slice(0, 14).forEach((tr, i) => tr.style.setProperty('--r', i));
+    void tbody.offsetWidth;
+    tbody.classList.add('dealing');
+  }
+  dealNext = false;
 }
 
 function placeDetail(r, tr) {
@@ -1676,6 +1716,7 @@ function renderDispatch() {
 
 function refreshAll({ animate = false, typos = true } = {}) {
   applyFilterAndSort();
+  tickNext = animate;
   updateChipCounts();
   updateStats();
   renderFrame(animate);
@@ -1754,6 +1795,7 @@ const filterLb = Listbox($('filter-lb'), (v) => {
   activeFilter = v === 'any' ? 'all' : v;
   selectedEmail = null;
   applyFilterAndSort();
+  dealNext = true;
   renderResults();
   syncFilterUI();
 });
@@ -1795,6 +1837,7 @@ function chooseHole(chip) {
   activeFilter = chip.dataset.filter;
   selectedEmail = null;
   applyFilterAndSort();
+  dealNext = true;
   renderResults();
   syncFilterUI();
 }
@@ -1819,7 +1862,10 @@ $('filter-chips').addEventListener('keydown', (e) => {
 });
 
 $('btn-export').addEventListener('click', () => exportCSV(filteredResults));
-$('btn-send-export').addEventListener('click', () => {
+$('btn-send-export').addEventListener('click', (e) => {
+  const b = e.currentTarget;
+  b.classList.remove('tying');
+  if (!reduceMotion.matches) { void b.offsetWidth; b.classList.add('tying'); }
   exportCSV(results.filter(r => r.formatOk && r.tldKnown));
 });
 $('btn-apply-all').addEventListener('click', applyAllTypos);
