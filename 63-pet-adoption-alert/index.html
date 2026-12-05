@@ -203,6 +203,12 @@ svg { display: block; }
 .mslip .via { font-size: 13px; color: var(--ink-soft); overflow-wrap: anywhere; }
 .mslip .stamp { grid-row: 1 / span 3; grid-column: 2; display: grid; gap: 6px; justify-items: end; }
 .mslip .st { border: 1.5px solid var(--ink); border-radius: 3px; padding: 0 8px; font-size: 13px; font-weight: 500; transform: rotate(-3deg); }
+.mslip.pend { position: relative; padding-left: 30px; touch-action: pan-y; }
+.grip { position: absolute; left: 2px; top: 0; bottom: 0; width: 24px; cursor: grab; touch-action: none; background: radial-gradient(circle, var(--galv) 1.5px, transparent 2px) 6px 4px / 8px 8px; }
+.mslip.dragging { cursor: grabbing; z-index: 2; box-shadow: 3px 6px 0 var(--mortar); }
+.mslip.dragging .grip { cursor: grabbing; }
+.pin.pop::before { animation: pinpop .32s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pinpop { 0% { transform: scale(.4); } 100% { transform: scale(1); } }
 .mslip.sent { opacity: .72; border-left-style: dashed; }
 .spike { display: flex; align-items: center; gap: 10px; margin: 16px 0 10px; font-size: 14px; }
 .spike::before { content: ""; width: 4px; height: 26px; background: var(--ink); border-radius: 2px 2px 0 0; clip-path: polygon(50% 0, 100% 24%, 100% 100%, 0 100%, 0 24%); }
@@ -1268,7 +1274,11 @@ function togglePin(el) {
   const id = el.dataset.id;
   if (pinned.has(id)) pinned.delete(id); else pinned.add(id);
   el.setAttribute('aria-checked', pinned.has(id));
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  el.classList.add('pop');
   generatePreview();
+  if (!reduce.matches) $('post-preview').animate([{ opacity: .35, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'ease-out' });
 }
 $('alert-checklist').addEventListener('click', (e) => { const p = e.target.closest('.pin'); if (p) togglePin(p); });
 $('alert-checklist').addEventListener('keydown', (e) => { const p = e.target.closest('.pin'); if (p && e.key === ' ') { e.preventDefault(); togglePin(p); } });
@@ -1465,8 +1475,41 @@ $('queue-tbody').addEventListener('click', (e) => {
     motion.animate(slip, { y: [0, 44], rotate: [0, 4], opacity: [1, 0] }, { duration: 0.28, ease: 'easeIn' }).finished.then(() => markAlertSent(btn.dataset.id));
   } else markAlertSent(btn.dataset.id);
 });
+let slipDrag = null;
+$('queue-tbody').addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest('.grip');
+  if (!grip || e.button) return;
+  const slip = grip.closest('.mslip');
+  grip.setPointerCapture(e.pointerId);
+  slip.classList.add('dragging');
+  slipDrag = { slip, grip, y0: e.clientY, dy: 0 };
+});
+$('queue-tbody').addEventListener('pointermove', (e) => {
+  if (!slipDrag) return;
+  const dy = Math.max(-12, Math.min(140, e.clientY - slipDrag.y0));
+  slipDrag.dy = dy;
+  slipDrag.slip.style.transform = `translateY(${dy}px) rotate(${dy / 40}deg)`;
+});
+function endSlipDrag(e) {
+  if (!slipDrag) return;
+  const { slip, dy } = slipDrag;
+  slipDrag = null;
+  slip.classList.remove('dragging');
+  const id = slip.dataset.qid;
+  if (e.type === 'pointerup' && dy > 56) {
+    slip.style.pointerEvents = 'none';
+    if (reduce.matches) { markAlertSent(id); return; }
+    slip.animate([{ transform: slip.style.transform, opacity: 1 }, { transform: 'translateY(190px) rotate(5deg)', opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished.then(() => markAlertSent(id));
+    return;
+  }
+  const from = slip.style.transform;
+  slip.style.transform = '';
+  if (!reduce.matches && from) slip.animate([{ transform: from }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+}
+$('queue-tbody').addEventListener('pointerup', endSlipDrag);
+$('queue-tbody').addEventListener('pointercancel', endSlipDrag);
 function slipHTML(q) {
-  return `<li class="mslip${q.status === 'sent' ? ' sent' : ''}" data-qid="${esc(q.id)}">
+  return `<li class="mslip${q.status === 'sent' ? ' sent' : ' pend'}" data-qid="${esc(q.id)}">${q.status === 'pending' ? '<span class="grip" aria-hidden="true"></span>' : ''}
     <span class="for">For ${esc(q.adopterName)}</span>
     <span class="about">About ${esc(q.animalName)}</span>
     <span class="via">By ${q.channel === 'email' ? 'email' : 'text'}, ${esc(q.to)}</span>
