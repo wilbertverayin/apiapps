@@ -1,1587 +1,1061 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="dev">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LinkSpark — URL Shortener & Analytics</title>
+<title>Coat check: branded short links with a claim log</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600&family=Limelight&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <style>
-/* Hallmark · macrostructure: Bento Grid · nav: N5 */
-
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
 html { overflow-x: clip; }
-
 body {
-  overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-
-:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-/* ── Badge color tokens ── */
-:root {
-  --badge-social-fg:  oklch(78% 0.12 260);
-  --badge-social-bg:  color-mix(in oklch, var(--badge-social-fg) 16%, transparent);
-  --badge-email-fg:   var(--color-warn);
-  --badge-email-bg:   color-mix(in oklch, var(--badge-email-fg) 16%, transparent);
-  --badge-direct-fg:  var(--color-success);
-  --badge-direct-bg:  color-mix(in oklch, var(--badge-direct-fg) 16%, transparent);
-  --badge-paid-fg:    var(--color-danger);
-  --badge-paid-bg:    color-mix(in oklch, var(--badge-paid-fg) 16%, transparent);
-  --badge-partner-fg: oklch(78% 0.12 310);
-  --badge-partner-bg: color-mix(in oklch, var(--badge-partner-fg) 16%, transparent);
-  --shadow-input-focus: 0 0 0 3px color-mix(in oklch, var(--color-accent) 24%, transparent);
-}
-
-/* ── N5 Floating pill nav ── */
-.nav-pill {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 200;
-  height: 40px;
-  border-radius: 999px;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  padding: 0 var(--space-4);
-  box-shadow: 0 2px 8px var(--color-shadow);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.nav-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-.nav-wordmark span { color: var(--color-accent); }
-
-.nav-pill-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-
-.nav-back {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
-}
-.nav-back:hover { color: var(--color-ink); }
-.nav-back:focus-visible { border-radius: 2px; }
-
-/* ── Page wrapper ── */
-.page {
-  padding: 72px var(--space-6) 5.5rem;
+  font: 400 var(--text-base)/1.5 var(--font-body);
+  background: var(--wall);
+  color: var(--chalk);
   min-height: 100vh;
 }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+[hidden] { display: none !important; }
+ol, ul { list-style: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: clamp(16px, 4vw, 48px); }
+.counter { background: var(--counter); color: var(--ink); color-scheme: light; }
+.display { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.02em; }
+.num, .short-code { font-variant-numeric: tabular-nums; }
+.short-code { font-feature-settings: "zero"; font-weight: 600; }
 
-/* ── Bento grid ── */
-.bento-grid {
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  gap: var(--space-3);
-  max-width: 1400px;
-  margin: 0 auto;
-}
+:focus-visible { outline: 2px solid var(--chalk); outline-offset: 3px; }
+.counter :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--counter); }
+.sheet :focus-visible { box-shadow: 0 0 0 2px var(--paper-sheet); }
 
-/* ── Header area ── */
-.bento-header {
-  grid-column: 1 / -1;
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-1);
-}
+.stock-social  { --stock: var(--stock-social); }
+.stock-email   { --stock: var(--stock-email); }
+.stock-direct  { --stock: var(--stock-direct); }
+.stock-paid    { --stock: var(--stock-paid); }
+.stock-partner { --stock: var(--stock-partner); }
 
-.app-name {
-  font-family: var(--font-display);
-  font-size: var(--text-4xl);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.03em;
-  line-height: 1;
-  flex-shrink: 0;
+.swatch {
+  display: inline-block; width: 18px; height: 12px; border-radius: 2px; flex: none;
+  background: var(--stock);
+  border: 1px solid color-mix(in oklch, var(--ink) 45%, transparent);
 }
-.app-name span { color: var(--color-accent); }
+.swatch-all { background: linear-gradient(90deg, var(--stock-social) 20%, var(--stock-email) 20% 40%, var(--stock-direct) 40% 60%, var(--stock-paid) 60% 80%, var(--stock-partner) 80%); }
 
-.app-desc {
-  font-size: var(--text-base);
-  color: var(--color-ink-muted);
-  line-height: 1.5;
+.lintel { padding: clamp(20px, 4vw, 36px) 0 clamp(32px, 5vw, 52px); }
+.lintel .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: start; }
+.sign {
+  justify-self: start; max-width: 100%; text-align: center;
+  padding: 22px clamp(24px, 5vw, 56px) 18px;
+  border: 2px solid var(--chalk); outline: 1px solid var(--chalk); outline-offset: 5px;
+  border-radius: 110px 110px 6px 6px;
 }
+.wordmark { font-size: var(--text-md); color: var(--chalk); letter-spacing: 0.08em; }
+.venue-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 14px; margin: 6px 0 4px; }
+.venue-name {
+  font: 400 clamp(1.6rem, 5vw, 2.75rem)/1.15 var(--font-display);
+  color: var(--chalk); background: transparent; border: 0; border-bottom: 2px dashed transparent;
+  text-align: center; field-sizing: content; min-width: 8ch; max-width: 100%; border-radius: 0;
+  transition: border-color var(--dur-base);
+}
+.venue-name:hover, .venue-name:focus { border-bottom-color: var(--color-ink-muted); }
+.venue-tail { font: 400 var(--text-lg)/1.2 var(--font-display); color: var(--color-ink-muted); }
+.sign-sub { font-size: var(--text-sm); color: var(--color-ink-muted); max-width: 34ch; margin-inline: auto; }
+.print-status { margin-top: 14px; font-size: var(--text-sm); color: var(--color-ink-muted); display: inline-flex; align-items: center; gap: 8px; }
+.print-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--chrome); }
+.print-status.live::before { background: var(--stock-paid); }
 
-.status-badge {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: 3px var(--space-3);
-  border-radius: 999px;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
-  border: 1px solid var(--color-accent-line);
-  white-space: nowrap;
-  flex-shrink: 0;
+.staff { justify-self: end; width: min(340px, 100%); }
+.staff-tab {
+  display: inline-flex; align-items: center; gap: 8px; margin-left: auto; display: flex; width: max-content;
+  padding: 8px 14px; border: 1px solid var(--color-border-2); border-bottom: 0; border-radius: 4px 4px 0 0;
+  background: var(--wall-2); color: var(--chalk); font-weight: 500; min-height: 40px;
 }
+.staff-tab svg { width: 16px; height: 16px; transition: rotate var(--dur-base); }
+.staff-tab[aria-expanded="true"] svg { rotate: 45deg; }
+.staff-panel { background: var(--wall-2); border: 1px solid var(--color-border-2); padding: 16px; border-radius: 4px 0 4px 4px; }
+.staff-panel label { display: block; font-weight: 500; margin-bottom: 6px; }
+.staff-panel input {
+  width: 100%; background: var(--wall); border: 0; border-bottom: 2px solid var(--chalk); padding: 8px 4px; border-radius: 0;
+}
+.staff-panel p { margin-top: 10px; font-size: var(--text-sm); color: var(--color-ink-muted); }
+.staff:not(:has(.staff-panel:not([hidden]))) .staff-tab { border-bottom: 1px solid var(--color-border-2); border-radius: 4px; }
 
-/* ── Card base ── */
-.card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
+.rail-band { padding-bottom: clamp(28px, 4vw, 48px); }
+.rail-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; }
+.band-title { font: 400 var(--text-lg)/1.2 var(--font-display); letter-spacing: 0.02em; }
+.rail-sub { margin: 6px 0 14px; font-size: var(--text-sm); color: var(--color-ink-muted); }
+.signs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.sign-chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px;
+  background: var(--wall-2); border: 1px solid var(--color-border-2); border-radius: 3px; color: var(--chalk);
+  transition: background var(--dur-fast), color var(--dur-fast);
 }
+.sign-chip:hover { background: var(--color-paper-3); }
+.sign-chip .count { font-variant-numeric: tabular-nums; color: var(--color-ink-muted); }
+.sign-chip[aria-checked="true"] { background: var(--chalk); color: var(--ink); border-color: var(--chalk); font-weight: 600; }
+.sign-chip[aria-checked="true"] .count { color: var(--ink-2); }
 
-/* ── Input card ── */
-.bento-input {
-  grid-column: 1 / 6;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  align-self: start;
-  position: sticky;
-  top: 16px;
-}
+.roll { position: relative; display: inline-flex; background: var(--counter); color: var(--ink); border-radius: 4px; padding: 4px; color-scheme: light; }
+.roll::before, .roll::after { content: ""; position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 50%; background: var(--wall); translate: 0 -50%; }
+.roll::before { left: -5px; } .roll::after { right: -5px; }
+.roll-stop { min-height: 40px; padding: 6px 18px; font-weight: 500; border-radius: 2px; }
+.roll-stop + .roll-stop { border-left: 2px dashed color-mix(in oklch, var(--ink) 35%, transparent); border-radius: 2px; }
+.roll-stop[aria-checked="true"] { background: var(--ink); color: var(--counter); border-color: transparent; }
+.roll :focus-visible { outline-color: var(--ink); }
+.roll-wrap { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.roll-cap { font-size: var(--text-sm); color: var(--color-ink-muted); }
 
-/* Card sections (within input card) */
-.card-section {
-  padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--color-border);
+.rail-wrap { position: relative; min-height: 244px; margin-top: 8px; }
+#link-rows {
+  position: relative; display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding: 0 20px 10px;
+  scrollbar-width: thin; scrollbar-color: var(--color-border-2) transparent;
+  mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
 }
-.card-section:first-child { padding-top: 0; }
-.card-section:last-child { border-bottom: none; padding-bottom: 0; }
-
-.card-section-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-3);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
+#link-rows.two-tier { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; grid-auto-columns: 150px; row-gap: 12px; }
+.link-row { flex: 0 0 150px; width: 150px; position: relative; scroll-snap-align: center; padding-top: 0; transition: opacity var(--dur-base); }
+.link-row::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px;
+  background: linear-gradient(var(--chrome), oklch(60% 0.015 270)); box-shadow: 0 3px 0 oklch(18% 0.05 282 / 0.5);
 }
-
-/* ── Output card ── */
-.bento-output {
-  grid-column: 6 / 13;
-  border-left: 3px solid var(--color-accent);
-  overflow-y: auto;
-  max-height: calc(100vh - 140px);
-  padding-bottom: 72px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-/* ── Footer row ── */
-.bento-footer {
-  grid-column: 1 / -1;
-  padding: var(--space-3) 0 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-top: 1px solid var(--color-border);
-  gap: var(--space-4);
-  flex-wrap: wrap;
-}
-
-.footer-text {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
-/* ── Domain row ── */
-.domain-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.domain-prefix {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  flex-shrink: 0;
-}
-
-.input-domain {
-  flex: 1;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-accent);
-  font-weight: 600;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-domain:focus { outline: none; border-color: var(--color-accent); }
-.input-domain:hover { border-color: var(--color-accent-line); }
-
-/* ── Form fields ── */
-.field-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  display: block;
-  margin-bottom: var(--space-2);
-}
-
-.input-field {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
-}
-.input-field:hover { border-color: var(--color-accent-line); }
-.input-field:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: var(--shadow-input-focus);
-}
-.input-field::placeholder { color: var(--color-ink-muted); }
-
-.field-group { margin-bottom: var(--space-3); }
-.field-group:last-child { margin-bottom: 0; }
-
-/* ── Chips ── */
-.chip-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.chip {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--space-1) var(--space-3);
-  border-radius: 999px;
-  border: 1px solid var(--color-border);
-  background: var(--color-paper);
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), background 0.15s var(--ease-out);
-  user-select: none;
-}
-.chip:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.chip:focus-visible { border-radius: 999px; }
-.chip:active { transform: scale(0.97); }
-.chip.active {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-paper);
-}
-
-/* Date chips */
-.date-chips {
-  display: flex;
-  gap: var(--space-2);
-}
-.date-chip {
-  flex: 1;
-  text-align: center;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-paper);
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), background 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-}
-.date-chip:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.date-chip:focus-visible { border-radius: var(--radius-sm); }
-.date-chip:active { transform: scale(0.97); }
-.date-chip.active {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-accent-line);
-  color: var(--color-accent);
-}
-
-/* ── Primary button ── */
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  padding: var(--space-3) var(--space-6);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-out), opacity 0.15s var(--ease-out);
-}
-.btn-primary:hover { transform: translateY(-1px); opacity: 0.92; }
-.btn-primary:focus-visible { border-radius: var(--radius-md); }
-.btn-primary:active { transform: translateY(0); box-shadow: none; }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
-
-/* ── Quick stats grid ── */
-.quick-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-
-.qs-card {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-}
-.qs-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-  line-height: 1.3;
-}
-.qs-value {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  margin-top: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.qs-value.accent { color: var(--color-accent); }
-
-/* ── Output section header ── */
-.output-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-4);
-}
-
-.output-section-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-}
-
-.section-sub {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-}
-
-/* ── Links table ── */
-.links-table {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.links-table-header {
-  display: grid;
-  grid-template-columns: 96px minmax(100px, 1fr) 80px 80px 76px 64px 24px;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-paper-2);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.th {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-}
-.th.right { text-align: right; }
-.th.center { text-align: center; }
-
-.link-rows { display: flex; flex-direction: column; }
-
-.link-row {
-  border-bottom: 1px solid var(--color-border);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out);
-}
-.link-row:last-child { border-bottom: none; }
-.link-row:hover { background: var(--color-paper-3); }
-.link-row.active { background: var(--color-accent-subtle); }
-
+.link-row.dim { opacity: 0.25; }
+.link-row:focus-visible { outline-offset: 0; }
+.swing { display: flex; flex-direction: column; align-items: center; transform-origin: 50% 6px; will-change: transform; }
+.link-row[aria-selected="true"] .swing { transform: translateY(-8px) rotate(-2.5deg); }
+.hook-svg { width: 64px; height: 50px; position: relative; z-index: 1; fill: none; stroke: var(--chrome); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .link-row-main {
-  display: grid;
-  grid-template-columns: 96px minmax(100px, 1fr) 80px 80px 76px 64px 24px;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  align-items: center;
+  position: relative; width: 132px; margin-top: -6px; padding: 12px 12px 0; background: var(--stock); color: var(--ink);
+  border-radius: 3px; display: flex; flex-direction: column; cursor: pointer; box-shadow: 0 8px 14px -8px oklch(10% 0.05 282 / 0.7);
 }
+.link-row[aria-selected="true"] .link-row-main { box-shadow: 0 0 0 3px var(--chalk), 0 12px 18px -8px oklch(10% 0.05 282 / 0.7); }
+.pin { position: absolute; top: 6px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--ink); opacity: 0.55; }
+.t-main { min-height: 106px; padding-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+.hook-no { font: 400 var(--text-base)/1.2 var(--font-display); }
+.link-row-main .short-code { font-size: var(--text-md); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-label { font-size: var(--text-xs); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+.stock-name { font-size: var(--text-xs); font-weight: 600; }
+.marks { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: var(--text-xs); min-height: 1.4em; align-items: center; }
+.mark { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.mark svg { width: 11px; height: 11px; fill: var(--ink); }
+.mark.sample { transform: rotate(-3deg); }
+.hole { position: absolute; top: 28px; right: 12px; width: 14px; height: 14px; border-radius: 50%; background: var(--wall); box-shadow: inset 0 2px 2px oklch(10% 0.05 282 / 0.7); }
+.t-stub { position: relative; margin: 6px -12px 0; padding: 8px 12px 8px; border-top: 2px dashed color-mix(in oklch, var(--ink) 45%, transparent); display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
+.t-stub::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 14px;
+  background: radial-gradient(circle 6px at 0 50%, var(--wall) 98%, transparent), radial-gradient(circle 6px at 100% 50%, var(--wall) 98%, transparent);
+}
+.tally { display: flex; flex-wrap: wrap; width: 66px; color: var(--ink); }
+.tally svg { width: 22px; height: 16px; }
+.tally line, .tally-strip line { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.click-count { font-size: var(--text-md); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fresh { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 300ms ease-out forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
 
-.code-cell {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+.hang-in { animation: hang 900ms ease-out; }
+@keyframes hang {
+  0% { transform: translateY(-40px) rotate(14deg); }
+  35% { transform: rotate(-8deg); }
+  60% { transform: rotate(4deg); }
+  80% { transform: rotate(-2deg); }
+  100% { transform: none; }
 }
+.lift-in { animation: lift 240ms var(--ease-out); }
+@keyframes lift { from { transform: none; } to { transform: translateY(-8px) rotate(-2.5deg); } }
 
-.short-code {
-  font-family: monospace;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-accent);
-  white-space: nowrap;
-}
+.links-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 0 20px; }
+.bare { display: flex; }
+.bare .bare-hanger { width: 80px; transform-origin: 50% 6px; animation: sway 4s ease-in-out infinite alternate; position: relative; }
+.bare .bare-hanger:nth-child(2) { animation-delay: -1.3s; }
+.bare .bare-hanger:nth-child(3) { animation-delay: -2.4s; }
+.bare .bare-hanger::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: linear-gradient(var(--chrome), oklch(60% 0.015 270)); }
+.bare .hook-svg { margin-left: 8px; }
+@keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+.blank-ticket { width: 150px; padding: 12px; background: var(--stock-direct); color: var(--ink); border-radius: 3px; border: 1px solid color-mix(in oklch, var(--ink) 40%, transparent); }
+.blank-ticket b { font: 400 var(--text-base)/1.2 var(--font-display); display: block; }
+.links-empty p { max-width: 36ch; font-size: var(--text-md); }
+.stock-empty { padding: 0 20px; font-size: var(--text-md); }
 
-.btn-copy-inline {
-  width: 20px;
-  height: 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: 10px;
-  flex-shrink: 0;
-  transition: border-color 0.12s var(--ease-out), color 0.12s var(--ease-out);
+.hatch { position: relative; padding: clamp(32px, 4vw, 48px) 0 clamp(32px, 4vw, 52px); }
+.hatch::before { content: ""; position: absolute; left: 0; right: 0; top: -12px; height: 12px; background: oklch(84% 0.014 85); border-bottom: 1px solid color-mix(in oklch, var(--ink) 30%, transparent); }
+.hatch .wrap { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr); gap: clamp(24px, 4vw, 64px); align-items: start; }
+.hatch .band-title, .shelf .band-title, .sheet .band-title { color: var(--ink); }
+.sentence { font-size: clamp(1.125rem, 2.2vw, 1.5rem); line-height: 2.2; margin-top: 10px; }
+.blank {
+  background: transparent; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; padding: 0 4px; color: var(--ink);
+  field-sizing: content; min-width: 10ch; max-width: 100%;
 }
-.btn-copy-inline:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.btn-copy-inline:focus-visible { border-radius: var(--radius-sm); }
-.btn-copy-inline:active { transform: scale(0.9); }
-.btn-copy-inline.copied { background: var(--color-success); border-color: var(--color-success); color: var(--color-paper); }
+.blank.wide { min-width: 22ch; }
+.blank::placeholder { color: var(--ink-2); opacity: 1; }
+.domain-echo { color: var(--ink-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 18px; }
+.lead { font-size: clamp(1.125rem, 2.2vw, 1.5rem); }
+.stock-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px;
+  background: var(--stock); color: var(--ink); border: 1px solid color-mix(in oklch, var(--ink) 55%, transparent); border-radius: 3px; font-weight: 500;
+}
+.stock-chip .tick { display: none; font-weight: 600; }
+.stock-chip[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--ink); font-weight: 600; }
+.stock-chip[aria-checked="true"] .tick { display: inline; }
+.pill { min-height: 40px; padding: 6px 14px; border: 1.5px solid var(--ink); border-radius: 3px; color: var(--ink); font-weight: 500; }
+.pill:hover { background: color-mix(in oklch, var(--ink) 8%, transparent); }
+.pill[aria-checked="true"] { background: var(--ink); color: var(--counter); }
+.switch { display: inline-flex; align-items: center; gap: 12px; min-height: 40px; color: var(--ink); font-size: clamp(1.125rem, 2.2vw, 1.5rem); }
+.switch-track { position: relative; width: 52px; height: 28px; border: 2px solid var(--ink); border-radius: 4px; flex: none; transition: background var(--dur-base); }
+.switch-thumb { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; background: var(--ink); border-radius: 2px; display: grid; place-items: center; transition: translate var(--dur-base) var(--ease-out); }
+.switch-thumb svg { width: 14px; height: 14px; fill: none; stroke: var(--counter); stroke-width: 2; stroke-linecap: round; }
+.switch-thumb .shackle { transition: translate var(--dur-base); translate: 2px -1px; }
+.switch[aria-checked="true"] .switch-thumb { translate: 24px 0; }
+.switch[aria-checked="true"] .switch-thumb .shackle { translate: 0 0; }
+.switch[aria-checked="true"] .switch-track { background: color-mix(in oklch, var(--ink) 12%, transparent); }
+.btn-primary {
+  background: var(--cerise); color: oklch(99% 0 0); font-weight: 600; font-size: var(--text-md); min-height: 50px; padding: 12px 28px;
+  border-radius: 3px; box-shadow: 0 3px 0 oklch(36% 0.16 358); transition: background var(--dur-fast), translate var(--dur-fast);
+}
+.btn-primary:hover:not(:disabled) { background: var(--cerise-hover); }
+.btn-primary:active:not(:disabled) { translate: 0 2px; box-shadow: 0 1px 0 oklch(36% 0.16 358); }
+.btn-primary:disabled { opacity: 0.6; cursor: progress; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 26px; }
+.hint { font-size: var(--text-sm); color: var(--ink-2); }
+.field-error { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--brick); font-weight: 500; font-size: var(--text-sm); }
+.field-error svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
-.label-cell { min-width: 0; }
+.printer { position: relative; padding-top: 4px; }
+.slot { height: 22px; background: var(--wall); border-radius: 11px; position: relative; z-index: 2; box-shadow: inset 0 -3px 0 oklch(16% 0.05 282); }
+.slot::after { content: ""; position: absolute; left: 14px; right: 14px; top: 8px; height: 4px; border-radius: 2px; background: oklch(12% 0.04 282); }
+.pv-ticket {
+  position: relative; z-index: 1; margin: -8px 14px 0; padding: 22px 20px 0; background: var(--stock); color: var(--ink);
+  border-radius: 0 0 3px 3px; box-shadow: 0 14px 24px -14px oklch(20% 0.05 282 / 0.6);
+  border: 1px solid color-mix(in oklch, var(--ink) 35%, transparent); border-top: 0;
+}
+.pv-ticket.feeding { animation: feed 220ms var(--ease-out); }
+@keyframes feed { from { transform: translateY(-60%); } to { transform: none; } }
+.pv-venue { font-size: var(--text-sm); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pv-hook { font: 400 var(--text-md)/1.3 var(--font-display); margin-top: 4px; }
+.pv-code { font-size: var(--text-xl); line-height: 1.2; margin: 4px 0; overflow-wrap: anywhere; }
+.pv-label { min-height: 1.5em; font-size: var(--text-sm); }
+.pv-foot { position: relative; margin: 16px -20px 0; padding: 12px 20px 14px; border-top: 2px dashed color-mix(in oklch, var(--ink) 45%, transparent); display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 600; font-size: var(--text-sm); }
+.pv-foot::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 14px; background: radial-gradient(circle 6px at 0 50%, var(--counter) 98%, transparent), radial-gradient(circle 6px at 100% 50%, var(--counter) 98%, transparent); }
+.barcode { width: 90px; height: 24px; background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px, var(--ink) 4px 5px, transparent 5px 8px); opacity: 0.8; }
+.pv-cap { margin-top: 18px; font-size: var(--text-sm); color: var(--ink-2); text-align: center; }
 
-.link-label {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.sheet-band { padding: 0 0 clamp(28px, 4vw, 44px); }
+.sheet {
+  position: relative; --pad: clamp(18px, 3vw, 36px); padding: var(--pad); min-height: 360px; scroll-margin-top: 16px;
+  background: var(--paper-sheet); border: 1px solid color-mix(in oklch, var(--ink) 18%, transparent); border-left: 10px solid var(--stock, var(--chrome));
+  box-shadow: 0 16px 30px -20px oklch(25% 0.05 282 / 0.55);
 }
+.sheet-empty { min-height: 300px; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; }
+.sheet-empty svg { width: 96px; height: 104px; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.sheet-empty p { font: 400 var(--text-lg)/1.3 var(--font-display); max-width: 22ch; }
+.sheet-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; align-items: flex-start; }
+.sheet-title { font: 400 var(--text-xl)/1.2 var(--font-display); color: var(--ink); }
+.sheet-url { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.sheet-url .short-code { font-size: var(--text-md); overflow-wrap: anywhere; }
+.dest { color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; max-width: 60ch; }
+.stock-tag { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--stock); border: 1px solid color-mix(in oklch, var(--ink) 55%, transparent); border-radius: 3px; font-weight: 600; font-size: var(--text-sm); }
+.sheet-summary { margin-top: 14px; font-size: var(--text-md); max-width: 62ch; }
+.sheet-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px clamp(24px, 4vw, 56px); margin-top: 26px; }
+.sheet h3 { font-size: var(--text-base); font-weight: 600; margin-bottom: 10px; }
+.sheet h3 + .sub { margin-top: -6px; margin-bottom: 10px; }
+.sub { font-size: var(--text-sm); color: var(--ink-2); }
+.tally-strip { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); border-bottom: 2px solid var(--ink); }
+.strip-col { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.strip-tallies { display: flex; flex-direction: column-reverse; justify-content: flex-start; align-items: center; height: 112px; width: 100%; color: var(--ink); background: repeating-linear-gradient(to top, transparent 0 17px, color-mix(in oklch, var(--ink) 14%, transparent) 17px 18px); }
+.strip-tallies svg { width: 100%; max-width: 24px; height: 18px; flex: none; }
+.strip-tallies .more { font-size: var(--text-xs); font-weight: 600; }
+.strip-lbl { font-size: var(--text-xs); color: var(--ink-2); padding-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.doors { display: flex; align-items: flex-end; gap: 8px; height: 104px; border-bottom: 3px solid var(--ink); margin-top: 22px; }
+.door {
+  flex: var(--g) 1 0; min-width: 56px; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 8px;
+  border: 2px solid var(--ink); border-bottom: 0; border-radius: 28px 28px 0 0; background: color-mix(in oklch, var(--ink) 6%, transparent); font-variant-numeric: tabular-nums;
+}
+.door b { font-size: var(--text-lg); line-height: 1.1; font-weight: 600; }
+.door span { font-size: var(--text-xs); color: var(--ink-2); }
+.log-sentence { font-size: var(--text-md); line-height: 2.4; }
+.log-sentence .pills { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
+.blank.cc { min-width: 4ch; text-transform: none; }
+.stubs { position: relative; margin-top: 30px; padding-top: 22px; border-top: 2px dashed color-mix(in oklch, var(--ink) 40%, transparent); display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; }
+.stubs::before, .stubs::after { content: ""; position: absolute; top: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--counter); }
+.stubs::before { left: calc(-1 * var(--pad) - 8px); } .stubs::after { right: calc(-1 * var(--pad) - 8px); }
+.stubs-lead { flex-basis: 100%; font-weight: 600; }
+.btn-copy { min-height: 44px; padding: 10px 18px; border: 1.5px solid var(--ink); border-radius: 3px; font-weight: 500; color: var(--ink); background: transparent; }
+.btn-copy:hover { background: color-mix(in oklch, var(--ink) 8%, transparent); }
+.btn-copy.copied { background: var(--ink); color: var(--counter); }
+.btn-log { min-height: 46px; margin-top: 8px; }
+.qr-box { flex-basis: 100%; display: flex; gap: 14px; align-items: center; }
+.qr-box img { width: 120px; height: 120px; border: 1px solid color-mix(in oklch, var(--ink) 25%, transparent); }
+.qr-box p { font-size: var(--text-sm); color: var(--ink-2); max-width: 30ch; }
 
-.link-url-orig {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 2px;
-}
+.shelf { padding: clamp(28px, 4vw, 44px) 0 clamp(32px, 4vw, 52px); border-top: 1px solid color-mix(in oklch, var(--ink) 20%, transparent); }
+.shelf .wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 5vw, 72px); }
+.shelf .sub { margin: 4px 0 14px; }
+.hooks { counter-reset: rank; display: grid; gap: 14px; }
+.hooks li { counter-increment: rank; display: grid; grid-template-columns: 2.2ch minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; }
+.hooks li::before { content: counter(rank); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink-2); grid-row: 1; }
+.hook-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 500; }
+.hook-name span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hooks .hook-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tally-bar { grid-column: 2 / 4; height: 10px; width: calc(var(--p) * 1%); background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 6px); transition: width var(--dur-base) var(--ease-out); }
+.hooks .none { display: block; color: var(--ink-2); }
+.hooks .none::before { content: none; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); text-align: left; padding: 6px 8px; border-bottom: 2px solid var(--ink); }
+td, tbody th { padding: 10px 8px; border-bottom: 1px solid color-mix(in oklch, var(--ink) 18%, transparent); text-align: left; font-size: var(--text-base); font-weight: 400; color: var(--ink); }
+th.r, td.r { text-align: right; }
+.stock-cell { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
 
-.campaign-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px var(--space-2);
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 600;
-  border-left: 2px solid currentColor;
-  white-space: nowrap;
-}
-.badge-social   { background: var(--badge-social-bg);  color: var(--badge-social-fg); }
-.badge-email    { background: var(--badge-email-bg);   color: var(--badge-email-fg); }
-.badge-direct   { background: var(--badge-direct-bg);  color: var(--badge-direct-fg); }
-.badge-paid     { background: var(--badge-paid-bg);    color: var(--badge-paid-fg); }
-.badge-partner  { background: var(--badge-partner-bg); color: var(--badge-partner-fg); }
+.night { padding: 36px 0 clamp(96px, 14vh, 120px); }
+.night-total { font-size: var(--text-md); max-width: 70ch; }
+.night-lead { font: 400 var(--text-md)/1.4 var(--font-display); margin-right: 8px; }
+.foot-note { margin-top: 12px; font-size: var(--text-sm); color: var(--color-ink-muted); max-width: 70ch; }
 
-.date-cell {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.click-count {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.sparkline-cell { display: flex; align-items: center; justify-content: center; }
-
-/* ── Link detail panel ── */
-.link-detail {
-  display: none;
-  padding: var(--space-5);
-  background: var(--color-paper);
-  border-top: 1px solid var(--color-border);
-  flex-direction: column;
-  gap: var(--space-6);
-}
-.link-detail.open { display: flex; }
-
-.detail-scroll-area { max-height: 600px; overflow-y: auto; }
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-6);
-}
-
-/* Stat cards (inside detail) */
-.stat-cards {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
-}
-
-.stat-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.sc-label {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-}
-.sc-value {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.sc-sub {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
-/* Chart boxes */
-.chart-box {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
-}
-.chart-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-3);
-}
-
-/* Log click form */
-.log-click-form { display: flex; flex-direction: column; gap: var(--space-3); }
-.log-form-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--space-3); }
-
-.select-field {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out);
-  appearance: none;
-  cursor: pointer;
-}
-.select-field:hover { border-color: var(--color-accent-line); }
-.select-field:focus { outline: none; border-color: var(--color-accent); }
-
-/* Copy buttons */
-.copy-btns { display: flex; gap: var(--space-3); flex-wrap: wrap; }
-
-.btn-copy {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink);
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), background 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-}
-.btn-copy:hover { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); }
-.btn-copy:focus-visible { border-radius: var(--radius-md); }
-.btn-copy:active { transform: scale(0.97); }
-.btn-copy.copied { background: var(--color-accent-subtle); border-color: var(--color-accent); color: var(--color-accent); }
-
-/* QR code */
-.qr-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); }
-.qr-wrap img {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-  background: var(--color-paper);
-}
-.qr-label { font-size: var(--text-xs); color: var(--color-ink-muted); text-align: center; }
-
-/* btn-sm (log click button) */
-.btn-sm {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-.btn-sm:hover { opacity: 0.85; }
-.btn-sm:focus-visible { border-radius: var(--radius-md); }
-.btn-sm:active { opacity: 0.7; }
-
-/* ── Horizontal bar chart ── */
-.hbar-list { display: flex; flex-direction: column; gap: var(--space-3); }
-.hbar-item { display: flex; flex-direction: column; gap: var(--space-1); }
-.hbar-label-row { display: flex; justify-content: space-between; align-items: baseline; }
-.hbar-name {
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 200px;
-}
-.hbar-val {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-accent);
-  font-variant-numeric: tabular-nums;
-}
-.hbar-track {
-  height: 6px;
-  background: var(--color-border);
-  border-radius: 99px;
-  overflow: hidden;
-}
-.hbar-fill {
-  height: 100%;
-  background: var(--color-accent);
-  border-radius: 99px;
-  width: 100%;
-  transform-origin: left;
-  animation: hbar-in 0.5s var(--ease-out) backwards;
-}
-@keyframes hbar-in { from { transform: scaleX(0); } }
-
-/* ── Campaign table ── */
-.camp-table {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-.camp-table-header,
-.camp-table-row {
-  display: grid;
-  grid-template-columns: 1fr 80px 80px 80px;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-}
-.camp-table-header {
-  background: var(--color-paper-2);
-  border-bottom: 1px solid var(--color-border);
-}
-.camp-table-row { border-bottom: 1px solid var(--color-border); }
-.camp-table-row:last-child { border-bottom: none; }
-.camp-table-row:hover { background: var(--color-paper-3); }
-.cth { font-size: var(--text-xs); font-weight: 600; color: var(--color-ink-muted); }
-.cth.right { text-align: right; }
-.ctd { font-size: var(--text-sm); color: var(--color-ink); }
-.ctd.right { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
-
-/* Charts row (within output card) */
-.charts-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-6);
-}
-
-/* ── Empty state ── */
-#links-empty {
-  padding: var(--space-10);
-  text-align: center;
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-/* ── Toast ── */
 .toast {
-  position: fixed;
-  bottom: 72px;
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-  pointer-events: none;
+  position: fixed; right: 24px; bottom: 76px; z-index: 2147482000; max-width: min(360px, calc(100vw - 32px)); padding: 12px 18px 14px;
+  background: var(--counter); color: var(--ink); border-left: 6px solid var(--ink); font-weight: 500; visibility: hidden; opacity: 0; translate: 0 24px;
+  transition: opacity var(--dur-base), translate var(--dur-base) var(--ease-out), visibility 0s var(--dur-base);
+  box-shadow: 0 12px 24px -12px oklch(8% 0.04 282 / 0.7);
 }
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error   { background: var(--color-danger); }
+.toast::after { content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 8px; background: linear-gradient(135deg, var(--counter) 25%, transparent 25%) -6px 0, linear-gradient(225deg, var(--counter) 25%, transparent 25%) -6px 0; background-size: 12px 12px; }
+.toast.show { visibility: visible; opacity: 1; translate: 0 0; transition-delay: 0s; }
+.toast.error { border-left-color: var(--brick); color: var(--brick); }
 
-/* ── Mobile ── */
-@media (max-width: 900px) {
-  .bento-input {
-    grid-column: 1 / -1;
-    position: static;
-  }
-  .bento-output {
-    grid-column: 1 / -1;
-    max-height: none;
-  }
-  .links-table-header { display: none; }
-  .link-row-main {
-    grid-template-columns: 1fr auto;
-    gap: var(--space-2);
-  }
-  .link-row-main > *:nth-child(3),
-  .link-row-main > *:nth-child(4),
-  .link-row-main > *:nth-child(5),
-  .link-row-main > *:nth-child(7) { display: none; }
-  .stat-cards { grid-template-columns: 1fr 1fr; }
-  .detail-grid { grid-template-columns: 1fr; }
-  .charts-row { grid-template-columns: 1fr; }
-  .log-form-row { grid-template-columns: 1fr; }
-  .camp-table-header,
-  .camp-table-row { grid-template-columns: 1fr 60px 60px 60px; }
+@media (max-width: 960px) {
+  .hatch .wrap, .shelf .wrap, .sheet-cols { grid-template-columns: minmax(0, 1fr); }
+  .lintel .wrap { grid-template-columns: minmax(0, 1fr); }
+  .staff { justify-self: start; }
+  .staff-tab { margin-left: 0; }
+  .printer { max-width: 360px; }
 }
-
-@media (max-width: 600px) {
-  .page { padding: 64px var(--space-4) var(--space-4); }
-  .nav-pill { right: 12px; top: 12px; }
-  .app-name { font-size: var(--text-3xl); }
-  .quick-stats { grid-template-columns: 1fr 1fr; }
+@media (max-width: 720px) {
+  .sign { border-radius: 70px 70px 6px 6px; }
+  .rail-wrap { min-height: 0; }
+  #link-rows, #link-rows.two-tier { display: flex; flex-direction: column; overflow: visible; mask-image: none; padding: 0; gap: 10px; }
+  .link-row { flex: none; width: 100%; padding-left: 40px; }
+  .link-row::before { left: 12px; right: auto; top: 0; bottom: 0; width: 8px; height: auto; background: linear-gradient(90deg, var(--chrome), oklch(60% 0.015 270)); box-shadow: 3px 0 0 oklch(18% 0.05 282 / 0.5); }
+  .link-row::after { content: ""; position: absolute; left: 20px; top: 26px; width: 22px; height: 4px; background: var(--chrome); border-radius: 2px; }
+  .swing { flex-direction: row; transform-origin: 0 28px; }
+  .hook-svg { display: none; }
+  .link-row-main { width: 100%; margin-top: 0; padding: 12px 0 12px 14px; flex-direction: row; align-items: stretch; }
+  .link-row[aria-selected="true"] .swing { transform: translateX(6px); }
+  .t-main { flex: 1; min-width: 0; min-height: 0; padding-top: 2px; }
+  .t-stub { margin: 0; padding: 4px 14px; border-top: 0; border-left: 2px dashed color-mix(in oklch, var(--ink) 45%, transparent); flex-direction: column; justify-content: center; min-height: 0; }
+  .t-stub::before, .pin { display: none; }
+  .hole { top: 12px; right: 90px; }
+  .tally { width: 44px; }
+  .link-label { min-height: 0; }
+  .links-empty { padding: 0; }
+  .toast { right: 16px; left: 16px; max-width: none; }
+  .sentence, .log-sentence { line-height: 2.2; }
+  .blank.wide { min-width: 100%; }
+  .door { min-width: 48px; }
 }
-
-/* ── Reduced motion ── */
+@media (max-width: 480px) {
+  .tally-strip { gap: 0; }
+  .strip-lbl { font-size: 0.6875rem; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .btn-primary:hover { transform: none; box-shadow: none; }
-  .toast { transition: opacity 0.15s var(--ease-out); transform: translateY(0); }
-  .hbar-fill { animation: none; }
-  .btn-primary, .chip, .date-chip, .btn-copy, .btn-sm { transition: none; }
-}
-@media (max-width: 768px) {
-  .input-field, .input-domain, .chip, .range-btn, .btn-copy { min-height: 44px; }
-}
-@media (max-width: 768px) {
-  .btn-primary, .date-chip, .btn-copy-inline, .field-label { min-height: 44px; }
-  .field-label { display: inline-flex; align-items: center; }
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+  .fresh { stroke-dashoffset: 0; }
+  .toast, .link-row { transition: opacity 120ms; }
 }
 </style>
 </head>
 <body>
 
-<!-- N5 floating pill nav -->
-<nav class="nav-pill" aria-label="Application navigation">
-  <span class="nav-wordmark">Link<span>Spark</span></span>
-  <span class="nav-pill-sep" aria-hidden="true"></span>
-  <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">← All Apps</a>
-</nav>
-
-<div class="page">
-  <div class="bento-grid">
-
-    <!-- Header area — cols 1–12 -->
-    <header class="bento-header">
-      <h1 class="app-name">Link<span>Spark</span></h1>
-      <p class="app-desc">Shorten your links, own your data — track every click with branded short URLs and real-time analytics.</p>
-      <span class="status-badge">Rebrandly API</span>
-    </header>
-
-    <!-- Input card — cols 1–5 -->
-    <div class="card bento-input" aria-label="Create and filter links">
-
-      <!-- Rebrandly API Key -->
-      <div class="card-section">
-        <span class="card-section-label">Rebrandly API Key</span>
-        <div class="field-group" style="margin-bottom:0">
-          <input type="password" class="input-field" id="api-key-input" placeholder="Paste your API key (optional)" aria-label="Rebrandly API key" autocomplete="off">
-          <p style="font-size:var(--text-xs);color:var(--color-ink-muted);margin-top:var(--space-1)">With a key, links are created via Rebrandly. Without, links are stored locally only.</p>
-        </div>
+<header class="lintel wall">
+  <div class="wrap">
+    <div class="sign">
+      <h1 class="wordmark">Coat check</h1>
+      <div class="venue-line">
+        <input class="venue-name" id="domain-input" value="yourdomain.co" aria-label="Your short domain" spellcheck="false" autocomplete="off">
+        <span class="venue-tail" aria-hidden="true">cloakroom</span>
       </div>
-
-      <!-- Domain -->
-      <div class="card-section">
-        <span class="card-section-label">Your Domain</span>
-        <div class="domain-row">
-          <span class="domain-prefix" aria-hidden="true">https://</span>
-          <input type="text" class="input-domain" id="domain-input" value="yourdomain.co" aria-label="Your short domain">
-        </div>
-      </div>
-
-      <!-- Create form -->
-      <div class="card-section">
-        <span class="card-section-label">Create Short Link</span>
-
-        <div class="field-group">
-          <label class="field-label" for="url-input">Long URL</label>
-          <input type="url" class="input-field" id="url-input" placeholder="https://example.com/very/long/path" aria-label="Long URL to shorten">
-        </div>
-
-        <div class="field-group">
-          <label class="field-label" for="alias-input">Custom alias <span style="font-weight:400">(optional)</span></label>
-          <input type="text" class="input-field" id="alias-input" placeholder="auto-generated" maxlength="30" aria-label="Custom alias, leave blank to auto-generate">
-        </div>
-
-        <div class="field-group">
-          <label class="field-label" for="label-input">Label</label>
-          <input type="text" class="input-field" id="label-input" placeholder="e.g. Summer sale CTA" maxlength="80" aria-label="Label or description">
-        </div>
-
-        <div class="field-group">
-          <label class="field-label" for="expiry-input">Expiry date <span style="font-weight:400">(optional)</span></label>
-          <input type="date" class="input-field" id="expiry-input" aria-label="Link expiry date">
-        </div>
-
-        <div class="field-group">
-          <label class="field-label" style="display:flex;align-items:center;gap:var(--space-2);cursor:pointer;margin-bottom:0">
-            <input type="checkbox" id="pw-enable" style="accent-color:var(--color-accent);cursor:pointer">
-            Password protect
-          </label>
-          <input type="password" class="input-field" id="pw-input" placeholder="Set a password" style="margin-top:var(--space-2);display:none" aria-label="Link password" autocomplete="new-password">
-        </div>
-
-        <div class="field-group">
-          <span class="field-label">Campaign</span>
-          <div class="chip-group" id="campaign-chips" role="group" aria-label="Campaign type">
-            <button class="chip" data-campaign="Social">Social</button>
-            <button class="chip active" data-campaign="Email">Email</button>
-            <button class="chip" data-campaign="Direct">Direct</button>
-            <button class="chip" data-campaign="Paid">Paid</button>
-            <button class="chip" data-campaign="Partner">Partner</button>
-          </div>
-        </div>
-
-        <button class="btn-primary" id="btn-create">Create Short Link</button>
-      </div>
-
-      <!-- Filter -->
-      <div class="card-section">
-        <span class="card-section-label">Filter by Campaign</span>
-        <div class="chip-group" id="filter-chips" role="group" aria-label="Filter by campaign">
-          <button class="chip active" data-filter="All">All</button>
-          <button class="chip" data-filter="Social">Social</button>
-          <button class="chip" data-filter="Email">Email</button>
-          <button class="chip" data-filter="Direct">Direct</button>
-          <button class="chip" data-filter="Paid">Paid</button>
-          <button class="chip" data-filter="Partner">Partner</button>
-        </div>
-      </div>
-
-      <!-- Date range -->
-      <div class="card-section">
-        <span class="card-section-label">Date Range</span>
-        <div class="date-chips" id="date-chips" role="group" aria-label="Date range filter">
-          <button class="date-chip active" data-range="today">Today</button>
-          <button class="date-chip" data-range="week">This Week</button>
-          <button class="date-chip" data-range="month">This Month</button>
-        </div>
-      </div>
-
-      <!-- Quick stats -->
-      <div class="card-section">
-        <span class="card-section-label">Quick Stats</span>
-        <div class="quick-stats">
-          <div class="qs-card">
-            <div class="qs-label">Total Links</div>
-            <div class="qs-value" id="qs-total-links">0</div>
-          </div>
-          <div class="qs-card">
-            <div class="qs-label">Total Clicks</div>
-            <div class="qs-value accent" id="qs-total-clicks">0</div>
-          </div>
-          <div class="qs-card" style="grid-column:1/-1">
-            <div class="qs-label">Top Performing</div>
-            <div class="qs-value" id="qs-top-link" style="font-size:var(--text-sm);font-family:var(--font-body)">—</div>
-          </div>
-          <div class="qs-card" style="grid-column:1/-1">
-            <div class="qs-label">Avg Clicks / Link</div>
-            <div class="qs-value" id="qs-avg-clicks">—</div>
-          </div>
-        </div>
-      </div>
-
+      <p class="sign-sub">Branded short links, with every click logged as a claim.</p>
+      <p class="print-status" id="print-status" role="status">Kept in this browser</p>
     </div>
-
-    <!-- Output card — cols 6–12 -->
-    <div class="card bento-output" aria-label="Links and analytics">
-
-      <!-- Links section -->
-      <section aria-label="Your links">
-        <div class="output-section-head">
-          <span class="output-section-title">Your Links</span>
-          <span class="section-sub" id="links-count-label">0 links</span>
-        </div>
-
-        <div class="links-table" role="table" aria-label="Shortened links">
-          <div class="links-table-header" role="row" aria-hidden="true">
-            <span class="th">Short code</span>
-            <span class="th">Label / URL</span>
-            <span class="th">Campaign</span>
-            <span class="th">Created</span>
-            <span class="th right">Clicks</span>
-            <span class="th center">7d Spark</span>
-            <span class="th"></span>
-          </div>
-          <div class="link-rows" id="link-rows" role="rowgroup">
-            <!-- populated by JS -->
-          </div>
-        </div>
-
-        <div id="links-empty" style="display:none">
-          No links yet — create your first one in the panel on the left.
-        </div>
-      </section>
-
-      <!-- Top 5 + Campaign performance -->
-      <div class="charts-row" id="charts-section">
-        <div class="chart-box">
-          <div class="chart-title">Top 5 Links by Clicks</div>
-          <div class="hbar-list" id="top5-bars">
-            <div style="color:var(--color-ink-muted);font-size:var(--text-sm)">No data yet</div>
-          </div>
-        </div>
-
-        <div>
-          <div class="chart-title" style="margin-bottom:var(--space-3)">Campaign Performance</div>
-          <div class="camp-table" id="camp-table-wrap">
-            <div class="camp-table-header" role="row" aria-hidden="true">
-              <span class="cth">Campaign</span>
-              <span class="cth right">Links</span>
-              <span class="cth right">Clicks</span>
-              <span class="cth right">Avg</span>
-            </div>
-            <div id="camp-table-body">
-              <!-- populated by JS -->
-            </div>
-          </div>
-        </div>
+    <div class="staff">
+      <button class="staff-tab" id="staff-tab" type="button" aria-expanded="false" aria-controls="staff-panel">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+        Staff only
+      </button>
+      <div class="staff-panel" id="staff-panel" hidden>
+        <label for="api-key-input">Rebrandly API key</label>
+        <input type="password" id="api-key-input" placeholder="Optional" autocomplete="off">
+        <p>With a key, tickets are printed through Rebrandly. Without one they stay in this browser.</p>
       </div>
-
     </div>
-
-    <!-- Footer row — cols 1–12 -->
-    <footer class="bento-footer">
-      <span class="footer-text">LinkSpark · URL Shortener &amp; Analytics</span>
-      <span class="footer-text">Data stored locally in your browser · Powered by Rebrandly API</span>
-    </footer>
-
   </div>
-</div>
+</header>
 
-<!-- Toast -->
-<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
+<main>
+<section class="rail-band wall" aria-labelledby="rail-h">
+  <div class="wrap">
+    <div class="rail-head">
+      <div>
+        <h2 class="band-title" id="rail-h">The rail</h2>
+        <div class="signs" id="filter-chips" role="radiogroup" aria-label="Ticket stock">
+          <button class="sign-chip" type="button" role="radio" aria-checked="true" tabindex="0" data-filter="All"><span class="swatch swatch-all"></span>All <span class="count" data-count="All">0</span></button>
+          <button class="sign-chip stock-social" type="button" role="radio" aria-checked="false" tabindex="-1" data-filter="Social"><span class="swatch"></span>Social <span class="count" data-count="Social">0</span></button>
+          <button class="sign-chip stock-email" type="button" role="radio" aria-checked="false" tabindex="-1" data-filter="Email"><span class="swatch"></span>Email <span class="count" data-count="Email">0</span></button>
+          <button class="sign-chip stock-direct" type="button" role="radio" aria-checked="false" tabindex="-1" data-filter="Direct"><span class="swatch"></span>Direct <span class="count" data-count="Direct">0</span></button>
+          <button class="sign-chip stock-paid" type="button" role="radio" aria-checked="false" tabindex="-1" data-filter="Paid"><span class="swatch"></span>Paid <span class="count" data-count="Paid">0</span></button>
+          <button class="sign-chip stock-partner" type="button" role="radio" aria-checked="false" tabindex="-1" data-filter="Partner"><span class="swatch"></span>Partner <span class="count" data-count="Partner">0</span></button>
+        </div>
+      </div>
+      <div class="roll-wrap">
+        <span class="roll-cap" id="shift-cap">Shift</span>
+        <div class="roll" id="date-chips" role="radiogroup" aria-labelledby="shift-cap">
+          <button class="roll-stop" type="button" role="radio" aria-checked="false" tabindex="-1" data-range="today">Tonight</button>
+          <button class="roll-stop" type="button" role="radio" aria-checked="false" tabindex="-1" data-range="week">This week</button>
+          <button class="roll-stop" type="button" role="radio" aria-checked="true" tabindex="0" data-range="month">This month</button>
+        </div>
+      </div>
+    </div>
+    <p class="rail-sub" id="links-count-label">0 tickets on the rail</p>
+    <div class="rail-wrap">
+      <div id="link-rows" role="listbox" aria-label="Tickets hanging on the rail" aria-orientation="horizontal" aria-controls="claim-sheet"></div>
+      <div class="links-empty" id="links-empty" hidden>
+        <div class="bare" id="bare-rail" aria-hidden="true">
+          <div class="bare-hanger"><svg class="hook-svg" viewBox="0 0 64 50"><path d="M32 22V16a6 6 0 1 1 6-6"/><path d="M32 22L4 46H60Z"/></svg></div>
+          <div class="bare-hanger"><svg class="hook-svg" viewBox="0 0 64 50"><path d="M32 22V16a6 6 0 1 1 6-6"/><path d="M32 22L4 46H60Z"/></svg></div>
+          <div class="bare-hanger"><svg class="hook-svg" viewBox="0 0 64 50"><path d="M32 22V16a6 6 0 1 1 6-6"/><path d="M32 22L4 46H60Z"/></svg></div>
+        </div>
+        <div class="blank-ticket" aria-hidden="true"><b>Hook 1</b><span>Free</span></div>
+        <p id="links-empty-text">Hook 1 is free. Check in your first link at the hatch below.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="hatch counter" aria-labelledby="hatch-h">
+  <div class="wrap">
+    <form id="checkin" novalidate>
+      <h2 class="band-title" id="hatch-h">The hatch</h2>
+      <p class="sentence">
+        <label class="sr-only" for="url-input">Long URL to shorten</label>
+        Check in <input type="url" class="blank wide" id="url-input" placeholder="https://example.com/long/path" autocomplete="off" aria-describedby="checkin-error">
+        as <span class="domain-echo" id="domain-echo">yourdomain.co/</span><label class="sr-only" for="alias-input">Custom alias, leave blank to auto-generate</label><input type="text" class="blank" id="alias-input" placeholder="auto" maxlength="30" autocomplete="off">,
+        labelled <label class="sr-only" for="label-input">Label</label><input type="text" class="blank" id="label-input" placeholder="Summer sale CTA" maxlength="80" autocomplete="off">.
+      </p>
+      <p class="field-error" id="checkin-error" hidden>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.01"/></svg>
+        <span id="checkin-error-text"></span>
+      </p>
+
+      <div class="line">
+        <span class="lead" id="stock-lead">on</span>
+        <div id="campaign-chips" role="radiogroup" aria-labelledby="stock-lead" style="display:flex;flex-wrap:wrap;gap:8px">
+          <button class="stock-chip stock-social" type="button" role="radio" aria-checked="false" tabindex="-1" data-campaign="Social"><span class="tick" aria-hidden="true">&#10003;</span>Social</button>
+          <button class="stock-chip stock-email" type="button" role="radio" aria-checked="true" tabindex="0" data-campaign="Email"><span class="tick" aria-hidden="true">&#10003;</span>Email</button>
+          <button class="stock-chip stock-direct" type="button" role="radio" aria-checked="false" tabindex="-1" data-campaign="Direct"><span class="tick" aria-hidden="true">&#10003;</span>Direct</button>
+          <button class="stock-chip stock-paid" type="button" role="radio" aria-checked="false" tabindex="-1" data-campaign="Paid"><span class="tick" aria-hidden="true">&#10003;</span>Paid</button>
+          <button class="stock-chip stock-partner" type="button" role="radio" aria-checked="false" tabindex="-1" data-campaign="Partner"><span class="tick" aria-hidden="true">&#10003;</span>Partner</button>
+        </div>
+        <span class="lead">stock.</span>
+      </div>
+
+      <div class="line">
+        <span class="lead" id="hold-lead">Hold until</span>
+        <div id="expiry-chips" role="radiogroup" aria-labelledby="hold-lead" style="display:flex;flex-wrap:wrap;gap:8px">
+          <button class="pill" type="button" role="radio" aria-checked="true" tabindex="0" data-expiry="never">never</button>
+          <button class="pill" type="button" role="radio" aria-checked="false" tabindex="-1" data-expiry="week">1 week</button>
+          <button class="pill" type="button" role="radio" aria-checked="false" tabindex="-1" data-expiry="month">30 days</button>
+          <button class="pill" type="button" role="radio" aria-checked="false" tabindex="-1" data-expiry="date">a date</button>
+        </div>
+        <label class="sr-only" for="expiry-input">Expiry date</label>
+        <input type="date" class="blank" id="expiry-input" hidden>
+      </div>
+
+      <div class="line">
+        <button class="switch" id="pw-enable" type="button" role="switch" aria-checked="false">
+          <span class="switch-track"><span class="switch-thumb"><svg viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="6.5" width="9" height="6" rx="1" fill="var(--counter)" stroke="none"/><path class="shackle" d="M4.5 6.5V4.5a2.5 2.5 0 0 1 5 0v2"/></svg></span></span>
+          Ask for a password
+        </button>
+        <label class="sr-only" for="pw-input">Link password</label>
+        <input type="password" class="blank" id="pw-input" placeholder="Set a password" autocomplete="new-password" hidden>
+      </div>
+
+      <div class="actions">
+        <button class="btn-primary" id="btn-create" type="submit" aria-describedby="checkin-hint">Hang it up</button>
+        <p class="hint" id="checkin-hint" role="status">The ticket prints at the slot and hangs on the next free hook.</p>
+      </div>
+    </form>
+
+    <div class="printer" aria-hidden="true">
+      <div class="slot"></div>
+      <div class="pv-ticket stock-email" id="pv-ticket">
+        <p class="pv-venue" id="pv-venue">yourdomain.co</p>
+        <p class="pv-hook" id="pv-hook">Hook 1</p>
+        <p class="pv-code short-code" id="pv-code">auto</p>
+        <p class="pv-label" id="pv-label">&nbsp;</p>
+        <div class="pv-foot"><span id="pv-stock">Email stock</span><span class="barcode"></span></div>
+      </div>
+      <p class="pv-cap">Ticket preview</p>
+    </div>
+  </div>
+</section>
+
+<section class="sheet-band counter" aria-label="Claim sheet">
+  <div class="wrap">
+    <div class="sheet" id="claim-sheet" tabindex="-1"></div>
+  </div>
+</section>
+
+<section class="shelf counter" aria-label="Totals">
+  <div class="wrap">
+    <div>
+      <h2 class="band-title">Busiest hooks</h2>
+      <p class="sub" id="hooks-sub">Claims this month</p>
+      <ol class="hooks" id="top5-bars"></ol>
+    </div>
+    <div>
+      <h2 class="band-title">By ticket stock</h2>
+      <p class="sub" id="stock-sub">Claims this month</p>
+      <table>
+        <caption class="sr-only">Hangers and claims by ticket stock</caption>
+        <thead><tr><th scope="col">Stock</th><th scope="col" class="r">Hangers</th><th scope="col" class="r">Claims</th><th scope="col" class="r">Per hanger</th></tr></thead>
+        <tbody id="camp-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="night wall">
+  <div class="wrap">
+    <p class="night-total" id="night-total" aria-live="polite"><span class="night-lead">Night total.</span><span id="night-text"></span></p>
+    <p class="foot-note">Tickets and claims are kept in this browser. Printing through Rebrandly needs your own API key.</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script>
-function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
-
-// ── Helpers ──────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
 const uid = () => Math.random().toString(36).slice(2, 8).toUpperCase();
-const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const fmtDate = iso => { const d = new Date(iso); return d.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'2-digit' }); };
-const clamp = (v,min,max) => Math.min(max, Math.max(min, v));
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const fmtDate = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' });
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const localIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// ── Storage ──────────────────────────────────────────────────────
 const db = {
   links: {
-    get: () => { try { return (JSON.parse(localStorage.getItem('linkspark_links') || '[]') ?? []); } catch { return []; } },
+    get: () => { try { return JSON.parse(localStorage.getItem('linkspark_links') || '[]') ?? []; } catch { return []; } },
     save: list => localStorage.setItem('linkspark_links', JSON.stringify(list)),
   },
   domain: {
     get: () => localStorage.getItem('linkspark_domain') || 'yourdomain.co',
     save: v => localStorage.setItem('linkspark_domain', v),
-  }
+  },
 };
 
-// ── App state ────────────────────────────────────────────────────
+const STOCKS = ['Social', 'Email', 'Direct', 'Paid', 'Partner'];
+const DOORS = ['direct', 'social', 'email', 'search'];
+const RANGE_LABEL = { today: 'tonight', week: 'this week', month: 'this month' };
+
 let links = db.links.get();
 let activeLinkId = null;
 let filterCampaign = 'All';
-let filterRange = 'today'; // 'today' | 'week' | 'month'
+let filterRange = 'month';
 let createCampaign = 'Email';
+let justHungId = null;
+let freshId = null;
+let logDraft = { door: 'direct', device: 'desktop' };
+let motion = null;
 
-// ── Date helpers ─────────────────────────────────────────────────
-function startOfDay(d) { const x = new Date(d); x.setHours(0,0,0,0); return x; }
+(window.requestIdleCallback || (f => setTimeout(f, 800)))(() => {
+  import('https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm').then(m => { motion = m; }).catch(() => {});
+});
+
+function animateEl(el, frames, opts, cssClass) {
+  if (!el || reduceMotion.matches) return;
+  if (motion) { motion.animate(el, frames, opts); return; }
+  el.classList.add(cssClass);
+  el.addEventListener('animationend', () => el.classList.remove(cssClass), { once: true });
+}
+
+function radioGroup(group, onSelect) {
+  const items = () => [...group.querySelectorAll('[role="radio"]')];
+  const valueOf = item => Object.values(item.dataset)[0];
+  const set = item => {
+    items().forEach(i => { const on = i === item; i.setAttribute('aria-checked', String(on)); i.tabIndex = on ? 0 : -1; });
+    group.dataset.value = valueOf(item);
+  };
+  const initial = items().find(i => i.getAttribute('aria-checked') === 'true') || items()[0];
+  if (initial) set(initial);
+  group.addEventListener('click', e => {
+    const item = e.target.closest('[role="radio"]');
+    if (!item || !group.contains(item)) return;
+    set(item);
+    onSelect?.(valueOf(item), item);
+  });
+  group.addEventListener('keydown', e => {
+    const list = items();
+    const i = list.indexOf(document.activeElement);
+    if (i < 0) return;
+    let n = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % list.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = (i - 1 + list.length) % list.length;
+    else if (e.key === 'Home') n = 0;
+    else if (e.key === 'End') n = list.length - 1;
+    if (n === null) return;
+    e.preventDefault();
+    list[n].focus();
+    set(list[n]);
+    onSelect?.(valueOf(list[n]), list[n]);
+  });
+}
+
+function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
 function rangeStart() {
-  const now = new Date();
-  if (filterRange === 'today') return startOfDay(now);
-  if (filterRange === 'week') { const d = startOfDay(now); d.setDate(d.getDate() - 6); return d; }
-  if (filterRange === 'month') { const d = startOfDay(now); d.setDate(d.getDate() - 29); return d; }
-  return startOfDay(now);
+  const d = startOfDay(new Date());
+  if (filterRange === 'week') d.setDate(d.getDate() - 6);
+  if (filterRange === 'month') d.setDate(d.getDate() - 29);
+  return d;
 }
 function clicksInRange(link) {
   const from = rangeStart().getTime();
   return link.clickLog.filter(c => new Date(c.timestamp).getTime() >= from);
 }
-function allClicksInRange() {
-  return links.flatMap(l => clicksInRange(l));
-}
+function filteredLinks() { return links.filter(l => filterCampaign === 'All' || l.campaign === filterCampaign); }
+function hookNo(link) { return links.length - links.indexOf(link); }
+function isSample(link) { return String(link.id).startsWith('demo'); }
+function isExpired(link) { return link.expiresAt && new Date(link.expiresAt) < new Date(); }
+function shortUrlOf(link) { return `${db.domain.get()}/${link.code}`; }
 
-// ── Filtered links ───────────────────────────────────────────────
-function filteredLinks() {
-  return links.filter(l => filterCampaign === 'All' || l.campaign === filterCampaign);
-}
-
-// ── 7-day sparkline (pure SVG) ───────────────────────────────────
-function buildSparkline(link) {
-  const days = 7;
-  const now = new Date();
-  const counts = [];
-  for (let i = days - 1; i >= 0; i--) {
-    const dayStart = startOfDay(new Date(now));
-    dayStart.setDate(dayStart.getDate() - i);
-    const dayEnd = new Date(dayStart); dayEnd.setDate(dayEnd.getDate() + 1);
-    counts.push(link.clickLog.filter(c => {
-      const t = new Date(c.timestamp).getTime();
-      return t >= dayStart.getTime() && t < dayEnd.getTime();
-    }).length);
+function tallyGroup(k, fresh) {
+  let s = '';
+  const strokes = Math.min(k, 4);
+  for (let i = 0; i < strokes; i++) {
+    const cls = fresh && k < 5 && i === strokes - 1 ? ' class="fresh"' : '';
+    s += `<line x1="${4 + i * 4.5}" y1="2" x2="${4 + i * 4.5}" y2="14" pathLength="1"${cls}/>`;
   }
-
-  const max = Math.max(...counts, 1);
-  const W = 80, H = 28, dotR = 2.5, pad = 4;
-  const xs = counts.map((_, i) => pad + (i / (days - 1)) * (W - pad * 2));
-  const ys = counts.map(v => H - pad - ((v / max) * (H - pad * 2)));
-
-  const polyPts = xs.map((x, i) => `${x},${ys[i]}`).join(' ');
-  const dots = counts.map((v, i) =>
-    `<circle cx="${xs[i]}" cy="${ys[i]}" r="${dotR}"
-      fill="${v > 0 ? 'var(--color-accent)' : 'var(--color-border)'}"
-      opacity="${v > 0 ? 1 : 0.7}"/>`
-  ).join('');
-
-  // fill area under line
-  const fillPts = `${xs[0]},${H} ${polyPts} ${xs[xs.length-1]},${H}`;
-
-  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
-    <polygon points="${fillPts}" fill="var(--color-accent)" opacity="0.08"/>
-    <polyline points="${polyPts}" fill="none" stroke="var(--color-accent)" stroke-width="1.5" stroke-linejoin="round" opacity="0.5"/>
-    ${dots}
-  </svg>`;
+  if (k === 5) s += `<line x1="1" y1="12" x2="19" y2="4" pathLength="1"${fresh ? ' class="fresh"' : ''}/>`;
+  return `<svg viewBox="0 0 20 16" aria-hidden="true">${s}</svg>`;
+}
+function tally(n, cap, fresh) {
+  const groups = [];
+  let left = Math.min(n, cap * 5);
+  while (left > 0) { groups.push(Math.min(5, left)); left -= 5; }
+  return groups.map((k, i) => tallyGroup(k, fresh && i === groups.length - 1)).join('');
 }
 
-// ── Render links table ───────────────────────────────────────────
+const HOOK_SVG = '<svg class="hook-svg" viewBox="0 0 64 50" aria-hidden="true"><path d="M32 22V16a6 6 0 1 1 6-6"/><path d="M32 22L4 46H60Z"/></svg>';
+const LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.5" width="8" height="5.5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+
+function hangerHtml(link, dim, tabbable) {
+  const n = link.clickLog.length;
+  const marks = [];
+  if (link.password) marks.push(`<span class="mark">${LOCK_SVG}password</span>`);
+  if (isExpired(link)) marks.push('<span class="mark">expired</span>');
+  else if (link.expiresAt) marks.push(`<span class="mark">until ${esc(fmtDate(link.expiresAt))}</span>`);
+  if (isSample(link)) marks.push('<span class="mark sample">&#10003; sample</span>');
+  const name = [
+    `Hook ${hookNo(link)}`, shortUrlOf(link), link.label || 'no label', `${link.campaign} stock`, plural(n, 'claim'),
+    link.password ? 'password protected' : '', isExpired(link) ? 'expired' : '', isSample(link) ? 'sample data' : '',
+  ].filter(Boolean).join(', ');
+  return `<div class="link-row${dim ? ' dim' : ''}" role="option" data-id="${esc(link.id)}" aria-selected="${link.id === activeLinkId}" aria-label="${esc(name)}" tabindex="${tabbable ? 0 : -1}"${dim ? ' inert' : ''}>
+    <div class="swing">
+      ${HOOK_SVG}
+      <div class="link-row-main stock-${esc((link.campaign || '').toLowerCase())}">
+        <span class="pin"></span>
+        ${isExpired(link) ? '<span class="hole"></span>' : ''}
+        <div class="t-main">
+          <span class="hook-no">Hook ${hookNo(link)}</span>
+          <span class="short-code">${esc(link.code)}</span>
+          <span class="link-label">${esc(link.label || 'No label')}</span>
+          <span class="stock-name">${esc(link.campaign)}</span>
+          <span class="marks">${marks.join('')}</span>
+        </div>
+        <div class="t-stub">
+          <span class="tally">${tally(n, 3, freshId === link.id)}</span>
+          <span class="click-count">${n}</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
 function renderLinks() {
   const fl = filteredLinks();
-  const tbody = document.getElementById('link-rows');
-  const empty = __liveOrKept('links-empty');
-  const countLabel = document.getElementById('links-count-label');
+  const rail = $('link-rows');
+  const empty = $('links-empty');
+  const focusedId = rail.contains(document.activeElement) ? document.activeElement.closest('.link-row')?.dataset.id : null;
+  const samples = links.filter(isSample).length;
 
-  countLabel.textContent = `${fl.length} link${fl.length !== 1 ? 's' : ''}${links.some(l => String(l.id).startsWith('demo')) ? ' · includes sample data' : ''}`;
+  $('links-count-label').textContent =
+    `${plural(fl.length, 'ticket')} on the rail${filterCampaign === 'All' ? '' : ` in ${filterCampaign.toLowerCase()} stock`}${samples ? ', includes sample data' : ''}`;
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const c = el.dataset.count;
+    el.textContent = c === 'All' ? links.length : links.filter(l => l.campaign === c).length;
+  });
 
-  if (!fl.length) {
-    tbody.innerHTML = '';
-    empty.style.display = 'block';
-    renderCharts();
-    renderQuickStats();
-    return;
+  const ordered = [...links].reverse();
+  const inFilter = new Set(fl.map(l => l.id));
+  const tabId = inFilter.has(activeLinkId) ? activeLinkId : ordered.find(l => inFilter.has(l.id))?.id;
+
+  rail.classList.toggle('two-tier', ordered.length > 12 && innerWidth >= 1200);
+  rail.hidden = !links.length;
+  empty.hidden = !!fl.length;
+  $('bare-rail').hidden = !!links.length;
+  empty.querySelector('.blank-ticket').hidden = !!links.length;
+  $('links-empty-text').textContent = links.length
+    ? `Nothing hangs in ${filterCampaign.toLowerCase()} stock yet. Check a link in at the hatch below.`
+    : `Hook 1 is free. Check in your first link at the hatch below.`;
+  rail.innerHTML = ordered.map(l => hangerHtml(l, !inFilter.has(l.id), l.id === tabId)).join('');
+
+  if (focusedId) rail.querySelector(`[data-id="${CSS.escape(focusedId)}"]`)?.focus();
+
+  if (justHungId) {
+    const row = rail.querySelector(`[data-id="${CSS.escape(justHungId)}"]`);
+    if (row) {
+      if (rail.scrollWidth > rail.clientWidth && getComputedStyle(rail).flexDirection === 'row') {
+        rail.scrollTo({ left: row.offsetLeft - (rail.clientWidth - row.offsetWidth) / 2, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+      }
+      animateEl(row.querySelector('.swing'), { rotate: [16, 0], y: [-36, 0] }, { type: 'spring', stiffness: 90, damping: 9 }, 'hang-in');
+    }
+    justHungId = null;
   }
-  empty.style.display = 'none';
+  freshId = null;
 
-  tbody.innerHTML = '';
-  for (const link of fl) {
-    const totalClicks = link.clickLog.length;
-    const spark = buildSparkline(link);
-    const domain = db.domain.get();
-    const shortUrl = `https://${domain}/${link.code}`;
-
-    const row = document.createElement('div');
-    row.className = 'link-row' + (link.id === activeLinkId ? ' active' : '');
-    row.setAttribute('role', 'row');
-    row.setAttribute('aria-label', `${link.label || link.code}: ${totalClicks} clicks`);
-    row.dataset.id = link.id;
-
-    row.innerHTML = `
-      <div class="link-row-main" role="cell">
-        <div class="code-cell">
-          <span class="short-code">${esc(link.code)}</span>
-          <button class="btn-copy-inline" data-copy="${esc(shortUrl)}" aria-label="Copy short URL" title="Copy short URL">⧉</button>
-        </div>
-        <div class="label-cell">
-          <div class="link-label" style="display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap">
-            <span>${esc(link.label || '(unlabeled)')}</span>
-            ${link.password ? `<span style="font-size:10px;padding:1px var(--space-2);border-radius:99px;background:var(--color-warn);color:var(--color-paper);font-weight:600;white-space:nowrap">Locked</span>` : ''}
-            ${link.expiresAt && new Date(link.expiresAt) < new Date() ? `<span style="font-size:10px;padding:1px var(--space-2);border-radius:99px;background:var(--color-danger);color:var(--color-paper);font-weight:600;white-space:nowrap">Expired</span>` : ''}
-            ${link.expiresAt && new Date(link.expiresAt) >= new Date() ? `<span style="font-size:10px;color:var(--color-ink-muted);white-space:nowrap">exp ${fmtDate(link.expiresAt)}</span>` : ''}
-          </div>
-          <div class="link-url-orig" title="${esc(link.originalUrl)}">${esc(link.originalUrl)}</div>
-        </div>
-        <span><span class="campaign-badge badge-${(link.campaign||'').toLowerCase()}">${esc(link.campaign)}</span></span>
-        <span class="date-cell">${fmtDate(link.createdAt)}</span>
-        <span class="click-count">${totalClicks}</span>
-        <span class="sparkline-cell">${spark}</span>
-        <span></span>
-      </div>
-      <div class="link-detail${link.id === activeLinkId ? ' open' : ''}" id="detail-${link.id}">
-        <!-- populated when expanded -->
-      </div>`;
-
-    // Copy inline button
-    row.querySelector('.btn-copy-inline').addEventListener('click', (e) => {
-      e.stopPropagation();
-      copyText(shortUrl, e.currentTarget);
-    });
-
-    // Row click — toggle detail
-    row.querySelector('.link-row-main').addEventListener('click', () => toggleDetail(link.id));
-
-    tbody.appendChild(row);
-  }
-
-  // If there's an active link, populate its detail
-  if (activeLinkId) {
-    const aLink = links.find(l => l.id === activeLinkId);
-    if (aLink) renderDetail(aLink);
-  }
-
+  renderDetail(links.find(l => l.id === activeLinkId) || null);
   renderCharts();
-  renderQuickStats();
+  renderNight();
+  updatePrinter();
 }
 
-// ── Toggle / render detail ───────────────────────────────────────
-function toggleDetail(id) {
-  if (activeLinkId === id) {
-    activeLinkId = null;
-  } else {
-    activeLinkId = id;
-  }
+function selectHanger(id) {
+  activeLinkId = activeLinkId === id ? null : id;
   renderLinks();
+  if (!activeLinkId) return;
+  const row = $('link-rows').querySelector(`[data-id="${CSS.escape(id)}"]`);
+  animateEl(row?.querySelector('.swing'), { y: [0, -8], rotate: [0, -2.5] }, { type: 'spring', stiffness: 260, damping: 14 }, 'lift-in');
+  const sheet = $('claim-sheet');
+  const top = sheet.getBoundingClientRect().top;
+  if (top > innerHeight * 0.55 || top < 0) sheet.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+}
+
+$('link-rows').addEventListener('click', e => {
+  const row = e.target.closest('.link-row');
+  if (row && !row.classList.contains('dim')) selectHanger(row.dataset.id);
+});
+$('link-rows').addEventListener('keydown', e => {
+  const opts = [...$('link-rows').querySelectorAll('.link-row:not(.dim)')];
+  const i = opts.indexOf(document.activeElement);
+  if (i < 0) return;
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectHanger(opts[i].dataset.id); return; }
+  let n = null;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = Math.min(i + 1, opts.length - 1);
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = Math.max(i - 1, 0);
+  else if (e.key === 'Home') n = 0;
+  else if (e.key === 'End') n = opts.length - 1;
+  if (n === null) return;
+  e.preventDefault();
+  opts[i].tabIndex = -1;
+  opts[n].tabIndex = 0;
+  opts[n].focus();
+  opts[n].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+});
+
+function buckets() {
+  const now = new Date();
+  const out = [];
+  if (filterRange === 'today') {
+    for (let h = 11; h >= 0; h--) {
+      const s = new Date(now); s.setHours(now.getHours() - h, 0, 0, 0);
+      const e = new Date(s); e.setHours(e.getHours() + 1);
+      out.push({ s: +s, e: +e, label: s.getHours() + 'h' });
+    }
+  } else {
+    const count = filterRange === 'week' ? 7 : 10;
+    const step = filterRange === 'week' ? 1 : 3;
+    for (let b = count - 1; b >= 0; b--) {
+      const s = startOfDay(now); s.setDate(s.getDate() - (b * step + step - 1));
+      const e = new Date(s); e.setDate(e.getDate() + step);
+      out.push({ s: +s, e: +e, label: `${s.getMonth() + 1}/${s.getDate()}` });
+    }
+  }
+  return out;
+}
+const STRIP_CAPTION = { today: 'by hour, last 12 hours', week: 'by day, last 7 days', month: 'in three-day columns, last 30 days' };
+
+function claimStrip(link) {
+  const bs = buckets();
+  const counts = bs.map(b => link.clickLog.filter(c => { const t = new Date(c.timestamp).getTime(); return t >= b.s && t < b.e; }).length);
+  const cols = counts.map((c, i) => {
+    return `<div class="strip-col"><div class="strip-tallies">${tally(c, 6, false)}${c > 30 ? `<span class="more">+${c - 30}</span>` : ''}</div><span class="strip-lbl">${esc(bs[i].label)}</span></div>`;
+  }).join('');
+  const summary = bs.map((b, i) => `${b.label} ${counts[i]}`).join(', ');
+  const rows = bs.map((b, i) => `<tr><th scope="row">${esc(b.label)}</th><td>${counts[i]}</td></tr>`).join('');
+  return `<div class="tally-strip" style="--n:${bs.length}" role="img" aria-label="Claims ${STRIP_CAPTION[filterRange]}: ${esc(summary)}">${cols}</div>
+    <table class="sr-only"><caption>Claims ${STRIP_CAPTION[filterRange]}</caption><thead><tr><th scope="col">Period</th><th scope="col">Claims</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function topOf(arr) {
+  const m = {};
+  arr.forEach(v => { m[v] = (m[v] || 0) + 1; });
+  return Object.entries(m).sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+function sheetSummary(link) {
+  const log = link.clickLog;
+  const total = log.length;
+  const shift = clicksInRange(link).length;
+  let text = `${plural(total, 'claim')} in all, ${shift} ${RANGE_LABEL[filterRange]}. `;
+  if (!total) return text + 'Nobody has presented this ticket yet.';
+  const phones = Math.round(log.filter(c => c.device === 'mobile').length / total * 100);
+  const country = topOf(log.map(c => c.country));
+  return text + `Most guests came in by ${topOf(log.map(c => c.referrer))}, ${phones}% on phones${country ? `, mostly from ${country}` : ''}.`;
+}
+
+function doorsHtml(link) {
+  const counts = Object.fromEntries(DOORS.map(d => [d, 0]));
+  link.clickLog.forEach(c => { if (c.referrer in counts) counts[c.referrer]++; });
+  const label = DOORS.map(d => `${d} ${counts[d]}`).join(', ');
+  return `<div class="doors" role="img" aria-label="Claims by door: ${label}">${DOORS.map(d => `<div class="door" style="--g:${counts[d] + 1}"><b>${counts[d]}</b><span>${d}</span></div>`).join('')}</div>`;
 }
 
 function renderDetail(link) {
-  const el = document.getElementById(`detail-${link.id}`);
-  if (!el) return;
-
-  const domain = db.domain.get();
-  const shortUrl = `https://${domain}/${link.code}`;
-  const utmUrl = `${link.originalUrl}${link.originalUrl.includes('?') ? '&' : '?'}utm_source=${encodeURIComponent((link.campaign||'').toLowerCase())}&utm_medium=link&utm_campaign=${encodeURIComponent(link.code)}`;
-
-  // Stats
-  const totalClicks = link.clickLog.length;
-  const uniqueReferrers = new Set(link.clickLog.map(c => c.referrer)).size;
-  const desktopPct = totalClicks > 0 ? Math.round(link.clickLog.filter(c => c.device === 'desktop').length / totalClicks * 100) : 0;
-  const thisWeek = link.clickLog.filter(c => {
-    const ws = new Date(); ws.setDate(ws.getDate() - 6); ws.setHours(0,0,0,0);
-    return new Date(c.timestamp) >= ws;
-  }).length;
-
-  // SVG bar chart — last 12h buckets (today) or last 7 days (week/month)
-  const barSvg = buildBarChart(link);
-  const donutSvg = buildDonutSvg(link);
-
-  el.innerHTML = `
-    <div class="detail-scroll-area">
-
-      <!-- Stat cards -->
-      <div class="stat-cards">
-        <div class="stat-card">
-          <span class="sc-label">Total Clicks</span>
-          <span class="sc-value">${totalClicks}</span>
-        </div>
-        <div class="stat-card">
-          <span class="sc-label">Referrer Types</span>
-          <span class="sc-value">${uniqueReferrers}</span>
-          <span class="sc-sub">unique sources</span>
-        </div>
-        <div class="stat-card">
-          <span class="sc-label">Desktop Split</span>
-          <span class="sc-value">${desktopPct}%</span>
-          <span class="sc-sub">${100-desktopPct}% mobile</span>
-        </div>
-        <div class="stat-card">
-          <span class="sc-label">This Week</span>
-          <span class="sc-value">${thisWeek}</span>
-          <span class="sc-sub">clicks</span>
-        </div>
+  const sheet = $('claim-sheet');
+  if (!link) {
+    sheet.className = 'sheet';
+    sheet.innerHTML = `<div class="sheet-empty">
+      <svg viewBox="0 0 96 104" aria-hidden="true"><path d="M10 6h58l18 18v74H10Z" fill="var(--paper-sheet)"/><path d="M68 6v18h18"/><path d="M10 52h76M10 78h76" stroke-dasharray="4 5" opacity=".55"/></svg>
+      <p>Pick a hanger to read its claims.</p>
+    </div>`;
+    return;
+  }
+  const url = shortUrlOf(link);
+  const utm = `${link.originalUrl}${link.originalUrl.includes('?') ? '&' : '?'}utm_source=${encodeURIComponent((link.campaign || '').toLowerCase())}&utm_medium=link&utm_campaign=${encodeURIComponent(link.code)}`;
+  const id = link.id;
+  sheet.className = `sheet stock-${(link.campaign || '').toLowerCase()}`;
+  sheet.innerHTML = `
+    <div class="sheet-head">
+      <div>
+        <h2 class="sheet-title">Hook ${hookNo(link)}${link.label ? `: ${esc(link.label)}` : ''}</h2>
+        <p class="sheet-url"><span class="short-code">${esc(url)}</span><span class="dest">goes to ${esc(link.originalUrl)}</span></p>
       </div>
-
-      <!-- Charts row -->
-      <div class="detail-grid">
-        <div class="chart-box">
-          <div class="chart-title">Click Timeline</div>
-          ${barSvg}
-        </div>
-        <div class="chart-box">
-          <div class="chart-title">Referrer Breakdown</div>
-          ${donutSvg}
-        </div>
+      <span class="stock-tag"><span class="swatch"></span>${esc(link.campaign)} stock</span>
+    </div>
+    <p class="sheet-summary">${esc(sheetSummary(link))}</p>
+    <div class="sheet-cols">
+      <div>
+        <h3>Claims (clicks) logged</h3>
+        <p class="sub">${esc(STRIP_CAPTION[filterRange][0].toUpperCase() + STRIP_CAPTION[filterRange].slice(1))}. Each stroke is one claim.</p>
+        ${claimStrip(link)}
+        ${doorsHtml(link)}
       </div>
-
-      <!-- Copy buttons + QR -->
-      <div style="display:grid;grid-template-columns:1fr auto;gap:var(--space-6);margin-top:var(--space-4);align-items:start">
-        <div>
-          <div class="chart-title" style="margin-bottom:var(--space-3)">Copy Links</div>
-          <div class="copy-btns">
-            <button class="btn-copy" data-copy="${esc(shortUrl)}">⧉ Short URL</button>
-            <button class="btn-copy" data-copy="${esc(link.originalUrl)}">⧉ Long URL</button>
-            <button class="btn-copy" data-copy="${esc(utmUrl)}">⧉ UTM Variant</button>
-          </div>
-
-          <!-- Log a click -->
-          <div style="margin-top:var(--space-6)">
-            <div class="chart-title" style="margin-bottom:var(--space-3)">Log a Click</div>
-            <div class="log-click-form">
-              <div class="log-form-row">
-                <select class="select-field" id="log-referrer-${link.id}" aria-label="Referrer">
-                  <option value="direct">Direct</option>
-                  <option value="social">Social</option>
-                  <option value="email">Email</option>
-                  <option value="search">Search</option>
-                </select>
-                <select class="select-field" id="log-device-${link.id}" aria-label="Device">
-                  <option value="desktop">Desktop</option>
-                  <option value="mobile">Mobile</option>
-                </select>
-                <input type="text" class="input-field" id="log-country-${link.id}" placeholder="Country (e.g. US)" maxlength="3" aria-label="Country code">
-              </div>
-              <button class="btn-sm" id="log-click-btn-${link.id}">Log Click</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- QR code -->
-        <div class="qr-wrap">
-          <img
-            src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(shortUrl)}"
-            width="120" height="120"
-            alt="QR code for ${esc(shortUrl)}"
-            loading="lazy"
-            id="qr-img-${link.id}"
-            onerror="this.style.display='none';var e=document.getElementById('qr-err-${link.id}');if(e)e.style.display='flex';"
-          >
-          <div
-            id="qr-err-${link.id}"
-            style="display:none;width:120px;height:120px;border:1px solid var(--color-border);border-radius:var(--radius-md);align-items:center;justify-content:center;font-size:var(--text-xs);color:var(--color-ink-muted);text-align:center;padding:var(--space-3);flex-direction:column;gap:var(--space-2)"
-          >
-            <span style="font-size:1.5rem;line-height:1">&#9888;</span>
-            QR unavailable<br><span style="color:var(--color-ink-muted)">Check connection</span>
-          </div>
-          <span class="qr-label">Scan to open<br>${esc(shortUrl)}</span>
-        </div>
+      <div>
+        <h3>Log a claim</h3>
+        <p class="log-sentence">A guest came in by
+          <span class="pills" id="log-referrer-${esc(id)}" role="radiogroup" aria-label="Door" data-value="${logDraft.door}">
+            ${DOORS.map(d => `<button type="button" class="pill" role="radio" aria-checked="${d === logDraft.door}" tabindex="${d === logDraft.door ? 0 : -1}" data-value="${d}">${d}</button>`).join('')}
+          </span>
+          carrying a
+          <span class="pills" id="log-device-${esc(id)}" role="radiogroup" aria-label="Device" data-value="${logDraft.device}">
+            <button type="button" class="pill" role="radio" aria-checked="${logDraft.device === 'desktop'}" tabindex="${logDraft.device === 'desktop' ? 0 : -1}" data-value="desktop">desktop</button>
+            <button type="button" class="pill" role="radio" aria-checked="${logDraft.device === 'mobile'}" tabindex="${logDraft.device === 'mobile' ? 0 : -1}" data-value="mobile">phone</button>
+          </span>,
+          from <label class="sr-only" for="log-country-${esc(id)}">Country code</label><input type="text" class="blank cc" id="log-country-${esc(id)}" placeholder="US" maxlength="3" autocomplete="off" size="3">.
+        </p>
+        <button class="btn-primary btn-log" type="button" id="log-click-btn-${esc(id)}">Log claim</button>
       </div>
-
+    </div>
+    <div class="stubs" role="group" aria-label="Tear-off copies">
+      <span class="stubs-lead">Tear-off copies</span>
+      <button type="button" class="btn-copy" data-copy="${esc('https://' + url)}">Copy short link</button>
+      <button type="button" class="btn-copy" data-copy="${esc(link.originalUrl)}">Copy long URL</button>
+      <button type="button" class="btn-copy" data-copy="${esc(utm)}">Copy UTM link</button>
+      <button type="button" class="btn-copy" id="qr-btn-${esc(id)}" aria-expanded="false" aria-controls="qr-box-${esc(id)}">Print a QR stub</button>
+      <div class="qr-box" id="qr-box-${esc(id)}" hidden></div>
     </div>`;
 
-  // Wire copy buttons
-  el.querySelectorAll('.btn-copy[data-copy]').forEach(btn => {
-    btn.addEventListener('click', () => copyText(btn.dataset.copy, btn));
+  radioGroup($(`log-referrer-${id}`), v => { logDraft.door = v; });
+  radioGroup($(`log-device-${id}`), v => { logDraft.device = v; });
+
+  sheet.querySelectorAll('.btn-copy[data-copy]').forEach(btn => btn.addEventListener('click', () => copyText(btn.dataset.copy, btn)));
+
+  $(`qr-btn-${id}`).addEventListener('click', e => {
+    const btn = e.currentTarget;
+    const box = $(`qr-box-${id}`);
+    const open = btn.getAttribute('aria-expanded') === 'true';
+    btn.setAttribute('aria-expanded', String(!open));
+    box.hidden = open;
+    if (open || box.firstChild) return;
+    const img = new Image(120, 120);
+    img.alt = `QR code for ${url}`;
+    img.addEventListener('error', () => { box.innerHTML = '<p>The QR stub could not be printed. Check your connection and press again.</p>'; });
+    img.src = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent('https://' + url)}`;
+    box.append(img);
+    box.insertAdjacentHTML('beforeend', `<p>${esc(url)}</p>`);
   });
 
-  // Wire log click
-  document.getElementById(`log-click-btn-${link.id}`).addEventListener('click', () => {
-    const referrer = document.getElementById(`log-referrer-${link.id}`).value;
-    const device   = document.getElementById(`log-device-${link.id}`).value;
-    const country  = (document.getElementById(`log-country-${link.id}`).value || 'US').trim().toUpperCase().slice(0,3);
-
+  $(`log-click-btn-${id}`).addEventListener('click', () => {
+    const country = ($(`log-country-${id}`).value || 'US').trim().toUpperCase().slice(0, 3);
     link.clickLog.push({
       timestamp: new Date().toISOString(),
-      referrer,
-      device,
+      referrer: $(`log-referrer-${id}`).dataset.value,
+      device: $(`log-device-${id}`).dataset.value,
       country,
     });
-
     const idx = links.findIndex(l => l.id === link.id);
     if (idx >= 0) links[idx] = link;
     db.links.save(links);
-    toast('Click logged', 'success');
-    renderLinks(); // re-render to update counts + sparkline
+    toast(`Claim logged on hook ${hookNo(link)}`, 'success');
+    freshId = link.id;
+    renderLinks();
   });
 }
 
-// ── Click timeline bar chart ─────────────────────────────────────
-function buildBarChart(link) {
-  const now = new Date();
-  let bars = [];
-  let labels = [];
-
-  // Use 12 hourly buckets for today, 7 daily for week/month
-  if (filterRange === 'today') {
-    for (let h = 11; h >= 0; h--) {
-      const start = new Date(now);
-      start.setHours(now.getHours() - h, 0, 0, 0);
-      const end = new Date(start); end.setHours(end.getHours() + 1);
-      bars.push(link.clickLog.filter(c => {
-        const t = new Date(c.timestamp).getTime();
-        return t >= start.getTime() && t < end.getTime();
-      }).length);
-      labels.push(start.getHours() + 'h');
-    }
-  } else {
-    const days = filterRange === 'week' ? 7 : 14;
-    for (let d = days - 1; d >= 0; d--) {
-      const day = startOfDay(new Date(now));
-      day.setDate(day.getDate() - d);
-      const end = new Date(day); end.setDate(end.getDate() + 1);
-      bars.push(link.clickLog.filter(c => {
-        const t = new Date(c.timestamp).getTime();
-        return t >= day.getTime() && t < end.getTime();
-      }).length);
-      const md = day.toLocaleDateString('en-US', { month:'numeric', day:'numeric' });
-      labels.push(md);
-    }
-  }
-
-  const W = 360, H = 100, padL = 8, padR = 8, padT = 8, padB = 24;
-  const max = Math.max(...bars, 1);
-  const n = bars.length;
-  const gap = 4;
-  const barW = (W - padL - padR - gap * (n - 1)) / n;
-
-  let svgBars = '';
-  let svgLabels = '';
-
-  for (let i = 0; i < n; i++) {
-    const x = padL + i * (barW + gap);
-    const fillH = ((bars[i] / max) * (H - padT - padB));
-    const y = H - padB - fillH;
-    svgBars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${fillH.toFixed(1)}"
-      rx="2" fill="${bars[i] > 0 ? 'var(--color-accent)' : 'var(--color-border)'}" opacity="${bars[i] > 0 ? 0.85 : 0.5}"/>`;
-
-    // label every 2nd
-    if (i % 2 === 0) {
-      const cx = (x + barW / 2).toFixed(1);
-      svgLabels += `<text x="${cx}" y="${H - 4}" text-anchor="middle" fill="var(--color-ink-muted)" font-size="8" font-family="inherit">${esc(labels[i])}</text>`;
-    }
-  }
-
-  return `<svg width="100%" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="overflow:visible">${svgBars}${svgLabels}</svg>`;
-}
-
-// ── Referrer donut SVG ───────────────────────────────────────────
-function buildDonutSvg(link) {
-  const counts = { direct:0, social:0, email:0, search:0 };
-  for (const c of link.clickLog) { if (c.referrer in counts) counts[c.referrer]++; }
-  const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
-
-  // Use CSS token variables — applied via style="" so var() resolves correctly in SVG
-  const colors = {
-    direct: 'var(--color-accent)',
-    social: 'var(--badge-social-fg)',
-    email:  'var(--badge-email-fg)',
-    search: 'var(--color-danger)',
-  };
-
-  const R = 36, cx = 60, cy = 48, strokeW = 14;
-  const circumference = 2 * Math.PI * R;
-  let offset = 0;
-  let arcs = '';
-  let legend = '';
-  let y = 8;
-
-  for (const [key, count] of Object.entries(counts)) {
-    const pct = count / total;
-    const dash = pct * circumference;
-    const gap = circumference - dash;
-    arcs += `<circle cx="${cx}" cy="${cy}" r="${R}"
-      fill="none"
-      style="stroke:${colors[key]}"
-      stroke-width="${strokeW}"
-      stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}"
-      stroke-dashoffset="${(-offset * circumference / (2 * Math.PI * R)).toFixed(2)}"
-      transform="rotate(-90 ${cx} ${cy})"
-      opacity="${count > 0 ? 1 : 0}"/>`;
-    offset += pct * circumference;
-
-    const pctLabel = total > 1 || count > 0 ? Math.round(pct * 100) + '%' : '0%';
-    legend += `<rect x="110" y="${y}" width="8" height="8" rx="2" style="fill:${colors[key]}"/>
-      <text x="122" y="${y + 7}" fill="var(--color-ink)" font-size="10" font-family="inherit">${key} ${esc(pctLabel)} (${count})</text>`;
-    y += 16;
-  }
-
-  return `<svg width="100%" viewBox="0 0 200 100" aria-hidden="true">
-    <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--color-border)" stroke-width="${strokeW}"/>
-    ${arcs}
-    <text x="${cx}" y="${cy - 5}" text-anchor="middle" fill="var(--color-ink)" font-size="16" font-weight="600" font-family="inherit">${total}</text>
-    <text x="${cx}" y="${cy + 10}" text-anchor="middle" fill="var(--color-ink-muted)" font-size="8" font-family="inherit">clicks</text>
-    ${legend}
-  </svg>`;
-}
-
-// ── Top 5 horizontal bar chart ───────────────────────────────────
 function renderCharts() {
   const fl = filteredLinks();
-  const sorted = [...fl].sort((a, b) => b.clickLog.length - a.clickLog.length).slice(0, 5);
-  const maxClicks = sorted[0]?.clickLog.length || 1;
+  const lbl = RANGE_LABEL[filterRange];
+  const ranked = fl.map(l => ({ l, n: clicksInRange(l).length })).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 5);
+  const max = ranked[0]?.n || 1;
+  $('hooks-sub').textContent = `Claims ${lbl}`;
+  $('stock-sub').textContent = `Claims ${lbl}`;
+  $('top5-bars').innerHTML = ranked.length
+    ? ranked.map(({ l, n }) => `<li><span class="hook-name"><span class="swatch stock-${(l.campaign || '').toLowerCase()}"></span><span>${esc(l.label || l.code)}</span></span><span class="hook-val">${n}</span><span class="tally-bar" style="--p:${(n / max * 100).toFixed(1)}"></span></li>`).join('')
+    : `<li class="none">No claims ${lbl} yet.</li>`;
 
-  const top5 = document.getElementById('top5-bars');
-  if (!sorted.length) {
-    top5.innerHTML = '<div style="color:var(--color-ink-muted);font-size:var(--text-sm)">No data yet</div>';
-  } else {
-    top5.innerHTML = sorted.map(link => {
-      const pct = (link.clickLog.length / maxClicks * 100).toFixed(1);
-      return `<div class="hbar-item">
-        <div class="hbar-label-row">
-          <span class="hbar-name" title="${esc(link.label || link.code)}">${esc(link.label || link.code)}</span>
-          <span class="hbar-val">${link.clickLog.length}</span>
-        </div>
-        <div class="hbar-track"><div class="hbar-fill" style="transform:scaleX(${pct / 100})"></div></div>
-      </div>`;
-    }).join('');
-  }
-
-  // Campaign table
-  const campaigns = ['Social', 'Email', 'Direct', 'Paid', 'Partner'];
-  const campBody = document.getElementById('camp-table-body');
-  const rows = campaigns.map(camp => {
-    const campLinks = fl.filter(l => l.campaign === camp);
-    if (!campLinks.length) return null;
-    const totalClicks = campLinks.reduce((s, l) => s + l.clickLog.length, 0);
-    const avg = campLinks.length ? (totalClicks / campLinks.length).toFixed(1) : '—';
-    return `<div class="camp-table-row" role="row">
-      <span class="ctd"><span class="campaign-badge badge-${camp.toLowerCase()}">${camp}</span></span>
-      <span class="ctd right">${campLinks.length}</span>
-      <span class="ctd right">${totalClicks}</span>
-      <span class="ctd right">${avg}</span>
-    </div>`;
-  }).filter(Boolean);
-
-  campBody.innerHTML = rows.length
-    ? rows.join('')
-    : '<div class="camp-table-row"><span class="ctd" style="color:var(--color-ink-muted)">No data</span></div>';
+  const rows = STOCKS.map(s => {
+    const ls = fl.filter(l => l.campaign === s);
+    if (!ls.length) return '';
+    const claims = ls.reduce((sum, l) => sum + clicksInRange(l).length, 0);
+    return `<tr><th scope="row"><span class="stock-cell stock-${s.toLowerCase()}"><span class="swatch"></span>${s}</span></th><td class="r">${ls.length}</td><td class="r">${claims}</td><td class="r">${(claims / ls.length).toFixed(1)}</td></tr>`;
+  }).join('');
+  $('camp-table-body').innerHTML = rows || '<tr><td colspan="4">No tickets on the rail yet.</td></tr>';
 }
 
-// ── Quick stats ──────────────────────────────────────────────────
-function renderQuickStats() {
+function renderNight() {
   const fl = filteredLinks();
-  const totalLinks = fl.length;
-  const totalClicks = fl.reduce((s, l) => s + l.clickLog.length, 0);
-  const top = [...fl].sort((a, b) => b.clickLog.length - a.clickLog.length)[0];
-  const avg = totalLinks ? (totalClicks / totalLinks).toFixed(1) : '—';
-
-  document.getElementById('qs-total-links').textContent = totalLinks;
-  document.getElementById('qs-total-clicks').textContent = totalClicks;
-  document.getElementById('qs-top-link').textContent = top ? (top.label || top.code) : '—';
-  document.getElementById('qs-avg-clicks').textContent = avg;
+  const lbl = RANGE_LABEL[filterRange];
+  const counted = fl.map(l => ({ l, n: clicksInRange(l).length }));
+  const claims = counted.reduce((s, x) => s + x.n, 0);
+  const busiest = counted.sort((a, b) => b.n - a.n)[0];
+  $('night-text').textContent = !fl.length ? 'No tickets out.'
+    : `${plural(fl.length, 'ticket')} out, ${plural(claims, 'claim')} ${lbl}${claims ? `, busiest hook: ${busiest.l.label || busiest.l.code}` : ''}.`;
 }
 
-// ── API key helpers ──────────────────────────────────────────────
-const apiKeyInput = document.getElementById('api-key-input');
+function updatePrinter() {
+  const domain = ($('domain-input').value.trim() || 'yourdomain.co');
+  const alias = $('alias-input').value.trim();
+  $('domain-echo').textContent = domain + '/';
+  $('pv-venue').textContent = domain;
+  $('pv-hook').textContent = `Hook ${links.length + 1}`;
+  $('pv-code').textContent = alias || 'auto';
+  $('pv-label').textContent = $('label-input').value.trim() || ' ';
+  $('pv-stock').textContent = `${createCampaign} stock`;
+  $('pv-ticket').className = `pv-ticket stock-${createCampaign.toLowerCase()}`;
+}
+
+const apiKeyInput = $('api-key-input');
 apiKeyInput.value = localStorage.getItem('linkspark_apikey') || '';
-apiKeyInput.addEventListener('change', () => {
-  localStorage.setItem('linkspark_apikey', apiKeyInput.value.trim());
-});
-function getApiKey() { return (document.getElementById('api-key-input').value || '').trim(); }
+function getApiKey() { return apiKeyInput.value.trim(); }
+function updateStatus() {
+  const on = !!getApiKey();
+  $('print-status').textContent = on ? 'Printing via Rebrandly' : 'Kept in this browser';
+  $('print-status').classList.toggle('live', on);
+}
+apiKeyInput.addEventListener('change', () => localStorage.setItem('linkspark_apikey', getApiKey()));
+apiKeyInput.addEventListener('input', updateStatus);
+updateStatus();
 
-// ── Password checkbox toggle ─────────────────────────────────────
-document.getElementById('pw-enable').addEventListener('change', function () {
-  const pwInput = document.getElementById('pw-input');
-  pwInput.style.display = this.checked ? 'block' : 'none';
-  if (!this.checked) pwInput.value = '';
+$('staff-tab').addEventListener('click', e => {
+  const open = e.currentTarget.getAttribute('aria-expanded') === 'true';
+  e.currentTarget.setAttribute('aria-expanded', String(!open));
+  $('staff-panel').hidden = open;
+  if (!open) apiKeyInput.focus();
 });
 
-// ── Create link ──────────────────────────────────────────────────
-document.getElementById('btn-create').addEventListener('click', async () => {
-  const rawUrl = document.getElementById('url-input').value.trim();
-  if (!rawUrl) { toast('Please enter a URL', 'error'); return; }
+const pwSwitch = $('pw-enable');
+pwSwitch.addEventListener('click', () => {
+  const on = pwSwitch.getAttribute('aria-checked') !== 'true';
+  pwSwitch.setAttribute('aria-checked', String(on));
+  $('pw-input').hidden = !on;
+  if (on) $('pw-input').focus(); else $('pw-input').value = '';
+});
+
+radioGroup($('campaign-chips'), v => { createCampaign = v; updatePrinter(); });
+radioGroup($('expiry-chips'), v => {
+  const input = $('expiry-input');
+  const days = { week: 7, month: 30 }[v];
+  input.hidden = v !== 'date';
+  if (days) { const d = new Date(); d.setDate(d.getDate() + days); input.value = localIso(d); }
+  else input.value = '';
+});
+$('expiry-input').addEventListener('click', e => { try { e.currentTarget.showPicker(); } catch {} });
+radioGroup($('filter-chips'), v => { filterCampaign = v; activeLinkId = null; renderLinks(); });
+radioGroup($('date-chips'), v => { filterRange = v; renderLinks(); });
+
+function setError(msg) {
+  const box = $('checkin-error');
+  box.hidden = !msg;
+  $('checkin-error-text').textContent = msg || '';
+  $('url-input').setAttribute('aria-invalid', String(!!msg));
+}
+['url-input', 'alias-input', 'label-input', 'domain-input'].forEach(id => $(id).addEventListener('input', () => { if (id === 'url-input') setError(''); updatePrinter(); }));
+
+function resetForm() {
+  ['url-input', 'alias-input', 'label-input', 'expiry-input', 'pw-input'].forEach(id => { $(id).value = ''; });
+  $('expiry-input').hidden = true;
+  $('pw-input').hidden = true;
+  pwSwitch.setAttribute('aria-checked', 'false');
+  const never = $('expiry-chips').querySelector('[data-expiry="never"]');
+  $('expiry-chips').querySelectorAll('[role="radio"]').forEach(i => { i.setAttribute('aria-checked', String(i === never)); i.tabIndex = i === never ? 0 : -1; });
+}
+
+$('checkin').addEventListener('submit', async e => {
+  e.preventDefault();
+  const rawUrl = $('url-input').value.trim();
+  if (!rawUrl) { setError('Add a long URL to check in.'); toast('Add a long URL to check in', 'error'); $('url-input').focus(); return; }
   let url = rawUrl;
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  try { new URL(url); } catch { setError('That does not look like a valid URL.'); toast('That does not look like a valid URL', 'error'); $('url-input').focus(); return; }
+  setError('');
 
-  // Validate URL structure
-  try { new URL(url); } catch { toast('Please enter a valid URL', 'error'); return; }
+  const alias = $('alias-input').value.trim();
+  const label = $('label-input').value.trim();
+  const expiryVal = $('expiry-input').value;
+  const pw = pwSwitch.getAttribute('aria-checked') === 'true' ? $('pw-input').value.trim() : '';
+  const apiKey = getApiKey();
+  const domain = db.domain.get();
 
-  const alias    = document.getElementById('alias-input').value.trim();
-  const label    = document.getElementById('label-input').value.trim();
-  const expiryVal = document.getElementById('expiry-input').value;
-  const pwEnabled = document.getElementById('pw-enable').checked;
-  const pw        = pwEnabled ? document.getElementById('pw-input').value.trim() : '';
-  const apiKey    = getApiKey();
-  const domain    = db.domain.get();
-
-  const btn = document.getElementById('btn-create');
+  const btn = $('btn-create');
   btn.disabled = true;
   const origLabel = btn.textContent;
-  btn.textContent = apiKey ? 'Creating via Rebrandly…' : 'Creating…';
+  btn.textContent = apiKey ? 'Printing via Rebrandly' : 'Printing';
+  $('checkin-hint').textContent = 'The ticket is printing. The button is off until it hangs.';
 
   try {
     let code;
     let rebrandlyId = null;
-
     if (apiKey) {
-      // Call Rebrandly API
       const payload = { destination: url, domain: { fullName: domain } };
       if (alias) payload.slashtag = alias;
-      if (label) payload.title   = label;
-
-      const res = await fetch('https://api.rebrandly.com/v1/links', { signal: AbortSignal.timeout(8000), method: 'POST',
+      if (label) payload.title = label;
+      const res = await fetch('https://api.rebrandly.com/v1/links', {
+        signal: AbortSignal.timeout(8000), method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: apiKey },
         body: JSON.stringify(payload),
       });
-
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.message || `Rebrandly returned ${res.status}`);
       }
-
       const data = await res.json();
-      code        = data.slashtag;
+      code = data.slashtag;
       rebrandlyId = data.id;
     } else {
       code = alias || uid();
     }
 
-    // Guard duplicate (local)
-    if (links.find(l => l.code === code)) {
-      toast('That alias is already in use', 'error');
-      return;
-    }
+    if (links.find(l => l.code === code)) { setError('That alias is already on a ticket.'); toast('That alias is already in use', 'error'); return; }
 
     const link = {
       id: Math.random().toString(36).slice(2) + Date.now().toString(36),
@@ -1591,177 +1065,89 @@ document.getElementById('btn-create').addEventListener('click', async () => {
       label,
       createdAt: new Date().toISOString(),
       clickLog: [],
-      ...(expiryVal   ? { expiresAt: new Date(expiryVal).toISOString() } : {}),
-      ...(pw          ? { password: pw }                                  : {}),
-      ...(rebrandlyId ? { rebrandlyId }                                   : {}),
+      ...(expiryVal ? { expiresAt: new Date(expiryVal).toISOString() } : {}),
+      ...(pw ? { password: pw } : {}),
+      ...(rebrandlyId ? { rebrandlyId } : {}),
     };
-
     links.unshift(link);
     db.links.save(links);
 
-    // Reset form
-    document.getElementById('url-input').value   = '';
-    document.getElementById('alias-input').value  = '';
-    document.getElementById('label-input').value  = '';
-    document.getElementById('expiry-input').value = '';
-    const pwEl = document.getElementById('pw-input');
-    document.getElementById('pw-enable').checked = false;
-    pwEl.style.display = 'none';
-    pwEl.value = '';
-
+    justHungId = link.id;
+    resetForm();
     renderLinks();
-    toast(rebrandlyId ? 'Short link created via Rebrandly!' : 'Short link created!', 'success');
+    toast(`Hung on hook ${hookNo(link)}: ${domain}/${code}`, 'success');
+    const pv = $('pv-ticket');
+    if (!reduceMotion.matches) { pv.classList.remove('feeding'); void pv.offsetWidth; pv.classList.add('feeding'); }
   } catch (err) {
+    setError(err.message || 'The ticket could not be printed.');
     toast(err.message || 'Failed to create link', 'error');
   } finally {
-    btn.disabled    = false;
+    btn.disabled = false;
     btn.textContent = origLabel;
+    $('checkin-hint').textContent = 'The ticket prints at the slot and hangs on the next free hook.';
   }
 });
 
-// ── Campaign chips (create form) ─────────────────────────────────
-document.getElementById('campaign-chips').addEventListener('click', e => {
-  const chip = e.target.closest('.chip[data-campaign]');
-  if (!chip) return;
-  createCampaign = chip.dataset.campaign;
-  document.querySelectorAll('#campaign-chips .chip').forEach(c => c.classList.toggle('active', c === chip));
-});
-
-// ── Filter chips ─────────────────────────────────────────────────
-document.getElementById('filter-chips').addEventListener('click', e => {
-  const chip = e.target.closest('.chip[data-filter]');
-  if (!chip) return;
-  filterCampaign = chip.dataset.filter;
-  document.querySelectorAll('#filter-chips .chip').forEach(c => c.classList.toggle('active', c === chip));
-  activeLinkId = null;
-  renderLinks();
-});
-
-// ── Date range chips ─────────────────────────────────────────────
-document.getElementById('date-chips').addEventListener('click', e => {
-  const chip = e.target.closest('.date-chip[data-range]');
-  if (!chip) return;
-  filterRange = chip.dataset.range;
-  document.querySelectorAll('#date-chips .date-chip').forEach(c => c.classList.toggle('active', c === chip));
-  renderLinks();
-});
-
-// ── Domain input ─────────────────────────────────────────────────
-const domainInput = document.getElementById('domain-input');
+const domainInput = $('domain-input');
 domainInput.value = db.domain.get();
 domainInput.addEventListener('change', () => {
   db.domain.save(domainInput.value.trim() || 'yourdomain.co');
+  domainInput.value = db.domain.get();
   renderLinks();
 });
 
-// ── Copy helper ──────────────────────────────────────────────────
 let copyTimer;
 function copyText(text, btn) {
   navigator.clipboard.writeText(text).then(() => {
     if (btn) {
+      const orig = btn.dataset.label || btn.textContent;
+      btn.dataset.label = orig;
       btn.classList.add('copied');
-      const orig = btn.textContent;
-      if (btn.classList.contains('btn-copy')) btn.textContent = '✓ Copied';
+      btn.textContent = 'Copied';
       clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => {
-        btn.classList.remove('copied');
-        if (btn.classList.contains('btn-copy')) btn.textContent = orig;
-      }, 1800);
+      copyTimer = setTimeout(() => { btn.classList.remove('copied'); btn.textContent = orig; }, 1800);
     }
-    toast('Copied to clipboard', 'success');
+    toast('Copied', 'success');
   }).catch(() => toast('Copy failed', 'error'));
 }
 
-// ── Toast ────────────────────────────────────────────────────────
 let toastTimer;
 function toast(msg, type = '') {
-  const el = document.getElementById('toast');
+  const el = $('toast');
   el.textContent = msg;
   el.className = 'toast show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3000);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
 }
 
-// ── Seed demo data ───────────────────────────────────────────────
 function seedDemoData() {
-  if (links.length) return; // don't seed if user already has data
-
+  if (links.length) return;
   const now = new Date();
-  function randDate(daysAgo, hoursOffset = 0) {
+  const randDate = (daysAgo, hoursOffset = 0) => {
     const d = new Date(now);
     d.setDate(d.getDate() - daysAgo);
     d.setHours(d.getHours() - hoursOffset);
     return d.toISOString();
-  }
-
-  const referrers = ['direct','social','email','search'];
-  const devices   = ['desktop','mobile'];
-  const countries = ['US','GB','DE','NL','CA'];
-
-  function makeClicks(n, maxDaysAgo = 14) {
-    return Array.from({ length: n }, () => ({
-      timestamp: randDate(Math.floor(Math.random() * maxDaysAgo), Math.floor(Math.random() * 24)),
-      referrer: referrers[Math.floor(Math.random() * referrers.length)],
-      device:   devices[Math.floor(Math.random() * devices.length)],
-      country:  countries[Math.floor(Math.random() * countries.length)],
-    }));
-  }
-
+  };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const makeClicks = (n, maxDaysAgo = 14) => Array.from({ length: n }, () => ({
+    timestamp: randDate(Math.floor(Math.random() * maxDaysAgo), Math.floor(Math.random() * 24)),
+    referrer: pick(DOORS),
+    device: pick(['desktop', 'mobile']),
+    country: pick(['US', 'GB', 'DE', 'NL', 'CA']),
+  }));
   links = [
-    {
-      id: 'demo1',
-      originalUrl: 'https://example.com/products/summer-sale-2025?promo=featured',
-      code: 'SUM25',
-      campaign: 'Social',
-      label: 'Summer Sale Hero',
-      createdAt: randDate(12),
-      clickLog: makeClicks(87),
-    },
-    {
-      id: 'demo2',
-      originalUrl: 'https://blog.example.com/top-10-tips-for-growing-your-business-in-2025',
-      code: 'BLOG10',
-      campaign: 'Email',
-      label: 'Newsletter — Top 10 Tips',
-      createdAt: randDate(7),
-      clickLog: makeClicks(42),
-    },
-    {
-      id: 'demo3',
-      originalUrl: 'https://example.com/webinar/register?session=q3-live',
-      code: 'WBN3',
-      campaign: 'Paid',
-      label: 'Q3 Webinar Registration',
-      createdAt: randDate(3),
-      clickLog: makeClicks(29),
-    },
-    {
-      id: 'demo4',
-      originalUrl: 'https://partner.example.com/co-marketing/landing',
-      code: 'PART1',
-      campaign: 'Partner',
-      label: 'Partner Co-marketing Page',
-      createdAt: randDate(20),
-      clickLog: makeClicks(15),
-    },
-    {
-      id: 'demo5',
-      originalUrl: 'https://example.com/pricing',
-      code: 'PRICE',
-      campaign: 'Direct',
-      label: 'Pricing Page',
-      createdAt: randDate(30),
-      clickLog: makeClicks(61),
-    },
+    { id: 'demo1', originalUrl: 'https://example.com/products/summer-sale-2025?promo=featured', code: 'SUM25', campaign: 'Social', label: 'Summer sale hero', createdAt: randDate(12), clickLog: makeClicks(87) },
+    { id: 'demo2', originalUrl: 'https://blog.example.com/top-10-tips-for-growing-your-business-in-2025', code: 'BLOG10', campaign: 'Email', label: 'Newsletter, top 10 tips', createdAt: randDate(7), clickLog: makeClicks(42) },
+    { id: 'demo3', originalUrl: 'https://example.com/webinar/register?session=q3-live', code: 'WBN3', campaign: 'Paid', label: 'Q3 webinar registration', createdAt: randDate(3), clickLog: makeClicks(29) },
+    { id: 'demo4', originalUrl: 'https://partner.example.com/co-marketing/landing', code: 'PART1', campaign: 'Partner', label: 'Partner co-marketing page', createdAt: randDate(20), clickLog: makeClicks(15) },
+    { id: 'demo5', originalUrl: 'https://example.com/pricing', code: 'PRICE', campaign: 'Direct', label: 'Pricing page', createdAt: randDate(30), clickLog: makeClicks(61) },
   ];
-
   db.links.save(links);
 }
 
-// ── Init ─────────────────────────────────────────────────────────
 seedDemoData();
 renderLinks();
-document.getElementById('label-input').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-create').click(); });
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>
