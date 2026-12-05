@@ -535,6 +535,7 @@ let gameIndex = new Map();
 let badges = {};
 try { badges = JSON.parse(localStorage.getItem('gdn_badges') || '{}'); } catch {}
 const eventCache = {};
+const failedIds = new Set();
 const badgeSports = new Set();
 
 function saveFollowed() { localStorage.setItem('gdn_followed', JSON.stringify([...followedIds])); }
@@ -684,6 +685,7 @@ async function loadEvents(teamId) {
 
 async function fetchNextEvents(teamId) {
   if (eventCache[teamId]) return eventCache[teamId];
+  failedIds.delete(teamId);
   let result = null;
   for (let attempt = 0; attempt < 2 && !result; attempt++) {
     try {
@@ -692,7 +694,10 @@ async function fetchNextEvents(teamId) {
       await new Promise(r => setTimeout(r, 1500));
     }
   }
-  result = result || { next: null, last: null };
+  if (!result) {
+    failedIds.add(teamId);
+    return null;
+  }
   for (const ev of [result.next, result.last]) {
     if (!ev) continue;
     noteBadge(ev.strHomeTeam, ev.strHomeTeamBadge);
@@ -824,7 +829,7 @@ function populateCopyGameSelect() {
   }
   empty.hidden = true;
   box.hidden = false;
-  const pending = [...followedIds].some(id => !eventCache[id]);
+  const pending = [...followedIds].some(id => !eventCache[id] && !failedIds.has(id));
   const days = getWeekDays();
   const end = days[6].getTime() + 86400000;
   let html = pending ? '<p class="day-none" role="presentation" aria-hidden="true">Checking the schedule</p>' : '';
@@ -899,6 +904,12 @@ function selectGame(id) {
   toast('Notice drafted', 'success');
 }
 
+function retryTeam(teamId) {
+  failedIds.delete(teamId);
+  renderAll();
+  fetchNextEvents(teamId).then(() => { paintBadges(); renderAll(); });
+}
+
 function renderTeams() {
   const body = $('teams-body');
   const teams = [...followedIds].map(findTeam).filter(Boolean);
@@ -907,7 +918,10 @@ function renderTeams() {
   body.innerHTML = teams.map(t => {
     const c = eventCache[t.id];
     let next, last;
-    if (!c) {
+    if (!c && failedIds.has(t.id)) {
+      next = `<span class="pending">Could not reach the schedule.</span> <button type="button" class="btn-text" onclick="retryTeam(${t.id})">Try again</button>`;
+      last = '<span class="pending">Unknown</span>';
+    } else if (!c) {
       next = last = '<span class="pending">Checking</span>';
     } else {
       const n = c.next && toGame(c.next, t.id);
