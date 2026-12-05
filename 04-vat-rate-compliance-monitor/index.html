@@ -206,6 +206,17 @@ tr.watched .code-box { background: var(--color-ink); color: var(--color-paper-2)
 .toast.show { opacity: 1; transform: none; }
 .toast.error { border-top-color: var(--color-rise); }
 
+@keyframes file-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes ribbon-drop { 0% { opacity: 0; transform: translateY(-9px) scaleY(0.6); } 60% { opacity: 1; transform: translateY(2px); } 100% { transform: none; } }
+@keyframes box-stamp { 0% { transform: scale(1.35); } 100% { transform: none; } }
+.rate-table tr.state-row.filing { animation: file-in 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 20ms); }
+.watch.just::before { animation: ribbon-drop 0.45s cubic-bezier(0.3, 0.8, 0.3, 1); transform-origin: top; }
+tr.state-row.just .code-box { animation: box-stamp 0.3s cubic-bezier(0.3, 0.8, 0.3, 1); }
+@media (min-width: 901px) { .thumb { touch-action: none; user-select: none; cursor: grab; } .thumb.scrubbing { cursor: grabbing; } }
+@media (prefers-reduced-motion: reduce) {
+  .rate-table tr.state-row.filing, .watch.just::before, tr.state-row.just .code-box { animation: none; }
+}
+
 @media (max-width: 900px) {
   .sheet { padding: 0 20px; }
   .part { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-12); }
@@ -553,6 +564,7 @@ const dec = n => { const [i, f] = String(n).split('.'); return `<span class="dec
 const longDate = d => new Date(d).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric', timeZone:'UTC' });
 const monthDate = d => new Date(d).toLocaleDateString('en-GB', { month:'short', year:'numeric', timeZone:'UTC' });
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function loadAlerts() { try { alerts = JSON.parse(localStorage.getItem('vatwatch_alerts') || '{}'); } catch { alerts = {}; } }
 function saveAlerts() { localStorage.setItem('vatwatch_alerts', JSON.stringify(alerts)); }
 
@@ -603,6 +615,31 @@ function renderThumb() {
   });
 }
 
+function scrubThumb() {
+  const nav = $('thumbIndex');
+  let start = null;
+  let last = null;
+  nav.addEventListener('dragstart', e => e.preventDefault());
+  nav.addEventListener('pointerdown', e => {
+    if (e.button || !matchMedia('(min-width: 901px)').matches) return;
+    start = e.target.closest('a');
+    last = start;
+  });
+  document.addEventListener('pointermove', e => {
+    if (!start) return;
+    const a = document.elementFromPoint(nav.getBoundingClientRect().left + 8, e.clientY)?.closest('#thumbIndex a');
+    if (!a || a === last) return;
+    last = a;
+    nav.classList.add('scrubbing');
+    markActive(a.dataset.code);
+    document.querySelector(`tr[data-code="${CSS.escape(a.dataset.code)}"]`)?.scrollIntoView({ behavior: 'auto', block: 'center' });
+  });
+  const end = () => { start = null; setTimeout(() => nav.classList.remove('scrubbing'), 0); };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+  nav.addEventListener('click', e => { if (nav.classList.contains('scrubbing')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+}
+
 function markActive(code) {
   activeCode = code;
   $('thumbIndex').querySelectorAll('a').forEach(a => {
@@ -619,7 +656,7 @@ function jumpToCountry(code) {
   markActive(code);
   const tr = document.querySelector(`tr[data-code="${CSS.escape(code)}"]`);
   if (tr) {
-    tr.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    tr.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
     tr.classList.add('flash');
     setTimeout(() => tr.classList.remove('flash'), 1200);
   }
@@ -633,7 +670,11 @@ function markersFor(code) {
   return AMEND.filter(h => h.recent && h.country === code).map(h => `<a class="mk" href="#am-${h.id}" aria-label="Amendment ${h.id}">${h.id}</a>`).join('');
 }
 
+let rowsFiled = false;
+
 function renderRateTable() {
+  const fileIn = rowsFiled && !reducedMotion.matches;
+  rowsFiled = true;
   const tbody = $('rateTableBody');
   const rows = filteredData();
   if (rowObserver) rowObserver.disconnect();
@@ -647,7 +688,8 @@ function renderRateTable() {
     const watched = !!alerts[row.code];
     const open = expandedCode === row.code;
     const tr = document.createElement('tr');
-    tr.className = 'state-row' + (watched ? ' watched' : '') + (open ? ' open' : '');
+    tr.className = 'state-row' + (watched ? ' watched' : '') + (open ? ' open' : '') + (fileIn ? ' filing' : '');
+    if (fileIn) { tr.style.setProperty('--i', Math.min(rows.indexOf(row), 14)); tr.addEventListener('animationend', () => tr.classList.remove('filing'), { once: true }); }
     tr.dataset.code = row.code;
     tr.id = `state-${row.code}`;
     tr.innerHTML = `
@@ -710,6 +752,9 @@ function toggleWatch(code, btn) {
   btn.setAttribute('aria-checked', String(!!alerts[code]));
   const tr = document.querySelector(`tr.state-row[data-code="${CSS.escape(code)}"]`);
   if (tr) tr.classList.toggle('watched', !!alerts[code]);
+  if (alerts[code] && !reducedMotion.matches) {
+    [btn, tr].forEach(el => { if (!el) return; el.classList.remove('just'); void el.offsetWidth; el.classList.add('just'); setTimeout(() => el.classList.remove('just'), 600); });
+  }
   toast(alerts[code] ? `Watching ${byCode(code).name}` : `Stopped watching ${byCode(code).name}`, '');
   updateAlertHint();
   renderScale();
@@ -828,11 +873,15 @@ function runCalc() {
   }
 
   const vat = price * rate;
+  const prevGross = $('resGross').textContent;
   $('resNet').textContent = fmtEur(price);
   $('resRate').textContent = fmtPct(rate * 100);
   $('resWhere').textContent = `(${buyer.code})`;
   $('resVat').textContent = fmtEur(vat);
   $('resGross').textContent = fmtEur(price + vat);
+  if ($('resGross').textContent !== prevGross && prevGross.trim() && !reducedMotion.matches) {
+    [$('resVat'), $('resGross')].forEach(el => el.animate([{ opacity: 0.15, transform: 'translateY(45%)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }));
+  }
   $('calcOssNote').textContent = note;
   $('calcResult').classList.add('visible');
 }
@@ -1051,6 +1100,7 @@ const setBuyer = makeCombo($('calcBuyer'), runCalc);
 loadAlerts();
 loadEmailSubscription();
 renderThumb();
+scrubThumb();
 renderRateTable();
 renderScale();
 setSeller('DE');
