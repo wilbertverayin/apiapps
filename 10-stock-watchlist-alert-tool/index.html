@@ -126,6 +126,14 @@ svg { display: block; }
 @keyframes chalk-in { from { clip-path: inset(0 100% 0 0); filter: blur(1px); opacity: 0.5; } to { clip-path: inset(0 0 0 0); filter: blur(0); opacity: 1; } }
 
 .rule { position: relative; height: 24px; container-type: inline-size; }
+.data-row.selected .rule { touch-action: none; }
+body:has(#alert-condition[data-value="above"], #alert-condition[data-value="below"]) .data-row.selected .rule { cursor: ew-resize; }
+.rule.dragging .mark { transition: none; }
+.rule.dragging .mark.preview::after { border-left-color: var(--tripwire); }
+.arrive { animation: row-in 320ms var(--ease-out) both; }
+@keyframes row-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+.mark.pop .mini-bell { transform-origin: 50% 0; animation: bell-pop 800ms var(--ease-out) both; }
+@keyframes bell-pop { 0% { transform: scale(0.2) rotate(0); opacity: 0; } 30% { transform: scale(1.5) rotate(18deg); opacity: 1; } 55% { transform: scale(1) rotate(-14deg); } 80% { transform: rotate(8deg); } 100% { transform: none; } }
 .rule::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 2px; background: rgb(156 166 159 / 0.55); }
 .mark { position: absolute; left: 0; top: 0; bottom: 0; width: 0; transform: translateX(calc(var(--x, 50) * 1cqw)); transition: transform var(--dur-base) var(--ease-out); }
 .mark.last-tick::after { content: ""; position: absolute; left: -2px; top: 5px; width: 4px; height: 14px; border-radius: 1px; background: var(--chalk); }
@@ -331,7 +339,7 @@ svg { display: block; }
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas: "sym last erase" "chg rng rng" "qty qty qty";
     row-gap: var(--space-2);
-    min-height: 150px;
+    min-height: 174px;
     padding: var(--space-3) 0;
   }
   .row > .c-sym { grid-area: sym; }
@@ -341,7 +349,7 @@ svg { display: block; }
   .row > .c-qty { grid-area: qty; display: flex; align-items: center; gap: var(--space-3); }
   .row > .c-erase { grid-area: erase; }
   .data-row.selected::before { left: calc(var(--space-3) * -1); }
-  .ghost-row { min-height: 64px; }
+  .ghost-row { min-height: 89px; }
   .desk { grid-template-columns: 1fr; }
   .legend { margin-left: 0; }
   .lb-btn { min-width: 0; width: 100%; }
@@ -607,6 +615,9 @@ let perfSelected = new Set();
 let animateChart = false;
 let lastShown = {};
 let freshLogs = new Set();
+let freshRungs = new Set();
+let arriving = null;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let wipeBackup = null;
 let wipeTimer = null;
 const form = { condition: 'above', volumeX: 2 };
@@ -712,6 +723,7 @@ async function fetchTicker(ticker, tickerIndex) {
 
 async function fetchAll() {
   $('refresh-status').textContent = 'Chalking...';
+  if (!calm.matches) document.querySelector('.clock-face').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 700, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
   const results = await Promise.all(watchlist.map((t, i) => fetchTicker(t, i)));
   const demoCount = results.filter(Boolean).length;
   const stamp = 'Chalked at ' + timeNow();
@@ -753,6 +765,7 @@ function checkAlerts() {
       threshold: alert.threshold, firedPrice: d.price, firedAt: alert.firedAt, read: false,
     };
     freshLogs.add(entry.id);
+    freshRungs.add(alert.id);
     triggeredLog.unshift(entry);
     fired++;
   }
@@ -804,14 +817,14 @@ function rowHTML(ticker) {
     for (const a of mine) {
       if (a.condition !== 'above' && a.condition !== 'below') continue;
       const rung = a.status === 'triggered';
-      marks += `<span class="mark wire${rung ? ' rung' : ''}" style="--x:${at(a.threshold).toFixed(1)}">${rung ? '<svg class="mini-bell" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1C4 1 3 2.400 3 4.200V7L2 9h8L9 7V4.200C9 2.400 8 1 6 1zM4.700 10a1.300 1.300 0 0 0 2.600 0z"/></svg>' : ''}</span>`;
+      marks += `<span class="mark wire${rung ? ' rung' : ''}${freshRungs.has(a.id) ? ' pop' : ''}" style="--x:${at(a.threshold).toFixed(1)}">${rung ? '<svg class="mini-bell" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1C4 1 3 2.400 3 4.200V7L2 9h8L9 7V4.200C9 2.400 8 1 6 1zM4.700 10a1.300 1.300 0 0 0 2.600 0z"/></svg>' : ''}</span>`;
     }
     rule = marks;
     ends = `<span>low ${fmt$(lo)}</span><span>high ${fmt$(hi)}</span>`;
     tw = mine.map(a => `<span>${a.status === 'triggered' ? 'Rang' : 'Armed'}: ${esc(condText(a.condition, a.threshold))}</span>`).join('');
     hold = qty > 0 ? fmt$(d.price * qty) : '';
   }
-  return `<div class="row data-row${ticker === selectedTicker ? ' selected' : ''}" role="row" aria-selected="${ticker === selectedTicker}" data-ticker="${t}">
+  return `<div class="row data-row${ticker === selectedTicker ? ' selected' : ''}${ticker === arriving ? ' arrive' : ''}" role="row" aria-selected="${ticker === selectedTicker}" data-ticker="${t}">
     <div role="gridcell" class="c-sym"><button type="button" class="sym-btn" data-cell data-fk="sym-${t}" tabindex="${tab}"><span class="sym">${t}</span><span class="name">${sub}</span></button></div>
     <div role="gridcell" class="c-last">${last}</div>
     <div role="gridcell" class="c-chg">${chg}</div>
@@ -824,6 +837,7 @@ function rowHTML(ticker) {
 function renderWatchlist() {
   ensureSelected();
   $('wl-items').innerHTML = watchlist.map(rowHTML).join('');
+  freshRungs.clear();
   const ghosts = Math.max(0, 5 - watchlist.length);
   $('ghost-rows').innerHTML = Array.from({length: ghosts}, (_, i) => `<div class="row ghost-row"><span class="ghost-fig">${GHOSTS[(i + watchlist.length) % GHOSTS.length]}</span></div>`).join('');
   $('watchlist-empty').hidden = watchlist.length > 0;
@@ -887,10 +901,12 @@ async function addTicker(raw) {
   watchlist.push(ticker);
   perfSelected.add(ticker);
   saveState();
+  arriving = ticker;
   render();
   await fetchTicker(ticker, watchlist.indexOf(ticker));
   checkAlerts();
   render();
+  arriving = null;
   toast(ticker + ' is up on the board.', 'success');
 }
 
@@ -1288,7 +1304,12 @@ grid.addEventListener('click', e => {
   if (!row) return;
   const t = row.dataset.ticker;
   const erase = e.target.closest('.erase');
-  if (erase) { removeTicker(t); return; }
+  if (erase) {
+    if (calm.matches) { removeTicker(t); return; }
+    row.style.pointerEvents = 'none';
+    row.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(28px)' }], { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.then(() => removeTicker(t));
+    return;
+  }
   const step = e.target.closest('.step');
   if (step) {
     const input = row.querySelector('.input-qty');
@@ -1355,6 +1376,32 @@ $('alert-threshold').addEventListener('input', () => {
   th.setAttribute('aria-valuetext', v ? (form.condition === 'pct_change' ? v + ' percent' : fmt$(v)) : '');
   updateAddButton();
   updatePreview();
+});
+grid.addEventListener('pointerdown', e => {
+  const rule = e.target.closest('.data-row.selected .rule');
+  const d = stockData[selectedTicker];
+  if (!rule || !d || (form.condition !== 'above' && form.condition !== 'below') || e.button) return;
+  const [lo, hi] = rangeOf(d);
+  const set = ev => {
+    const b = rule.getBoundingClientRect();
+    const v = lo + clamp((ev.clientX - b.left) / b.width, 0, 1) * (hi - lo);
+    const th = $('alert-threshold');
+    th.value = hi - lo < 20 ? v.toFixed(2) : String(Math.round(v));
+    th.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  rule.classList.add('dragging');
+  rule.setPointerCapture(e.pointerId);
+  set(e);
+  const move = ev => set(ev);
+  const end = () => {
+    rule.classList.remove('dragging');
+    rule.removeEventListener('pointermove', move);
+    rule.removeEventListener('pointerup', end);
+    rule.removeEventListener('pointercancel', end);
+  };
+  rule.addEventListener('pointermove', move);
+  rule.addEventListener('pointerup', end);
+  rule.addEventListener('pointercancel', end);
 });
 $('alert-threshold').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-add-alert').click(); });
 
