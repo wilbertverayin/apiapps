@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Crypto holdings, apiapps</title>
+<script>document.documentElement.classList.add('booting');(function(){var d=function(){document.documentElement.classList.remove('booting')};Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,1500)})]).then(d,d)})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,600&family=Mona+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -47,6 +48,7 @@ img { display: block; }
   text-wrap: balance;
 }
 .headline[data-has="true"] { min-height: 2.2em; }
+.booting main, .booting .headline, .booting .head-sub { visibility: hidden; }
 .head-sub { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 12px; min-height: 1.6em; max-width: 62ch; font-size: var(--text-md); }
 .head-sub p { max-width: 60ch; }
 
@@ -150,6 +152,17 @@ img { display: block; }
   transition: translate var(--dur-fast), box-shadow var(--dur-fast);
 }
 .tag:hover { translate: 0 -2px; }
+.lot { transform-origin: calc(var(--x, 0px) - var(--left, 0px)) 0; transition: opacity var(--dur-base); }
+.lot:hover:not([data-dim]), .lot:has(.tag:focus-visible) { animation: swing 900ms ease-out; }
+.lot[data-dim] { opacity: 0.35; }
+.lot[data-lift] .tag { translate: 0 -3px; box-shadow: 0 4px 0 -1px var(--color-rule); }
+@keyframes swing { 0% { rotate: 0deg; } 18% { rotate: 3deg; } 40% { rotate: -2deg; } 62% { rotate: 1deg; } 82% { rotate: -0.4deg; } 100% { rotate: 0deg; } }
+.btn:active, .btn-sm:active { scale: 0.97; }
+.btn, .btn-sm { transition: scale 120ms var(--ease-out), background-color var(--dur-fast); }
+.chart-container[data-draw] svg { animation: draw 700ms var(--ease-out) both; }
+@keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.headline[data-settle] { animation: settle 420ms var(--ease-out); }
+@keyframes settle { from { opacity: 0.35; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
 .lot:focus-within, .lot:hover { z-index: 5; }
 .tag[data-type="buy"] { background: color-mix(in oklch, var(--color-ink) 17%, var(--color-paper-2)); }
 .tag[data-type="receive"] { background: var(--color-paper-2); border-color: var(--color-ink); border-left-color: var(--stripe, var(--color-faint)); }
@@ -283,7 +296,9 @@ img { display: block; }
   .mast-ctl { gap: 10px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .detail, .chev, .tag, .ghost, .sw-thumb { transition: none; }
+  .detail, .chev, .tag, .ghost, .sw-thumb, .lot, .btn, .btn-sm { transition: none; }
+  .lot, .chart-container[data-draw] svg, .headline[data-settle] { animation: none !important; }
+  .btn:active, .btn-sm:active { scale: 1; }
 }
 </style>
 </head>
@@ -965,7 +980,9 @@ function renderChartForCoin(coinId) {
     chartEl.innerHTML = '<div class="chart-loading">Price history is unavailable. Check your connection and try again.</div>';
     return;
   }
+  const fresh = !chartEl.querySelector('svg');
   chartEl.innerHTML = buildLineChart(cd.prices, name);
+  if (fresh && !REDUCED) { chartEl.dataset.draw = ''; setTimeout(() => delete chartEl.dataset.draw, 800); }
 }
 
 async function toggleExpand(coinId) {
@@ -1470,7 +1487,15 @@ function updateTotalBar() {
     sub = parts.join('');
   }
   h.dataset.has = String(t.portfolio.length > 0);
-  if (h.textContent !== head) h.textContent = head;
+  if (h.textContent !== head) {
+    const had = h.dataset.shown === '1';
+    h.textContent = head;
+    h.dataset.shown = '1';
+    if (had && !REDUCED) {
+      h.dataset.settle = '';
+      setTimeout(() => delete h.dataset.settle, 450);
+    }
+  }
   setHtml(s, sub);
 }
 
@@ -1721,6 +1746,22 @@ document.getElementById('txBody').addEventListener('click', e => {
 });
 
 const railLotsEl = document.getElementById('railLots');
+function highlightCoin(coinId) {
+  railLotsEl.querySelectorAll('.lot').forEach(el => {
+    const on = coinId && el.dataset.coin === coinId;
+    el.toggleAttribute('data-dim', !!coinId && !on);
+    el.toggleAttribute('data-lift', !!on);
+  });
+}
+const coinsListEl = document.getElementById('portfolioBody');
+if (coinsListEl) {
+  const coinOf = e => (e.target.closest && e.target.closest('li.coin')) || null;
+  coinsListEl.addEventListener('pointerover', e => { const li = coinOf(e); highlightCoin(li ? li.id.replace('coin-row-', '') : null); });
+  coinsListEl.addEventListener('pointerleave', () => highlightCoin(null));
+  coinsListEl.addEventListener('focusin', e => { const li = coinOf(e); highlightCoin(li ? li.id.replace('coin-row-', '') : null); });
+  coinsListEl.addEventListener('focusout', e => { if (!coinsListEl.contains(e.relatedTarget)) highlightCoin(null); });
+}
+
 railLotsEl.addEventListener('click', e => {
   const tag = e.target.closest('.lot .tag');
   if (!tag) return;
