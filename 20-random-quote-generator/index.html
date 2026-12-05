@@ -64,7 +64,12 @@ h2.sect { font: 400 clamp(28px, 3.2vw, 38px)/1.1 var(--font-display); }
 .quoin.c { bottom: 8px; left: 50%; translate: -190% 0; }
 .quoin.d { bottom: 8px; left: 50%; translate: 90% 0; }
 
-.sheet { width: min(100%, 380px); min-width: 0; }
+.sheet { width: min(100%, 380px); min-width: 0; touch-action: pan-y; cursor: grab; }
+.sheet.dragging { cursor: grabbing; }
+.sheet:focus-visible { outline: 3px solid var(--blue-text); outline-offset: 6px; }
+.btn:active:not(:disabled) { translate: 0 2px; }
+.saved-item:hover, .saved-item:focus-within { animation: sway 900ms ease-in-out 1 both; }
+@keyframes sway { 30% { rotate: 1.6deg; } 65% { rotate: -1deg; } 100% { rotate: 0deg; } }
 .quote-card-preview { position: relative; isolation: isolate; width: min(100%, 380px); min-width: 240px; aspect-ratio: 4 / 5; display: flex; flex-direction: column; padding: 34px 32px 26px; overflow: hidden; background: #f8f5ee; color: #1d1f2b; box-shadow: 0 10px 18px -6px oklch(20% 0.02 260 / 0.55), 0 1px 0 oklch(100% 0 0 / 0.5) inset; transition: color 160ms ease; }
 .sheet.pressing .quote-card-preview { animation: platen 360ms var(--ease-out); }
 .card-wipe { position: absolute; inset: 0; z-index: -1; display: none; }
@@ -275,7 +280,8 @@ h3.sub { font: 400 24px/1.2 var(--font-display); }
   .sheet.pressing .quote-card-preview, .quote-card-preview.inking .card-quote-text, .quote-card-preview.inking .card-author-block { animation: fade 120ms linear; }
   .card-wipe.run { animation: none; display: none; }
   .skel i { animation: none; }
-  .quote-list-item:hover, .saved-proof:hover { translate: none; }
+  .quote-list-item:hover, .saved-proof:hover, .btn:active:not(:disabled) { translate: none; }
+  .saved-item:hover, .saved-item:focus-within { animation: none; }
   @keyframes fade { from { opacity: 0.4; } to { opacity: 1; } }
 }
 </style>
@@ -309,7 +315,7 @@ h3.sub { font: 400 24px/1.2 var(--font-display); }
           <span class="quoin a" aria-hidden="true"></span><span class="quoin b" aria-hidden="true"></span>
           <span class="quoin c" aria-hidden="true"></span><span class="quoin d" aria-hidden="true"></span>
           <div class="furniture l" aria-hidden="true"></div>
-          <div class="sheet" id="card-sheet">
+          <div class="sheet" id="card-sheet" tabindex="0" role="group" aria-label="Proof in the chase. Left and right arrow keys set the previous or next quote." aria-keyshortcuts="ArrowLeft ArrowRight">
             <div class="quote-card-preview blank" id="card-preview" role="img" aria-label="Proof of the quote card" aria-live="polite">
               <div class="card-wipe" id="card-wipe" aria-hidden="true"></div>
               <div class="card-quotemark" id="card-quotemark" aria-hidden="true">&ldquo;</div>
@@ -712,6 +718,56 @@ function impress() {
       animate(cardSheet, { y: 0, scale: 1 }, { type: 'spring', stiffness: 500, damping: 30 }));
   }
 }
+
+function stepQuote(dir) {
+  const items = slugItems();
+  if (!items.length) return false;
+  const at = items.findIndex(el => el.classList.contains('active'));
+  const next = items[at < 0 ? (dir > 0 ? 0 : items.length - 1) : at + dir];
+  if (!next) return false;
+  next.click();
+  return true;
+}
+
+(function flick() {
+  const THRESHOLD = 70;
+  let startX = null, dx = 0, id = null;
+  const settle = (to, dur) => cardSheet.animate(
+    { transform: [`translateX(${dx}px) rotate(${dx / 40}deg)`, `translateX(${to}px) rotate(${to / 40}deg)`] },
+    { duration: reduceMotion ? 0 : dur, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }).finished.catch(() => {});
+  cardSheet.addEventListener('pointerdown', e => {
+    if (e.button || e.target.closest('button, input, a')) return;
+    startX = e.clientX; dx = 0; id = e.pointerId;
+  });
+  cardSheet.addEventListener('pointermove', e => {
+    if (startX === null || e.pointerId !== id) return;
+    const raw = e.clientX - startX;
+    if (Math.abs(raw) < 6 && !cardSheet.classList.contains('dragging')) return;
+    if (!cardSheet.classList.contains('dragging')) { cardSheet.setPointerCapture(id); cardSheet.classList.add('dragging'); }
+    dx = raw * 0.7;
+    if (!reduceMotion) cardSheet.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`;
+  });
+  const end = async e => {
+    if (startX === null || e.pointerId !== id) return;
+    const moved = cardSheet.classList.contains('dragging');
+    const passed = moved && Math.abs(dx) > THRESHOLD;
+    const dir = dx < 0 ? 1 : -1;
+    startX = null;
+    cardSheet.classList.remove('dragging');
+    if (!moved) return;
+    const stepped = passed && stepQuote(dir);
+    await settle(0, stepped ? 420 : 320);
+    cardSheet.style.transform = '';
+    dx = 0;
+  };
+  cardSheet.addEventListener('pointerup', end);
+  cardSheet.addEventListener('pointercancel', end);
+  cardSheet.addEventListener('keydown', e => {
+    if (e.target !== cardSheet || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    stepQuote(e.key === 'ArrowRight' ? 1 : -1);
+  });
+})();
 
 let lastBg = ctrlBg.value;
 function applyCardStyles() {
