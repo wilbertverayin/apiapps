@@ -66,7 +66,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.
 
 .page-wrap { padding-top: 56px; min-height: 100vh; padding-bottom: 96px; }
 .panel { display: none; }
-.panel.active { display: block; }
+.panel.active { display: block; animation: room-in 280ms var(--ease-out); }
+@keyframes room-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
@@ -108,8 +109,11 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.
 #apod-media-wrap .apod-image-wrap, #apod-media-wrap .apod-video-wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 #apod-media-wrap img { width: 100%; height: 100%; object-fit: contain; }
 #apod-media-wrap iframe { width: 100%; height: 100%; border: 0; }
-.pulling img, .pulling iframe { animation: focus-pull 480ms var(--ease-out) both; }
-@keyframes focus-pull { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
+.pulling img, .pulling iframe { animation: slide-drop 460ms var(--ease-out) both; }
+@keyframes slide-drop { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 28px)) scale(1.03); } to { opacity: 1; transform: none; } }
+.screen-surface::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: oklch(96% 0.03 85); }
+.pulling::after { animation: lamp-flash 380ms ease-out; }
+@keyframes lamp-flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
 .video-fallback { flex-direction: column; gap: var(--space-4); }
 
 .warming, .dark-screen {
@@ -209,6 +213,12 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.
   cursor: pointer; user-select: none;
 }
 .moving .slide { transition: transform 420ms var(--ease-out); }
+@media (min-width: 769px) {
+  .tray-wrap { touch-action: pan-y; cursor: grab; }
+  .tray-wrap.dragging { cursor: grabbing; }
+  .tray-wrap.dragging .slide { cursor: grabbing; }
+  .tray-wrap.dragging.moving .slide { transition-duration: 220ms; }
+}
 .moving .slide.no-anim { transition: none; }
 .mount {
   position: relative; display: block; height: 100%; background: var(--screen); color: var(--handout-ink);
@@ -346,6 +356,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3);
   background: var(--hall); border: 1px solid var(--rule); border-left: 4px solid var(--rule); border-radius: 2px 6px 6px 2px;
 }
+.saved-item { animation: file-in 320ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes file-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .saved-item:hover { border-left-color: var(--house-ink); }
 .saved-load { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: var(--space-4); text-align: left; padding: var(--space-2) var(--space-3); min-height: 64px; min-width: 0; }
 .saved-thumb { width: 56px; height: 42px; object-fit: cover; background: oklch(12% 0.005 55); display: grid; place-items: center; }
@@ -425,7 +437,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  .pulling img, .pulling iframe { filter: none; }
+  .warming svg .beam { animation: none; opacity: 1; }
+  .pulling::after { animation: none; }
 }
 </style>
 </head>
@@ -935,6 +948,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.
     }
     const surface = $('screen-surface');
     surface.classList.remove('pulling');
+    surface.style.setProperty('--dir', surface.dataset.d && apod.date < surface.dataset.d ? -1 : 1);
+    surface.dataset.d = apod.date;
     void surface.offsetWidth;
     surface.classList.add('pulling');
 
@@ -1164,6 +1179,43 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.
   function setupTray() {
     placeholderSlides();
     $('btn-load7').addEventListener('click', () => loadLast7Days());
+    const wrap = document.querySelector('.tray-wrap');
+    const desktop = window.matchMedia('(min-width: 769px)');
+    let drag = null;
+    let justDragged = false;
+    wrap.addEventListener('pointerdown', (e) => {
+      if (!desktop.matches || !trayItems.length || e.button > 0) return;
+      drag = { x: e.clientX, last: e.clientX, t: e.timeStamp, v: 0, moved: false, start: trayActive, id: e.pointerId };
+    });
+    wrap.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) < 6) return;
+      if (!drag.moved) { drag.moved = true; wrap.setPointerCapture(e.pointerId); wrap.classList.add('dragging'); }
+      drag.v = (e.clientX - drag.last) / Math.max(1, e.timeStamp - drag.t);
+      drag.last = e.clientX;
+      drag.t = e.timeStamp;
+      const n = trayItems.length;
+      const next = ((drag.start - Math.round(dx / 56)) % n + n) % n;
+      if (next !== trayActive) { trayActive = next; layoutTray(); }
+    });
+    const endDrag = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      wrap.classList.remove('dragging');
+      if (!d.moved) return;
+      justDragged = true;
+      setTimeout(() => { justDragged = false; }, 0);
+      if (e.type === 'pointercancel') return;
+      const n = trayItems.length;
+      if (Math.abs(d.v) > 0.6) trayActive = ((trayActive - Math.sign(d.v)) % n + n) % n;
+      layoutTray();
+      goToDate(trayItems[trayActive].date);
+    };
+    wrap.addEventListener('pointerup', endDrag);
+    wrap.addEventListener('pointercancel', endDrag);
+    wrap.addEventListener('click', (e) => { if (justDragged) e.stopPropagation(); }, true);
     $('archive-strip').addEventListener('keydown', (e) => {
       const n = trayItems.length;
       if (!n) return;
@@ -1231,9 +1283,10 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.
       return;
     }
     el.innerHTML = '';
-    savedApods.forEach(apod => {
+    savedApods.forEach((apod, ai) => {
       const item = document.createElement('div');
       item.className = 'saved-item';
+      item.style.setProperty('--i', Math.min(ai, 8));
       let thumb;
       if (apod.media_type === 'video') {
         const ytId = extractYouTubeId(apod.url);
