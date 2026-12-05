@@ -82,6 +82,10 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.
 .ev.in .dot { fill: var(--hivis); }
 .ev.sel .dot { stroke-width: 3; }
 .ev:hover .dot { stroke-width: 3; }
+.ev .dot { transform-box: fill-box; transform-origin: center; transition: transform 160ms var(--ease-out); }
+.ev.hot .dot { transform: scale(1.4); stroke-width: 3; }
+#eq-tbody tr.hot { background: var(--paper-deep); }
+.btn-primary:active:not(:disabled), .btn-line:active { transform: translateY(1px) scale(0.98); }
 .wave { display: none; fill: none; stroke: var(--hivis); stroke-width: 2.5; transform-box: fill-box; transform-origin: center; }
 .leader { stroke: var(--ink); stroke-width: 1.2; }
 .animate .evi.d { animation: drop 420ms var(--ease-out) both; animation-delay: calc(var(--i) * 12ms); }
@@ -394,7 +398,9 @@ th.right, td.right { text-align: right; padding-right: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .animate .evi.d, .animate .flag.alert, .loading .ground, .plate-wrap.fresh, .pencil line { animation: none; }
   .animate .wave { display: none; }
-  .progress-fill, .chk .tickmark { transition: none; }
+  .progress-fill, .chk .tickmark, .ev .dot { transition: none; }
+  .ev.hot .dot { transform: none; }
+  .btn-primary:active:not(:disabled), .btn-line:active { transform: none; }
 }
 </style>
 </head>
@@ -991,11 +997,30 @@ function removeSite(i) {
   });
 }
 
+function glideEvents(before) {
+  if (reduceMotion.matches || !before.size) return;
+  sectionSvg.querySelectorAll('.ev').forEach(n => {
+    const o = before.get(n.dataset.id);
+    if (!o) return;
+    const m = n.getAttribute('transform').match(/translate\(([-\d.]+),([-\d.]+)\)/);
+    const dx = o.x - parseFloat(m[1]), dy = o.y - parseFloat(m[2]);
+    if (dx || dy) n.firstElementChild.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'translate(0,0)' }], { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  });
+  const stakes = sectionSvg.querySelectorAll('.pole, .flag');
+  stakes.forEach(n => n.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' }));
+}
+
 function selectSite(i, focus) {
+  const before = new Map();
+  sectionSvg.querySelectorAll('.ev').forEach(n => {
+    const m = n.getAttribute('transform').match(/translate\(([-\d.]+),([-\d.]+)\)/);
+    before.set(n.dataset.id, { x: parseFloat(m[1]), y: parseFloat(m[2]) });
+  });
   selSite = i;
   confirmRemove = false;
   saveSelected();
   renderAll(false);
+  glideEvents(before);
   if (focus) sitesList.querySelector(`[data-i="${i}"]`)?.focus();
 }
 
@@ -1070,6 +1095,23 @@ function renderTable() {
   logEnd.hidden = false;
   $('log-end-text').textContent = `End of log. ${plural(displayQuakes.length, 'event')} shown.${lastFetch ? ' Next feed check ' + fmtClock(lastFetch + FEED_INTERVAL) + '.' : ''}`;
 }
+
+function hotEvent(id, on) {
+  sectionSvg.querySelector(`.ev[data-id="${CSS.escape(id)}"]`)?.classList.toggle('hot', on);
+  eqTbody.querySelector(`tr[data-id="${CSS.escape(id)}"]`)?.classList.toggle('hot', on);
+}
+let hotId = null;
+function setHot(id) {
+  if (hotId) hotEvent(hotId, false);
+  hotId = id;
+  if (id) hotEvent(id, true);
+}
+eqTbody.addEventListener('mouseover', e => setHot(e.target.closest('tr')?.dataset.id || null));
+eqTbody.addEventListener('focusin', e => setHot(e.target.closest('tr')?.dataset.id || null));
+eqTbody.addEventListener('mouseleave', () => setHot(null));
+eqTbody.addEventListener('focusout', () => setHot(null));
+sectionSvg.addEventListener('mouseover', e => setHot(e.target.closest('.ev')?.dataset.id || null));
+sectionSvg.addEventListener('mouseleave', () => setHot(null));
 
 eqTbody.addEventListener('click', e => {
   if (e.target.closest('a')) return;
@@ -1195,7 +1237,7 @@ function scheduleFetch() {
   fetchTimer = setTimeout(fetchQuakes, 450);
 }
 
-function positionDetail() {
+function positionDetail(reveal) {
   const q = displayQuakes.find(x => x.id === selectedId);
   const leader = $('leader');
   if (leader) leader.hidden = true;
@@ -1214,6 +1256,12 @@ function positionDetail() {
     leader.setAttribute('x1', x); leader.setAttribute('y1', y);
     leader.setAttribute('x2', right ? left : left + w); leader.setAttribute('y2', clamp(y, top + 12, top + h - 12));
     leader.hidden = false;
+    if (reveal && !reduceMotion.matches) {
+      const len = Math.hypot(left - x, y - clamp(y, top + 12, top + h - 12)) + 1;
+      leader.style.strokeDasharray = len;
+      leader.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 260, easing: 'ease-out' });
+      detailOverlay.animate([{ opacity: 0, transform: `translateX(${right ? -10 : 10}px)` }, { opacity: 1, transform: 'translateX(0)' }], { duration: 240, delay: 120, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+    }
   }
 }
 
@@ -1243,7 +1291,7 @@ function openDetail(id, opener) {
   sectionSvg.querySelectorAll('.ev.sel').forEach(n => n.classList.remove('sel'));
   sectionSvg.querySelector(`.ev[data-id="${CSS.escape(id)}"]`)?.classList.add('sel');
   eqTbody.querySelectorAll('tr').forEach(tr => tr.classList.toggle('selected', tr.dataset.id === id));
-  positionDetail();
+  positionDetail(true);
   if (opener && opener.tagName === 'TR') sectionWrap.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
   $('detail-close').focus({ preventScroll: true });
 }
