@@ -3,1335 +3,536 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Stormcast — Weather Email Optimizer</title>
+<title>Stormcast: weather send-time planner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400;1,500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Spectral:wght@300;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <style>
-/* Hallmark · macrostructure: Split-Screen · nav: N12 */
-
-/* ── Design tokens (local extensions) ── */
-:root {
-  --color-amber:        var(--color-warn-text);
-  --color-amber-bg:     var(--color-warn-bg);
-  --color-amber-line:   var(--color-warn-line);
-  --color-green-subtle: var(--color-success-bg);
-  --nav-height:         56px;
-  --nav-height-sm:      40px;
-  --heatmap-band-0: var(--color-paper-2);
-  --heatmap-band-1: color-mix(in oklch, var(--color-warn) 28%, var(--color-paper-2));
-  --heatmap-band-2: color-mix(in oklch, var(--color-warn) 65%, var(--color-paper-2));
-  --heatmap-band-3: color-mix(in oklch, var(--color-success) 80%, var(--color-paper-2));
+:root[data-domain="business"] {
+  color-scheme: light dark;
+  --chart-paper: oklch(97% 0.006 210);
+  --chart-paper-2: oklch(94% 0.010 210);
+  --grid-fine: oklch(89% 0.022 200);
+  --grid-rule: oklch(79% 0.032 205);
+  --ink: oklch(26% 0.035 245);
+  --ink-muted: oklch(48% 0.025 240);
+  --rain: oklch(60% 0.085 240);
+  --brass: oklch(52% 0.10 75);
+  --brass-strong: oklch(45% 0.10 72);
+  --signal: oklch(50% 0.14 32);
+  --brass-ink: oklch(97% 0.006 210);
+  --dock-h: 64px;
+  --color-paper: var(--chart-paper);
+  --color-paper-2: var(--chart-paper-2);
+  --color-paper-3: var(--chart-paper-2);
+  --color-border: var(--grid-rule);
+  --color-border-2: var(--grid-rule);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-accent: var(--brass);
+  --color-accent-hover: var(--brass-strong);
+  --color-focus: var(--brass-strong);
+  --color-shadow: transparent;
+  --color-shadow-card: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-domain="business"] {
+    --chart-paper: oklch(19% 0.02 240);
+    --chart-paper-2: oklch(23% 0.02 240);
+    --grid-fine: oklch(30% 0.03 210);
+    --grid-rule: oklch(38% 0.035 210);
+    --ink: oklch(92% 0.01 220);
+    --ink-muted: oklch(70% 0.015 230);
+    --rain: oklch(70% 0.08 240);
+    --brass: oklch(74% 0.11 80);
+    --brass-strong: oklch(80% 0.11 82);
+    --signal: oklch(68% 0.14 32);
+    --brass-ink: oklch(19% 0.02 240);
+  }
 }
 
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-html {
-  height: 100%;
-  overflow-x: clip;
-}
-
+html { overflow-x: clip; }
 body {
-  height: 100%;
+  min-height: 100dvh;
   overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--chart-paper);
+  color: var(--ink);
   font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
+svg { display: block; }
+a { color: inherit; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--brass-strong); outline-offset: 2px; }
+.sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+h1, h2, h3 { font-family: var(--font-display); font-weight: 500; font-style: normal; font-variant-numeric: lining-nums; }
+.num, .tab-nums { font-variant-numeric: tabular-nums; }
 
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
+.topbar {
+  display: flex; align-items: center; gap: var(--space-5);
+  max-width: 1180px; margin: 0 auto;
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--grid-rule);
+}
+.wordmark {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font-family: var(--font-display); font-weight: 500; font-size: var(--text-lg);
+  line-height: 1; white-space: nowrap;
+}
+.back-link { font-size: var(--text-sm); color: var(--ink-muted); text-underline-offset: 3px; }
+.back-link:hover { color: var(--ink); text-decoration: underline; }
+.crumb { margin-left: auto; font-size: var(--text-sm); color: var(--ink-muted); }
+.nav-status { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--ink-muted); }
+.nav-status-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink-muted); }
+.nav-status-dot.active { background: var(--ink); border-color: var(--ink); }
+.nav-status-dot.loading { background: var(--rain); border-color: var(--rain); }
+.nav-status-dot.error { background: var(--signal); border-color: var(--signal); }
 
-:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+.page {
+  max-width: 1180px; margin: 0 auto;
+  padding: var(--space-5) var(--space-6) calc(var(--dock-h) + var(--space-8));
+  display: flex; flex-direction: column; gap: var(--space-6);
 }
 
-/* ── N12 Banner nav ── */
-.nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 200;
-  height: var(--nav-height);
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
-  overflow: hidden;
-}
-
-.nav.is-retracted {
-  height: var(--nav-height-sm);
-}
-
-.nav-inner {
-  height: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  padding: 0 var(--space-6);
-  gap: var(--space-4);
-}
-
-.nav-left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  min-width: 0;
-}
-
-.nav-logo {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  font-style: normal;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.nav-logo span { color: var(--color-accent); }
-
-.nav-back {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
-  flex-shrink: 0;
-}
-.nav-back:hover { color: var(--color-ink); }
-.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
-
-.nav-center {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.nav-breadcrumb {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  letter-spacing: 0.01em;
-}
-
-.nav-right {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.nav-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-border);
-  flex-shrink: 0;
-  transition: background 0.3s var(--ease-out);
-}
-.nav-status-dot.active  { background: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-bg); }
-.nav-status-dot.loading { background: var(--color-amber); }
-
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.4; }
-}
-
-/* ── Split-Screen shell ── */
-.split-screen {
-  display: flex;
-  margin-top: var(--nav-height);
-  height: calc(100dvh - var(--nav-height));
-  overflow: hidden;
-}
-
-/* ── Left panel — Configure ── */
 .panel-left {
-  width: 42%;
-  flex-shrink: 0;
-  background: var(--color-paper-2);
-  border-right: 1px solid var(--color-border);
-  overflow-y: auto;
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+  background: var(--chart-paper-2);
+  border: 1px solid var(--grid-rule);
+  padding: var(--space-4) var(--space-8) var(--space-4);
+  display: flex; flex-direction: column; gap: var(--space-3);
+}
+.sentence {
+  font-size: 1.2rem; line-height: 2.3; font-weight: 400;
+  max-width: 62rem;
+}
+.fld { display: inline-flex; align-items: baseline; gap: 2px; position: relative; vertical-align: baseline; }
+.fld input, .cat-btn {
+  font: inherit; font-weight: 500; color: var(--ink);
+  background: transparent; border: 0; border-bottom: 1.5px solid var(--ink);
+  border-radius: 0; padding: 0 3px; line-height: 1.7;
+  field-sizing: content; min-width: 7ch;
+}
+.fld input::placeholder { color: var(--ink-muted); font-weight: 400; }
+.fld input:focus-visible, .cat-btn:focus-visible { outline: 2px solid var(--brass-strong); outline-offset: 2px; }
+.fld.aud input { min-width: 5ch; font-variant-numeric: tabular-nums; text-align: center; }
+.fld.city input { min-width: 11ch; }
+.step {
+  width: 32px; height: 32px; align-self: center;
+  border: 1px solid var(--grid-rule); background: var(--chart-paper); border-radius: 2px;
+  font-size: 1.1rem; line-height: 1; display: inline-grid; place-items: center;
+}
+.step:hover { border-color: var(--ink); }
+.geo-btn {
+  width: 32px; height: 32px; align-self: center; margin-left: var(--space-1);
+  border: 1px solid var(--grid-rule); background: var(--chart-paper); border-radius: 50%;
+  display: inline-grid; place-items: center; color: var(--ink);
+}
+.geo-btn:hover { border-color: var(--ink); }
+
+.cat-btn { display: inline-flex; align-items: baseline; gap: 6px; cursor: pointer; text-align: left; }
+.cat-btn svg { align-self: center; width: 10px; height: 10px; }
+.cat-pop {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 11rem;
+  list-style: none; background: var(--chart-paper); border: 1px solid var(--ink);
+}
+.cat-pop[hidden] { display: none; }
+.cat-pop:focus-visible { outline-offset: 0; }
+.cat-pop li {
+  padding: 6px 12px; font-size: var(--text-base); line-height: 1.5;
+  border-bottom: 1px solid var(--grid-fine); cursor: pointer;
+}
+.cat-pop li:last-child { border-bottom: 0; }
+.cat-pop li[aria-selected="true"] { font-weight: 600; }
+.cat-pop li.is-active { background: var(--chart-paper-2); box-shadow: inset 3px 0 0 var(--brass); }
+
+.seg {
+  display: inline-flex; vertical-align: middle; position: relative;
+  border-left: 1.5px solid var(--ink); border-right: 1.5px solid var(--ink);
+  margin: 0 var(--space-1);
+}
+.seg::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px;
+  background: repeating-linear-gradient(90deg, var(--ink-muted) 0 1px, transparent 1px 25%);
+  opacity: 0.6; pointer-events: none;
+}
+.seg-opt {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 3.1rem; padding: 6px 10px 4px; margin-top: 6px;
+  font-size: var(--text-sm); font-weight: 500; line-height: 1.5;
+  border-bottom: 1.5px solid var(--ink); cursor: pointer; user-select: none;
+}
+.seg-opt + .seg-opt { border-left: 1px solid var(--grid-rule); }
+.seg-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg-opt:hover { background: var(--chart-paper); }
+.seg-opt:has(input:checked) { background: var(--ink); color: var(--chart-paper); }
+.seg-opt:has(input:focus-visible) { outline: 2px solid var(--brass-strong); outline-offset: 2px; z-index: 1; }
+
+.station-actions { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+.hint { font-size: var(--text-sm); color: var(--ink-muted); min-height: 1.4em; }
+.hint.error { color: var(--signal); }
+
+.btn-primary {
+  background: var(--brass); color: var(--brass-ink); border: 0; border-radius: 2px;
+  padding: 11px 20px; font-size: var(--text-base); font-weight: 600; line-height: 1.2;
+  min-height: 44px;
+}
+.btn-primary:hover { background: var(--brass-strong); }
+.btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-text {
+  background: none; border: 0; padding: 4px 2px; font-size: var(--text-sm); font-weight: 500;
+  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+}
+.btn-text:hover { text-decoration-color: var(--ink); }
+.btn-line {
+  background: var(--chart-paper); border: 1px solid var(--ink); border-radius: 2px;
+  padding: 6px 14px; font-size: var(--text-sm); font-weight: 500;
+}
+.btn-line:hover { background: var(--ink); color: var(--chart-paper); }
+
+.connections { border-top: 1px solid var(--grid-rule); padding-top: var(--space-3); }
+.connections summary {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font-size: var(--text-sm); font-weight: 500; cursor: pointer; list-style: none; padding: 4px 0;
+}
+.connections summary::-webkit-details-marker { display: none; }
+.connections summary svg { width: 10px; height: 10px; transition: rotate 0.15s var(--ease-out); }
+.connections[open] summary svg { rotate: 90deg; }
+.conn-rows { margin-top: var(--space-3); max-width: 46rem; }
+.conn-row {
+  display: grid; grid-template-columns: 13rem 1fr; gap: var(--space-4); align-items: baseline;
+  padding: var(--space-2) 0; border-bottom: 1px solid var(--grid-fine);
+}
+.conn-row label { font-size: var(--text-sm); }
+.conn-row label small { display: block; color: var(--ink-muted); font-size: 0.8rem; }
+.conn-row input {
+  font: inherit; font-size: var(--text-sm); color: var(--ink); width: 100%;
+  background: transparent; border: 0; border-bottom: 1.5px solid var(--grid-rule); padding: 2px 3px;
+}
+.conn-row input:focus-visible { border-bottom-color: var(--ink); }
+.conn-actions { display: flex; align-items: center; gap: var(--space-4); margin-top: var(--space-3); flex-wrap: wrap; }
+.mc-status-msg { font-size: var(--text-sm); color: var(--ink-muted); }
+.mc-status-msg.connected { color: var(--ink); }
+.mc-status-msg.failed { color: var(--signal); }
+
+.panel-right { position: relative; min-width: 0; }
+.tabs { display: flex; gap: 2px; padding-left: var(--space-4); }
+.tab {
+  position: relative; margin-bottom: -1px;
+  background: var(--chart-paper-2); color: var(--ink-muted);
+  border: 1px solid var(--grid-rule); border-radius: 3px 3px 0 0;
+  padding: 9px 18px 8px; font-size: var(--text-sm); font-weight: 500;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--chart-paper); color: var(--ink); border-bottom-color: var(--chart-paper); font-weight: 600; }
+.tab:focus-visible { outline-offset: -4px; }
+.folder {
+  border: 1px solid var(--grid-rule); background: var(--chart-paper);
+  padding: var(--space-5) var(--space-8) var(--space-8); position: relative; min-height: 28rem;
 }
 
-/* ── Right panel — Results ── */
-.panel-right {
-  flex: 1;
-  background: var(--color-paper);
-  overflow-y: auto;
-  position: relative;
-}
+.sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); flex-wrap: wrap; }
+.sheet-title { font-size: var(--text-xl); line-height: 1.15; font-weight: 300; }
+.sheet-sub { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--ink-muted); }
+.sheet-sub strong { color: var(--ink); font-weight: 600; }
+.sheet-actions { display: flex; gap: var(--space-5); padding-top: var(--space-2); }
 
-/* ── Panel eyebrow ── */
-.panel-eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-1);
+.sheet-wrap { margin-top: var(--space-4); position: relative; }
+.sheet-scroll { overflow-x: auto; border: 1px solid var(--grid-rule); background: var(--chart-paper); }
+.sheet-scroll:focus-visible { outline-offset: 2px; }
+.sheet-inner { width: max-content; min-width: 100%; }
+.sheet-hint { display: none; font-size: var(--text-sm); color: var(--ink-muted); margin-top: var(--space-2); }
+.captions {
+  display: grid; padding: var(--space-2) 8px var(--space-3) 0; list-style: none;
+  border-top: 1px solid var(--grid-rule);
 }
+.cap { padding: 0 var(--space-2); font-size: 0.8rem; line-height: 1.45; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.cap b { display: block; font-size: var(--text-sm); color: var(--ink); font-weight: 600; }
+.legend {
+  display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6);
+  margin-top: var(--space-3); font-size: var(--text-sm); color: var(--ink-muted);
+}
+.legend span { display: inline-flex; align-items: center; gap: var(--space-2); }
+.legend svg { flex: none; }
 
-/* ── Configure sections ── */
-.config-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
+.cols { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-8); margin-top: var(--space-8); align-items: start; }
+.sec-title { font-size: var(--text-md); line-height: 1.2; }
+.sec-sub { font-size: var(--text-sm); color: var(--ink-muted); margin-top: 2px; }
 
-.config-section-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-  line-height: 1.4;
+.logbook ol { list-style: none; margin-top: var(--space-3); border-top: 1.5px solid var(--ink); }
+.log-line {
+  display: grid; grid-template-columns: 3rem 1fr auto; gap: var(--space-4); align-items: center;
+  padding: var(--space-3) 0; border-bottom: 1px solid var(--grid-rule);
+  scroll-margin-top: var(--space-6);
 }
+.log-line:target { background: var(--chart-paper-2); }
+.log-rank { font-family: var(--font-display); font-weight: 300; font-size: var(--text-xl); line-height: 1; color: var(--brass); text-align: center; font-variant-numeric: lining-nums; }
+.log-when { font-size: var(--text-base); font-weight: 600; font-variant-numeric: tabular-nums; }
+.log-why { font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.45; }
+.log-score { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 6rem; }
+.log-score .val { font-size: var(--text-md); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.log-score .val small { font-size: 0.8rem; font-weight: 500; color: var(--ink-muted); margin-left: 4px; }
+.log-rule { height: 3px; width: 96px; background: var(--grid-fine); }
+.log-rule i { display: block; height: 100%; background: var(--brass); transform-origin: left; animation: rule-grow 0.5s var(--ease-out) both; }
+@keyframes rule-grow { from { transform: scaleX(0); } }
+.log-empty { padding: var(--space-4) 0; font-size: var(--text-sm); color: var(--ink-muted); }
 
-.section-divider {
-  height: 1px;
-  background: var(--color-border);
-  margin: var(--space-1) 0;
-  flex-shrink: 0;
-}
+.remarks { background: var(--chart-paper-2); border: 1px solid var(--grid-rule); padding: var(--space-5); }
+.remarks ul { list-style: none; margin-top: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); }
+.remarks li { display: grid; grid-template-columns: 16px 1fr; gap: var(--space-3); font-size: var(--text-sm); line-height: 1.55; }
+.remarks li svg { margin-top: 4px; color: var(--ink); }
+.remarks li.avoid svg { color: var(--ink-muted); }
 
-.field-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  display: block;
-  margin-bottom: var(--space-2);
+.results-foot {
+  margin-top: var(--space-8); padding-top: var(--space-4); border-top: 1.5px solid var(--ink);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap;
 }
+.results-foot p { font-size: var(--text-sm); color: var(--ink-muted); max-width: 40rem; }
 
-.input-field {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-field:hover { border-color: var(--color-accent-line); }
-.input-field:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-bg);
-}
-.input-field:focus-visible {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-bg);
-}
-.input-field::placeholder { color: var(--color-ink-muted); }
+.empty-title { font-size: var(--text-xl); font-weight: 300; line-height: 1.15; }
+.empty-copy { margin-top: var(--space-2); font-size: var(--text-base); max-width: 36rem; }
 
-select.input-field {
-  cursor: pointer;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23697870' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right var(--space-3) center;
-  padding-right: var(--space-8);
-}
-
-.location-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.location-row .input-field { flex: 1; min-width: 0; }
-
-.btn-geo {
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: 16px;
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), background 0.15s var(--ease-out);
-}
-.btn-geo:hover { border-color: var(--color-accent); background: var(--color-accent-subtle); }
-.btn-geo:active { background: var(--color-accent-bg); }
-.btn-geo:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.radio-group {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.radio-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: 100px;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  background: var(--color-paper);
-  cursor: pointer;
-  transition: color 0.12s var(--ease-out), background-color 0.12s var(--ease-out), border-color 0.12s var(--ease-out), transform 0.12s var(--ease-out);
-  user-select: none;
-}
-.radio-pill input { display: none; }
-.radio-pill:has(input:checked),
-.radio-pill.selected {
-  border-color: var(--color-accent);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
-}
-.radio-pill:hover { border-color: var(--color-accent-line); color: var(--color-ink); }
-.radio-pill:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.btn-cta {
-  width: 100%;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-out), opacity 0.15s var(--ease-out);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  white-space: nowrap;
-}
-.btn-cta:hover { transform: translateY(-1px); }
-.btn-cta:active { transform: translateY(0); box-shadow: none; }
-.btn-cta:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-cta:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
-
-/* ── Saved campaigns ── */
-.campaigns-header {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  padding-top: var(--space-1);
-}
-
-.campaigns-empty {
-  padding: var(--space-4) 0;
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.7;
-}
-
-.campaign-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-3);
-  cursor: pointer;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
-  margin: 0 calc(-1 * var(--space-1));
-}
-.campaign-item:hover { background: var(--color-paper-3); border-color: var(--color-border); }
-.campaign-item.active {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-accent-line);
-}
-.campaign-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; border-radius: var(--radius-md); }
-
-.campaign-icon { width: 20px; height: 20px; flex-shrink: 0; color: var(--color-ink-muted); display: flex; align-items: center; }
-.campaign-info { flex: 1; min-width: 0; }
-.campaign-name {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.campaign-meta {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 2px;
-}
-
-.campaign-score {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 100px;
-  flex-shrink: 0;
-}
-.campaign-score.high { background: var(--color-green-subtle); color: var(--color-success); }
-.campaign-score.mid  { background: var(--color-amber-bg); color: var(--color-amber); }
-.campaign-score.low  { background: var(--color-paper-2); color: var(--color-ink-muted); }
-
-/* ── Empty state (right panel) ── */
-.panel-empty {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-16);
-  text-align: center;
-  gap: var(--space-4);
-  color: var(--color-ink-muted);
-}
-
-.panel-empty-icon {
-  color: var(--color-border);
-}
-
-.panel-empty-title {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  margin-top: var(--space-2);
-}
-
-.panel-empty-sub {
-  font-size: var(--text-base);
-  color: var(--color-ink-muted);
-  max-width: 360px;
-  line-height: 1.65;
-}
-
-/* ── Results ── */
-#results {
-  display: none;
-  flex-direction: column;
-  min-height: 100%;
-}
-#results.visible { display: flex; }
-
-.results-scroll {
-  flex: 1;
-  padding: var(--space-6) var(--space-8);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-}
-
-.results-eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-
-/* Campaign header */
-.campaign-header {
-  padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-.campaign-name-display {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-}
-.campaign-meta-display {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  margin-top: var(--space-1);
-}
-.campaign-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-shrink: 0;
-}
-
-.btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-paper-2);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s var(--ease-out), background 0.15s var(--ease-out), color 0.15s var(--ease-out);
-}
-.btn-secondary:hover { border-color: var(--color-accent-line); background: var(--color-accent-subtle); color: var(--color-accent); }
-.btn-secondary:active { background: var(--color-accent-bg); }
-.btn-secondary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Section heading */
-.section-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-.section-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-}
-.section-sub {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-}
-
-/* 7-day forecast grid */
-.forecast-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: var(--space-3);
-}
-
-.day-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3);
-  text-align: center;
-  cursor: default;
-  transition: border-color 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-  position: relative;
-  overflow: hidden;
-}
-.day-card::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 3px;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--day-accent, var(--color-border));
-}
-.day-card.score-high { --day-accent: var(--color-accent); border-color: var(--color-accent-line); }
-.day-card.score-mid  { --day-accent: var(--color-amber); border-color: var(--color-amber-line); }
-.day-card.score-low  { opacity: 0.7; }
-.day-card:hover { transform: translateY(-2px); }
-
-.day-name {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  margin-bottom: 2px;
-}
-.day-date {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-2);
-}
-.day-icon { display: flex; align-items: center; justify-content: center; height: 2rem; margin-bottom: var(--space-1); color: var(--color-ink-muted); }
-.day-icon svg { width: 1.75rem; height: 1.75rem; }
-.day-temp {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-2);
-  font-variant-numeric: tabular-nums;
-}
-.day-score-val {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 500;
-  font-style: normal;
-  line-height: 1;
-  margin-bottom: 2px;
-}
-.day-score-val.score-high { color: var(--color-accent); }
-.day-score-val.score-mid  { color: var(--color-amber); }
-.day-score-val.score-low  { color: var(--color-ink-muted); }
-.day-score-label {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-
-/* Best send windows */
-.windows-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.window-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  transition: border-color 0.15s var(--ease-out);
-  animation: item-in 0.2s ease both;
-}
-.window-item:hover { border-color: var(--color-accent-line); }
-
-@keyframes item-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.window-rank {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 300;
-  font-style: normal;
-  color: var(--color-ink-muted);
-  min-width: 32px;
-  text-align: center;
-  flex-shrink: 0;
-}
-
-.window-icon { flex-shrink: 0; display: flex; align-items: center; color: var(--color-ink-muted); }
-.window-icon svg { width: 1.5rem; height: 1.5rem; }
-.window-body { flex: 1; min-width: 0; }
-.window-datetime {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  margin-bottom: 2px;
-}
-.window-reason {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.45;
-}
-
-.window-score-block { text-align: right; flex-shrink: 0; }
-.window-score-num {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  font-style: normal;
-  line-height: 1;
-  color: var(--color-accent);
-}
-.window-score-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
-.score-bar {
-  height: 4px;
-  background: var(--color-border);
-  border-radius: 2px;
-  overflow: hidden;
-  margin-top: var(--space-2);
-  width: 60px;
-  margin-left: auto;
-}
-.score-bar-fill {
-  height: 100%;
-  border-radius: 2px;
-  background: var(--color-accent);
-}
-
-/* Heatmap */
-.heatmap-wrap { overflow-x: auto; }
-
-.heatmap {
-  display: grid;
-  grid-template-columns: 44px repeat(7, 1fr);
-  gap: 2px;
-  min-width: 560px;
-}
-
-.heatmap-hour-label {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding-right: var(--space-2);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink-muted);
-  height: 24px;
-}
-
-.heatmap-day-header {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-ink-muted);
-  text-align: center;
-  padding: var(--space-1) 0;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.heatmap-cell {
-  height: 24px;
-  border-radius: 3px;
-  background: var(--cell-bg, var(--color-paper-2));
-  border: 1px solid var(--color-border);
-  transition: transform 0.1s var(--ease-out);
-  cursor: default;
-  position: relative;
-}
-.heatmap-cell:hover { transform: scale(1.15); z-index: 10; }
-
-/* Recommendations */
-.rec-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.rec-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  border-left: 3px solid var(--rec-accent, var(--color-border));
-}
-.rec-item.positive { --rec-accent: var(--color-accent); }
-.rec-item.caution  { --rec-accent: var(--color-amber); }
-.rec-item.negative { --rec-accent: var(--color-danger); }
-
-.rec-icon { flex-shrink: 0; margin-top: 2px; display: flex; align-items: flex-start; }
-.rec-icon svg { width: 1rem; height: 1rem; }
-.rec-item.positive .rec-icon { color: var(--color-accent); }
-.rec-item.caution  .rec-icon { color: var(--color-amber); }
-.rec-item.negative .rec-icon { color: var(--color-danger); }
-.rec-body { flex: 1; }
-.rec-text {
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  line-height: 1.55;
-}
-
-/* Results action bar */
-.results-bar {
-  padding: var(--space-4) var(--space-8);
-  border-top: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-shrink: 0;
-  background: var(--color-paper);
-}
-
-/* Loading overlay */
 .loading-overlay {
-  display: none;
-  position: absolute;
-  inset: 0;
-  background: var(--color-paper-3);
-  z-index: 100;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: var(--space-4);
+  display: none; position: absolute; inset: 0; z-index: 20;
+  background: color-mix(in oklch, var(--chart-paper) 94%, transparent);
+  align-items: center; justify-content: center; flex-direction: column; gap: var(--space-4);
 }
 .loading-overlay.active { display: flex; }
+.loading-text { font-size: var(--text-sm); color: var(--ink-muted); }
+.pen-trace { stroke-dasharray: 100; stroke-dashoffset: 100; animation: pen-draw 1.8s ease-in-out infinite; }
+@keyframes pen-draw { 0% { stroke-dashoffset: 100; } 80%, 100% { stroke-dashoffset: 0; } }
 
-.spinner {
-  width: 36px;
-  height: 36px;
-  border: 3px solid var(--color-border);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.75s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
+.filed-wrap { margin-top: var(--space-5); overflow-x: auto; }
+.filed-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.filed-table th, .filed-table td { text-align: left; padding: var(--space-3) var(--space-3); border-bottom: 1px solid var(--grid-rule); white-space: nowrap; }
+.filed-table thead th { font-weight: 600; border-bottom: 1.5px solid var(--ink); padding-top: var(--space-2); padding-bottom: var(--space-2); }
+.filed-table td.score { font-weight: 600; text-align: right; }
+.filed-table thead th.score { text-align: right; }
+.filed-table tr.active td { background: var(--chart-paper-2); }
+.link-btn { background: none; border: 0; padding: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+.filed-empty { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-8) 0; font-size: var(--text-sm); color: var(--ink-muted); border-top: 1.5px solid var(--ink); }
+.filed-note { margin-top: var(--space-5); font-size: var(--text-sm); color: var(--ink-muted); }
 
-.loading-text {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-}
-
-/* Toast */
 .toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-  pointer-events: none;
+  position: fixed; left: 50%; bottom: calc(var(--dock-h) + var(--space-4)); z-index: 600;
+  translate: -50% 6px; max-width: calc(100vw - 32px);
+  background: var(--ink); color: var(--chart-paper); border-radius: 2px;
+  font-size: var(--text-sm); font-weight: 500; padding: var(--space-3) var(--space-5);
+  opacity: 0; transition: opacity 0.2s var(--ease-out), translate 0.2s var(--ease-out); pointer-events: none;
 }
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error   { background: var(--color-danger); }
+.toast.show { opacity: 1; translate: -50% 0; }
+.toast.error { background: var(--signal); color: oklch(98% 0.005 30); }
 
-/* ── Panel tabs ── */
-.panel-tabs {
-  display: flex;
-  border-bottom: 1px solid var(--color-border);
-  padding: 0 var(--space-6);
-  flex-shrink: 0;
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  background: var(--color-paper);
-}
-
-.panel-tab {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  padding: var(--space-3) var(--space-4);
-  cursor: pointer;
-  transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
-  margin-bottom: -1px;
-  white-space: nowrap;
-}
-.panel-tab:hover { color: var(--color-ink); }
-.panel-tab.active { color: var(--color-accent); border-bottom-color: var(--color-accent); }
-.panel-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; border-radius: 2px; }
-
-/* ── History view ── */
-.history-view {
-  padding: var(--space-6) var(--space-8);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.history-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-.history-table th {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  text-align: left;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-.history-table td {
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-ink);
-  vertical-align: middle;
-}
-.history-table tr:hover td { background: var(--color-paper-2); }
-.history-note {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.6;
-  padding: var(--space-3) var(--space-3);
-  background: var(--color-paper-2);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-}
-
-/* ── Integrations section ── */
-.integrations-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.mc-status-msg {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.55;
-  margin-top: var(--space-1);
-}
-.mc-status-msg.connected { color: var(--color-success); }
-.mc-status-msg a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
-
-.btn-schedule {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.15s var(--ease-out), opacity 0.15s var(--ease-out);
-}
-.btn-schedule:hover { transform: translateY(-1px); }
-.btn-schedule:active { transform: translateY(0); box-shadow: none; }
-.btn-schedule:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-schedule:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
-
-/* ── Mobile ── */
-@media (max-width: 768px) {
-  html, body { height: auto; }
-
-  .split-screen {
-    flex-direction: column;
-    height: auto;
-    overflow: visible;
-  }
-
-  .panel-left {
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-    overflow-y: visible;
-  }
-
-  .panel-right {
-    overflow-y: visible;
-    min-height: 60vh;
-  }
-
-  .results-scroll { padding: var(--space-4); }
-
-  .forecast-grid { grid-template-columns: repeat(4, 1fr); }
-
-  .results-bar { padding: var(--space-4); flex-wrap: wrap; }
-  .campaign-header { flex-direction: column; gap: var(--space-3); }
-
-  .nav-center { display: none; }
-}
-
-@media (max-width: 480px) {
-  .forecast-grid { grid-template-columns: repeat(2, 1fr); }
-}
-
-/* ── Reduced motion ── */
-@media (prefers-reduced-motion: reduce) {
-  .window-item { animation: none; }
-  .btn-cta:hover { transform: none; box-shadow: none; }
-  .toast { transition: opacity 0.15s var(--ease-out); transform: translateY(0); }
-  .nav { transition: none; }
-}
-.panel-left { padding-bottom: 88px; }
-.panel-right { padding-bottom: 72px; }
-
-@keyframes skeleton-pulse {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
-}
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes bar-grow {
-  from { transform: scaleX(0); }
-}
-.loading-overlay { background: color-mix(in oklch, var(--color-paper-2) 94%, transparent); }
-.skeleton-stack { display: flex; flex-direction: column; gap: var(--space-3); width: min(420px, 80%); }
-.skeleton {
-  display: block;
-  height: 56px;
-  border-radius: var(--radius-md);
-  background: var(--color-paper-3);
-  animation: skeleton-pulse 1.2s ease-in-out infinite;
-}
-.score-bar-fill { width: 100% !important; transform-origin: left; animation: bar-grow 0.5s var(--ease-out) both; }
-.window-item { animation: rise-in 0.26s var(--ease-out) both; }
-.window-item:nth-child(2) { animation-delay: 40ms; }
-.window-item:nth-child(3) { animation-delay: 80ms; }
-.window-item:nth-child(4) { animation-delay: 120ms; }
-.window-item:nth-child(5) { animation-delay: 160ms; }
-.window-item:nth-child(n+6) { animation-delay: 200ms; }
-.radio-pill:active, .btn-cta:active, .btn-secondary:active { transform: scale(0.97); }
-.btn-cta:disabled { cursor: not-allowed; }
-.toast { bottom: 72px; max-width: calc(100vw - 32px); white-space: normal; }
-
-@media (max-width: 768px) {
-  .panel-left { padding-bottom: 24px; }
-  .radio-pill, .btn-cta, .btn-secondary, .btn-geo, .btn-schedule, .panel-tab, .input-field { min-height: 44px; }
-  .radio-pill { display: inline-flex; align-items: center; }
+@media (max-width: 860px) {
+  .topbar { padding: var(--space-3) var(--space-4); gap: var(--space-4); flex-wrap: wrap; }
+  .crumb { display: none; }
+  .nav-status { margin-left: auto; }
+  .page { padding: var(--space-5) var(--space-4) calc(var(--dock-h) + var(--space-8)); gap: var(--space-5); }
+  .panel-left { padding: var(--space-4); }
+  .sentence { font-size: 1.05rem; line-height: 2.4; }
+  .folder { padding: var(--space-4); }
+  .sheet-title, .empty-title { font-size: var(--text-lg); }
+  .sheet-hint { display: block; }
+  .cols { grid-template-columns: 1fr; gap: var(--space-6); }
+  .conn-row { grid-template-columns: 1fr; gap: var(--space-1); }
+  .log-line { grid-template-columns: 2.2rem 1fr; }
+  .log-score { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; }
+  .btn-primary { width: 100%; }
+  .results-foot .btn-primary { width: auto; }
+  .step, .geo-btn { width: 36px; height: 36px; }
+  .seg-opt { min-height: 40px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .score-bar-fill, .window-item, .skeleton { animation: none; }
+  .pen-trace { animation: none; stroke-dashoffset: 50; }
+  .log-rule i { animation: none; }
+  .toast, .connections summary svg { transition: none; }
 }
 </style>
 </head>
 <body>
 
-<!-- N12 Banner nav -->
-<nav class="nav" id="main-nav" aria-label="Application navigation">
-  <div class="nav-inner">
-    <div class="nav-left">
-      <span class="nav-logo">STORMCAST<span>.</span></span>
-      <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">← All Apps</a>
-    </div>
-    <div class="nav-center">
-      <span class="nav-breadcrumb">Weather Email Optimizer</span>
-    </div>
-    <div class="nav-right">
-      <span class="nav-status-dot" id="nav-status-dot" aria-label="Status: idle" title="Status"></span>
-    </div>
-  </div>
-</nav>
+<header class="topbar" id="main-nav">
+  <span class="wordmark">
+    <svg width="20" height="18" viewBox="0 0 20 18" fill="none" aria-hidden="true"><path d="M1 8h4l3 6 4-11 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="7" r="2.2" fill="var(--brass)"/></svg>
+    Stormcast
+  </span>
+  <a href="../00-homepage/" class="back-link" aria-label="Back to all apps">All apps</a>
+  <span class="crumb">Weather send-time planner</span>
+  <span class="nav-status"><i class="nav-status-dot" id="nav-status-dot" aria-hidden="true"></i><span id="nav-status-text">Ready</span></span>
+</header>
 
-<!-- Split-Screen layout -->
-<div class="split-screen">
+<div class="page">
 
-  <!-- LEFT PANEL — Configure -->
   <aside class="panel-left" id="panel-left" aria-label="Campaign setup">
-    <p class="panel-eyebrow">Configure</p>
-
-    <!-- Location -->
-    <div class="config-section">
-      <p class="config-section-title">Location</p>
-      <div class="location-row">
-        <input
-          type="text"
-          class="input-field"
-          id="location-input"
-          placeholder="City or address…"
-          aria-label="Location"
-          autocomplete="off"
-        >
-        <button class="btn-geo" id="btn-geo" title="Use my location" aria-label="Use my current location">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-        </button>
+    <h2 class="sr">Station card</h2>
+    <form id="station-form" novalidate>
+      <p class="sentence" id="station-sentence">
+        Send
+        <span class="fld"><label class="sr" for="campaign-name">Campaign name</label><input type="text" id="campaign-name" placeholder="campaign name" maxlength="80" autocomplete="off" aria-describedby="station-sentence"></span>
+        to
+        <span class="fld aud">
+          <button type="button" class="step" id="aud-minus" aria-label="Decrease audience by 1,000"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          <label class="sr" for="audience-size">Audience size</label><input type="text" inputmode="numeric" id="audience-size" placeholder="12,000" autocomplete="off" aria-describedby="station-sentence">
+          <button type="button" class="step" id="aud-plus" aria-label="Increase audience by 1,000"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6 2v8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+        </span>
+        <span class="fld">
+          <span class="sr" id="cat-label">Campaign category</span>
+          <button type="button" class="cat-btn" id="category-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="cat-label category-btn"><span id="category-text">e-commerce</span><svg viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <ul class="cat-pop" id="category-list" role="listbox" aria-labelledby="cat-label" tabindex="-1" hidden>
+            <li role="option" id="cat-opt-ecommerce" data-value="ecommerce" data-short="e-commerce" aria-selected="true">E-commerce</li>
+            <li role="option" id="cat-opt-newsletter" data-value="newsletter" data-short="newsletter" aria-selected="false">Newsletter</li>
+            <li role="option" id="cat-opt-saas" data-value="saas" data-short="SaaS" aria-selected="false">SaaS</li>
+            <li role="option" id="cat-opt-dtc" data-value="dtc" data-short="DTC" aria-selected="false">DTC brand</li>
+          </ul>
+          <select class="sr" id="category" tabindex="-1" aria-hidden="true">
+            <option value="ecommerce">E-commerce</option>
+            <option value="newsletter">Newsletter</option>
+            <option value="saas">SaaS</option>
+            <option value="dtc">DTC brand</option>
+          </select>
+        </span>
+        subscribers in
+        <span class="fld city"><label class="sr" for="location-input">City</label><input type="text" id="location-input" placeholder="city or address" autocomplete="off" aria-describedby="station-sentence geo-hint"><button type="button" class="geo-btn" id="btn-geo" aria-label="Use my location"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 5l2.4 6.6L12 19l-2.4-7.4z"/></svg></button></span>,
+        in the best
+        <span class="seg" role="radiogroup" aria-label="Window length">
+          <label class="seg-opt" id="pill-1h"><input type="radio" name="window" value="1" checked><span>1h</span></label>
+          <label class="seg-opt" id="pill-2h"><input type="radio" name="window" value="2"><span>2h</span></label>
+          <label class="seg-opt" id="pill-4h"><input type="radio" name="window" value="4"><span>4h</span></label>
+          <label class="seg-opt" id="pill-hd"><input type="radio" name="window" value="12"><span>half day</span></label>
+        </span>
+        window.
+      </p>
+      <div class="station-actions">
+        <button type="submit" class="btn-primary" id="btn-analyze" aria-describedby="geo-hint">Find the best send times</button>
+        <p class="hint" id="geo-hint" aria-live="polite"></p>
       </div>
-      <p id="geo-hint" style="font-size:var(--text-xs);color:var(--color-ink-muted);line-height:1.5;"></p>
-    </div>
+    </form>
 
-    <div class="section-divider"></div>
-
-    <!-- Campaign details -->
-    <div class="config-section">
-      <p class="config-section-title">Campaign</p>
-
-      <div>
-        <label class="field-label" for="campaign-name">Campaign name</label>
-        <input
-          type="text"
-          class="input-field"
-          id="campaign-name"
-          placeholder="e.g. Summer Sale Launch"
-          maxlength="80"
-          aria-label="Campaign name"
-        >
+    <details class="connections" id="connections">
+      <summary><svg viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M3 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Connections (optional)</summary>
+      <div class="conn-rows">
+        <div class="conn-row">
+          <label for="owm-api-key">OpenWeatherMap key<small>Open-Meteo is used if blank</small></label>
+          <input type="password" id="owm-api-key" autocomplete="off">
+        </div>
+        <div class="conn-row">
+          <label for="mc-api-key">Mailchimp API key</label>
+          <input type="password" id="mc-api-key" placeholder="xxxxxxxxxxxxxxxx-us1" autocomplete="off">
+        </div>
+        <div class="conn-row">
+          <label for="mc-list-id">Mailchimp audience ID</label>
+          <input type="text" id="mc-list-id" placeholder="abc123def4" autocomplete="off">
+        </div>
+        <div class="conn-actions">
+          <button type="button" class="btn-line" id="btn-mc-connect">Connect Mailchimp</button>
+          <p class="mc-status-msg" id="mc-status-msg" role="status"></p>
+        </div>
       </div>
-
-      <div>
-        <label class="field-label" for="audience-size">Audience size</label>
-        <input
-          type="number"
-          class="input-field"
-          id="audience-size"
-          placeholder="e.g. 12000"
-          min="1"
-          aria-label="Audience size"
-        >
-      </div>
-
-      <div>
-        <label class="field-label" for="category">Category</label>
-        <select class="input-field" id="category" aria-label="Campaign category">
-          <option value="ecommerce">E-commerce</option>
-          <option value="newsletter">Newsletter</option>
-          <option value="saas">SaaS</option>
-          <option value="dtc">DTC Brand</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="section-divider"></div>
-
-    <!-- Window length -->
-    <div class="config-section">
-      <p class="config-section-title">Optimal window length</p>
-      <div class="radio-group" role="radiogroup" aria-label="Window length">
-        <label class="radio-pill selected" id="pill-1h">
-          <input type="radio" name="window" value="1" checked> 1h
-        </label>
-        <label class="radio-pill" id="pill-2h">
-          <input type="radio" name="window" value="2"> 2h
-        </label>
-        <label class="radio-pill" id="pill-4h">
-          <input type="radio" name="window" value="4"> 4h
-        </label>
-        <label class="radio-pill" id="pill-hd">
-          <input type="radio" name="window" value="12"> Half-day
-        </label>
-      </div>
-    </div>
-
-    <!-- CTA -->
-    <button class="btn-cta" id="btn-analyze" aria-label="Find best send times">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
-      Find Best Times
-    </button>
-
-    <div class="section-divider"></div>
-
-    <!-- Integrations -->
-    <div class="integrations-section">
-      <p class="config-section-title">Integrations</p>
-
-      <div>
-        <label class="field-label" for="owm-api-key">
-          OpenWeatherMap Key
-          <span style="font-weight:400;color:var(--color-ink-muted)"> (optional — uses Open-Meteo if blank)</span>
-        </label>
-        <input
-          type="password"
-          class="input-field"
-          id="owm-api-key"
-          placeholder="Paste your OWM API key…"
-          autocomplete="off"
-          aria-label="OpenWeatherMap API key"
-        >
-      </div>
-
-      <div>
-        <label class="field-label" for="mc-api-key">Mailchimp API Key</label>
-        <input
-          type="password"
-          class="input-field"
-          id="mc-api-key"
-          placeholder="xxxxxxxxxxxxxxxx-us1"
-          autocomplete="off"
-          aria-label="Mailchimp API key"
-        >
-      </div>
-
-      <div>
-        <label class="field-label" for="mc-list-id">Mailchimp Audience ID</label>
-        <input
-          type="text"
-          class="input-field"
-          id="mc-list-id"
-          placeholder="e.g. abc123def4"
-          autocomplete="off"
-          aria-label="Mailchimp audience list ID"
-        >
-      </div>
-
-      <button class="btn-secondary" id="btn-mc-connect" style="width:100%;justify-content:center;">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-        Connect Mailchimp
-      </button>
-      <p class="mc-status-msg" id="mc-status-msg"></p>
-    </div>
-
-    <div class="section-divider"></div>
-
-    <!-- Saved campaigns -->
-    <div class="config-section" style="flex:1;min-height:0;">
-      <p class="campaigns-header">Saved campaigns</p>
-      <div id="campaigns-list" role="list" aria-label="Saved campaigns">
-        <!-- populated by JS -->
-      </div>
-    </div>
-
+    </details>
   </aside>
 
-  <!-- RIGHT PANEL — Results -->
-  <main class="panel-right" id="panel-right" role="main">
-
-    <!-- Panel tabs -->
-    <div class="panel-tabs" role="tablist" aria-label="View">
-      <button class="panel-tab active" id="tab-analysis" role="tab" aria-selected="true" aria-controls="analysis-pane" data-tab="analysis">Analysis</button>
-      <button class="panel-tab" id="tab-history" role="tab" aria-selected="false" aria-controls="history-pane" data-tab="history">
-        History
-      </button>
+  <main class="panel-right" id="panel-right">
+    <div class="tabs" role="tablist" aria-label="View">
+      <button type="button" class="tab" id="tab-analysis" role="tab" aria-selected="true" aria-controls="analysis-pane" data-tab="analysis" tabindex="0">This week</button>
+      <button type="button" class="tab" id="tab-history" role="tab" aria-selected="false" aria-controls="history-pane" data-tab="history" tabindex="-1">Filed charts</button>
     </div>
 
-    <!-- Loading overlay -->
-    <div class="loading-overlay" id="loading-overlay" aria-live="polite" aria-label="Loading">
-      <div class="skeleton-stack" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div>
-      <p class="loading-text" id="loading-text">Fetching forecast…</p>
-    </div>
-
-    <!-- Empty state -->
-    <div class="panel-empty" id="main-empty">
-      <div class="panel-empty-icon">
-        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M12 17v4M8 19l2-2M16 19l-2-2"/></svg>
-      </div>
-      <p class="panel-empty-title">Find your send window</p>
-      <p class="panel-empty-sub">Enter a location, configure your campaign, and click <strong>Find Best Times</strong> to see when your audience is most likely to be indoors — and reading email.</p>
-    </div>
-
-    <!-- Results -->
-    <div id="results" role="region" aria-label="Analysis results">
-      <div class="results-scroll">
-
-        <!-- Eyebrow -->
-        <p class="results-eyebrow">Results</p>
-
-        <!-- Campaign header -->
-        <div class="campaign-header">
-          <div class="campaign-title-block">
-            <p class="campaign-name-display" id="result-campaign-name">Campaign</p>
-            <p class="campaign-meta-display" id="result-campaign-meta"></p>
-          </div>
-          <div class="campaign-actions">
-            <button class="btn-secondary" id="btn-export-ics">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              Add to Calendar
-            </button>
-            <button class="btn-secondary" id="btn-save-campaign">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-              Save
-            </button>
-          </div>
-        </div>
-
-        <!-- 7-day forecast -->
-        <div>
-          <div class="section-head">
-            <span class="section-title">7-Day Forecast</span>
-            <span class="section-sub" id="result-location-label"></span>
-          </div>
-          <div class="forecast-grid" id="forecast-grid" aria-label="7-day forecast"></div>
-        </div>
-
-        <!-- Best send windows -->
-        <div>
-          <div class="section-head">
-            <span class="section-title">Best Send Windows</span>
-            <span class="section-sub">Top 5 ranked by Send Score</span>
-          </div>
-          <div class="windows-list" id="windows-list" aria-label="Best send windows"></div>
-        </div>
-
-        <!-- Heatmap -->
-        <div>
-          <div class="section-head">
-            <span class="section-title">Hourly Send Score</span>
-            <span class="section-sub">Color = engagement potential (green = send)</span>
-          </div>
-          <div class="heatmap-wrap">
-            <div class="heatmap" id="heatmap" aria-label="Hourly send score heatmap"></div>
-          </div>
-        </div>
-
-        <!-- Recommendations -->
-        <div>
-          <div class="section-head">
-            <span class="section-title">Recommendations</span>
-          </div>
-          <div class="rec-list" id="rec-list" aria-label="Campaign recommendations"></div>
-        </div>
-
+    <div class="folder">
+      <div class="loading-overlay" id="loading-overlay" aria-live="polite">
+        <svg width="320" height="110" viewBox="0 0 320 110" aria-hidden="true">
+          <g stroke="var(--grid-fine)" stroke-width="1"><path d="M0 18.5h320M0 55.5h320M0 91.5h320M40.5 0v110M120.5 0v110M200.5 0v110M280.5 0v110"/></g>
+          <path class="pen-trace" pathLength="100" d="M4 84 C40 84 50 30 90 36 S140 90 180 60 S250 12 316 28" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <p class="loading-text" id="loading-text">Fetching forecast…</p>
       </div>
 
-      <div class="results-bar">
-        <p style="font-size:var(--text-sm);color:var(--color-ink-muted);flex:1" id="results-status"></p>
-        <button class="btn-schedule" id="btn-schedule-mc" style="display:none" aria-label="Schedule campaign with Mailchimp">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-          Schedule with Mailchimp
-        </button>
-      </div>
-    </div>
-
-    <!-- History view -->
-    <div id="history-pane" role="tabpanel" aria-labelledby="tab-history" style="display:none">
-      <div class="history-view">
-        <div class="section-head">
-          <span class="section-title">Campaign History</span>
-          <span class="section-sub">Past analyses saved to this browser</span>
+      <div id="analysis-pane" role="tabpanel" aria-labelledby="tab-analysis">
+        <div id="main-empty">
+          <h2 class="empty-title" id="empty-title">Week of today, not yet drawn</h2>
+          <p class="empty-copy">Fill in the station card and Stormcast draws this week's chart for your city.</p>
+          <div class="sheet-wrap">
+            <div class="sheet-scroll" id="empty-scroll" tabindex="0" aria-label="Sample chart, scrolls sideways">
+              <div class="sheet-inner" id="empty-sheet"></div>
+            </div>
+            <p class="sheet-hint">Scroll the chart sideways for the rest of the week.</p>
+          </div>
         </div>
-        <div id="history-table-wrap"></div>
-        <p class="history-note">
-          Open rate correlation requires ESP integration. Connect Mailchimp in the sidebar to import historical send metrics and enable weather-vs-open-rate analysis.
-        </p>
+
+        <div id="results" role="region" aria-label="Analysis results" hidden>
+          <div class="sheet-head">
+            <div>
+              <h2 class="sheet-title" id="result-sheet-title">Week of</h2>
+              <p class="sheet-sub"><strong id="result-campaign-name">Campaign</strong> <span id="result-campaign-meta"></span></p>
+            </div>
+            <div class="sheet-actions">
+              <button type="button" class="btn-text" id="btn-export-ics">Add to calendar</button>
+              <button type="button" class="btn-text" id="btn-save-campaign">File this chart</button>
+            </div>
+          </div>
+
+          <div class="sheet-wrap">
+            <div class="sheet-scroll" id="sheet-scroll" tabindex="0" aria-label="Weekly send score chart, scrolls sideways">
+              <div class="sheet-inner">
+                <div id="heatmap"></div>
+                <ul class="captions" id="forecast-grid" role="list" aria-label="7-day forecast"></ul>
+              </div>
+            </div>
+            <p class="sheet-hint">Scroll the chart sideways for the rest of the week.</p>
+            <div class="legend" aria-label="Chart legend">
+              <span><svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true"><path d="M1 8l6-5 6 4 6-5 6 3" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Hourly send score, 0 to 100</span>
+              <span><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true"><rect width="17" height="12" fill="color-mix(in oklch, var(--rain) 14%, var(--chart-paper))"/><rect x="17" width="17" height="12" fill="color-mix(in oklch, var(--rain) 55%, var(--chart-paper))"/></svg>Lighter: drier, people outside. Deeper blue: wetter, people indoors.</span>
+              <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="var(--brass)"/></svg>Brass flag: recommended window</span>
+            </div>
+          </div>
+
+          <div class="cols">
+            <section class="logbook" aria-labelledby="h-logbook">
+              <h3 class="sec-title" id="h-logbook">Best send windows</h3>
+              <p class="sec-sub" id="log-sub">Top 5, best first</p>
+              <ol id="windows-list" aria-labelledby="h-logbook"></ol>
+            </section>
+            <aside class="remarks" aria-labelledby="h-remarks">
+              <h3 class="sec-title" id="h-remarks">Forecaster's remarks</h3>
+              <ul id="rec-list"></ul>
+            </aside>
+          </div>
+
+          <div class="results-foot">
+            <p id="results-status"></p>
+            <button type="button" class="btn-primary" id="btn-schedule-mc" hidden aria-describedby="results-status">Schedule in Mailchimp</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="history-pane" role="tabpanel" aria-labelledby="tab-history" hidden>
+        <h2 class="sheet-title">Filed charts</h2>
+        <p class="sheet-sub">Charts you filed in this browser.</p>
+        <div class="filed-wrap" id="history-table-wrap"><div id="campaigns-list"></div></div>
+        <p class="filed-note">Scores estimate indoor time, not opens. Open rates are not imported.</p>
       </div>
     </div>
-
   </main>
 </div>
 
-<!-- Toast -->
-<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script>
-function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
-
-// N12 nav scroll retract — listen on right panel (split-screen, panel scrolls)
-(function() {
-  const nav = document.getElementById('main-nav');
-  const panel = document.getElementById('panel-right');
-  const leftPanel = document.getElementById('panel-left');
-  function onScroll(e) {
-    if (e.target.scrollTop > 80) nav.classList.add('is-retracted');
-    else nav.classList.remove('is-retracted');
-  }
-  panel.addEventListener('scroll', onScroll, { passive: true });
-  leftPanel.addEventListener('scroll', onScroll, { passive: true });
-  // Also handle window scroll for mobile stacked layout
-  window.addEventListener('scroll', function() {
-    if (window.scrollY > 80) nav.classList.add('is-retracted');
-    else nav.classList.remove('is-retracted');
-  }, { passive: true });
-})();
-</script>
-
-<script>
-// ── Constants ──────────────────────────────────────────────────────────────
 const DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const CATEGORY_LABEL = { ecommerce: 'E-commerce', newsletter: 'Newsletter', saas: 'SaaS', dtc: 'DTC brand' };
+const CATEGORY_SHORT = { ecommerce: 'e-commerce', newsletter: 'newsletter', saas: 'SaaS', dtc: 'DTC' };
+const CATEGORY_WEIGHT = { ecommerce: 1.0, newsletter: 1.15, saas: 0.9, dtc: 1.05 };
 
-// Category engagement weights (how much each category benefits from bad-weather timing)
-const CATEGORY_WEIGHT = {
-  ecommerce: 1.0,
-  newsletter: 1.15,
-  saas: 0.9,
-  dtc: 1.05,
-};
-
-// Peak send hours by time-of-day factor (0–1)
 function timeOfDayFactor(hour) {
-  // Peak: 10–11am and 2–4pm
   const peaks = [
     { center: 10.5, width: 2.0, strength: 1.0 },
     { center: 15.0, width: 3.0, strength: 0.85 },
@@ -1346,69 +547,49 @@ function timeOfDayFactor(hour) {
   return best;
 }
 
-// ── Send Score calculation ─────────────────────────────────────────────────
-// precipProb: 0–100, cloudCover: 0–100, temp: °C, hour: 0–23, category: string
 function computeSendScore(precipProb, cloudCover, temp, hour, category) {
-  // 1. Base from precipitation probability (inverted: more rain = higher score)
-  let base = precipProb; // 0–100
-
-  // 2. Cloud cover factor
+  let base = precipProb;
   if (cloudCover > 70) base += 15;
   else if (cloudCover > 50) base += 7;
-
-  // 3. Temperature extremes
   if (temp < 0 || temp > 35) base += 10;
-  else if (temp >= 18 && temp <= 26) base -= 8; // pleasant outdoors
-
-  // 4. Time of day
-  const tod = timeOfDayFactor(hour); // 0–1
-  base = base * 0.65 + tod * 55; // weighted blend
-
-  // 5. Category weight
-  const w = CATEGORY_WEIGHT[category] ?? 1.0;
-  base *= w;
-
+  else if (temp >= 18 && temp <= 26) base -= 8;
+  const tod = timeOfDayFactor(hour);
+  base = base * 0.65 + tod * 55;
+  base *= CATEGORY_WEIGHT[category] ?? 1.0;
   return Math.round(Math.max(0, Math.min(100, base)));
 }
 
-function scoreClass(s) {
-  if (s >= 65) return 'score-high';
-  if (s >= 40) return 'score-mid';
-  return 'score-low';
-}
-
-function scoreLabel(s) {
-  if (s >= 65) return 'Prime';
-  if (s >= 40) return 'Good';
-  return 'Low';
-}
-
-function heatColor(score) {
-  if (score >= 70) return 'var(--heatmap-band-3)';
-  if (score >= 50) return 'var(--heatmap-band-2)';
-  if (score >= 25) return 'var(--heatmap-band-1)';
-  return 'var(--heatmap-band-0)';
-}
-
-// Date helpers
 function parseDate(str) {
   const [y,m,d] = str.split('-').map(Number);
   return new Date(y, m - 1, d);
+}
+function isoDate(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 function fmtDate(str) {
   const d = parseDate(str);
   return `${DAYS_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
+function fmtDay(str) {
+  const d = parseDate(str);
+  return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
+}
 function fmtHour(h) {
-  const ampm = h < 12 ? 'am' : 'pm';
-  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+  const hh = h % 24;
+  const ampm = hh < 12 ? 'am' : 'pm';
+  const h12 = hh === 0 ? 12 : hh > 12 ? hh - 12 : hh;
   return `${h12}${ampm}`;
+}
+function fmtClock(d) {
+  const h = d.getHours();
+  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
 }
 function esc(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+function el(id) { return document.getElementById(id); }
 
-// ── Storage ────────────────────────────────────────────────────────────────
 const db = {
   campaigns: {
     get: () => { try { return JSON.parse(localStorage.getItem('stormcast_campaigns') || '[]'); } catch { return []; } },
@@ -1416,12 +597,10 @@ const db = {
   },
 };
 
-// ── App state ──────────────────────────────────────────────────────────────
 let campaigns = db.campaigns.get();
-let currentAnalysis = null; // { campaign, location, days (7), hourly (7×24), windows, recs }
+let currentAnalysis = null;
 let activeCampaignId = null;
 
-// ── Geocoding via Open-Meteo, Nominatim for addresses ────────────────────────────────────────────────
 async function geocode(query) {
   try {
     const om = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en`, { signal: AbortSignal.timeout(8000) });
@@ -1436,13 +615,10 @@ async function geocode(query) {
   return { name: data[0].display_name.split(',').slice(0,2).join(',').trim(), lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
 }
 
-// ── Weather fetch — Open-Meteo (free) or OpenWeatherMap (API key) ──────────
 async function fetchForecast(lat, lon) {
-  const owmKey = (document.getElementById('owm-api-key')?.value || '').trim();
-  if (owmKey) {
-    return fetchForecastOWM(lat, lon, owmKey);
-  }
-  return fetchForecastOpenMeteo(lat, lon);
+  const owmKey = (el('owm-api-key')?.value || '').trim();
+  if (owmKey) return { data: await fetchForecastOWM(lat, lon, owmKey), source: 'OpenWeatherMap' };
+  return { data: await fetchForecastOpenMeteo(lat, lon), source: 'Open-Meteo' };
 }
 
 async function fetchForecastOpenMeteo(lat, lon) {
@@ -1455,7 +631,6 @@ async function fetchForecastOpenMeteo(lat, lon) {
 }
 
 async function fetchForecastOWM(lat, lon, apiKey) {
-  // OpenWeatherMap 5-day/3-hour forecast (spec provider)
   const url = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${encodeURIComponent(apiKey)}&units=metric&cnt=40`;
   const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) {
@@ -1463,16 +638,14 @@ async function fetchForecastOWM(lat, lon, apiKey) {
     try { const j = await r.json(); if (j.message) msg = j.message; } catch {}
     throw new Error(msg);
   }
-  const data = await r.json();
-  return transformOWMToOpenMeteo(data);
+  return transformOWMToOpenMeteo(await r.json());
 }
 
-// Transform OWM 3-hour forecast → Open-Meteo hourly shape
 function transformOWMToOpenMeteo(owmData) {
   const times = [], precipitation_probability = [], cloudcover = [], temperature_2m = [], windspeed_10m = [];
+  const pad = n => String(n).padStart(2, '0');
   for (const item of owmData.list) {
     const dt = new Date(item.dt * 1000);
-    const pad = n => String(n).padStart(2, '0');
     times.push(`${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:00`);
     precipitation_probability.push(Math.round((item.pop || 0) * 100));
     cloudcover.push(item.clouds?.all || 0);
@@ -1482,14 +655,9 @@ function transformOWMToOpenMeteo(owmData) {
   return { hourly: { time: times, precipitation_probability, cloudcover, temperature_2m, windspeed_10m } };
 }
 
-// ── Process forecast data ──────────────────────────────────────────────────
 function processForecast(data, category, windowLen) {
-  const times = data.hourly.time; // "2026-06-07T00:00"
-  const precips = data.hourly.precipitation_probability;
-  const clouds = data.hourly.cloudcover;
-  const temps = data.hourly.temperature_2m;
+  const { time: times, precipitation_probability: precips, cloudcover: clouds, temperature_2m: temps } = data.hourly;
 
-  // Build per-hour matrix: [{date, hour, precip, cloud, temp, score}]
   const hourly = times.map((t, i) => {
     const [datePart, timePart] = t.split('T');
     const hour = parseInt(timePart.split(':')[0]);
@@ -1497,70 +665,49 @@ function processForecast(data, category, windowLen) {
     return { date: datePart, hour, precip: precips[i], cloud: clouds[i], temp: temps[i], score };
   });
 
-  // Per-day summaries
   const dayMap = {};
-  for (const h of hourly) {
-    if (!dayMap[h.date]) dayMap[h.date] = { hours: [] };
-    dayMap[h.date].hours.push(h);
-  }
+  for (const h of hourly) (dayMap[h.date] ||= { hours: [] }).hours.push(h);
 
   const days = Object.entries(dayMap).map(([date, d]) => {
     const hrs = d.hours;
-    const avgPrecip = Math.round(hrs.reduce((s,h) => s+h.precip, 0) / hrs.length);
-    const avgCloud  = Math.round(hrs.reduce((s,h) => s+h.cloud,  0) / hrs.length);
-    const avgTemp   = Math.round(hrs.reduce((s,h) => s+h.temp,   0) / hrs.length);
-    const maxTemp   = Math.round(Math.max(...hrs.map(h=>h.temp)));
-    const minTemp   = Math.round(Math.min(...hrs.map(h=>h.temp)));
-    const dayScore  = Math.round(hrs.reduce((s,h) => s+h.score,  0) / hrs.length);
-    const icon = weatherIcon(avgPrecip, avgCloud, avgTemp);
-    return { date, avgPrecip, avgCloud, avgTemp, maxTemp, minTemp, dayScore, icon, hours: hrs };
+    const avg = k => Math.round(hrs.reduce((s,h) => s + h[k], 0) / hrs.length);
+    return {
+      date, hours: hrs,
+      avgPrecip: avg('precip'), avgCloud: avg('cloud'), avgTemp: avg('temp'), dayScore: avg('score'),
+      maxTemp: Math.round(Math.max(...hrs.map(h => h.temp))),
+      minTemp: Math.round(Math.min(...hrs.map(h => h.temp))),
+    };
   });
 
-  // Find top send windows (slide windowLen-hour blocks across all hours)
   const windows = [];
   for (const day of days) {
     const hrs = day.hours;
     for (let start = 0; start <= 24 - windowLen; start++) {
       const block = hrs.slice(start, start + windowLen);
       if (!block.length) continue;
-      const avgScore = Math.round(block.reduce((s,h) => s+h.score, 0) / block.length);
-      const endHour = start + windowLen;
+      const mean = k => Math.round(block.reduce((s,h) => s + h[k], 0) / block.length);
       windows.push({
-        date: day.date,
-        startHour: start,
-        endHour,
-        score: avgScore,
-        avgPrecip: Math.round(block.reduce((s,h) => s+h.precip, 0) / block.length),
-        avgCloud: Math.round(block.reduce((s,h) => s+h.cloud,  0) / block.length),
-        avgTemp: block[0].temp,
-        icon: day.icon,
+        date: day.date, startHour: start, endHour: start + windowLen,
+        score: mean('score'), avgPrecip: mean('precip'), avgCloud: mean('cloud'), avgTemp: block[0].temp,
       });
     }
   }
 
   windows.sort((a, b) => b.score - a.score);
   const topWindows = deduplicateWindows(windows, 5);
-
-  const recs = buildRecommendations(days, topWindows, category);
-
-  return { days, hourly, windows: topWindows, recs };
+  return { days, hourly, windows: topWindows, recs: buildRecommendations(days, topWindows, category) };
 }
 
-// Avoid clustering top windows on the same day/hour
 function deduplicateWindows(windows, n) {
   const result = [];
-  const usedDates = new Set();
   const usedDayHour = new Set();
-
   for (const w of windows) {
-    const key = `${w.date}-${Math.floor(w.startHour / 2)}`; // 2h buckets
+    const key = `${w.date}-${Math.floor(w.startHour / 2)}`;
     if (usedDayHour.has(key)) continue;
     usedDayHour.add(key);
     result.push(w);
     if (result.length >= n) break;
   }
-
-  // If not enough deduped, fill with remaining
   if (result.length < n) {
     const ids = new Set(result.map(r => `${r.date}-${r.startHour}`));
     for (const w of windows) {
@@ -1571,235 +718,268 @@ function deduplicateWindows(windows, n) {
   return result.slice(0, n);
 }
 
-// ── SVG icon system — no emoji ─────────────────────────────────────────────
-const WEATHER_SVG = {
-  sun:        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>`,
-  'cloud-sun':`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.93 4.93l1.41 1.41M2 12h2M19.07 4.93l-1.41 1.41"/><path d="M13.5 17H9a5 5 0 0 1 0-10 6 6 0 0 1 11.48 2A3.5 3.5 0 0 1 17 17Z"/></svg>`,
-  cloud:      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
-  drizzle:    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M9 20v2M13 20v2"/></svg>`,
-  rain:       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M11 21v2M7 20v2M15 21v2"/></svg>`,
-  storm:      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><polyline points="13 11 11 15 14 15 12 19"/></svg>`,
-  snow:       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M8 22l2-2 2 2M14 22l2-2 2 2"/></svg>`,
-};
+const TICK_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const DASH_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 8h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 
-const REC_SVG = {
-  target:  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>`,
-  alert:   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
-  info:    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`,
-};
-
-function weatherSVG(key, size) {
-  const raw = WEATHER_SVG[key] || WEATHER_SVG.cloud;
-  const s = size || 24;
-  return raw.replace('<svg ', `<svg width="${s}" height="${s}" `);
-}
-
-// ── Weather icon from conditions — returns icon key string ─────────────────
-function weatherIcon(precip, cloud, temp) {
-  if (precip > 70) return cloud > 80 ? 'storm' : 'rain';
-  if (precip > 40) return 'drizzle';
-  if (temp < 0 && precip > 20) return 'snow';
-  if (cloud > 80) return 'cloud';
-  if (cloud > 50) return 'cloud-sun';
-  if (cloud > 20) return 'cloud-sun';
-  return 'sun';
-}
-
-// ── Build recommendations ──────────────────────────────────────────────────
 function buildRecommendations(days, windows, category) {
   const recs = [];
-
-  // Find best window
   if (windows.length > 0) {
     const best = windows[0];
     recs.push({
-      type: 'positive',
-      iconKey: 'target',
-      text: `<strong>Best opportunity:</strong> ${fmtDate(best.date)}, ${fmtHour(best.startHour)}–${fmtHour(best.endHour)} — ` +
-        `${best.score}/100 Send Score. ${best.avgPrecip}% precipitation expected, high indoor dwell time.`,
+      type: 'best',
+      text: `<strong>Best opportunity:</strong> ${fmtDate(best.date)}, ${fmtHour(best.startHour)} to ${fmtHour(best.endHour)}, score ${best.score} of 100. ${best.avgPrecip}% rain expected, so people stay in.`,
     });
   }
-
-  // Worst day to send
-  const sortedByScore = [...days].sort((a,b) => a.dayScore - b.dayScore);
-  const worst = sortedByScore[0];
+  const worst = [...days].sort((a, b) => a.dayScore - b.dayScore)[0];
   if (worst && worst.dayScore < 35) {
     recs.push({
-      type: 'negative',
-      iconKey: 'alert',
-      text: `<strong>Avoid:</strong> ${fmtDate(worst.date)} — clear or pleasant weather forecast (Send Score ${worst.dayScore}/100). ` +
-        `Audience likely to be outdoors. Save your send budget for a better window.`,
+      type: 'avoid',
+      text: `<strong>Avoid:</strong> ${fmtDate(worst.date)}. Clear or pleasant weather (day score ${worst.dayScore}), so the audience is likely outdoors. Save your send for a better window.`,
     });
   }
-
-  // Category-specific tip
   const catTips = {
-    ecommerce: 'Rainy afternoon windows (2–4pm) convert best for e-commerce — shoppers browse to cure boredom indoors.',
-    newsletter: 'Morning windows (10–11am) on overcast days see higher open rates for newsletters — quieter news cycles.',
-    saas: 'SaaS emails perform well in mid-morning windows even on moderate weather — focus on peak hours over weather.',
-    dtc: 'DTC audiences respond strongly to weekend rain — pair bad-weather sends with cozy, stay-in creative copy.',
+    ecommerce: 'Rainy afternoon windows (2 to 4pm) convert best for e-commerce, because shoppers browse indoors to pass the time.',
+    newsletter: 'Morning windows (10 to 11am) on overcast days see higher open rates for newsletters, with quieter news cycles.',
+    saas: 'SaaS emails perform well in mid-morning windows even on moderate weather. Favour peak hours over weather.',
+    dtc: 'DTC audiences respond strongly to weekend rain. Pair bad-weather sends with cozy, stay-in creative.',
   };
   recs.push({
-    type: 'positive',
-    iconKey: 'info',
-    text: catTips[category] ?? 'Match your creative copy to the weather conditions at send time for maximum relevance.',
+    type: 'best',
+    text: catTips[category] ?? 'Match your creative copy to the weather conditions at send time.',
   });
-
   return recs;
-}
-
-// ── Render functions ───────────────────────────────────────────────────────
-
-function renderForecastGrid(days) {
-  const grid = document.getElementById('forecast-grid');
-  grid.innerHTML = '';
-  for (const d of days) {
-    const sc = scoreClass(d.dayScore);
-    const card = document.createElement('div');
-    card.className = `day-card ${sc}`;
-    card.setAttribute('aria-label', `${fmtDate(d.date)}, Send Score ${d.dayScore}`);
-    card.innerHTML = `
-      <div class="day-name">${DAYS_SHORT[parseDate(d.date).getDay()]}</div>
-      <div class="day-date">${parseDate(d.date).getDate()} ${MONTHS_SHORT[parseDate(d.date).getMonth()]}</div>
-      <div class="day-icon">${weatherSVG(d.icon, 28)}</div>
-      <div class="day-temp">${d.minTemp}° / ${d.maxTemp}°C</div>
-      <div class="day-temp" style="margin-bottom:var(--space-1)">${d.avgPrecip}% rain</div>
-      <div class="day-score-val ${sc}">${d.dayScore}</div>
-      <div class="day-score-label">Send Score</div>
-    `;
-    grid.appendChild(card);
-  }
-}
-
-function renderWindows(windows) {
-  const list = document.getElementById('windows-list');
-  list.innerHTML = '';
-  if (!windows.length) {
-    list.innerHTML = '<p style="color:var(--color-ink-muted);font-size:var(--text-sm);">No send windows found for this period.</p>';
-    return;
-  }
-  windows.forEach((w, i) => {
-    const reason = buildWindowReason(w);
-    const item = document.createElement('div');
-    item.className = 'window-item';
-    item.style.animationDelay = `${i * 0.06}s`;
-    item.innerHTML = `
-      <div class="window-rank">${i + 1}</div>
-      <div class="window-icon">${weatherSVG(w.icon, 24)}</div>
-      <div class="window-body">
-        <div class="window-datetime">${fmtDate(w.date)} · ${fmtHour(w.startHour)}–${fmtHour(w.endHour)}</div>
-        <div class="window-reason">${reason}</div>
-      </div>
-      <div class="window-score-block">
-        <div class="window-score-num">${w.score}</div>
-        <div class="window-score-label">Send Score</div>
-        <div class="score-bar"><div class="score-bar-fill" style="transform:scaleX(${w.score / 100})"></div></div>
-      </div>
-    `;
-    list.appendChild(item);
-  });
 }
 
 function buildWindowReason(w) {
   const parts = [];
-  if (w.avgPrecip >= 70) parts.push('Heavy rain expected — high indoor activity');
-  else if (w.avgPrecip >= 40) parts.push('Significant precipitation likely');
+  if (w.avgPrecip >= 70) parts.push('Heavy rain expected, high indoor activity');
+  else if (w.avgPrecip >= 40) parts.push('Significant rain likely');
   else if (w.avgPrecip >= 20) parts.push('Light rain possible');
-  else parts.push('Dry conditions — indoor score from time of day');
-
-  if (w.avgCloud > 70) parts.push('overcast skies add +15 pts');
+  else parts.push('Dry conditions, indoor score comes from time of day');
+  if (w.avgCloud > 70) parts.push('overcast skies add 15 points');
   if (w.avgTemp < 0) parts.push('freezing temperatures keep people in');
   else if (w.avgTemp > 35) parts.push('extreme heat drives indoor time');
-
   const hour = w.startHour;
-  if ((hour >= 10 && hour <= 11) || (hour >= 14 && hour <= 16)) {
-    parts.push('peak send-time window');
-  }
-
-  return parts.join(' · ');
+  if ((hour >= 10 && hour <= 11) || (hour >= 14 && hour <= 16)) parts.push('peak send time');
+  return parts.join('; ');
 }
 
-function renderHeatmap(days, hourly, category) {
-  const hm = document.getElementById('heatmap');
-  hm.innerHTML = '';
+const GUTTER = 44, TOP = 44, PLOT_H = 180, RIGHT = 8, COL_MIN = 120;
 
-  // Corner cell
-  hm.appendChild(el('div', 'heatmap-hour-label', ''));
-
-  // Day headers
-  for (const d of days) {
-    const cell = el('div', 'heatmap-day-header');
-    cell.textContent = DAYS_SHORT[parseDate(d.date).getDay()];
-    hm.appendChild(cell);
-  }
-
-  // 24 rows
-  for (let hour = 0; hour < 24; hour++) {
-    // Hour label
-    const lbl = el('div', 'heatmap-hour-label');
-    lbl.textContent = fmtHour(hour);
-    hm.appendChild(lbl);
-
-    // One cell per day
-    for (const d of days) {
-      const h = hourly.find(x => x.date === d.date && x.hour === hour);
-      const score = h ? h.score : 0;
-      const cell = el('div', 'heatmap-cell');
-      cell.style.setProperty('--cell-bg', heatColor(score));
-      cell.style.background = heatColor(score);
-      cell.title = `${fmtDate(d.date)} ${fmtHour(hour)}: Send Score ${score}`;
-      cell.setAttribute('aria-label', `${fmtDate(d.date)} ${fmtHour(hour)}, score ${score}`);
-      hm.appendChild(cell);
-    }
-  }
+function sheetGeometry(host) {
+  const avail = host.clientWidth || 0;
+  const W = Math.max(GUTTER + 7 * COL_MIN + RIGHT, avail);
+  const colW = (W - GUTTER - RIGHT) / 7;
+  return { W, colW, hourW: colW / 24, H: TOP + PLOT_H + 8 };
 }
 
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
+function rainFill(p) {
+  if (p < 10) return 'none';
+  const pct = Math.round(12 + 48 * Math.min(100, p) / 100);
+  return `color-mix(in oklch, var(--rain) ${pct}%, var(--chart-paper))`;
+}
+
+function sheetFrame(g, dayCount, rainCols) {
+  const { W, colW, hourW, H } = g;
+  const y = s => TOP + (1 - s / 100) * PLOT_H;
+  let out = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="var(--font-body)" font-size="12.8">`;
+  out += `<g aria-hidden="true">`;
+  if (rainCols) rainCols.forEach((p, i) => {
+    const f = rainFill(p);
+    if (f !== 'none') out += `<rect x="${GUTTER + i * hourW}" y="${TOP}" width="${hourW + 0.4}" height="${PLOT_H}" style="fill:${f}"/>`;
+  });
+  for (const s of [25, 75]) out += `<path d="M${GUTTER} ${y(s)}H${W - RIGHT}" stroke="var(--grid-fine)"/>`;
+  for (let i = 0; i < dayCount; i++) for (const h of [6, 12, 18]) {
+    const x = GUTTER + (i * 24 + h) * hourW;
+    out += `<path d="M${x} ${TOP}V${TOP + PLOT_H}" stroke="var(--grid-fine)"/>`;
+  }
+  out += `<path d="M${GUTTER} ${y(50)}H${W - RIGHT}" stroke="var(--grid-rule)"/>`;
+  for (let i = 0; i <= dayCount; i++) {
+    const x = GUTTER + i * colW;
+    out += `<path d="M${x} ${TOP}V${TOP + PLOT_H}" stroke="var(--grid-rule)"/>`;
+  }
+  out += `<path d="M${GUTTER} ${TOP}H${W - RIGHT}M${GUTTER} ${TOP + PLOT_H}H${W - RIGHT}" stroke="var(--grid-rule)"/>`;
+  for (const s of [0, 50, 100]) out += `<text x="${GUTTER - 8}" y="${y(s) + 4}" text-anchor="end" fill="var(--ink-muted)" style="font-variant-numeric:tabular-nums">${s}</text>`;
+  for (let i = 0; i < dayCount; i++) out += `<text x="${GUTTER + (i + 0.5) * colW}" y="${TOP + PLOT_H - 6}" text-anchor="middle" fill="var(--ink-muted)">noon</text>`;
+  out += `</g>`;
+  return out;
+}
+
+function tracePoints(g, scores) {
+  return scores.map((s, i) => `${(GUTTER + (i + 0.5) * g.hourW).toFixed(1)},${(TOP + (1 - s / 100) * PLOT_H).toFixed(1)}`).join(' ');
+}
+
+function flagMarkup(g, x, yTrace, label, ghost, href) {
+  const cy = 18;
+  const inner = `<path d="M${x} ${cy + 11}V${yTrace}" stroke="var(--brass)" stroke-width="1.5"/>` +
+    `<circle cx="${x}" cy="${cy}" r="11" fill="var(--brass)"/>` +
+    `<text x="${x}" y="${cy + 4.5}" text-anchor="middle" font-weight="600" fill="var(--brass-ink)">${label}</text>`;
+  return href
+    ? `<a href="${href}" aria-label="Window ${label}, go to logbook line">${inner}</a>`
+    : `<g opacity="0.4" aria-hidden="true">${inner}</g>`;
+}
+
+function renderSheet(analysis) {
+  const host = el('heatmap');
+  const g = sheetGeometry(el('sheet-scroll'));
+  const { days, hourly, windows } = analysis;
+  const scores = days.flatMap(d => d.hours.map(h => h.score));
+  const rain = days.flatMap(d => d.hours.map(h => h.precip));
+  const y = s => TOP + (1 - s / 100) * PLOT_H;
+  let svg = sheetFrame(g, days.length, rain);
+
+  windows.forEach(w => {
+    const di = days.findIndex(d => d.date === w.date);
+    if (di < 0) return;
+    svg += `<rect x="${GUTTER + (di * 24 + w.startHour) * g.hourW}" y="${TOP}" width="${(w.endHour - w.startHour) * g.hourW}" height="${PLOT_H}" fill="none" stroke="var(--brass)" stroke-width="1.5" aria-hidden="true"/>`;
+  });
+
+  const best = windows[0];
+  const summary = best
+    ? `Hourly send score for the week, drawn over rain probability. Best window: ${fmtDate(best.date)}, ${fmtHour(best.startHour)} to ${fmtHour(best.endHour)}, score ${best.score}.`
+    : 'Hourly send score for the week, drawn over rain probability.';
+  svg += `<g role="img" aria-label="${esc(summary)}">`;
+  svg += `<polyline points="${tracePoints(g, scores)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  days.forEach((d, i) => {
+    const cx = GUTTER + (i + 0.5) * g.colW;
+    svg += `<path d="M${cx - 18} ${y(d.dayScore)}H${cx + 18}" stroke="var(--ink-muted)" stroke-width="3" stroke-linecap="butt"/>`;
+  });
+  svg += `</g>`;
+
+  windows.forEach((w, i) => {
+    const di = days.findIndex(d => d.date === w.date);
+    if (di < 0) return;
+    const mid = (w.startHour + w.endHour) / 2;
+    const x = GUTTER + (di * 24 + mid) * g.hourW;
+    const idx = Math.min(scores.length - 1, di * 24 + Math.min(23, Math.floor(mid)));
+    svg += flagMarkup(g, x, y(scores[idx]), i + 1, false, `#log-${i + 1}`);
+  });
+  svg += `</svg>`;
+
+  const rows = days.map(d => {
+    const cells = d.hours.map(h => `<td>${h.score}</td>`).join('');
+    return `<tr><th scope="row">${fmtDate(d.date)}</th>${cells}</tr>`;
+  }).join('');
+  const heads = Array.from({ length: 24 }, (_, h) => `<th scope="col">${fmtHour(h)}</th>`).join('');
+  host.innerHTML = svg +
+    `<div class="sr"><table><caption>Hourly send score by day and hour</caption><thead><tr><td></td>${heads}</tr></thead><tbody>${rows}</tbody></table></div>`;
+
+  const grid = el('forecast-grid');
+  grid.style.gridTemplateColumns = `repeat(7, ${g.colW}px)`;
+  grid.style.paddingLeft = `${GUTTER}px`;
+  grid.style.width = `${g.W}px`;
+  grid.innerHTML = days.map(d => {
+    const dt = parseDate(d.date);
+    const full = `${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dt.getDay()]} ${dt.getDate()} ${['January','February','March','April','May','June','July','August','September','October','November','December'][dt.getMonth()]}`;
+    const label = `${full}, ${d.minTemp} to ${d.maxTemp} degrees, ${d.avgPrecip}% rain, day score ${d.dayScore}`;
+    return `<li class="cap" role="listitem" aria-label="${label}"><b>${fmtDate(d.date)}</b>${d.minTemp} to ${d.maxTemp}°C<br>${d.avgPrecip}% rain<br>avg ${d.dayScore}</li>`;
+  }).join('');
+}
+
+function renderEmptySheet() {
+  const scroll = el('empty-scroll');
+  const g = sheetGeometry(scroll);
+  const today = new Date();
+  const dates = Array.from({ length: 7 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i); return d; });
+  el('empty-title').textContent = `Week of ${dates[0].getDate()} ${MONTHS_SHORT[dates[0].getMonth()]}, not yet drawn`;
+
+  const scores = [];
+  for (let d = 0; d < 7; d++) for (let h = 0; h < 24; h++) {
+    scores.push(Math.round(Math.min(88, 16 + timeOfDayFactor(h) * 58 + 8 * Math.sin(d * 1.7 + h / 3))));
+  }
+  const gi = 3 * 24 + 10;
+  scores[gi - 1] = 84; scores[gi] = 91; scores[gi + 1] = 86;
+
+  let svg = sheetFrame(g, 7, null);
+  const y0 = TOP + (1 - scores[0] / 100) * PLOT_H;
+  svg += `<g aria-hidden="true"><polyline points="${tracePoints(g, scores)}" fill="none" stroke="var(--ink-muted)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.35"/>`;
+  svg += `<path d="M0 ${y0}H${GUTTER + 0.5 * g.hourW}" stroke="var(--ink-muted)" stroke-width="3" stroke-linecap="round" opacity="0.6"/><circle cx="${GUTTER + 0.5 * g.hourW}" cy="${y0}" r="4" fill="var(--brass)"/>`;
+  const fx = GUTTER + (3 * 24 + 10.5) * g.hourW;
+  svg += flagMarkup(g, fx, TOP + (1 - scores[gi] / 100) * PLOT_H, '1', true);
+  const wd = DAYS_SHORT[dates[3].getDay()];
+  svg += `<text x="${fx + 18}" y="22" fill="var(--ink-muted)">Sample: ${wd} 10am, 80% rain, score 91</text></g></svg>`;
+
+  const caps = dates.map(d => `<li class="cap" role="listitem"><b>${DAYS_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}</b></li>`).join('');
+  el('empty-sheet').innerHTML = svg +
+    `<ul class="captions" role="list" aria-label="Coming week" style="grid-template-columns:repeat(7,${g.colW}px);padding-left:${GUTTER}px;width:${g.W}px">${caps}</ul>`;
+}
+
+function renderWindows(windows) {
+  const list = el('windows-list');
+  if (!windows.length) {
+    list.innerHTML = '<li class="log-empty">No send windows found for this period.</li>';
+    return;
+  }
+  el('log-sub').textContent = `Top ${windows.length}, best first. Brass rules show score out of 100.`;
+  list.innerHTML = windows.map((w, i) => {
+    const tied = windows.some((o, j) => j !== i && o.score === w.score);
+    return `<li class="log-line" id="log-${i + 1}">
+      <span class="log-rank" aria-hidden="true">${i + 1}</span>
+      <div>
+        <div class="log-when"><span class="sr">Rank ${i + 1}: </span>${fmtDate(w.date)}, ${fmtHour(w.startHour)} to ${fmtHour(w.endHour)}</div>
+        <div class="log-why">${esc(buildWindowReason(w))}</div>
+      </div>
+      <div class="log-score">
+        <span class="val">${w.score}${tied ? '<small>tied</small>' : ''}</span>
+        <span class="log-rule" aria-hidden="true"><i style="width:${w.score}%"></i></span>
+      </div>
+    </li>`;
+  }).join('');
 }
 
 function renderRecommendations(recs) {
-  const list = document.getElementById('rec-list');
-  list.innerHTML = '';
-  for (const r of recs) {
-    const item = document.createElement('div');
-    item.className = `rec-item ${r.type}`;
-    item.innerHTML = `<span class="rec-icon">${REC_SVG[r.iconKey] || ''}</span><div class="rec-body"><p class="rec-text">${r.text}</p></div>`;
-    list.appendChild(item);
-  }
+  el('rec-list').innerHTML = recs.map(r =>
+    `<li class="${r.type}">${r.type === 'avoid' ? DASH_SVG : TICK_SVG}<span>${r.text}</span></li>`
+  ).join('');
 }
 
-// ── Campaign list ──────────────────────────────────────────────────────────
+function bestWindowText(c) {
+  const w = c.analysis?.windows?.[0];
+  return w ? `${fmtDate(w.date)}, ${fmtHour(w.startHour)}` : '';
+}
+
 function renderCampaigns() {
-  const container = document.getElementById('campaigns-list');
+  const box = el('campaigns-list');
   if (!campaigns.length) {
-    container.innerHTML = '<div class="campaigns-empty">No saved campaigns yet.<br>Run an analysis and save it.</div>';
+    box.innerHTML = `<div class="filed-empty">
+      <svg width="72" height="48" viewBox="0 0 72 48" fill="var(--chart-paper)" stroke="var(--grid-rule)" stroke-width="1.5" aria-hidden="true"><rect x="14" y="26" width="52" height="14"/><rect x="8" y="16" width="52" height="14"/><rect x="2" y="6" width="52" height="14"/></svg>
+      <p>Filed charts appear here after you save one.</p></div>`;
     return;
   }
-  container.innerHTML = '';
-  for (const c of campaigns) {
-    const topScore = c.topScore ?? 0;
-    const sc = topScore >= 65 ? 'high' : topScore >= 40 ? 'mid' : 'low';
-    const item = document.createElement('div');
-    item.className = 'campaign-item' + (c.id === activeCampaignId ? ' active' : '');
-    item.role = 'listitem';
-    item.tabIndex = 0;
-    item.setAttribute('aria-label', c.name);
-    item.innerHTML = `
-      <span class="campaign-icon">${weatherSVG(c.iconKey ?? 'cloud', 18)}</span>
-      <div class="campaign-info">
-        <div class="campaign-name">${esc(c.name)}</div>
-        <div class="campaign-meta">${esc(c.location)} · ${esc(c.category)}</div>
-      </div>
-      <span class="campaign-score ${sc}">${topScore}</span>
-    `;
-    item.addEventListener('click', () => loadCampaign(c.id));
-    item.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') loadCampaign(c.id); });
-    container.appendChild(item);
-  }
+  const rows = campaigns.map(c => {
+    const first = c.analysis?.days?.[0]?.date;
+    return `<tr class="${c.id === activeCampaignId ? 'active' : ''}">
+      <td><button type="button" class="link-btn" data-id="${esc(c.id)}">${esc(c.name)}</button></td>
+      <td>${esc(c.location)}</td>
+      <td>${esc(CATEGORY_LABEL[c.category] ?? c.category)}</td>
+      <td>${first ? fmtDay(first) : ''}</td>
+      <td>${esc(bestWindowText(c))}</td>
+      <td class="score">${c.topScore ?? ''}</td>
+    </tr>`;
+  }).join('');
+  box.innerHTML = `<table class="filed-table"><caption class="sr">Filed charts</caption>
+    <thead><tr><th scope="col">Chart</th><th scope="col">City</th><th scope="col">Category</th><th scope="col">Week of</th><th scope="col">Best window</th><th scope="col" class="score">Best score</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+function getAudience() {
+  return (el('audience-size').value || '').replace(/\D/g, '');
+}
+function setAudience(v) {
+  const n = parseInt(String(v).replace(/\D/g, ''), 10);
+  el('audience-size').value = n ? n.toLocaleString('en-US') : '';
+}
+function stepAudience(delta) {
+  const cur = parseInt(getAudience(), 10) || 0;
+  setAudience(Math.max(1000, cur + delta));
+}
+
+function setCategory(value) {
+  const sel = el('category');
+  if (!CATEGORY_LABEL[value]) value = 'ecommerce';
+  sel.value = value;
+  el('category-text').textContent = CATEGORY_SHORT[value];
+  document.querySelectorAll('#category-list [role=option]').forEach(o => o.setAttribute('aria-selected', String(o.dataset.value === value)));
 }
 
 function loadCampaign(id) {
@@ -1807,71 +987,54 @@ function loadCampaign(id) {
   if (!c) return;
   activeCampaignId = id;
   currentAnalysis = c.analysis;
-  // Restore sidebar inputs
-  document.getElementById('location-input').value = c.location;
-  document.getElementById('campaign-name').value = c.name;
-  if (c.audienceSize) document.getElementById('audience-size').value = c.audienceSize;
-  document.getElementById('category').value = c.category;
-  setPillValue(c.windowLen ?? 1);
+  el('location-input').value = c.location;
+  el('campaign-name').value = c.name;
+  setAudience(c.audienceSize || '');
+  setCategory(c.category);
+  setWindowValue(c.windowLen ?? 1);
   renderCampaigns();
   showResults(c.analysis, c.name, c.location, c.category);
 }
 
 function saveCampaign() {
   if (!currentAnalysis) return;
-  const name = document.getElementById('campaign-name').value.trim() || 'Unnamed campaign';
-  const location = document.getElementById('location-input').value.trim();
-  const category = document.getElementById('category').value;
-  const audienceSize = document.getElementById('audience-size').value;
-  const windowLen = getWindowLen();
+  const name = el('campaign-name').value.trim() || 'Unnamed campaign';
+  const location = el('location-input').value.trim();
   const topScore = currentAnalysis.windows.length ? currentAnalysis.windows[0].score : 0;
-
   const id = activeCampaignId ?? (Math.random().toString(36).slice(2) + Date.now().toString(36));
   const record = {
-    id, name, location, category, audienceSize, windowLen, topScore,
-    iconKey: topScore >= 65 ? 'rain' : topScore >= 40 ? 'cloud-sun' : 'sun',
-    analysis: currentAnalysis,
-    savedAt: new Date().toISOString(),
+    id, name, location, category: el('category').value, audienceSize: getAudience(),
+    windowLen: getWindowLen(), topScore,
+    analysis: currentAnalysis, savedAt: new Date().toISOString(),
   };
-
   const idx = campaigns.findIndex(x => x.id === id);
   if (idx >= 0) campaigns[idx] = record;
   else campaigns.unshift(record);
-
   db.campaigns.save(campaigns);
   activeCampaignId = id;
   renderCampaigns();
-  toast('Campaign saved', 'success');
+  toast('Chart filed', 'success');
 }
 
-// ── ICS export ─────────────────────────────────────────────────────────────
 function exportICS() {
   if (!currentAnalysis || !currentAnalysis.windows.length) return;
-  const top3 = currentAnalysis.windows.slice(0, 3);
-  const name = document.getElementById('campaign-name').value.trim() || 'Email Campaign';
-
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Stormcast//Weather Email Optimizer//EN'];
-
-  for (const w of top3) {
-    const [y,m,d] = w.date.split('-').map(Number);
-    const pad = n => String(n).padStart(2,'0');
-    const dtstart = `${y}${pad(m)}${pad(d)}T${pad(w.startHour)}0000`;
-    const dtend   = `${y}${pad(m)}${pad(d)}T${pad(Math.min(23, w.endHour))}0000`;
-    const uid = `stormcast-${w.date}-${w.startHour}@stormcast`;
+  const name = el('campaign-name').value.trim() || 'Email campaign';
+  const pad = n => String(n).padStart(2, '0');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Stormcast//Weather send-time planner//EN'];
+  for (const w of currentAnalysis.windows.slice(0, 3)) {
+    const [y, m, d] = w.date.split('-').map(Number);
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${uid}`,
-      `DTSTART:${dtstart}`,
-      `DTEND:${dtend}`,
-      `SUMMARY:${name} — Send Window (Score ${w.score})`,
-      `DESCRIPTION:Send Score: ${w.score}/100. ${buildWindowReason(w)}`,
+      `UID:stormcast-${w.date}-${w.startHour}@stormcast`,
+      `DTSTART:${y}${pad(m)}${pad(d)}T${pad(w.startHour)}0000`,
+      `DTEND:${y}${pad(m)}${pad(d)}T${pad(Math.min(23, w.endHour))}0000`,
+      `SUMMARY:${name}, send window (score ${w.score})`,
+      `DESCRIPTION:Score ${w.score} of 100. ${buildWindowReason(w)}`,
       'END:VEVENT'
     );
   }
-
   lines.push('END:VCALENDAR');
-  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar' });
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = `${name.replace(/[^a-z0-9]/gi, '_')}_send_windows.ics`;
@@ -1880,87 +1043,92 @@ function exportICS() {
   toast('Calendar file downloaded', 'success');
 }
 
-// ── Show results ───────────────────────────────────────────────────────────
-function showResults(analysis, campaignName, location, category) {
-  // Make sure analysis tab is active
-  switchTab('analysis');
-  document.getElementById('main-empty').style.display = 'none';
-  document.getElementById('results').classList.add('visible');
-
-  document.getElementById('result-campaign-name').textContent = campaignName || 'Campaign';
-  document.getElementById('result-campaign-meta').textContent =
-    `${location} · ${category} · ${analysis.days.length} days analysed`;
-  document.getElementById('result-location-label').textContent = location;
-  document.getElementById('results-status').textContent =
-    `Best window: ${analysis.windows.length ? `${fmtDate(analysis.windows[0].date)}, ${fmtHour(analysis.windows[0].startHour)} — Score ${analysis.windows[0].score}` : 'N/A'}`;
-
-  const windowLen = getWindowLen();
-  renderForecastGrid(analysis.days);
-  renderWindows(analysis.windows);
-  renderHeatmap(analysis.days, analysis.hourly, category);
-  renderRecommendations(analysis.recs);
-
-  // Update nav status dot
-  const dot = document.getElementById('nav-status-dot');
-  if (dot) { dot.classList.add('active'); dot.setAttribute('title', 'Analysis ready'); }
+function setStatus(kind, text) {
+  el('nav-status-dot').className = 'nav-status-dot' + (kind ? ' ' + kind : '');
+  el('nav-status-text').textContent = text;
 }
 
-// ── Main analyze flow ──────────────────────────────────────────────────────
+function showResults(analysis, campaignName, location, category) {
+  switchTab('analysis');
+  el('main-empty').hidden = true;
+  el('results').hidden = false;
+
+  const first = analysis.days[0]?.date;
+  el('result-sheet-title').textContent = `Week of ${first ? fmtDay(first) : ''}, ${location}`;
+  el('result-campaign-name').textContent = campaignName || 'Campaign';
+  const aud = getAudience();
+  el('result-campaign-meta').textContent =
+    `${aud ? Number(aud).toLocaleString('en-US') + ' ' : ''}${CATEGORY_SHORT[category] ?? category} subscribers, ${analysis.days.length} days analysed`;
+
+  const meta = analysis.meta;
+  el('results-status').textContent = meta
+    ? `Forecast from ${meta.source}, refreshed ${fmtClock(new Date(meta.at))}. Scores estimate indoor time, not opens.`
+    : 'Saved forecast. Scores estimate indoor time, not opens.';
+  const top = analysis.windows[0];
+  el('btn-schedule-mc').textContent = top
+    ? `Schedule in Mailchimp for ${DAYS_SHORT[parseDate(top.date).getDay()]} ${fmtHour(top.startHour)}`
+    : 'Schedule in Mailchimp';
+
+  renderSheet(analysis);
+  renderWindows(analysis.windows);
+  renderRecommendations(analysis.recs);
+  setStatus('active', meta ? `Live forecast, ${meta.source}` : 'Saved forecast');
+}
+
 async function analyze() {
-  const locationQuery = document.getElementById('location-input').value.trim();
+  const hint = el('geo-hint');
+  const locationQuery = el('location-input').value.trim();
   if (!locationQuery) {
-    document.getElementById('location-input').focus();
+    hint.textContent = 'Add a city to draw the chart.';
+    hint.className = 'hint error';
+    el('location-input').focus();
     toast('Enter a location to continue', 'error');
     return;
   }
-  const audienceVal = document.getElementById('audience-size').value;
-  if (audienceVal && (isNaN(Number(audienceVal)) || Number(audienceVal) < 1)) {
+  hint.textContent = '';
+  hint.className = 'hint';
+  const audienceVal = getAudience();
+  if (audienceVal && Number(audienceVal) < 1) {
     toast('Audience size must be a positive number', 'error');
     return;
   }
 
-  const campaignName = document.getElementById('campaign-name').value.trim() || 'Email Campaign';
-  const category = document.getElementById('category').value;
+  const campaignName = el('campaign-name').value.trim() || 'Email campaign';
+  const category = el('category').value;
   const windowLen = getWindowLen();
-
-  const btn = document.getElementById('btn-analyze');
+  const btn = el('btn-analyze');
   btn.disabled = true;
   setLoading(true, 'Geocoding location…');
-
-  // Nav dot: loading
-  const dot = document.getElementById('nav-status-dot');
-  if (dot) { dot.className = 'nav-status-dot loading'; dot.setAttribute('title', 'Loading…'); }
+  setStatus('loading', 'Loading forecast');
 
   try {
     const geo = await geocode(locationQuery);
     setLoading(true, `Fetching 7-day forecast for ${geo.name}…`);
-    const forecast = await fetchForecast(geo.lat, geo.lon);
+    const { data, source } = await fetchForecast(geo.lat, geo.lon);
     setLoading(true, 'Computing send scores…');
 
-    const analysis = processForecast(forecast, category, windowLen);
+    const analysis = processForecast(data, category, windowLen);
+    analysis.meta = { source, at: Date.now() };
     currentAnalysis = analysis;
     activeCampaignId = null;
 
     renderCampaigns();
     showResults(analysis, campaignName, geo.name, category);
-
-    // Update location field with resolved name
-    document.getElementById('location-input').value = geo.name;
-
-    toast('Analysis complete', 'success');
+    el('location-input').value = geo.name;
+    toast('Chart drawn', 'success');
   } catch (err) {
     toast(err.message || 'Something went wrong', 'error');
-    if (dot) { dot.className = 'nav-status-dot'; dot.setAttribute('title', 'Error'); }
+    setStatus('error', 'Forecast failed');
   } finally {
     btn.disabled = false;
     setLoading(false);
   }
 }
 
-// ── Geolocation ────────────────────────────────────────────────────────────
 function useMyLocation() {
   if (!navigator.geolocation) { toast('Geolocation not supported', 'error'); return; }
-  const hint = document.getElementById('geo-hint');
+  const hint = el('geo-hint');
+  hint.className = 'hint';
   hint.textContent = 'Detecting location…';
   navigator.geolocation.getCurrentPosition(async pos => {
     const { latitude: lat, longitude: lon } = pos.coords;
@@ -1968,51 +1136,42 @@ function useMyLocation() {
       const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`, { signal: AbortSignal.timeout(8000), headers: { 'Accept-Language': 'en' } });
       const data = await r.json();
       const name = [data.address?.city || data.address?.town || data.address?.village || data.address?.county, data.address?.country].filter(Boolean).join(', ');
-      document.getElementById('location-input').value = name;
+      el('location-input').value = name;
       hint.textContent = `Located: ${name}`;
       setTimeout(() => { hint.textContent = ''; }, 3000);
     } catch {
-      document.getElementById('location-input').value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+      el('location-input').value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
       hint.textContent = '';
     }
-  }, err => {
+  }, () => {
     hint.textContent = '';
     toast('Location access denied', 'error');
   });
 }
 
-// ── Helpers ────────────────────────────────────────────────────────────────
 function getWindowLen() {
   const checked = document.querySelector('input[name="window"]:checked');
   return checked ? parseInt(checked.value) : 1;
 }
 
-function setPillValue(val) {
-  const pills = document.querySelectorAll('.radio-pill');
-  pills.forEach(p => {
-    const inp = p.querySelector('input');
-    if (inp && parseInt(inp.value) === val) { inp.checked = true; p.classList.add('selected'); }
-    else p.classList.remove('selected');
-  });
+function setWindowValue(val) {
+  document.querySelectorAll('input[name="window"]').forEach(i => { i.checked = parseInt(i.value) === val; });
 }
 
 function setLoading(active, msg) {
-  const overlay = document.getElementById('loading-overlay');
-  const text = document.getElementById('loading-text');
-  if (active) { overlay.classList.add('active'); text.textContent = msg ?? ''; }
-  else overlay.classList.remove('active');
+  el('loading-overlay').classList.toggle('active', active);
+  if (active) el('loading-text').textContent = msg ?? '';
 }
 
 let toastTimer;
 function toast(msg, type = '') {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.className = 'toast show' + (type ? ' ' + type : '');
+  const t = el('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type === 'error' ? ' error' : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
+  toastTimer = setTimeout(() => { t.className = 'toast'; }, 3200);
 }
 
-// ── Mailchimp integration ──────────────────────────────────────────────────
 const MC_KEY = 'stormcast_mc_config';
 
 function getMcConfig() {
@@ -2021,59 +1180,53 @@ function getMcConfig() {
 
 function updateMcUI() {
   const config = getMcConfig();
-  const schedBtn = document.getElementById('btn-schedule-mc');
-  const statusEl = document.getElementById('mc-status-msg');
+  const statusEl = el('mc-status-msg');
+  el('btn-schedule-mc').hidden = !config;
   if (config) {
-    if (schedBtn) schedBtn.style.display = '';
-    if (statusEl) {
-      statusEl.className = 'mc-status-msg connected';
-      statusEl.textContent = config.corsBlocked
-        ? 'Connected (browser mode) — Schedule copies campaign JSON to clipboard.'
-        : 'Connected. Click "Schedule with Mailchimp" after analysis.';
-    }
-    if (document.getElementById('mc-api-key')) document.getElementById('mc-api-key').value = config.apiKey || '';
-    if (document.getElementById('mc-list-id')) document.getElementById('mc-list-id').value = config.listId || '';
+    statusEl.className = 'mc-status-msg connected';
+    statusEl.textContent = config.corsBlocked
+      ? 'Connected in browser mode. Scheduling copies the campaign JSON to the clipboard.'
+      : 'Connected. Schedule from the foot of the chart after analysis.';
+    el('mc-api-key').value = config.apiKey || '';
+    el('mc-list-id').value = config.listId || '';
   } else {
-    if (schedBtn) schedBtn.style.display = 'none';
-    if (statusEl) { statusEl.className = 'mc-status-msg'; statusEl.textContent = ''; }
+    statusEl.className = 'mc-status-msg';
+    statusEl.textContent = '';
   }
 }
 
 async function connectMailchimp() {
-  const apiKey = (document.getElementById('mc-api-key')?.value || '').trim();
-  const listId = (document.getElementById('mc-list-id')?.value || '').trim();
-  const statusEl = document.getElementById('mc-status-msg');
-  const btn = document.getElementById('btn-mc-connect');
+  const apiKey = (el('mc-api-key').value || '').trim();
+  const listId = (el('mc-list-id').value || '').trim();
+  const statusEl = el('mc-status-msg');
+  const btn = el('btn-mc-connect');
 
   if (!apiKey) { toast('Enter your Mailchimp API key', 'error'); return; }
   const dc = apiKey.split('-').pop();
-  if (!dc || dc === apiKey) { toast('Invalid API key format — expected key-dc (e.g. abc-us1)', 'error'); return; }
+  if (!dc || dc === apiKey) { toast('Invalid API key format, expected key-dc (for example abc-us1)', 'error'); return; }
 
   btn.disabled = true;
   statusEl.className = 'mc-status-msg';
   statusEl.textContent = 'Connecting…';
 
   try {
-    const r = await fetch(`https://${dc}.api.mailchimp.com/3.0/ping`, { signal: AbortSignal.timeout(8000), headers: { 'Authorization': `Bearer ${apiKey}` },
-    });
-    if (r.ok) {
-      localStorage.setItem(MC_KEY, JSON.stringify({ apiKey, listId, dc }));
-      toast('Mailchimp connected', 'success');
-    } else {
-      throw new Error(`API error ${r.status}`);
-    }
+    const r = await fetch(`https://${dc}.api.mailchimp.com/3.0/ping`, { signal: AbortSignal.timeout(8000), headers: { 'Authorization': `Bearer ${apiKey}` } });
+    if (!r.ok) throw new Error(`API error ${r.status}`);
+    localStorage.setItem(MC_KEY, JSON.stringify({ apiKey, listId, dc }));
+    toast('Mailchimp connected', 'success');
   } catch (err) {
-    // CORS is expected in browser — save anyway, use clipboard fallback
     if (err instanceof TypeError) {
       localStorage.setItem(MC_KEY, JSON.stringify({ apiKey, listId, dc, corsBlocked: true }));
-      toast('Saved — CORS blocks direct calls, will use clipboard mode', 'success');
+      toast('Saved. CORS blocks direct calls, so clipboard mode is used', 'success');
     } else {
+      statusEl.className = 'mc-status-msg failed';
       statusEl.textContent = `Connection failed: ${err.message}`;
+      btn.disabled = false;
+      return;
     }
-  } finally {
-    btn.disabled = false;
-    updateMcUI();
   }
+  btn.disabled = false;
+  updateMcUI();
 }
 
 async function scheduleWithMailchimp() {
@@ -2082,11 +1235,10 @@ async function scheduleWithMailchimp() {
   if (!currentAnalysis?.windows?.length) { toast('Run analysis first', 'error'); return; }
 
   const best = currentAnalysis.windows[0];
-  const name = document.getElementById('campaign-name').value.trim() || 'Email Campaign';
+  const name = el('campaign-name').value.trim() || 'Email campaign';
   const [y, m, d] = best.date.split('-').map(Number);
   const pad = n => String(n).padStart(2, '0');
   const scheduleTime = `${y}-${pad(m)}-${pad(d)}T${pad(best.startHour)}:00:00+00:00`;
-
   const payload = {
     type: 'regular',
     recipients: { list_id: config.listId },
@@ -2097,31 +1249,24 @@ async function scheduleWithMailchimp() {
   if (config.corsBlocked) {
     try {
       await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-      toast('Campaign JSON copied — paste into Mailchimp API or Postman', 'success');
+      toast('Campaign JSON copied. Paste it into Mailchimp API or Postman', 'success');
     } catch {
-      toast('Clipboard access denied — check browser permissions', 'error');
+      toast('Clipboard access denied, check browser permissions', 'error');
     }
     return;
   }
 
-  const btn = document.getElementById('btn-schedule-mc');
+  const btn = el('btn-schedule-mc');
   btn.disabled = true;
-
   try {
-    const createRes = await fetch(`https://${config.dc}.api.mailchimp.com/3.0/campaigns`, { signal: AbortSignal.timeout(8000), method: 'POST',
-      headers: { 'Authorization': `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    const headers = { 'Authorization': `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' };
+    const createRes = await fetch(`https://${config.dc}.api.mailchimp.com/3.0/campaigns`, { signal: AbortSignal.timeout(8000), method: 'POST', headers, body: JSON.stringify(payload) });
     if (!createRes.ok) {
       const e = await createRes.json().catch(() => ({}));
       throw new Error(e.detail || `Create failed (${createRes.status})`);
     }
     const campaign = await createRes.json();
-
-    const schedRes = await fetch(`https://${config.dc}.api.mailchimp.com/3.0/campaigns/${campaign.id}/actions/schedule`, { signal: AbortSignal.timeout(8000), method: 'POST',
-      headers: { 'Authorization': `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ schedule_time: scheduleTime }),
-    });
+    const schedRes = await fetch(`https://${config.dc}.api.mailchimp.com/3.0/campaigns/${campaign.id}/actions/schedule`, { signal: AbortSignal.timeout(8000), method: 'POST', headers, body: JSON.stringify({ schedule_time: scheduleTime }) });
     if (!schedRes.ok) {
       const e = await schedRes.json().catch(() => ({}));
       throw new Error(e.detail || `Schedule failed (${schedRes.status})`);
@@ -2134,93 +1279,128 @@ async function scheduleWithMailchimp() {
   }
 }
 
-// ── Historical correlation view ────────────────────────────────────────────
-function renderHistory() {
-  const wrap = document.getElementById('history-table-wrap');
-  if (!campaigns.length) {
-    wrap.innerHTML = `
-      <div class="panel-empty" style="height:auto;padding:var(--space-12) 0;">
-        <div class="panel-empty-icon" style="color:var(--color-border)">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-        </div>
-        <p class="panel-empty-title" style="font-size:var(--text-lg)">No history yet</p>
-        <p class="panel-empty-sub">Run analyses and save campaigns — they appear here with location, category, and best send score.</p>
-      </div>`;
-    return;
-  }
-  const rows = campaigns.map(c => {
-    const sc = (c.topScore ?? 0) >= 65 ? 'high' : (c.topScore ?? 0) >= 40 ? 'mid' : 'low';
-    const saved = c.savedAt ? new Date(c.savedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
-    return `<tr>
-      <td><strong>${esc(c.name)}</strong></td>
-      <td>${esc(c.location)}</td>
-      <td style="text-transform:capitalize">${esc(c.category)}</td>
-      <td><span class="campaign-score ${sc}">${c.topScore ?? '—'}</span></td>
-      <td>${saved}</td>
-      <td style="color:var(--color-ink-muted)">—</td>
-    </tr>`;
-  }).join('');
-  wrap.innerHTML = `
-    <table class="history-table" aria-label="Campaign history">
-      <thead>
-        <tr>
-          <th>Campaign</th><th>Location</th><th>Category</th>
-          <th>Best Score</th><th>Saved</th><th>Open Rate</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>`;
-}
-
-// ── Tab switching ──────────────────────────────────────────────────────────
 function switchTab(tabName) {
   const isHistory = tabName === 'history';
-  document.querySelectorAll('.panel-tab').forEach(t => {
+  document.querySelectorAll('.tab').forEach(t => {
     const active = t.dataset.tab === tabName;
-    t.classList.toggle('active', active);
     t.setAttribute('aria-selected', String(active));
+    t.tabIndex = active ? 0 : -1;
   });
-  // Analysis pane visibility
-  const analysisEl = __liveOrKept('main-empty');
-  const resultsEl = document.getElementById('results');
-  const historyEl = document.getElementById('history-pane');
-  if (analysisEl) analysisEl.style.display = isHistory ? 'none' : (currentAnalysis ? 'none' : '');
-  if (resultsEl) {
-    if (isHistory) resultsEl.classList.remove('visible');
-    else if (currentAnalysis) resultsEl.classList.add('visible');
+  el('analysis-pane').hidden = isHistory;
+  el('history-pane').hidden = !isHistory;
+  if (!isHistory) {
+    el('main-empty').hidden = !!currentAnalysis;
+    el('results').hidden = !currentAnalysis;
+    if (currentAnalysis) renderSheet(currentAnalysis); else renderEmptySheet();
+  } else {
+    renderCampaigns();
   }
-  if (historyEl) historyEl.style.display = isHistory ? '' : 'none';
-  if (isHistory) renderHistory();
 }
 
-// ── Radio pill click handler ───────────────────────────────────────────────
-document.querySelectorAll('.radio-pill').forEach(pill => {
-  pill.addEventListener('click', () => {
-    document.querySelectorAll('.radio-pill').forEach(p => p.classList.remove('selected'));
-    pill.classList.add('selected');
+(function wireCategory() {
+  const btn = el('category-btn');
+  const list = el('category-list');
+  const opts = [...list.querySelectorAll('[role=option]')];
+  let active = 0, typed = '', typedTimer;
+
+  function highlight(i) {
+    active = (i + opts.length) % opts.length;
+    opts.forEach((o, j) => o.classList.toggle('is-active', j === active));
+    list.setAttribute('aria-activedescendant', opts[active].id);
+  }
+  function open() {
+    list.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    highlight(Math.max(0, opts.findIndex(o => o.getAttribute('aria-selected') === 'true')));
+    list.focus();
+  }
+  function close(refocus) {
+    list.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (refocus) btn.focus();
+  }
+  function choose(i) {
+    setCategory(opts[i].dataset.value);
+    close(true);
+  }
+  btn.addEventListener('click', () => (list.hidden ? open() : close(true)));
+  btn.addEventListener('keydown', e => {
+    if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); open(); }
   });
+  list.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); highlight(active + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); highlight(active - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); highlight(0); }
+    else if (e.key === 'End') { e.preventDefault(); highlight(opts.length - 1); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(active); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(true); }
+    else if (e.key === 'Tab') close(false);
+    else if (e.key.length === 1 && /\S/.test(e.key)) {
+      typed += e.key.toLowerCase();
+      clearTimeout(typedTimer);
+      typedTimer = setTimeout(() => { typed = ''; }, 600);
+      const hit = opts.findIndex(o => o.textContent.toLowerCase().startsWith(typed));
+      if (hit >= 0) highlight(hit);
+    }
+  });
+  opts.forEach((o, i) => {
+    o.addEventListener('mousemove', () => highlight(i));
+    o.addEventListener('click', () => choose(i));
+  });
+  document.addEventListener('click', e => {
+    if (!list.hidden && !list.contains(e.target) && !btn.contains(e.target)) close(false);
+  });
+})();
+
+el('station-form').addEventListener('submit', e => { e.preventDefault(); analyze(); });
+el('btn-geo').addEventListener('click', useMyLocation);
+el('btn-save-campaign').addEventListener('click', saveCampaign);
+el('btn-export-ics').addEventListener('click', exportICS);
+el('btn-mc-connect').addEventListener('click', connectMailchimp);
+el('btn-schedule-mc').addEventListener('click', scheduleWithMailchimp);
+el('campaigns-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-id]');
+  if (b) loadCampaign(b.dataset.id);
 });
 
-// ── Event wiring ───────────────────────────────────────────────────────────
-document.getElementById('btn-analyze').addEventListener('click', analyze);
-document.getElementById('btn-geo').addEventListener('click', useMyLocation);
-document.getElementById('btn-save-campaign').addEventListener('click', saveCampaign);
-document.getElementById('btn-export-ics').addEventListener('click', exportICS);
-document.getElementById('btn-mc-connect').addEventListener('click', connectMailchimp);
-document.getElementById('btn-schedule-mc').addEventListener('click', scheduleWithMailchimp);
-
-document.querySelectorAll('.panel-tab').forEach(tab => {
-  tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+el('aud-minus').addEventListener('click', () => stepAudience(-1000));
+el('aud-plus').addEventListener('click', () => stepAudience(1000));
+el('audience-size').addEventListener('input', e => {
+  const input = e.target;
+  const digits = input.value.replace(/\D/g, '');
+  input.value = digits ? Number(digits).toLocaleString('en-US') : '';
+});
+el('audience-size').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault();
+  stepAudience((e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10000 : 1000));
 });
 
-document.getElementById('location-input').addEventListener('keydown', e => {
-  if (e.key === 'Enter') analyze();
+const tabs = [...document.querySelectorAll('.tab')];
+tabs.forEach(tab => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+el('panel-right').querySelector('[role=tablist]').addEventListener('keydown', e => {
+  const i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  tabs[next].focus();
+  switchTab(tabs[next].dataset.tab);
 });
 
-// ── Init ───────────────────────────────────────────────────────────────────
+let lastWidths = '';
+new ResizeObserver(() => {
+  const w = `${el('sheet-scroll').clientWidth}|${el('empty-scroll').clientWidth}`;
+  if (w === lastWidths) return;
+  lastWidths = w;
+  if (!el('results').hidden && currentAnalysis) renderSheet(currentAnalysis);
+  if (!el('main-empty').hidden) renderEmptySheet();
+}).observe(document.body);
+
 renderCampaigns();
+renderEmptySheet();
 updateMcUI();
-document.getElementById('mc-list-id').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-mc-connect').click(); });
+el('mc-list-id').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el('btn-mc-connect').click(); } });
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>

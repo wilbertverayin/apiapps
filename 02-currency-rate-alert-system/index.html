@@ -1,1197 +1,774 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="finance">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CurrencyAlert — Exchange Rate Monitor</title>
+<title>Currency alert: exchange rate monitor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <style>
-/* Hallmark · macrostructure: Split-Screen · nav: N12 */
-
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { height: 100%; overflow-x: clip; }
+html { overflow-x: clip; }
 body {
-  height: 100%;
+  min-height: 100dvh;
   overflow-x: clip;
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: 1.5;
+  font-variant-numeric: tabular-nums lining-nums;
   -webkit-font-smoothing: antialiased;
 }
-img, svg { display: block; max-width: 100%; }
+svg { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+button { font-family: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
-/* ── N12 Banner Nav ── */
-.nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 200;
-  height: 56px;
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
+.masthead {
+  position: relative;
   display: flex;
   align-items: center;
-  padding: 0 var(--space-6);
-  gap: var(--space-4);
+  gap: var(--space-6);
+  min-height: 4rem;
+  padding: var(--space-3) var(--space-6);
+  border-bottom: 1px solid var(--color-border);
   overflow: hidden;
 }
-.nav.is-retracted {
-  height: 40px;
+.mast-rosette {
+  position: absolute;
+  left: -3.5rem;
+  top: 50%;
+  width: 15rem;
+  height: 15rem;
+  translate: 0 -50%;
+  color: var(--color-guilloche);
+  pointer-events: none;
 }
-
-.nav-start {
+.wordmark {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  flex-shrink: 0;
-}
-
-.nav-wordmark {
+  gap: var(--space-3);
   font-family: var(--font-display);
   font-size: var(--text-lg);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
+  font-weight: 600;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
-.nav.is-retracted .nav-wordmark { font-size: var(--text-base); }
-
-.nav-accent { color: var(--color-accent); }
-
+.mark { width: 1.75rem; height: 1.75rem; color: var(--color-ink); flex-shrink: 0; }
 .nav-back {
+  position: relative;
+  white-space: nowrap;
   font-size: var(--text-sm);
   color: var(--color-ink-muted);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
+  transition: color var(--dur-fast) var(--ease-out);
 }
-.nav-back:hover { color: var(--color-ink); }
-.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
-
-.nav-center {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.nav-breadcrumb {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+.nav-back:hover { color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
 .nav-end {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-
-.nav-dot {
-  width: 7px; height: 7px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  flex-shrink: 0;
-}
-.nav-dot.offline { background: var(--color-danger); animation: none; }
-
-.nav-status-text {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-
-/* ── Split-Screen ── */
-.split-screen {
-  display: flex;
-  height: calc(100dvh - 56px);
-  margin-top: 56px;
-}
-
-/* ── Left Panel (Configure) ── */
-.panel-left {
-  width: 42%;
-  flex-shrink: 0;
-  background: var(--color-paper-2);
-  border-right: 1px solid var(--color-border);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-}
-
-.panel-eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  padding: var(--space-4) var(--space-6) var(--space-2);
-  flex-shrink: 0;
-}
-
-/* ── Configure Sections ── */
-.config-section {
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-
-.config-section-head {
-  padding: var(--space-3) var(--space-6);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.config-section-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-}
-
-/* ── Quick Converter ── */
-.converter-body { padding: 0 var(--space-6) var(--space-5); }
-
-.conv-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-
-.field-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  display: block;
-  margin-bottom: var(--space-1);
-}
-
-.input-sm {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s ease;
-}
-.input-sm:hover { border-color: var(--color-accent-line); }
-.input-sm:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-bg);
-}
-.input-sm:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.input-sm::placeholder { color: var(--color-ink-muted); }
-.input-sm[type="number"] { font-variant-numeric: tabular-nums; }
-
-select.input-sm {
-  cursor: pointer;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23888' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-  padding-right: 28px;
-}
-
-.btn-swap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-2);
-  background: transparent;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  margin-bottom: var(--space-3);
-  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s var(--ease-out);
-}
-.btn-swap:hover { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); }
-.btn-swap:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-swap:active { transform: scale(0.98); }
-
-.conv-result {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-3);
-}
-.conv-result-label { font-size: var(--text-xs); color: var(--color-ink-muted); margin-bottom: 2px; }
-.conv-result-value {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-  font-style: normal;
-}
-.conv-result-rate { font-size: var(--text-xs); color: var(--color-ink-muted); margin-top: 2px; }
-
-.btn-add-alert-link {
-  font-size: var(--text-xs);
-  color: var(--color-accent);
-  cursor: pointer;
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: var(--font-body);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  transition: color 0.15s var(--ease-out);
-}
-.btn-add-alert-link:hover { color: var(--color-success); }
-.btn-add-alert-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
-
-/* ── Alerts Section ── */
-.alerts-section {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.alerts-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-2) var(--space-6);
-  min-height: 80px;
-}
-
-.alert-item {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-  margin-bottom: var(--space-2);
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  transition: border-color 0.2s var(--ease-out);
-}
-.alert-item.is-triggered {
-  border-left-color: var(--color-success);
-  background: var(--color-accent-bg);
-}
-.alert-item-info { flex: 1; min-width: 0; }
-.alert-pair {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  margin-bottom: 2px;
-}
-.alert-detail { font-size: var(--text-xs); color: var(--color-ink-muted); line-height: 1.4; }
-.alert-badge {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 99px;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.alert-badge.active { background: var(--color-accent-subtle); color: var(--color-accent); }
-.alert-badge.triggered { background: var(--color-accent-bg); color: var(--color-success); }
-
-.btn-remove-alert {
-  background: none;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: var(--text-base);
-  line-height: 1;
-  padding: 2px;
-  border-radius: var(--radius-sm);
-  transition: color 0.12s ease, background 0.12s var(--ease-out);
-  flex-shrink: 0;
-}
-.btn-remove-alert:hover { color: var(--color-danger); background: var(--color-danger-subtle); }
-.btn-remove-alert:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-remove-alert:active { transform: scale(0.92); }
-
-.alerts-empty {
-  padding: var(--space-6) var(--space-2);
-  text-align: center;
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.65;
-}
-
-/* Alert add form */
-.alert-form {
-  padding: var(--space-3) var(--space-6);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-paper-2);
-  flex-shrink: 0;
-}
-
-.alert-form-inner { display: none; }
-.alert-form-inner.open { display: block; }
-
-.alert-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-
-.freemium-note {
-  font-size: var(--text-xs);
-  color: var(--color-warn-text);
-  margin-bottom: var(--space-2);
-}
-
-.alerts-footer {
-  padding: var(--space-3) var(--space-6);
-  border-top: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-
-/* ── Right Panel (Results) ── */
-.panel-right {
-  flex: 1;
-  background: var(--color-paper);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-/* ── Rates Header ── */
-.rates-header {
-  padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-
-.rates-header-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  font-style: normal;
-}
-
-.base-pills {
-  display: flex;
-  gap: var(--space-1);
-  flex-wrap: wrap;
-}
-
-.base-pill {
-  padding: var(--space-1) var(--space-3);
-  border-radius: 99px;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-ink-muted);
-  font-family: var(--font-body);
-  transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out), background-color 0.15s var(--ease-out), transform 0.12s var(--ease-out);
-  white-space: nowrap;
-}
-.base-pill:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.base-pill:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.base-pill:active { transform: scale(0.96); }
-.base-pill.active {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: var(--color-accent-subtle);
-}
-
-.rates-header-right {
+  position: relative;
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-}
-
-.last-updated {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-}
-
-.btn-refresh {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s var(--ease-out), transform 0.12s ease;
-}
-.btn-refresh:hover { background: var(--color-accent-bg); }
-.btn-refresh:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-refresh:active { transform: scale(0.97); }
-.btn-refresh:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-
-/* ── Rate Grid ── */
-.rate-grid-wrap {
-  padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-
-.rate-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--space-3);
-}
-
-.rate-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-  cursor: pointer;
-  transition: border-color 0.15s ease, transform 0.12s var(--ease-out);
-}
-.rate-card:hover {
-  border-color: var(--color-accent-line);
-  box-shadow: 0 4px 12px var(--color-accent-bg);
-  transform: translateY(-1px);
-}
-.rate-card:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.rate-card:active { transform: translateY(0); }
-.rate-card.active {
-  border-color: var(--color-accent);
-  background: var(--color-accent-subtle);
-}
-
-.rate-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-1);
-}
-
-.rate-card-flag { font-size: var(--text-lg); line-height: 1; }
-
-.rate-card-change {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 99px;
-}
-.rate-card-change.up { background: var(--color-accent-bg); color: var(--color-success); }
-.rate-card-change.down { background: var(--color-danger-subtle); color: var(--color-danger); }
-.rate-card-change.flat { background: var(--color-paper); color: var(--color-ink-muted); border: 1px solid var(--color-border); }
-
-.rate-card-code {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  margin-bottom: 1px;
-}
-
-.rate-card-name {
-  font-size: 10px;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.rate-card-value {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-  font-style: normal;
-}
-
-/* ── Right Panel Empty State ── */
-.results-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  padding: var(--space-10) var(--space-6);
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-  text-align: center;
-}
-
-/* ── Chart Panel ── */
-.chart-panel {
-  padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-
-.chart-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: var(--space-4);
-  gap: var(--space-3);
-}
-
-.chart-pair-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  font-style: normal;
-}
-.chart-pair-meta { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: 2px; }
-.chart-pair-meta .up   { color: var(--color-success); font-weight: 600; }
-.chart-pair-meta .down { color: var(--color-danger); font-weight: 600; }
-
-.chart-tabs {
-  display: flex;
-  gap: var(--space-1);
-  flex-shrink: 0;
-}
-
-.chart-tab {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--space-1) var(--space-3);
-  border-radius: 99px;
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out), background-color 0.15s var(--ease-out), transform 0.12s var(--ease-out);
-}
-.chart-tab:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.chart-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.chart-tab:active { transform: scale(0.96); }
-.chart-tab.active {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: var(--color-accent-subtle);
-}
-
-.chart-svg-wrap {
-  position: relative;
-  height: 180px;
-}
-.chart-svg-wrap svg { width: 100%; height: 100%; display: block; }
-.chart-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 180px;
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  gap: var(--space-3);
-}
-.chart-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 180px;
   gap: var(--space-2);
   font-size: var(--text-sm);
   color: var(--color-ink-muted);
 }
+.nav-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-ink); }
+.nav-dot.offline { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-ink); }
 
-/* ── Comparison Sparklines ── */
-.compare-panel {
-  padding: var(--space-4) var(--space-6);
-  flex-shrink: 0;
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 }
+.col-left, .col-right {
+  min-width: 0;
+  padding: var(--space-8) var(--space-6) calc(var(--dock) + var(--space-8));
+}
+.col-left { border-right: 1px solid var(--color-border); }
 
-.compare-head {
+.sec-head {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
 }
-
-.compare-title {
+.sec-title {
   font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
-  font-style: normal;
+  font-size: var(--text-xl);
+  font-weight: 500;
+  line-height: 1.15;
 }
+.count { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 400; color: var(--color-ink-muted); margin-left: var(--space-2); }
+.legend, .sheet-note, .field-note { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.legend { margin-top: var(--space-1); }
+.legend .up { color: var(--color-up); }
+.legend .down { color: var(--color-down); }
+.legend .gold { color: var(--color-hit); font-weight: 600; }
 
-.btn-add-compare {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
+.btn-primary, .btn-secondary, .btn-quiet {
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--color-accent);
-  background: transparent;
-  border: 1px dashed var(--color-accent-line);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-3);
+  line-height: 1.2;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s var(--ease-out);
+  border-radius: var(--radius-md);
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
-.btn-add-compare:hover { background: var(--color-accent-subtle); }
-.btn-add-compare:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-add-compare:active { transform: scale(0.97); }
+.btn-primary {
+  padding: var(--space-3) var(--space-6);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  border: 1px solid var(--color-ink);
+}
+.btn-primary:hover { background: var(--color-accent-hover); }
+.btn-secondary {
+  padding: var(--space-2) var(--space-4);
+  background: transparent;
+  border: 1px solid var(--color-ink-muted);
+  color: var(--color-ink);
+}
+.btn-secondary:hover { border-color: var(--color-ink); background: var(--color-paper-2); }
+.btn-quiet {
+  padding: var(--space-1) var(--space-1);
+  background: none;
+  border: 0;
+  color: var(--color-ink-muted);
+  text-underline-offset: 4px;
+  text-decoration-color: transparent;
+  text-decoration-line: underline;
+}
+.btn-quiet:hover { color: var(--color-ink); text-decoration-color: var(--color-ink); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.compare-grid {
+.seg { display: inline-flex; max-width: 100%; overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.seg-opt {
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.seg-opt:last-child { border-right: 0; }
+.seg-opt:hover { color: var(--color-ink); }
+.seg-opt[aria-checked="true"] {
+  background: var(--color-paper-3);
+  color: var(--color-ink);
+  box-shadow: inset 0 -2px 0 var(--color-ink);
+}
+.seg-opt:focus-visible { outline-offset: -3px; }
+.base-pill { font-family: var(--font-display); font-size: var(--text-base); letter-spacing: 0.02em; }
+
+.den { position: relative; display: inline-block; }
+.den-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-ink-muted);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+.den-btn:hover { border-bottom-color: var(--color-ink); }
+.den-code { font-family: var(--font-display); font-size: var(--text-md); font-weight: 600; line-height: 1.2; }
+.den-name { font-size: var(--text-sm); color: var(--color-ink-muted); max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.den:not(.with-name) .den-name { display: none; }
+.den-caret { width: 0.625rem; height: 0.625rem; align-self: center; color: var(--color-ink-muted); }
+.den-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: 18rem;
+  max-width: calc(100vw - 2rem);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border-2);
+  border-radius: var(--radius-md);
+  box-shadow: 0 16px 40px var(--color-shadow);
+}
+.den-filter {
+  width: 100%;
+  padding: var(--space-3);
+  background: var(--color-paper);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+.den-filter::placeholder { color: var(--color-ink-muted); }
+.den-filter:focus-visible { outline-offset: -3px; }
+.den-list { max-height: 16rem; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
+.den-group {
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+.den-opt {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
 }
+.den-opt .c { font-family: var(--font-display); font-weight: 600; }
+.den-opt .n { font-size: var(--text-sm); color: var(--color-ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.den-opt.is-active { background: var(--color-paper-3); }
+.den-opt[aria-selected="true"] { box-shadow: inset 2px 0 0 var(--color-ink); }
+.den-none { padding: var(--space-4) var(--space-3); font-size: var(--text-sm); color: var(--color-ink-muted); }
 
-.compare-card {
+.book { margin-bottom: var(--space-10); }
+.alert-form-inner { display: none; margin-bottom: var(--space-4); }
+.alert-form-inner.open { display: block; }
+.slip {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-left: 3px dotted var(--color-border-2);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+.slip legend { padding: 0 var(--space-2); margin-left: calc(var(--space-2) * -1); font-size: var(--text-sm); color: var(--color-ink-muted); }
+.freemium-note { font-size: var(--text-sm); font-weight: 600; margin-bottom: var(--space-3); }
+.sentence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); line-height: 1.4; }
+.sentence > span { color: var(--color-ink-muted); }
+.rate-field { display: inline-flex; align-items: stretch; border: 1px solid var(--color-border-2); border-radius: var(--radius-md); background: var(--color-paper); }
+.rate-input {
+  width: 5.75rem;
+  padding: var(--space-2);
+  background: transparent;
+  border: 0;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: center;
+}
+.rate-input::placeholder { color: var(--color-ink-muted); opacity: 0.7; }
+.rate-input:focus-visible { outline-offset: -3px; }
+.step {
+  width: 2.25rem;
+  background: transparent;
+  border: 0;
+  font-size: var(--text-md);
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+.step:hover { color: var(--color-ink); background: var(--color-paper-3); }
+.step:focus-visible { outline-offset: -3px; }
+.field-note { margin-top: var(--space-3); }
+.slip-actions { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
+
+.alerts-empty { padding: var(--space-2) 0 var(--space-2); }
+.specimen {
+  position: relative;
+  overflow: hidden;
+  padding: var(--space-5) var(--space-5) var(--space-5) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-left: 3px dotted var(--color-border-2);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-2);
+  color: oklch(93% 0.025 85 / 0.2);
+}
+.specimen-rosette { position: absolute; right: -2.5rem; top: 50%; width: 15rem; height: 15rem; translate: 0 -50%; }
+.specimen-serial { position: relative; font-size: var(--text-sm); color: var(--color-ink-muted); }
+.specimen-text { position: relative; margin-top: var(--space-1); font-family: var(--font-display); font-size: var(--text-lg); font-weight: 500; line-height: 1.25; color: var(--color-ink-muted); max-width: 14rem; }
+.empty-caption { margin-top: var(--space-3); font-size: var(--text-sm); color: var(--color-ink-muted); display: inline; }
+
+.alert-item {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
   background: var(--color-paper-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  padding: var(--space-3);
+  margin-bottom: var(--space-3);
 }
-
-.compare-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-2);
+.stub-serial {
+  padding: var(--space-3) var(--space-3);
+  border-right: 2px dotted var(--color-border-2);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
 }
-
-.compare-pair-label { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
-.compare-rate-label { font-size: var(--text-xs); color: var(--color-ink-muted); font-variant-numeric: tabular-nums; }
-
-.btn-remove-compare {
+.stub-body { padding: var(--space-3) var(--space-4); min-width: 0; }
+.stub-top, .stub-mid { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.alert-pair { font-family: var(--font-display); font-size: var(--text-md); font-weight: 600; }
+.alert-detail { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.alert-badge {
+  flex-shrink: 0;
+  padding: 1px var(--space-3);
+  border: 1px solid var(--color-border-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.alert-badge.triggered { background: var(--color-hit); border-color: var(--color-hit); color: var(--color-paper); transform: rotate(-2deg); }
+.rbar { position: relative; display: block; height: 1.25rem; margin: var(--space-2) 0 var(--space-1); }
+.rbar::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--color-border-2); }
+.rseg { position: absolute; top: 50%; height: 2px; translate: 0 -50%; background: var(--color-ink-muted); }
+.rtick { position: absolute; top: 2px; bottom: 2px; translate: -50% 0; }
+.rtick.now { width: 3px; background: var(--color-ink); border-radius: 1px; }
+.rtick.target { width: 0; border-left: 2px dashed var(--color-ink); }
+.btn-remove-alert, .btn-remove-compare {
   background: none;
-  border: none;
+  border: 0;
+  padding: var(--space-1);
+  font-size: var(--text-sm);
   color: var(--color-ink-muted);
   cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-  padding: 2px 4px;
-  border-radius: var(--radius-sm);
-  transition: color 0.12s, background 0.12s;
-  flex-shrink: 0;
 }
-.btn-remove-compare:hover { color: var(--color-danger); background: var(--color-danger-subtle); }
-.btn-remove-compare:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-remove-compare:active { transform: scale(0.92); }
+.btn-remove-alert:hover, .btn-remove-compare:hover { color: var(--color-danger); text-decoration: underline; text-underline-offset: 3px; }
+.alerts-actions { margin-top: var(--space-4); }
 
-.sparkline-wrap { height: 48px; }
-.sparkline-wrap svg { width: 100%; height: 100%; display: block; }
-
-/* ── Buttons ── */
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-2) var(--space-5);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
+.conv-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.amount {
+  width: 8rem;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border-2);
   border-radius: var(--radius-md);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.15s ease;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums lining-nums;
 }
-.btn-primary:hover { transform: translateY(-1px); }
-.btn-primary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-primary:active { transform: translateY(0); box-shadow: none; }
+.conv-is { color: var(--color-ink-muted); }
+.conv-swaprow { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-3) 0; }
+.conv-swaprow::before { content: ""; flex: 1; border-top: 1px solid var(--color-border); }
+.btn-swap {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  background: transparent;
+  border: 1px solid var(--color-border-2);
+  border-radius: 50%;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), rotate var(--dur-base) var(--ease-out);
+}
+.btn-swap:hover { color: var(--color-ink); border-color: var(--color-ink); rotate: 180deg; }
+.btn-swap svg { width: 1rem; height: 1rem; }
+.conv-result { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); }
+.conv-result-value {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-variation-settings: 'opsz' 24;
+}
+.converter .btn-quiet { margin-top: var(--space-2); }
 
-.btn-ghost {
-  display: inline-flex;
+.sheet-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-4); }
+.sheet-head > div { min-width: 0; max-width: 100%; }
+.sheet-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.per { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.rate-grid { border-top: 1px solid var(--color-border); }
+.rate-card {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto 6.5rem;
   align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: var(--row-h);
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.rate-card:hover { background: var(--color-paper-2); }
+.rate-card:focus-visible { outline-offset: -3px; }
+.rate-card[aria-pressed="true"] { background: var(--color-paper-2); box-shadow: inset 2px 0 0 var(--color-ink); }
+.rate-card-code { font-family: var(--font-display); font-size: var(--text-md); font-weight: 600; }
+.rate-card-name { font-size: var(--text-sm); color: var(--color-ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rate-card-value { text-align: right; font-weight: 500; font-size: var(--text-md); }
+.rate-card-change { text-align: right; font-size: var(--text-sm); font-weight: 500; color: var(--color-ink-muted); }
+.rate-card-change.up, .chart-pair-meta .up { color: var(--color-up); }
+.rate-card-change.down, .chart-pair-meta .down { color: var(--color-down); }
+.rate-card.is-skeleton { pointer-events: none; }
+.skeleton { display: block; height: 0.875rem; border-radius: var(--radius-sm); background: var(--color-paper-3); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+.rate-error { padding: var(--space-6) var(--space-3); font-size: var(--text-sm); color: var(--color-danger); border-bottom: 1px solid var(--color-border); }
+.retry-btn {
+  margin-left: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: none;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  color: var(--color-danger);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chart-panel { margin-top: var(--space-10); }
+.chart-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-3); }
+.chart-pair-title { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 500; line-height: 1.2; }
+.chart-pair-meta { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: var(--space-1); }
+.chart-pair-meta strong { color: var(--color-ink); font-weight: 600; }
+.chart-svg-wrap { position: relative; height: 220px; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+.chart-svg-wrap svg.plot { width: 100%; height: 100%; }
+.chart-empty, .chart-loading {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+.chart-loading svg { position: absolute; top: 50%; left: 50%; width: 15rem; height: 15rem; translate: -50% -50%; color: oklch(93% 0.025 85 / 0.12); }
+.chart-loading span { position: relative; background: var(--color-paper); padding: var(--space-1) var(--space-3); }
+
+.compare-panel { margin-top: var(--space-10); }
+.compare-panel .sec-head { align-items: flex-end; }
+.compare-grid { border-top: 1px solid var(--color-border); }
+.compare-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem 5.5rem auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.compare-pair-label { font-family: var(--font-display); font-weight: 600; font-size: var(--text-md); line-height: 1.2; }
+.compare-rate-label { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.sparkline-wrap { height: 1.75rem; color: var(--color-ink); }
+.sparkline-wrap svg { width: 100%; height: 100%; }
+.cmp-change { text-align: right; font-size: var(--text-sm); font-weight: 500; color: var(--color-ink-muted); }
+.cmp-change.up { color: var(--color-up); }
+.cmp-change.down { color: var(--color-down); }
+.compare-empty { padding: var(--space-4) var(--space-3); }
+.compare-empty p { font-size: var(--text-sm); color: var(--color-ink-muted); margin-bottom: var(--space-3); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip {
   padding: var(--space-2) var(--space-4);
   background: transparent;
-  color: var(--color-ink-muted);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-2);
   border-radius: var(--radius-md);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
   cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s ease, color 0.15s var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
-.btn-ghost:hover { border-color: var(--color-ink-muted); color: var(--color-ink); }
-.btn-ghost:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-ghost:active { transform: scale(0.97); }
+.chip:hover { background: var(--color-paper-2); border-color: var(--color-ink); }
 
-/* ── Modal ── */
+.sheet-foot { margin-top: var(--space-12); padding-top: var(--space-4); border-top: 1px solid var(--color-border); font-size: var(--text-sm); color: var(--color-ink-muted); }
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: var(--color-overlay);
   z-index: 500;
   display: flex;
   align-items: center;
   justify-content: center;
+  background: var(--color-overlay);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.2s var(--ease-out);
+  transition: opacity var(--dur-base) var(--ease-out), visibility var(--dur-base);
 }
-.modal-backdrop.open { opacity: 1; pointer-events: auto; }
-
+.modal-backdrop.open { opacity: 1; visibility: visible; pointer-events: auto; }
 .modal {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-  width: 360px;
+  width: 26rem;
   max-width: calc(100vw - 2rem);
+  padding: var(--space-6);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border-2);
+  border-top: 3px dotted var(--color-ink);
+  border-radius: var(--radius-md);
   box-shadow: 0 24px 64px var(--color-shadow);
 }
-.modal-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  margin-bottom: var(--space-4);
-  font-style: normal;
-}
-.modal-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-.modal-actions { display: flex; gap: var(--space-3); justify-content: flex-end; }
+.modal-title { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 500; margin-bottom: var(--space-5); }
+.modal-actions { display: flex; gap: var(--space-3); justify-content: flex-end; margin-top: var(--space-6); }
 
-/* ── Toast ── */
 .toast {
   position: fixed;
-  bottom: var(--space-6);
   right: var(--space-6);
+  bottom: var(--dock);
   z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
+  max-width: min(26rem, calc(100vw - 2rem));
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border-2);
+  border-top: 3px dotted var(--color-ink);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 12px 32px var(--color-shadow);
   font-size: var(--text-sm);
   font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
   opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s ease, transform 0.2s var(--ease-out);
+  translate: 0 6px;
   pointer-events: none;
-  white-space: nowrap;
+  transition: opacity var(--dur-base) var(--ease-out), translate var(--dur-base) var(--ease-out);
 }
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error { background: var(--color-danger); }
-.toast.warn { background: var(--color-warn); }
+.toast.show { opacity: 1; translate: 0 0; }
+.toast.error { border-top-color: var(--color-down); }
 
-/* ── Loading spinner ── */
-.spinner {
-  display: inline-block;
-  width: 14px; height: 14px;
-  border: 2px solid var(--color-border);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-  vertical-align: middle;
-  flex-shrink: 0;
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .col-left { border-right: 0; border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-10); }
 }
-@keyframes spin { to { transform: rotate(360deg); } }
 
-/* ── Mobile ── */
 @media (max-width: 768px) {
-  html, body { overflow-x: clip; }
-
-  .split-screen {
-    flex-direction: column;
-    height: auto;
-    overflow: visible;
-  }
-
-  .panel-left {
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .alerts-section { min-height: auto; }
-  .alerts-list { min-height: auto; max-height: 240px; overflow-y: auto; }
-
-  .panel-right { min-height: 60vh; }
-
-  .rates-header { gap: var(--space-2); }
-  .rates-header-right { width: 100%; }
-
-  .rate-grid { grid-template-columns: repeat(3, 1fr); }
-
-  .chart-header { flex-direction: column; gap: var(--space-3); }
-
-  .compare-grid { grid-template-columns: 1fr 1fr; }
-
-  .nav-breadcrumb { display: none; }
+  .masthead { gap: var(--space-4); padding: var(--space-3) var(--space-4); }
+  .col-left, .col-right { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .col-right { padding-bottom: calc(var(--dock) + var(--space-8)); }
+  .nav-back { display: inline-flex; align-items: center; min-height: 44px; }
+  .btn-primary, .btn-secondary, .btn-quiet, .seg-opt, .den-btn, .step, .chip, .btn-remove-alert, .btn-remove-compare { min-height: 44px; }
+  .rate-input, .amount { min-height: 44px; }
+  .rate-card { grid-template-columns: 3.25rem minmax(0, 1fr) auto 5.75rem; gap: var(--space-2); padding: 0 var(--space-2); }
+  .compare-card { grid-template-columns: minmax(0, 1fr) 4.5rem 4.75rem auto; gap: var(--space-2); padding-left: var(--space-2); padding-right: 0; }
+  .chart-header { flex-direction: column; }
+  .den-name { max-width: 7rem; }
 }
 
-@media (max-width: 414px) {
-  .rate-grid { grid-template-columns: 1fr 1fr; }
-  .compare-grid { grid-template-columns: 1fr; }
+@media (max-width: 420px) {
+  .rate-card-name { display: none; }
+  .den-name { max-width: 4.5rem; }
+  .rate-card { grid-template-columns: 3.25rem 1fr 5.75rem; }
+  .rate-card-value { text-align: right; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn-primary:hover { transform: none; box-shadow: none; }
-  .toast { transition: opacity 0.15s var(--ease-out); transform: translateY(0); }
-  .rate-card:hover { transform: none; }
-  .nav { transition: none; }
+  .skeleton { animation: none; }
+  .btn-swap:hover { rotate: 0deg; }
+  .toast { transition: opacity 0.15s linear; translate: 0 0; }
 }
-.alerts-footer { padding-bottom: 72px; }
-.panel-right { padding-bottom: 72px; }
-
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes skeleton-pulse {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
-}
-.skeleton {
-  display: block;
-  border-radius: var(--radius-sm);
-  background: var(--color-paper-3);
-  animation: skeleton-pulse 1.2s ease-in-out infinite;
-}
-.skeleton-chart { width: 100%; height: 160px; border-radius: var(--radius-md); }
-.rate-card.is-skeleton { pointer-events: none; }
-.rate-card.is-skeleton .skeleton { margin-bottom: var(--space-2); }
-.rate-grid > .rate-card:not(.is-skeleton) { animation: rise-in 0.26s var(--ease-out) both; }
-.rate-grid > .rate-card:nth-child(2) { animation-delay: 40ms; }
-.rate-grid > .rate-card:nth-child(3) { animation-delay: 80ms; }
-.rate-grid > .rate-card:nth-child(4) { animation-delay: 120ms; }
-.rate-grid > .rate-card:nth-child(5) { animation-delay: 160ms; }
-.rate-grid > .rate-card:nth-child(6) { animation-delay: 200ms; }
-.rate-grid > .rate-card:nth-child(7) { animation-delay: 240ms; }
-.rate-grid > .rate-card:nth-child(n+8) { animation-delay: 280ms; }
-.retry-btn {
-  min-height: 44px;
-  padding: 0 var(--space-4);
-  margin-left: var(--space-2);
-  color: var(--color-accent);
-  background: none;
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-family: var(--font-body);
-  font-weight: 600;
-}
-.retry-btn:active { transform: scale(0.97); }
-
-@media (max-width: 768px) {
-  .alerts-footer { padding-bottom: 16px; }
-  .panel-right { padding-bottom: 72px; }
-  .base-pill, .chart-tab, .btn-refresh, .btn-primary, .btn-ghost, .input-sm, .btn-swap, .btn-add-alert-link, .btn-add-compare, .nav-back { min-height: 44px; }
-  .nav-back { display: inline-flex; align-items: center; }
-  .btn-add-alert-link { display: inline-flex; align-items: center; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rate-grid > .rate-card, .skeleton { animation: none; }
-}
-.toast { bottom: 72px; max-width: calc(100vw - 32px); white-space: normal; }
 </style>
 </head>
 <body>
 
-<!-- N12 Nav -->
-<nav class="nav" id="site-nav" aria-label="Application navigation">
-  <div class="nav-start">
-    <span class="nav-wordmark">Currency<span class="nav-accent">Alert</span></span>
-    <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">← All Apps</a>
-  </div>
-  <div class="nav-center">
-    <span class="nav-breadcrumb">Rate Monitor</span>
-  </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <g id="rosette" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"></g>
+    <g id="rosette-mark" fill="none" stroke="currentColor" stroke-width="7"></g>
+  </defs>
+</svg>
+
+<header class="masthead" id="site-nav">
+  <svg class="mast-rosette" viewBox="-100 -100 200 200" aria-hidden="true"><use href="#rosette"/></svg>
+  <h1 class="wordmark">
+    <svg class="mark" viewBox="-100 -100 200 200" aria-hidden="true"><use href="#rosette-mark"/></svg>
+    Currency alert
+  </h1>
+  <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">← All apps</a>
   <div class="nav-end">
     <span class="nav-dot" id="nav-dot" aria-hidden="true"></span>
-    <span class="nav-status-text" id="nav-status-label" aria-live="polite">Loading…</span>
+    <span id="nav-status-label" aria-live="polite">Loading…</span>
   </div>
-</nav>
+</header>
 
-<div class="split-screen">
+<div class="layout">
 
-  <!-- ── Left Panel: Configure ── -->
-  <aside class="panel-left" aria-label="Configure converter and alerts">
-    <p class="panel-eyebrow">Configure</p>
-
-    <!-- Quick Converter -->
-    <div class="config-section">
-      <div class="config-section-head">
-        <span class="config-section-label">Quick Converter</span>
-      </div>
-      <div class="converter-body">
-        <div class="conv-row">
-          <div>
-            <label class="field-label" for="conv-amount">Amount</label>
-            <input type="number" class="input-sm" id="conv-amount" value="1" min="0" step="any" aria-label="Amount to convert" placeholder="1">
-          </div>
-          <div>
-            <label class="field-label" for="conv-from">From</label>
-            <select class="input-sm" id="conv-from" aria-label="Source currency"></select>
-          </div>
-        </div>
-
-        <button class="btn-swap" id="btn-swap" aria-label="Swap currencies">
-          ↔ Swap currencies
-        </button>
-
+  <aside class="col-left" aria-label="Alerts and converter">
+    <section class="book" aria-labelledby="book-title">
+      <div class="sec-head">
         <div>
-          <label class="field-label" for="conv-to">To</label>
-          <select class="input-sm" id="conv-to" aria-label="Target currency" style="margin-bottom:var(--space-3)"></select>
+          <h2 class="sec-title" id="book-title">Your alerts<span class="count" id="alert-count-badge"></span></h2>
+          <p class="legend"><span class="up">▲</span> rose <span class="down">▼</span> fell, <span class="gold">gold stamp</span> = hit</p>
         </div>
-
-        <div class="conv-result" aria-live="polite" aria-label="Conversion result">
-          <div class="conv-result-label" id="conv-result-label">Result</div>
-          <div class="conv-result-value" id="conv-result-value">—</div>
-          <div class="conv-result-rate" id="conv-result-rate"></div>
-        </div>
-
-        <button class="btn-add-alert-link" id="btn-add-alert-from-conv" aria-label="Add alert for this currency pair">
-          + Add alert for this pair
-        </button>
-      </div>
-    </div>
-
-    <!-- Rate Alerts -->
-    <div class="alerts-section" aria-label="Rate alerts">
-      <div class="config-section-head" style="border-bottom: 1px solid var(--color-border);">
-        <span class="config-section-label">Rate Alerts <span id="alert-count-badge" style="font-weight:400;letter-spacing:0;text-transform:none;font-size:var(--text-xs);color:var(--color-ink-muted)"></span></span>
-        <button class="btn-add-alert-link" id="btn-toggle-alert-form" aria-expanded="false">+ Add</button>
+        <button type="button" class="btn-quiet" id="btn-toggle-alert-form" aria-expanded="false" aria-controls="alert-form-inner">New alert</button>
       </div>
 
-      <div class="alert-form" id="alert-form-wrap">
-        <div class="alert-form-inner" id="alert-form-inner">
-          <div class="freemium-note" id="freemium-note" style="display:none">
-            ⚡ Free plan: max 5 alerts
-          </div>
-          <div class="alert-form-grid">
-            <div>
-              <label class="field-label" for="af-base">Base</label>
-              <select class="input-sm" id="af-base" aria-label="Alert base currency"></select>
+      <div class="alert-form-inner" id="alert-form-inner">
+        <fieldset class="slip">
+          <legend>New alert</legend>
+          <p class="freemium-note" id="freemium-note" hidden>Free plan holds 5 alerts</p>
+          <div class="sentence">
+            <span>Tell me when</span>
+            <select id="af-base" aria-label="Alert base currency"></select>
+            <span>in</span>
+            <select id="af-quote" aria-label="Alert quote currency"></select>
+            <span>goes</span>
+            <div class="seg" id="af-direction-seg" role="radiogroup" aria-label="Direction">
+              <button type="button" class="seg-opt" role="radio" aria-checked="true" data-value="above">above</button>
+              <button type="button" class="seg-opt" role="radio" aria-checked="false" tabindex="-1" data-value="below">below</button>
             </div>
-            <div>
-              <label class="field-label" for="af-quote">Quote</label>
-              <select class="input-sm" id="af-quote" aria-label="Alert quote currency"></select>
+            <select id="af-direction" class="sr-only" tabindex="-1" aria-hidden="true" aria-label="Alert direction">
+              <option value="above">above</option>
+              <option value="below">below</option>
+            </select>
+            <div class="rate-field">
+              <button type="button" class="step" id="af-dec" aria-label="Lower target by one pip">−</button>
+              <input type="text" inputmode="decimal" class="rate-input" id="af-threshold" placeholder="0.9500" autocomplete="off" aria-label="Target rate" aria-describedby="af-now">
+              <button type="button" class="step" id="af-inc" aria-label="Raise target by one pip">+</button>
             </div>
           </div>
-          <div class="alert-form-grid">
-            <div>
-              <label class="field-label" for="af-direction">Direction</label>
-              <select class="input-sm" id="af-direction" aria-label="Alert direction">
-                <option value="above">Goes above</option>
-                <option value="below">Goes below</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="af-threshold">Rate</label>
-              <input type="number" class="input-sm" id="af-threshold" placeholder="e.g. 1.10" step="any" min="0" aria-label="Target rate threshold">
-            </div>
+          <p class="field-note" id="af-now">Current rate unavailable</p>
+          <div class="slip-actions">
+            <button type="button" class="btn-primary" id="btn-save-alert">Set alert</button>
+            <button type="button" class="btn-secondary" id="btn-cancel-alert">Cancel</button>
           </div>
-          <div style="display:flex;gap:var(--space-2);margin-top:var(--space-2)">
-            <button class="btn-primary" id="btn-save-alert" style="flex:1">Save alert</button>
-            <button class="btn-ghost" id="btn-cancel-alert">Cancel</button>
-          </div>
+        </fieldset>
+      </div>
+
+      <div class="alerts-empty" id="alerts-empty">
+        <div class="specimen" aria-hidden="true">
+          <svg class="specimen-rosette" viewBox="-100 -100 200 200"><use href="#rosette"/></svg>
+          <p class="specimen-serial">No. 01</p>
+          <p class="specimen-text">Tell me when USD in EUR goes above 0.9500</p>
         </div>
+        <p class="empty-caption">No alerts yet. An alert is one sentence about a rate.</p>
+        <button type="button" class="btn-quiet" id="btn-use-example">Use this</button>
       </div>
 
-      <div class="alerts-list" id="alerts-list" role="list" aria-label="Your rate alerts">
-        <div class="alerts-empty" id="alerts-empty">
-          No alerts yet.<br>Add one to watch a rate.
+      <div class="alerts-list" id="alerts-list" role="list" aria-label="Your rate alerts"></div>
+
+      <div class="alerts-actions">
+        <button type="button" class="btn-secondary" id="btn-check-alerts">Check alerts now</button>
+      </div>
+    </section>
+
+    <section class="converter" aria-label="Currency converter">
+      <fieldset class="conv" style="border:0">
+        <legend class="sr-only">Converter</legend>
+        <div class="conv-line">
+          <input type="text" inputmode="decimal" class="amount" id="conv-amount" value="1" autocomplete="off" aria-label="Amount to convert">
+          <select id="conv-from" aria-label="Source currency" data-name="1"></select>
+          <span class="conv-is">is</span>
         </div>
-      </div>
-
-      <div class="alerts-footer">
-        <button class="btn-refresh" id="btn-check-alerts" style="width:100%">Check alerts now</button>
-      </div>
-    </div>
-
+        <div class="conv-swaprow">
+          <button type="button" class="btn-swap" id="btn-swap" aria-label="Swap currencies">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5"/></svg>
+          </button>
+        </div>
+        <div class="conv-result" aria-live="polite">
+          <span class="sr-only" id="conv-result-label"></span>
+          <span class="conv-result-value" id="conv-result-value">–</span>
+          <select id="conv-to" aria-label="Target currency" data-name="1"></select>
+        </div>
+        <p class="field-note" id="conv-result-rate"></p>
+      </fieldset>
+      <button type="button" class="btn-quiet" id="btn-add-alert-from-conv">Watch this pair</button>
+    </section>
   </aside>
 
-  <!-- ── Right Panel: Results ── -->
-  <main class="panel-right" aria-label="Exchange rates dashboard">
-    <p class="panel-eyebrow">Results</p>
-
-    <!-- Rates header -->
-    <div class="rates-header">
-      <span class="rates-header-title">Live Rates</span>
-      <div class="base-pills" id="base-pills" role="group" aria-label="Base currency selector">
-        <!-- populated by JS -->
+  <main class="col-right" aria-label="Exchange rates">
+    <section aria-labelledby="sheet-title">
+      <div class="sheet-head">
+        <div>
+          <h2 class="sec-title" id="sheet-title">Rate sheet</h2>
+          <p class="sheet-note" id="last-updated" aria-live="polite">Per 1 USD</p>
+        </div>
+        <div class="sheet-tools">
+          <span class="per" id="per-label">Per 1</span>
+          <div class="seg" id="base-pills" role="radiogroup" aria-labelledby="per-label"></div>
+          <button type="button" class="btn-quiet" id="btn-refresh" aria-label="Refresh rates">Refresh</button>
+        </div>
       </div>
-      <div class="rates-header-right">
-        <span class="last-updated" id="last-updated" aria-live="polite"></span>
-        <button class="btn-refresh" id="btn-refresh" aria-label="Refresh rates">↻ Refresh</button>
-      </div>
-    </div>
+      <div class="rate-grid" id="rate-grid" role="list" aria-label="Exchange rates"></div>
+    </section>
 
-    <!-- Rate Grid -->
-    <div class="rate-grid-wrap">
-      <div class="rate-grid" id="rate-grid" role="list" aria-label="Exchange rate cards">
-        <!-- populated by JS -->
-      </div>
-    </div>
-
-    <!-- 30-day Chart -->
-    <div class="chart-panel" id="chart-panel">
+    <section class="chart-panel" id="chart-panel" aria-labelledby="chart-title">
       <div class="chart-header">
         <div>
-          <div class="chart-pair-title" id="chart-title">Select a currency pair</div>
-          <div class="chart-pair-meta" id="chart-meta">Click a rate card to view its chart</div>
+          <h3 class="chart-pair-title" id="chart-title">USD / EUR</h3>
+          <p class="chart-pair-meta" id="chart-meta">Loading…</p>
         </div>
-        <div class="chart-tabs" id="chart-tabs" role="group" aria-label="Chart time range">
-          <button class="chart-tab" data-days="7" aria-pressed="false">7d</button>
-          <button class="chart-tab active" data-days="30" aria-pressed="true">1m</button>
+        <div class="seg" id="chart-tabs" role="radiogroup" aria-label="Chart time range">
+          <button type="button" class="chart-tab seg-opt" role="radio" aria-checked="false" tabindex="-1" data-days="7">7 days</button>
+          <button type="button" class="chart-tab seg-opt" role="radio" aria-checked="true" data-days="30">30 days</button>
         </div>
       </div>
       <div class="chart-svg-wrap" id="chart-svg-wrap">
-        <div class="chart-empty" id="chart-empty">
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect x="4" y="20" width="4" height="8" rx="1" fill="currentColor" opacity="0.3"/>
-            <rect x="10" y="14" width="4" height="14" rx="1" fill="currentColor" opacity="0.5"/>
-            <rect x="16" y="8" width="4" height="20" rx="1" fill="currentColor" opacity="0.7"/>
-            <rect x="22" y="16" width="4" height="12" rx="1" fill="currentColor" opacity="0.9"/>
-            <path d="M4 18 L12 10 L20 6 L28 14" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Select a rate card to view its 30-day trend
+        <div class="chart-loading" id="chart-empty" role="status">
+          <svg viewBox="-100 -100 200 200" aria-hidden="true"><use href="#rosette"/></svg>
+          <span>Loading 30 days of USD/EUR</span>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- Multi-pair Comparison -->
-    <div class="compare-panel">
-      <div class="compare-head">
-        <span class="compare-title">Pair Comparison <span style="font-size:var(--text-xs);color:var(--color-ink-muted);font-family:var(--font-body);">(7-day sparklines)</span></span>
-        <button class="btn-add-compare" id="btn-add-compare" aria-label="Add a pair to compare">+ Add pair</button>
+    <section class="compare-panel" aria-labelledby="compare-title">
+      <div class="sec-head">
+        <div>
+          <h2 class="sec-title" id="compare-title">Pairs you watch</h2>
+          <p class="sheet-note">Seven-day trend</p>
+        </div>
+        <button type="button" class="btn-quiet" id="btn-add-compare" aria-label="Add a pair to watch">Add a pair</button>
       </div>
-      <div class="compare-grid" id="compare-grid" role="list" aria-label="Currency pair comparison">
-        <!-- populated by JS -->
-      </div>
-    </div>
+      <div class="compare-grid" id="compare-grid"></div>
+    </section>
 
+    <p class="sheet-foot">Rates from Frankfurter, checked hourly</p>
   </main>
 </div>
 
-<!-- Add comparison modal -->
 <div class="modal-backdrop" id="compare-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
   <div class="modal">
-    <div class="modal-title" id="modal-title">Add pair to compare</div>
-    <div class="modal-grid">
-      <div>
-        <label class="field-label" for="cmp-base">Base</label>
-        <select class="input-sm" id="cmp-base" aria-label="Compare base currency"></select>
-      </div>
-      <div>
-        <label class="field-label" for="cmp-quote">Quote</label>
-        <select class="input-sm" id="cmp-quote" aria-label="Compare quote currency"></select>
-      </div>
+    <h2 class="modal-title" id="modal-title">Watch a pair</h2>
+    <div class="sentence">
+      <span>Show me</span>
+      <select id="cmp-base" aria-label="Compare base currency"></select>
+      <span>in</span>
+      <select id="cmp-quote" aria-label="Compare quote currency"></select>
     </div>
     <div class="modal-actions">
-      <button class="btn-ghost" id="btn-cmp-cancel">Cancel</button>
-      <button class="btn-primary" id="btn-cmp-add">Add</button>
+      <button type="button" class="btn-secondary" id="btn-cmp-cancel">Cancel</button>
+      <button type="button" class="btn-primary" id="btn-cmp-add">Add pair</button>
     </div>
   </div>
 </div>
 
-<!-- Toast -->
 <div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-<!-- N12 scroll retract -->
 <script>
 function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
-
-(function () {
-  var nav = document.getElementById('site-nav');
-  var scrollEl = document.querySelector('.panel-right');
-  function onScroll() {
-    if ((scrollEl ? scrollEl.scrollTop : window.scrollY) > 80) {
-      nav.classList.add('is-retracted');
-    } else {
-      nav.classList.remove('is-retracted');
-    }
-  }
-  if (scrollEl) {
-    scrollEl.addEventListener('scroll', onScroll, { passive: true });
-  }
-  window.addEventListener('scroll', onScroll, { passive: true });
-}());
 </script>
 
 <script>
 'use strict';
 
-// ── Constants ────────────────────────────────────────────────────
 const API_BASE = 'https://api.frankfurter.dev/v1';
 const MAX_ALERTS = 5;
 
 const MAJOR_CURRENCIES = ['EUR','GBP','JPY','CHF','CAD','AUD','CNY','HKD','SGD','KRW','SEK','NOK','INR','MXN','BRL'];
 const BASE_OPTIONS = ['USD','EUR','GBP','JPY','CHF','CAD','AUD'];
+const POPULAR = ['USD','EUR','GBP','JPY','CHF','CAD','AUD'];
+const SUGGESTED_PAIRS = [['USD','EUR'],['GBP','USD'],['EUR','JPY']];
 
-const CURRENCY_FLAGS = {
-  USD:'🇺🇸', EUR:'🇪🇺', GBP:'🇬🇧', JPY:'🇯🇵', CHF:'🇨🇭', CAD:'🇨🇦', AUD:'🇦🇺',
-  CNY:'🇨🇳', HKD:'🇭🇰', SGD:'🇸🇬', KRW:'🇰🇷', SEK:'🇸🇪', NOK:'🇳🇴', DKK:'🇩🇰',
-  INR:'🇮🇳', MXN:'🇲🇽', BRL:'🇧🇷', NZD:'🇳🇿', ZAR:'🇿🇦', TRY:'🇹🇷', PLN:'🇵🇱',
-  CZK:'🇨🇿', HUF:'🇭🇺', RON:'🇷🇴', ILS:'🇮🇱', AED:'🇦🇪', SAR:'🇸🇦', THB:'🇹🇭',
-  MYR:'🇲🇾', PHP:'🇵🇭', IDR:'🇮🇩', RUB:'🇷🇺',
-};
-
-// ── State ────────────────────────────────────────────────────────
 let state = {
-  currencies: {},         // { USD: 'US Dollar', ... }
+  currencies: {},
   currentBase: 'USD',
-  latestRates: {},        // { EUR: 0.92, GBP: 0.79, ... }
-  yesterdayRates: {},     // same shape, for 24h change
-  alerts: [],             // [{id, base, quote, direction, threshold, triggered}]
-  comparePairs: [],       // [{base, quote}]
-  selectedPair: null,     // { base, quote }
+  latestRates: {},
+  yesterdayRates: {},
+  alerts: [],
+  comparePairs: [],
+  selectedPair: null,
   chartDays: 30,
-  chartData: [],          // [{date, rate}]
+  chartData: [],
+  updatedAt: '',
 };
 
-// ── Storage ──────────────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+
 const store = {
   loadAlerts() {
     try { return JSON.parse(localStorage.getItem('ca_alerts') || '[]'); } catch { return []; }
@@ -1203,52 +780,229 @@ const store = {
   saveComparePairs(list) { localStorage.setItem('ca_compare', JSON.stringify(list)); },
 };
 
-// ── Session cache ────────────────────────────────────────────────
 const cache = {
   get(key) { try { return JSON.parse(sessionStorage.getItem('ca_' + key) || 'null'); } catch { return null; } },
   set(key, val) { try { sessionStorage.setItem('ca_' + key, JSON.stringify(val)); } catch {} },
 };
 
-// ── Helpers ──────────────────────────────────────────────────────
 const fmtRate = (n, decimals) => {
-  if (n == null || isNaN(n)) return '—';
+  if (n == null || isNaN(n)) return '–';
   const d = decimals ?? (n < 10 ? 4 : n < 1000 ? 3 : 2);
   return Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 };
 const fmtChange = (pct) => {
   if (pct == null || isNaN(pct)) return '';
-  const sign = pct >= 0 ? '+' : '';
-  return sign + pct.toFixed(2) + '%';
+  return (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(2) + '%';
 };
+const arrowFor = (pct) => (pct > 0 ? '▲ ' : pct < 0 ? '▼ ' : '');
+const dirClass = (pct) => (pct > 0 ? 'up' : pct < 0 ? 'down' : '');
 const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const todayISO = () => new Date().toLocaleDateString('en-CA');
 const offsetISO = (days) => {
   const d = new Date(); d.setDate(d.getDate() - days);
   return d.toISOString().slice(0, 10);
 };
+const parseNum = (s) => parseFloat(String(s).replace(/,/g, ''));
+
+function pairRate(base, quote) {
+  const r = state.latestRates, b = state.currentBase;
+  if (!base || !quote) return null;
+  if (base === quote) return 1;
+  if (base === b) return r[quote] ?? null;
+  if (quote === b) return r[base] ? 1 / r[base] : null;
+  return r[base] && r[quote] ? r[quote] / r[base] : null;
+}
 
 let toastTimer;
 function toast(msg, type = '') {
-  const el = document.getElementById('toast');
+  const el = $('toast');
   el.textContent = msg;
   el.className = 'toast show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
 }
 
-// ── Nav status ───────────────────────────────────────────────────
 function setNavStatus(label, online = true) {
-  document.getElementById('nav-status-label').textContent = label;
-  const dot = document.getElementById('nav-dot');
-  dot.className = online ? 'nav-dot' : 'nav-dot offline';
+  $('nav-status-label').textContent = label;
+  $('nav-dot').className = online ? 'nav-dot' : 'nav-dot offline';
 }
 
-// ── CSS token reader (resolves design tokens for SVG rendering) ──
 function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || name;
 }
 
-// ── Fetch with cache ─────────────────────────────────────────────
+const rosette = (count, rx, ry, step) =>
+  Array.from({ length: count }, (_, i) => `<ellipse rx="${rx}" ry="${ry}" transform="rotate(${i * step})"/>`).join('');
+$('rosette').innerHTML = rosette(18, 92, 30, 10) + rosette(12, 52, 16, 15);
+$('rosette-mark').innerHTML = rosette(5, 88, 28, 36);
+
+function setSelectValue(id, val, notify = true) {
+  const el = $(id);
+  if (!el || !el.querySelector(`option[value="${val}"]`)) return;
+  el.value = val;
+  if (notify) el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function wireRadios(group, onPick) {
+  const radios = () => [...group.querySelectorAll('[role="radio"]')];
+  const select = (radio, focus) => {
+    radios().forEach((r) => {
+      const on = r === radio;
+      r.setAttribute('aria-checked', on ? 'true' : 'false');
+      r.tabIndex = on ? 0 : -1;
+    });
+    if (focus) radio.focus();
+  };
+  group.addEventListener('click', (e) => {
+    const radio = e.target.closest('[role="radio"]');
+    if (!radio) return;
+    select(radio);
+    onPick(radio);
+  });
+  group.addEventListener('keydown', (e) => {
+    const list = radios();
+    const i = list.indexOf(document.activeElement);
+    if (i < 0) return;
+    const next = {
+      ArrowRight: (i + 1) % list.length, ArrowDown: (i + 1) % list.length,
+      ArrowLeft: (i - 1 + list.length) % list.length, ArrowUp: (i - 1 + list.length) % list.length,
+      Home: 0, End: list.length - 1,
+    }[e.key];
+    if (next == null) return;
+    e.preventDefault();
+    select(list[next], true);
+    onPick(list[next]);
+  });
+  return { select };
+}
+
+const pickers = {};
+
+function makePicker(selectId) {
+  const sel = $(selectId);
+  const uid = `den-${selectId}`;
+  const label = sel.getAttribute('aria-label');
+  sel.className = 'sr-only';
+  sel.tabIndex = -1;
+  sel.setAttribute('aria-hidden', 'true');
+
+  const root = document.createElement('div');
+  root.className = 'den' + (sel.dataset.name ? ' with-name' : '');
+  root.innerHTML = `
+    <button type="button" class="den-btn" aria-haspopup="listbox" aria-expanded="false">
+      <span class="den-code"></span><span class="den-name"></span>
+      <svg class="den-caret" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m1.5 3.5 3.5 3.5 3.5-3.5"/></svg>
+    </button>
+    <div class="den-pop" hidden>
+      <input class="den-filter" type="text" role="combobox" aria-expanded="true" aria-controls="${uid}-list" aria-autocomplete="list" aria-label="Filter currencies" placeholder="Filter currencies" autocomplete="off" spellcheck="false">
+      <ul class="den-list" id="${uid}-list" role="listbox" aria-label="${esc(label)}"></ul>
+    </div>`;
+  sel.after(root);
+
+  const btn = root.querySelector('.den-btn');
+  const pop = root.querySelector('.den-pop');
+  const input = root.querySelector('.den-filter');
+  const list = root.querySelector('.den-list');
+  let visible = [];
+  let active = 0;
+
+  const sync = () => {
+    const code = sel.value;
+    root.querySelector('.den-code').textContent = code || '…';
+    root.querySelector('.den-name').textContent = state.currencies[code] || '';
+    btn.setAttribute('aria-label', `${label}: ${code || 'loading'}`);
+  };
+
+  const render = () => {
+    const q = input.value.trim().toLowerCase();
+    const codes = [...sel.options].map((o) => o.value);
+    const matches = (c) => !q || c.toLowerCase().includes(q) || (state.currencies[c] || '').toLowerCase().includes(q);
+    const popular = POPULAR.filter((c) => codes.includes(c) && matches(c));
+    const rest = codes.filter((c) => !POPULAR.includes(c) && matches(c));
+    visible = [...popular, ...rest];
+    active = Math.min(active, Math.max(visible.length - 1, 0));
+    const row = (c) =>
+      `<li class="den-opt" role="option" id="${uid}-opt-${c}" data-code="${c}" aria-selected="${c === sel.value}"><span class="c">${c}</span><span class="n">${esc(state.currencies[c] || '')}</span></li>`;
+    const grouped = !q && popular.length && rest.length;
+    list.innerHTML = visible.length
+      ? (grouped ? '<li class="den-group" role="presentation">Popular</li>' : '') + popular.map(row).join('')
+        + (grouped ? '<li class="den-group" role="presentation">All currencies</li>' : '') + rest.map(row).join('')
+      : '<li class="den-none" role="presentation">No currency matches</li>';
+    markActive(false);
+  };
+
+  const markActive = (scroll = true) => {
+    list.querySelectorAll('.den-opt').forEach((o, i) => o.classList.toggle('is-active', i === active));
+    const cur = list.querySelectorAll('.den-opt')[active];
+    if (cur) {
+      input.setAttribute('aria-activedescendant', cur.id);
+      if (scroll) cur.scrollIntoView({ block: 'nearest' });
+    } else input.removeAttribute('aria-activedescendant');
+  };
+
+  const open = () => {
+    pickers.openOne?.close();
+    input.value = '';
+    pop.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    active = Math.max(visible.indexOf(sel.value), 0);
+    render();
+    active = Math.max(visible.indexOf(sel.value), 0);
+    markActive();
+    pop.style.left = '0'; pop.style.right = 'auto';
+    if (pop.getBoundingClientRect().right > innerWidth - 8) { pop.style.left = 'auto'; pop.style.right = '0'; }
+    input.focus();
+    pickers.openOne = api;
+  };
+
+  const close = (returnFocus = false) => {
+    if (pop.hidden) return;
+    pop.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (pickers.openOne === api) pickers.openOne = null;
+    if (returnFocus) btn.focus();
+  };
+
+  const choose = (code) => {
+    if (!code) return;
+    sel.value = code;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    sync();
+    close(true);
+  };
+
+  btn.addEventListener('click', () => (pop.hidden ? open() : close(true)));
+  btn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' && pop.hidden) { e.preventDefault(); open(); }
+  });
+  input.addEventListener('input', () => { active = 0; render(); });
+  input.addEventListener('keydown', (e) => {
+    const last = visible.length - 1;
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, last); markActive(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); markActive(); }
+    else if (e.key === 'Home') { e.preventDefault(); active = 0; markActive(); }
+    else if (e.key === 'End') { e.preventDefault(); active = Math.max(last, 0); markActive(); }
+    else if (e.key === 'Enter') { e.preventDefault(); choose(visible[active]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+    else if (e.key === 'Tab') close(false);
+  });
+  list.addEventListener('mousedown', (e) => {
+    const opt = e.target.closest('.den-opt');
+    if (opt) { e.preventDefault(); choose(opt.dataset.code); }
+  });
+  sel.addEventListener('change', sync);
+
+  const api = { refresh: sync, close };
+  pickers[selectId] = api;
+  sync();
+}
+
+document.addEventListener('pointerdown', (e) => {
+  if (pickers.openOne && !e.target.closest('.den')) pickers.openOne.close();
+});
+
+['conv-from', 'conv-to', 'af-base', 'af-quote', 'cmp-base', 'cmp-quote'].forEach(makePicker);
+
 async function fetchJSON(url, cacheKey) {
   if (cacheKey) {
     const cached = cache.get(cacheKey);
@@ -1258,7 +1012,6 @@ async function fetchJSON(url, cacheKey) {
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   } catch (networkErr) {
-    // Covers CORS preflight failures, DNS failures, and offline state
     const msg = networkErr.name === 'TimeoutError'
       ? 'The rates service took too long to respond'
       : networkErr instanceof TypeError
@@ -1272,14 +1025,10 @@ async function fetchJSON(url, cacheKey) {
   return data;
 }
 
-// ── Load currencies list ─────────────────────────────────────────
 async function loadCurrencies() {
   try {
-    const data = await fetchJSON(`${API_BASE}/currencies`, 'currencies');
-    state.currencies = data;
-    populateCurrencyDropdowns();
+    state.currencies = await fetchJSON(`${API_BASE}/currencies`, 'currencies');
   } catch (e) {
-    // Fallback minimal list
     state.currencies = {
       USD:'US Dollar', EUR:'Euro', GBP:'British Pound', JPY:'Japanese Yen',
       CHF:'Swiss Franc', CAD:'Canadian Dollar', AUD:'Australian Dollar',
@@ -1287,75 +1036,51 @@ async function loadCurrencies() {
       KRW:'South Korean Won', SEK:'Swedish Krona', NOK:'Norwegian Krone',
       INR:'Indian Rupee', MXN:'Mexican Peso', BRL:'Brazilian Real',
     };
-    populateCurrencyDropdowns();
   }
+  populateCurrencyDropdowns();
 }
 
 function populateCurrencyDropdowns() {
   const codes = Object.keys(state.currencies).sort();
-  const selects = ['conv-from', 'conv-to', 'af-base', 'af-quote', 'cmp-base', 'cmp-quote'];
-  for (const id of selects) {
-    const el = document.getElementById(id);
-    if (!el) continue;
-    el.innerHTML = '';
-    for (const code of codes) {
-      const opt = document.createElement('option');
-      opt.value = code;
-      opt.textContent = `${code} — ${state.currencies[code]}`;
-      el.appendChild(opt);
-    }
+  for (const id of ['conv-from', 'conv-to', 'af-base', 'af-quote', 'cmp-base', 'cmp-quote']) {
+    const el = $(id);
+    el.innerHTML = codes.map((c) => `<option value="${c}">${c} ${esc(state.currencies[c])}</option>`).join('');
   }
-  // Set defaults
-  setSelectValue('conv-from', 'USD');
-  setSelectValue('conv-to', 'EUR');
-  setSelectValue('af-base', 'USD');
-  setSelectValue('af-quote', 'EUR');
-  setSelectValue('cmp-base', 'USD');
-  setSelectValue('cmp-quote', 'EUR');
-
+  for (const [id, code] of [['conv-from','USD'],['conv-to','EUR'],['af-base','USD'],['af-quote','EUR'],['cmp-base','USD'],['cmp-quote','EUR']]) {
+    setSelectValue(id, code, false);
+    pickers[id].refresh();
+  }
   buildBasePills();
 }
 
-function setSelectValue(id, val) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const opt = el.querySelector(`option[value="${val}"]`);
-  if (opt) el.value = val;
+const baseRadios = { api: null };
+
+function buildBasePills() {
+  const wrap = $('base-pills');
+  wrap.innerHTML = BASE_OPTIONS.map((code) =>
+    `<button type="button" class="base-pill seg-opt" role="radio" data-code="${code}" aria-checked="${code === state.currentBase}" tabindex="${code === state.currentBase ? 0 : -1}">${code}</button>`
+  ).join('');
+  if (!baseRadios.api) baseRadios.api = wireRadios(wrap, (radio) => selectBase(radio.dataset.code));
 }
 
-// ── Base currency pills ──────────────────────────────────────────
-function buildBasePills() {
-  const wrap = document.getElementById('base-pills');
-  wrap.innerHTML = '';
-  for (const code of BASE_OPTIONS) {
-    const btn = document.createElement('button');
-    btn.className = 'base-pill' + (code === state.currentBase ? ' active' : '');
-    btn.textContent = code;
-    btn.dataset.code = code;
-    btn.setAttribute('aria-pressed', code === state.currentBase ? 'true' : 'false');
-    btn.addEventListener('click', () => selectBase(code));
-    wrap.appendChild(btn);
-  }
+function setSheetNote() {
+  $('last-updated').textContent = `Per 1 ${state.currentBase}` + (state.updatedAt ? `, updated ${state.updatedAt}` : '');
 }
 
 function selectBase(code) {
   state.currentBase = code;
-  document.querySelectorAll('.base-pill').forEach(b => {
-    const active = b.dataset.code === code;
-    b.classList.toggle('active', active);
-    b.setAttribute('aria-pressed', active ? 'true' : 'false');
-  });
+  state.updatedAt = '';
+  setSheetNote();
   fetchRates();
 }
 
-// ── Fetch latest + yesterday rates ───────────────────────────────
 async function fetchRates() {
   const base = state.currentBase;
   const todayKey = `rates_${base}_${todayISO()}`;
 
-  document.getElementById('btn-refresh').disabled = true;
+  $('btn-refresh').disabled = true;
   setNavStatus('Updating…', true);
-  renderRateGrid(null); // show loading
+  renderRateGrid(null);
 
   try {
     const todayData = await fetchJSON(`${API_BASE}/latest?from=${base}`, todayKey);
@@ -1366,465 +1091,488 @@ async function fetchRates() {
 
     state.latestRates = todayData.rates || {};
     state.yesterdayRates = yestData.rates || {};
-
-    const now = new Date();
-    document.getElementById('last-updated').textContent =
-      `Updated ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    state.updatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setSheetNote();
     setNavStatus('Live', true);
 
     renderRateGrid(state.latestRates);
     checkAlerts();
+    renderAlerts();
     updateConverter();
+    updateAlertNow();
     updateCompareCards();
-
   } catch (e) {
     setNavStatus('Offline', false);
     toast('Failed to fetch rates. Check connection.', 'error');
     renderRateGrid(null, true);
   } finally {
-    document.getElementById('btn-refresh').disabled = false;
+    $('btn-refresh').disabled = false;
   }
 }
 
-// ── Rate grid ────────────────────────────────────────────────────
 function renderRateGrid(rates, error = false) {
-  const grid = document.getElementById('rate-grid');
+  const grid = $('rate-grid');
+  const codes = MAJOR_CURRENCIES.filter((c) => c !== state.currentBase);
 
   if (!rates && !error) {
-    // Loading state
-    grid.innerHTML = MAJOR_CURRENCIES.map(() =>
+    grid.innerHTML = codes.map(() =>
       `<div class="rate-card is-skeleton" aria-hidden="true">
-        <span class="skeleton" style="height:14px;width:40px"></span>
-        <span class="skeleton" style="height:10px;width:80px"></span>
-        <span class="skeleton" style="height:22px;width:64px"></span>
+        <span class="skeleton" style="width:2.5rem"></span>
+        <span class="skeleton" style="width:8rem"></span>
+        <span class="skeleton" style="width:4rem"></span>
+        <span class="skeleton" style="width:3.5rem;justify-self:end"></span>
       </div>`
     ).join('');
     return;
   }
 
   if (error) {
-    grid.innerHTML = `<div style="grid-column:1/-1;padding:var(--space-6);text-align:center;color:var(--color-danger);font-size:var(--text-sm)">Could not load rates. Check your connection and try again. <button class="retry-btn" onclick="fetchRates()">Retry</button></div>`;
+    grid.innerHTML = `<div class="rate-error" role="listitem">Could not load rates. Check your connection and try again. <button type="button" class="retry-btn" onclick="fetchRates()">Retry</button></div>`;
     return;
   }
 
   grid.innerHTML = '';
-  for (const code of MAJOR_CURRENCIES) {
-    if (code === state.currentBase) continue;
+  for (const code of codes) {
     const rate = rates[code];
     if (rate == null) continue;
 
     const yest = state.yesterdayRates[code];
-    let changePct = null;
-    if (yest && yest !== 0) changePct = ((rate - yest) / yest) * 100;
-
-    const changeClass = changePct == null ? 'flat' : changePct > 0 ? 'up' : changePct < 0 ? 'down' : 'flat';
-    const changeLabel = changePct == null ? '—' : fmtChange(changePct);
-    const flag = CURRENCY_FLAGS[code] || '🏳';
+    const changePct = yest ? ((rate - yest) / yest) * 100 : null;
+    const changeText = changePct == null ? '–' : arrowFor(changePct) + fmtChange(changePct);
     const name = state.currencies[code] || code;
-    const isActive = state.selectedPair && state.selectedPair.base === state.currentBase && state.selectedPair.quote === code;
 
-    const card = document.createElement('div');
-    card.className = 'rate-card' + (isActive ? ' active' : '');
-    card.role = 'listitem';
-    card.tabIndex = 0;
-    card.setAttribute('aria-label', `${state.currentBase} to ${code}: ${fmtRate(rate)}, ${changeLabel} from yesterday`);
-    card.innerHTML = `
-      <div class="rate-card-top">
-        <span class="rate-card-flag" aria-hidden="true">${flag}</span>
-        <span class="rate-card-change ${changeClass}">${esc(changeLabel)}</span>
-      </div>
-      <div class="rate-card-code">${esc(code)}</div>
-      <div class="rate-card-name">${esc(name)}</div>
-      <div class="rate-card-value">${fmtRate(rate)}</div>`;
+    const item = document.createElement('div');
+    item.setAttribute('role', 'listitem');
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'rate-card';
+    row.dataset.code = code;
+    row.setAttribute('aria-label', `${state.currentBase} to ${code}: ${fmtRate(rate)}, ${changePct == null ? 'no change data' : fmtChange(changePct) + ' from yesterday'}`);
+    row.innerHTML = `
+      <span class="rate-card-code">${esc(code)}</span>
+      <span class="rate-card-name">${esc(name)}</span>
+      <span class="rate-card-value">${fmtRate(rate)}</span>
+      <span class="rate-card-change ${dirClass(changePct)}">${esc(changeText)}</span>`;
+    row.addEventListener('click', () => openChart(state.currentBase, code));
+    item.appendChild(row);
+    grid.appendChild(item);
+  }
 
-    card.addEventListener('click', () => openChart(state.currentBase, code));
-    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') openChart(state.currentBase, code); });
-
-    grid.appendChild(card);
+  markSelectedRow();
+  const sel = state.selectedPair;
+  if (!sel || sel.base !== state.currentBase) {
+    const first = grid.querySelector('.rate-card');
+    if (first) openChart(state.currentBase, first.dataset.code);
   }
 }
 
-// ── Chart ────────────────────────────────────────────────────────
+function markSelectedRow() {
+  const rows = [...document.querySelectorAll('.rate-card[data-code]')];
+  const sel = state.selectedPair;
+  let stop = rows.find((r) => sel && sel.base === state.currentBase && sel.quote === r.dataset.code) || rows[0];
+  rows.forEach((r) => {
+    r.setAttribute('aria-pressed', sel && sel.base === state.currentBase && sel.quote === r.dataset.code ? 'true' : 'false');
+    r.tabIndex = r === stop ? 0 : -1;
+  });
+}
+
+$('rate-grid').addEventListener('keydown', (e) => {
+  const rows = [...document.querySelectorAll('.rate-card[data-code]')];
+  const i = rows.indexOf(document.activeElement);
+  if (i < 0) return;
+  const next = { ArrowDown: Math.min(i + 1, rows.length - 1), ArrowUp: Math.max(i - 1, 0), Home: 0, End: rows.length - 1 }[e.key];
+  if (next == null) return;
+  e.preventDefault();
+  rows.forEach((r) => { r.tabIndex = -1; });
+  rows[next].tabIndex = 0;
+  rows[next].focus();
+});
+
+let chartSeq = 0;
+
 async function openChart(base, quote) {
   state.selectedPair = { base, quote };
   state.chartData = [];
+  markSelectedRow();
 
-  // Update active state on grid cards
-  document.querySelectorAll('.rate-card').forEach(c => {
-    const code = c.querySelector('.rate-card-code')?.textContent;
-    c.classList.toggle('active', code === quote && base === state.currentBase);
-  });
-
-  document.getElementById('chart-title').textContent = `${base} / ${quote}`;
-  document.getElementById('chart-meta').textContent = 'Loading…';
-  document.getElementById('chart-svg-wrap').innerHTML = '<div class="chart-loading" role="status"><span class="skeleton skeleton-chart" aria-hidden="true"></span></div>';
+  $('chart-title').textContent = `${base} / ${quote}`;
+  $('chart-meta').textContent = 'Loading…';
+  $('chart-svg-wrap').innerHTML = `<div class="chart-loading" role="status"><svg viewBox="-100 -100 200 200" aria-hidden="true"><use href="#rosette"/></svg><span>Loading ${state.chartDays} days of ${esc(base)}/${esc(quote)}</span></div>`;
 
   await fetchChartData(base, quote, state.chartDays);
 }
 
 async function fetchChartData(base, quote, days) {
-  const end = offsetISO(1); // yesterday (ECB data; latest is yesterday)
+  const seq = ++chartSeq;
+  const end = offsetISO(1);
   const start = offsetISO(days);
   const cacheKey = `chart_${base}_${quote}_${days}_${end}`;
 
   try {
     const data = await fetchJSON(`${API_BASE}/${start}..${end}?from=${base}&to=${quote}`, cacheKey);
-    const seriesObj = data.rates || {};
-
-    const points = Object.entries(seriesObj)
+    if (seq !== chartSeq) return;
+    const points = Object.entries(data.rates || {})
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, r]) => ({ date, rate: r[quote] }))
-      .filter(p => p.rate != null);
+      .filter((p) => p.rate != null);
 
     state.chartData = points;
     renderChart(points, base, quote);
   } catch (e) {
-    document.getElementById('chart-svg-wrap').innerHTML = '<div class="chart-empty">Failed to load chart data</div>';
-    document.getElementById('chart-meta').textContent = '';
+    if (seq !== chartSeq) return;
+    $('chart-svg-wrap').innerHTML = '<div class="chart-empty">Failed to load chart data</div>';
+    $('chart-meta').textContent = '';
   }
+}
+
+function redrawChart() {
+  const sel = state.selectedPair;
+  if (sel && state.chartData.length) renderChart(state.chartData, sel.base, sel.quote);
 }
 
 function renderChart(points, base, quote) {
-  const wrap = document.getElementById('chart-svg-wrap');
+  const wrap = $('chart-svg-wrap');
 
   if (!points.length) {
-    wrap.innerHTML = '<div class="chart-empty">No data available for this range</div>';
-    document.getElementById('chart-meta').innerHTML = '';
+    wrap.innerHTML = '<div class="chart-empty">No data for this range</div>';
+    $('chart-meta').textContent = '';
     return;
   }
 
-  const W = 800, H = 180, padL = 52, padR = 16, padT = 16, padB = 28;
+  const W = Math.max(wrap.clientWidth, 280), H = 220;
+  const padL = 62, padR = 16, padT = 22, padB = 32;
   const gW = W - padL - padR;
   const gH = H - padT - padB;
 
-  const rates = points.map(p => p.rate);
+  const rates = points.map((p) => p.rate);
   const minR = Math.min(...rates);
   const maxR = Math.max(...rates);
-  const rangeR = maxR - minR || 0.0001;
-  const padPct = 0.05;
-  const lo = minR - rangeR * padPct;
-  const hi = maxR + rangeR * padPct;
+  const span = maxR - minR || 0.0001;
+  let lo = minR - span * 0.05;
+  let hi = maxR + span * 0.05;
 
-  const xOf = (i) => padL + (i / (points.length - 1 || 1)) * gW;
-  const yOf = (r) => padT + gH - ((r - lo) / (hi - lo)) * gH;
-
-  // Build smooth path using cubic bezier
-  let d = '';
-  for (let i = 0; i < points.length; i++) {
-    const x = xOf(i), y = yOf(points[i].rate);
-    if (i === 0) {
-      d += `M ${x},${y}`;
-    } else {
-      const px = xOf(i - 1), py = yOf(points[i - 1].rate);
-      const cpx = (px + x) / 2;
-      d += ` C ${cpx},${py} ${cpx},${y} ${x},${y}`;
+  const targets = state.alerts.filter((a) => a.base === base && a.quote === quote);
+  for (const a of targets) {
+    if (a.threshold >= minR - span && a.threshold <= maxR + span) {
+      lo = Math.min(lo, a.threshold - span * 0.05);
+      hi = Math.max(hi, a.threshold + span * 0.05);
     }
   }
 
-  // Area fill path
-  const first = { x: xOf(0), y: yOf(points[0].rate) };
-  const last  = { x: xOf(points.length - 1), y: yOf(points[points.length - 1].rate) };
-  const areaD = d + ` L ${last.x},${padT + gH} L ${first.x},${padT + gH} Z`;
+  const xOf = (i) => padL + (i / (points.length - 1 || 1)) * gW;
+  const yOf = (r) => padT + gH - ((Math.min(Math.max(r, lo), hi) - lo) / (hi - lo)) * gH;
 
-  // Resolve design tokens for SVG attributes (CSS vars not supported in SVG attributes)
-  const chartAccent  = cssVar('--color-accent');
-  const chartDanger  = cssVar('--color-danger');
-  const chartBorder  = cssVar('--color-border');
-  const chartMuted   = cssVar('--color-ink-muted');
-  const chartFont    = "'Space Grotesk', 'Inter', sans-serif";
-
-  // Y-axis labels
-  const yLabels = [lo, (lo + hi) / 2, hi].map((r) => {
-    const y = yOf(r);
-    return `<text x="${padL - 6}" y="${y + 4}" font-size="9" fill="${chartMuted}" text-anchor="end" font-family="${chartFont}">${fmtRate(r, 4)}</text>`;
+  let d = '';
+  points.forEach((p, i) => {
+    const x = xOf(i), y = yOf(p.rate);
+    if (i === 0) d += `M ${x},${y}`;
+    else {
+      const cpx = (xOf(i - 1) + x) / 2;
+      d += ` C ${cpx},${yOf(points[i - 1].rate)} ${cpx},${y} ${x},${y}`;
+    }
   });
 
-  // X-axis: show a few date labels
-  const xLabelIdxs = [0, Math.floor(points.length / 2), points.length - 1];
-  const xLabels = xLabelIdxs.filter(i => points[i]).map(i => {
-    const p = points[i];
-    const x = xOf(i);
-    const label = p.date.slice(5); // MM-DD
-    return `<text x="${x}" y="${H - 4}" font-size="9" fill="${chartMuted}" text-anchor="middle" font-family="${chartFont}">${esc(label)}</text>`;
+  const ink = cssVar('--color-ink');
+  const hit = cssVar('--color-hit');
+  const rule = cssVar('--color-border');
+  const muted = cssVar('--color-ink-muted');
+  const txt = (x, y, anchor, fill, s) =>
+    `<text x="${x}" y="${y}" font-size="13" fill="${fill}" text-anchor="${anchor}" font-family="Public Sans, sans-serif" style="font-variant-numeric:tabular-nums lining-nums">${s}</text>`;
+
+  const yLabels = [lo, (lo + hi) / 2, hi].map((r) => txt(padL - 8, yOf(r) + 4, 'end', muted, fmtRate(r, 4)));
+  const fmtDate = (s) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const xLabels = [
+    [0, 'start'], [Math.floor(points.length / 2), 'middle'], [points.length - 1, 'end'],
+  ].filter(([i]) => points[i]).map(([i, anchor]) => txt(xOf(i), H - 8, anchor, muted, fmtDate(points[i].date)));
+
+  const watermarks = targets.map((a) => {
+    const y = yOf(a.threshold);
+    const off = a.threshold < lo || a.threshold > hi;
+    const color = a.triggered ? hit : ink;
+    const label = `${a.triggered ? 'Hit' : 'Target'} ${a.direction} ${fmtRate(a.threshold, 4)}${off && gW > 500 ? (a.threshold > hi ? ', above the range' : ', below the range') : ''}`;
+    const ty = a.threshold > hi ? y + 16 : y - 6;
+    return `<line x1="${padL}" y1="${y}" x2="${padL + gW}" y2="${y}" stroke="${color}" stroke-width="1.5" stroke-dasharray="6,5"/>`
+      + txt(padL + gW - 4, ty, 'end', color, esc(label));
   });
 
-  // Current rate change vs oldest point
   const oldest = points[0].rate;
   const newest = points[points.length - 1].rate;
   const chg = ((newest - oldest) / oldest) * 100;
-  const chgSign = chg >= 0 ? '+' : '';
-  const chgClass = chg > 0 ? 'up' : chg < 0 ? 'down' : '';
-  document.getElementById('chart-meta').innerHTML =
-    `Current: <strong>${fmtRate(newest, 4)}</strong> &nbsp; ${state.chartDays}d change: <span class="${chgClass}"><strong>${chgSign}${chg.toFixed(2)}%</strong></span>`;
+  $('chart-meta').innerHTML =
+    `Now <strong>${fmtRate(newest, 4)}</strong>, ${state.chartDays} days <span class="${dirClass(chg)}"><strong>${arrowFor(chg)}${fmtChange(chg)}</strong></span>`;
 
-  // Min/max callouts
   const minIdx = rates.indexOf(minR);
   const maxIdx = rates.indexOf(maxR);
+  const side = (i) => (xOf(i) > W / 2 ? ['end', -10] : ['start', 10]);
+  const [minAnchor, minDx] = side(minIdx);
+  const [maxAnchor, maxDx] = side(maxIdx);
+  const lastX = xOf(points.length - 1), lastY = yOf(newest);
 
   wrap.innerHTML = `
-  <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <defs>
-      <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${chartAccent}" stop-opacity="0.18"/>
-        <stop offset="100%" stop-color="${chartAccent}" stop-opacity="0"/>
-      </linearGradient>
-      <clipPath id="chartClip"><rect x="${padL}" y="${padT}" width="${gW}" height="${gH}"/></clipPath>
-    </defs>
-    <!-- Grid lines -->
-    <line x1="${padL}" y1="${yOf(lo)}" x2="${padL + gW}" y2="${yOf(lo)}" stroke="${chartBorder}" stroke-width="1"/>
-    <line x1="${padL}" y1="${yOf((lo+hi)/2)}" x2="${padL + gW}" y2="${yOf((lo+hi)/2)}" stroke="${chartBorder}" stroke-width="1" stroke-dasharray="3,3"/>
-    <line x1="${padL}" y1="${yOf(hi)}" x2="${padL + gW}" y2="${yOf(hi)}" stroke="${chartBorder}" stroke-width="1"/>
-    <!-- Y labels -->
+  <svg class="plot" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(base)}/${esc(quote)} over ${state.chartDays} days, from ${fmtRate(oldest, 4)} to ${fmtRate(newest, 4)}">
+    <line x1="${padL}" y1="${yOf(lo)}" x2="${padL + gW}" y2="${yOf(lo)}" stroke="${rule}"/>
+    <line x1="${padL}" y1="${yOf((lo + hi) / 2)}" x2="${padL + gW}" y2="${yOf((lo + hi) / 2)}" stroke="${rule}" stroke-dasharray="2,4"/>
+    <line x1="${padL}" y1="${yOf(hi)}" x2="${padL + gW}" y2="${yOf(hi)}" stroke="${rule}"/>
     ${yLabels.join('')}
-    <!-- X labels -->
     ${xLabels.join('')}
-    <!-- Area -->
-    <path d="${esc(areaD)}" fill="url(#chartGrad)" clip-path="url(#chartClip)"/>
-    <!-- Line -->
-    <path d="${esc(d)}" fill="none" stroke="${chartAccent}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" clip-path="url(#chartClip)"/>
-    <!-- Min marker -->
-    <circle cx="${xOf(minIdx)}" cy="${yOf(minR)}" r="3.5" fill="${chartDanger}" clip-path="url(#chartClip)"/>
-    <text x="${xOf(minIdx) + 5}" y="${yOf(minR) - 4}" font-size="9" fill="${chartDanger}" font-family="${chartFont}">min ${fmtRate(minR, 4)}</text>
-    <!-- Max marker -->
-    <circle cx="${xOf(maxIdx)}" cy="${yOf(maxR)}" r="3.5" fill="${chartAccent}" clip-path="url(#chartClip)"/>
-    <text x="${xOf(maxIdx) + 5}" y="${yOf(maxR) - 4}" font-size="9" fill="${chartAccent}" font-family="${chartFont}">max ${fmtRate(maxR, 4)}</text>
-    <!-- Last point dot -->
-    <circle cx="${last.x}" cy="${last.y}" r="4" fill="${chartAccent}" clip-path="url(#chartClip)"/>
-    <circle cx="${last.x}" cy="${last.y}" r="7" fill="${chartAccent}" fill-opacity="0.2" clip-path="url(#chartClip)"/>
+    ${watermarks.join('')}
+    <path d="${esc(d)}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${xOf(minIdx)}" cy="${yOf(minR)}" r="3.5" fill="${cssVar('--color-paper')}" stroke="${muted}" stroke-width="1.5"/>
+    ${txt(xOf(minIdx) + minDx, Math.min(yOf(minR) + 17, padT + gH - 4), minAnchor, muted, `low ${fmtRate(minR, 4)}`)}
+    <circle cx="${xOf(maxIdx)}" cy="${yOf(maxR)}" r="3.5" fill="${cssVar('--color-paper')}" stroke="${muted}" stroke-width="1.5"/>
+    ${txt(xOf(maxIdx) + maxDx, Math.max(yOf(maxR) - 10, padT + 10), maxAnchor, muted, `high ${fmtRate(maxR, 4)}`)}
+    <circle cx="${lastX}" cy="${lastY}" r="4.5" fill="${ink}"/>
   </svg>`;
 }
 
-// ── Chart tabs ───────────────────────────────────────────────────
-document.querySelectorAll('.chart-tab').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const days = parseInt(btn.dataset.days, 10);
-    state.chartDays = days;
-    document.querySelectorAll('.chart-tab').forEach(t => {
-      const active = t === btn;
-      t.classList.toggle('active', active);
-      t.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-    if (state.selectedPair) {
-      fetchChartData(state.selectedPair.base, state.selectedPair.quote, days);
-    }
-  });
+let chartWidth = 0;
+new ResizeObserver(() => {
+  const w = $('chart-svg-wrap').clientWidth;
+  if (w !== chartWidth) { chartWidth = w; redrawChart(); }
+}).observe($('chart-svg-wrap'));
+
+wireRadios($('chart-tabs'), (radio) => {
+  state.chartDays = parseInt(radio.dataset.days, 10);
+  const sel = state.selectedPair;
+  if (!sel) return;
+  $('chart-meta').textContent = 'Loading…';
+  fetchChartData(sel.base, sel.quote, state.chartDays);
 });
 
-// ── Quick Converter ──────────────────────────────────────────────
 function updateConverter() {
-  const fromCode = document.getElementById('conv-from').value;
-  const toCode   = document.getElementById('conv-to').value;
-  const amount   = parseFloat(document.getElementById('conv-amount').value) || 0;
-
+  const fromCode = $('conv-from').value;
+  const toCode = $('conv-to').value;
+  const amount = parseNum($('conv-amount').value) || 0;
   if (!fromCode || !toCode) return;
 
-  let rate = null;
-  if (fromCode === state.currentBase && state.latestRates[toCode]) {
-    rate = state.latestRates[toCode];
-  } else if (toCode === state.currentBase && state.latestRates[fromCode]) {
-    rate = 1 / state.latestRates[fromCode];
-  } else if (state.latestRates[fromCode] && state.latestRates[toCode]) {
-    // Cross rate via current base
-    rate = state.latestRates[toCode] / state.latestRates[fromCode];
-  }
+  const rate = pairRate(fromCode, toCode);
+  if (rate != null) showConversion(fromCode, toCode, amount, rate);
+  else fetchAndConvert(fromCode, toCode, amount);
+}
 
-  if (rate != null) {
-    const result = amount * rate;
-    document.getElementById('conv-result-value').textContent = fmtRate(result, result < 10 ? 4 : 2);
-    document.getElementById('conv-result-label').textContent = `${amount} ${fromCode} =`;
-    document.getElementById('conv-result-rate').textContent = `1 ${fromCode} = ${fmtRate(rate, 4)} ${toCode}`;
-  } else {
-    // Need to fetch the conversion directly
-    fetchAndConvert(fromCode, toCode, amount);
-  }
+function showConversion(fromCode, toCode, amount, rate) {
+  const result = amount * rate;
+  $('conv-result-value').textContent = fmtRate(result, result < 10 ? 4 : 2);
+  $('conv-result-label').textContent = `${amount} ${fromCode} =`;
+  $('conv-result-rate').textContent = `1 ${fromCode} = ${fmtRate(rate, 4)} ${toCode}, mid-market rate`;
 }
 
 async function fetchAndConvert(fromCode, toCode, amount) {
   try {
     const data = await fetchJSON(`${API_BASE}/latest?from=${fromCode}&to=${toCode}`, `conv_${fromCode}_${toCode}_${todayISO()}`);
     const rate = data.rates[toCode];
-    if (rate != null) {
-      const result = amount * rate;
-      document.getElementById('conv-result-value').textContent = fmtRate(result, result < 10 ? 4 : 2);
-      document.getElementById('conv-result-label').textContent = `${amount} ${fromCode} =`;
-      document.getElementById('conv-result-rate').textContent = `1 ${fromCode} = ${fmtRate(rate, 4)} ${toCode}`;
-    }
+    if (rate != null) showConversion(fromCode, toCode, amount, rate);
   } catch {
-    document.getElementById('conv-result-value').textContent = '—';
-    document.getElementById('conv-result-rate').textContent = 'Rate unavailable';
+    $('conv-result-value').textContent = '–';
+    $('conv-result-rate').textContent = 'Rate unavailable';
   }
 }
 
-document.getElementById('conv-amount').addEventListener('input', updateConverter);
-document.getElementById('conv-from').addEventListener('change', updateConverter);
-document.getElementById('conv-to').addEventListener('change', updateConverter);
+$('conv-amount').addEventListener('input', updateConverter);
+$('conv-from').addEventListener('change', updateConverter);
+$('conv-to').addEventListener('change', updateConverter);
 
-document.getElementById('btn-swap').addEventListener('click', () => {
-  const fromEl = document.getElementById('conv-from');
-  const toEl   = document.getElementById('conv-to');
-  const tmp = fromEl.value;
-  fromEl.value = toEl.value;
-  toEl.value = tmp;
+$('btn-swap').addEventListener('click', () => {
+  const from = $('conv-from').value;
+  setSelectValue('conv-from', $('conv-to').value, false);
+  setSelectValue('conv-to', from, false);
+  pickers['conv-from'].refresh();
+  pickers['conv-to'].refresh();
   updateConverter();
 });
 
-document.getElementById('btn-add-alert-from-conv').addEventListener('click', () => {
-  const from = document.getElementById('conv-from').value;
-  const to   = document.getElementById('conv-to').value;
-  setSelectValue('af-base', from);
-  setSelectValue('af-quote', to);
+$('btn-add-alert-from-conv').addEventListener('click', () => {
+  setSelectValue('af-base', $('conv-from').value);
+  setSelectValue('af-quote', $('conv-to').value);
   openAlertForm();
 });
 
-// ── Alert Form ───────────────────────────────────────────────────
+const thresholdEl = $('af-threshold');
+
+function pipSize() {
+  const quote = $('af-quote').value;
+  const rate = pairRate($('af-base').value, quote);
+  return quote === 'JPY' || (rate ?? 0) >= 20 ? 0.01 : 0.0001;
+}
+
+function stepThreshold(pips) {
+  const pip = pipSize();
+  const typed = parseNum(thresholdEl.value);
+  const start = isNaN(typed) ? (pairRate($('af-base').value, $('af-quote').value) ?? 0) : typed;
+  thresholdEl.value = Math.max(pip, start + pips * pip).toFixed(pip < 0.001 ? 4 : 2);
+}
+
+$('af-inc').addEventListener('click', () => stepThreshold(1));
+$('af-dec').addEventListener('click', () => stepThreshold(-1));
+thresholdEl.addEventListener('keydown', (e) => {
+  const pips = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+  if (pips) { e.preventDefault(); stepThreshold(pips); }
+});
+
+function updateAlertNow() {
+  const rate = pairRate($('af-base').value, $('af-quote').value);
+  $('af-now').textContent = rate == null ? 'Current rate unavailable' : `Now ${fmtRate(rate, 4)}`;
+}
+$('af-base').addEventListener('change', updateAlertNow);
+$('af-quote').addEventListener('change', updateAlertNow);
+
+const directionRadios = wireRadios($('af-direction-seg'), (radio) => {
+  $('af-direction').value = radio.dataset.value;
+});
+$('af-direction').addEventListener('change', () => {
+  directionRadios.select($('af-direction-seg').querySelector(`[data-value="${$('af-direction').value}"]`));
+});
+
 function openAlertForm() {
-  const inner = document.getElementById('alert-form-inner');
-  inner.classList.add('open');
-  document.getElementById('btn-toggle-alert-form').setAttribute('aria-expanded', 'true');
-  if (state.alerts.length >= MAX_ALERTS) {
-    document.getElementById('freemium-note').style.display = 'block';
-  }
-  document.getElementById('af-threshold').focus();
+  $('alert-form-inner').classList.add('open');
+  $('btn-toggle-alert-form').setAttribute('aria-expanded', 'true');
+  $('freemium-note').hidden = state.alerts.length < MAX_ALERTS;
+  updateAlertNow();
+  thresholdEl.focus();
 }
 
 function closeAlertForm() {
-  document.getElementById('alert-form-inner').classList.remove('open');
-  document.getElementById('btn-toggle-alert-form').setAttribute('aria-expanded', 'false');
-  document.getElementById('freemium-note').style.display = 'none';
-  document.getElementById('af-threshold').value = '';
+  $('alert-form-inner').classList.remove('open');
+  $('btn-toggle-alert-form').setAttribute('aria-expanded', 'false');
+  $('freemium-note').hidden = true;
+  thresholdEl.value = '';
 }
 
-document.getElementById('btn-toggle-alert-form').addEventListener('click', () => {
-  const inner = document.getElementById('alert-form-inner');
-  if (inner.classList.contains('open')) closeAlertForm();
+$('btn-toggle-alert-form').addEventListener('click', () => {
+  if ($('alert-form-inner').classList.contains('open')) closeAlertForm();
   else openAlertForm();
 });
 
-document.getElementById('btn-cancel-alert').addEventListener('click', closeAlertForm);
+$('btn-cancel-alert').addEventListener('click', () => {
+  closeAlertForm();
+  $('btn-toggle-alert-form').focus();
+});
 
-document.getElementById('btn-save-alert').addEventListener('click', () => {
+$('btn-use-example').addEventListener('click', () => {
+  setSelectValue('af-base', 'USD');
+  setSelectValue('af-quote', 'EUR');
+  setSelectValue('af-direction', 'above');
+  openAlertForm();
+  thresholdEl.value = '0.9500';
+});
+
+$('btn-save-alert').addEventListener('click', () => {
   if (state.alerts.length >= MAX_ALERTS) {
-    toast(`Free plan: max ${MAX_ALERTS} alerts`, 'warn');
+    toast(`Free plan holds ${MAX_ALERTS} alerts`, 'warn');
     return;
   }
-  const base = document.getElementById('af-base').value;
-  const quote = document.getElementById('af-quote').value;
-  const direction = document.getElementById('af-direction').value;
-  const threshold = parseFloat(document.getElementById('af-threshold').value);
+  const base = $('af-base').value;
+  const quote = $('af-quote').value;
+  const direction = $('af-direction').value;
+  const threshold = parseNum(thresholdEl.value);
 
   if (!base || !quote) { toast('Select both currencies', 'error'); return; }
   if (base === quote) { toast('Base and quote must differ', 'error'); return; }
-  if (isNaN(threshold) || threshold <= 0) { toast('Enter a valid rate threshold', 'error'); return; }
+  if (isNaN(threshold) || threshold <= 0) { toast('Enter a valid target rate', 'error'); return; }
 
-  const alert = { id: Date.now(), base, quote, direction, threshold, triggered: false };
-  state.alerts.push(alert);
+  state.alerts.push({ id: Date.now(), base, quote, direction, threshold, triggered: false });
   store.saveAlerts(state.alerts);
-  renderAlerts();
   closeAlertForm();
   checkAlerts();
-  toast(`Alert added: ${base}/${quote} ${direction} ${threshold}`, 'success');
+  renderAlerts();
+  redrawChart();
+  toast(`Alert set: ${base}/${quote} ${direction} ${fmtRate(threshold, 4)}`, 'success');
 });
 
-// ── Render Alerts ────────────────────────────────────────────────
-function renderAlerts() {
-  const list = document.getElementById('alerts-list');
-  const empty = __liveOrKept('alerts-empty');
-  const badge = document.getElementById('alert-count-badge');
+function rangeBar(now, a) {
+  if (now == null) return '';
+  const lo = Math.min(now, a.threshold), hi = Math.max(now, a.threshold);
+  const span = (hi - lo) || a.threshold * 0.02;
+  const min = lo - span * 0.25, max = hi + span * 0.25;
+  const pos = (v) => (((v - min) / (max - min)) * 100).toFixed(1);
+  return `<span class="rbar" role="img" aria-label="Now ${fmtRate(now, 4)}, target ${a.direction} ${fmtRate(a.threshold, 4)}"><span class="rseg" style="left:${pos(lo)}%;width:${(pos(hi) - pos(lo)).toFixed(1)}%"></span><span class="rtick now" style="left:${pos(now)}%"></span><span class="rtick target" style="left:${pos(a.threshold)}%"></span></span>`;
+}
 
-  badge.textContent = state.alerts.length ? `(${state.alerts.length}/${MAX_ALERTS})` : '';
+function renderAlerts() {
+  const list = $('alerts-list');
+  const empty = __liveOrKept('alerts-empty');
+
+  $('alert-count-badge').textContent = state.alerts.length ? `${state.alerts.length} of ${MAX_ALERTS}` : '';
+  list.querySelectorAll('.alert-item').forEach((el) => el.remove());
 
   if (!state.alerts.length) {
     empty.style.display = 'block';
-    list.querySelectorAll('.alert-item').forEach(el => el.remove());
     return;
   }
   empty.style.display = 'none';
 
-  list.querySelectorAll('.alert-item').forEach(el => el.remove());
-
-  for (const a of state.alerts) {
-    // Get current rate for display
-    let currentRateStr = '—';
-    if (a.base === state.currentBase && state.latestRates[a.quote]) {
-      currentRateStr = fmtRate(state.latestRates[a.quote], 4);
-    }
-
+  state.alerts.forEach((a, i) => {
+    const now = pairRate(a.base, a.quote);
+    const pair = `${a.base}/${a.quote}`;
     const item = document.createElement('div');
     item.className = 'alert-item' + (a.triggered ? ' is-triggered' : '');
-    item.role = 'listitem';
+    item.setAttribute('role', 'listitem');
     item.innerHTML = `
-      <div class="alert-item-info">
-        <div class="alert-pair">${esc(a.base)}/${esc(a.quote)}</div>
-        <div class="alert-detail">${esc(a.direction)} ${fmtRate(a.threshold, 4)} · now ${esc(currentRateStr)}</div>
-      </div>
-      <span class="alert-badge ${a.triggered ? 'triggered' : 'active'}">${a.triggered ? 'Hit' : 'Active'}</span>
-      <button class="btn-remove-alert" data-id="${a.id}" aria-label="Remove alert for ${a.base}/${a.quote}">×</button>`;
-
+      <div class="stub-serial">No. ${String(i + 1).padStart(2, '0')}</div>
+      <div class="stub-body">
+        <div class="stub-top">
+          <span class="alert-pair">${esc(pair)}</span>
+          <span class="alert-badge ${a.triggered ? 'triggered' : 'active'}"><span class="sr-only">status: </span>${a.triggered ? 'Hit' : 'Active'}</span>
+        </div>
+        <div class="stub-mid">
+          <span class="alert-detail">${esc(a.direction)} ${fmtRate(a.threshold, 4)}, now ${fmtRate(now, 4)}</span>
+          <button type="button" class="btn-remove-alert" data-id="${a.id}" aria-label="Remove alert ${esc(pair)}">Remove</button>
+        </div>
+        ${rangeBar(now, a)}
+      </div>`;
     list.appendChild(item);
-  }
+  });
 
-  // Delegate remove
-  list.querySelectorAll('.btn-remove-alert').forEach(btn => {
+  list.querySelectorAll('.btn-remove-alert').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = parseInt(btn.dataset.id, 10);
-      state.alerts = state.alerts.filter(a => a.id !== id);
+      state.alerts = state.alerts.filter((a) => a.id !== id);
       store.saveAlerts(state.alerts);
       renderAlerts();
+      redrawChart();
+      $('btn-toggle-alert-form').focus();
     });
   });
 }
 
-// ── Check Alerts ─────────────────────────────────────────────────
 function checkAlerts() {
   let anyFired = false;
 
   for (const a of state.alerts) {
     if (a.triggered) continue;
-
-    let rate = null;
-    if (a.base === state.currentBase && state.latestRates[a.quote]) {
-      rate = state.latestRates[a.quote];
-    } else if (a.quote === state.currentBase && state.latestRates[a.base]) {
-      rate = 1 / state.latestRates[a.base];
-    } else if (state.latestRates[a.base] && state.latestRates[a.quote]) {
-      rate = state.latestRates[a.quote] / state.latestRates[a.base];
-    }
-
+    const rate = pairRate(a.base, a.quote);
     if (rate == null) continue;
 
     const fired = (a.direction === 'above' && rate >= a.threshold) ||
                   (a.direction === 'below' && rate <= a.threshold);
-
     if (fired) {
       a.triggered = true;
       anyFired = true;
-      toast(`Alert triggered: ${a.base}/${a.quote} is ${a.direction} ${fmtRate(a.threshold, 4)} (now ${fmtRate(rate, 4)})`, 'success');
+      toast(`Alert hit: ${a.base}/${a.quote} is ${a.direction} ${fmtRate(a.threshold, 4)} (now ${fmtRate(rate, 4)})`, 'success');
     }
   }
 
   if (anyFired) {
     store.saveAlerts(state.alerts);
     renderAlerts();
+    redrawChart();
   }
 }
 
-document.getElementById('btn-check-alerts').addEventListener('click', async () => {
+$('btn-check-alerts').addEventListener('click', async () => {
   await fetchRates();
   checkAlerts();
 });
 
-// ── Comparison Sparklines ────────────────────────────────────────
 async function fetchSparkline(base, quote) {
   const end = offsetISO(1);
   const start = offsetISO(7);
-  const key = `spark_${base}_${quote}_7_${end}`;
   try {
-    const data = await fetchJSON(`${API_BASE}/${start}..${end}?from=${base}&to=${quote}`, key);
-    const series = data.rates || {};
-    return Object.entries(series)
+    const data = await fetchJSON(`${API_BASE}/${start}..${end}?from=${base}&to=${quote}`, `spark_${base}_${quote}_7_${end}`);
+    return Object.entries(data.rates || {})
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([, r]) => r[quote])
-      .filter(v => v != null);
+      .filter((v) => v != null);
   } catch {
     return [];
   }
@@ -1832,7 +1580,7 @@ async function fetchSparkline(base, quote) {
 
 function renderSparklineSVG(values) {
   if (!values.length) return '<svg></svg>';
-  const W = 160, H = 48, pad = 4;
+  const W = 160, H = 28, pad = 3;
   const min = Math.min(...values);
   const max = Math.max(...values);
   const rng = max - min || 0.0001;
@@ -1840,29 +1588,23 @@ function renderSparklineSVG(values) {
   const yOf = (v) => pad + (H - pad * 2) - ((v - min) / rng) * (H - pad * 2);
 
   let d = '';
-  for (let i = 0; i < values.length; i++) {
-    const x = xOf(i), y = yOf(values[i]);
+  values.forEach((v, i) => {
+    const x = xOf(i), y = yOf(v);
     if (i === 0) d += `M ${x},${y}`;
     else {
-      const px = xOf(i - 1), py = yOf(values[i - 1]);
-      const cpx = (px + x) / 2;
-      d += ` C ${cpx},${py} ${cpx},${y} ${x},${y}`;
+      const cpx = (xOf(i - 1) + x) / 2;
+      d += ` C ${cpx},${yOf(values[i - 1])} ${cpx},${y} ${x},${y}`;
     }
-  }
+  });
 
-  const first = values[0], last = values[values.length - 1];
-  const trendColor = last >= first ? cssVar('--color-accent') : cssVar('--color-danger');
-
-  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <path d="${esc(d)}" fill="none" stroke="${trendColor}" stroke-width="1.5" stroke-linecap="round"/>
-    <circle cx="${xOf(values.length-1)}" cy="${yOf(last)}" r="2.5" fill="${trendColor}"/>
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="${esc(d)}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
   </svg>`;
 }
 
-async function addCompareCard(base, quote) {
-  const already = state.comparePairs.some(p => p.base === base && p.quote === quote);
-  if (already) { toast(`${base}/${quote} already in comparison`, 'warn'); return; }
-  if (state.comparePairs.length >= 4) { toast('Max 4 pairs to compare', 'warn'); return; }
+function addCompareCard(base, quote) {
+  if (state.comparePairs.some((p) => p.base === base && p.quote === quote)) { toast(`${base}/${quote} is already on your list`, 'warn'); return; }
+  if (state.comparePairs.length >= 4) { toast('You can watch up to 4 pairs', 'warn'); return; }
 
   state.comparePairs.push({ base, quote });
   store.saveComparePairs(state.comparePairs);
@@ -1870,102 +1612,105 @@ async function addCompareCard(base, quote) {
 }
 
 function removeCompareCard(base, quote) {
-  state.comparePairs = state.comparePairs.filter(p => !(p.base === base && p.quote === quote));
+  state.comparePairs = state.comparePairs.filter((p) => !(p.base === base && p.quote === quote));
   store.saveComparePairs(state.comparePairs);
   renderCompareCards();
+  $('btn-add-compare').focus();
 }
 
-async function updateCompareCards() {
-  if (!state.comparePairs.length) return;
-  renderCompareCards(); // re-render to refresh rates
+function updateCompareCards() {
+  if (state.comparePairs.length) renderCompareCards();
 }
 
-async function renderCompareCards() {
-  const grid = document.getElementById('compare-grid');
-  grid.innerHTML = '';
+function renderCompareCards() {
+  const grid = $('compare-grid');
 
   if (!state.comparePairs.length) {
-    grid.innerHTML = `<div style="grid-column:1/-1;font-size:var(--text-sm);color:var(--color-ink-muted)">No pairs added. Hit "+ Add pair" to compare side-by-side.</div>`;
+    grid.removeAttribute('role');
+    grid.removeAttribute('aria-label');
+    grid.innerHTML = `<div class="compare-empty"><p>Nothing watched yet. Start with one of these.</p>
+      <div class="chips" role="group" aria-label="Suggested pairs">${SUGGESTED_PAIRS.map(([b, q]) =>
+        `<button type="button" class="chip" data-base="${b}" data-quote="${q}">${b}/${q}</button>`).join('')}</div></div>`;
+    grid.querySelectorAll('.chip').forEach((chip) =>
+      chip.addEventListener('click', () => addCompareCard(chip.dataset.base, chip.dataset.quote)));
     return;
   }
 
-  for (const pair of state.comparePairs) {
-    const { base, quote } = pair;
+  grid.setAttribute('role', 'list');
+  grid.setAttribute('aria-label', 'Pairs you watch');
+  grid.innerHTML = '';
+
+  for (const { base, quote } of state.comparePairs) {
+    const rate = pairRate(base, quote);
     const card = document.createElement('div');
     card.className = 'compare-card';
-    card.role = 'listitem';
-
-    let currentRate = '—';
-    if (base === state.currentBase && state.latestRates[quote]) {
-      currentRate = fmtRate(state.latestRates[quote], 4);
-    } else if (state.latestRates[base] && state.latestRates[quote]) {
-      currentRate = fmtRate(state.latestRates[quote] / state.latestRates[base], 4);
-    }
-
+    card.setAttribute('role', 'listitem');
     card.innerHTML = `
-      <div class="compare-card-head">
-        <div>
-          <div class="compare-pair-label">${esc(base)}/${esc(quote)}</div>
-          <div class="compare-rate-label">${esc(currentRate)}</div>
-        </div>
-        <button class="btn-remove-compare" data-base="${esc(base)}" data-quote="${esc(quote)}" aria-label="Remove ${base}/${quote} from comparison">×</button>
+      <div>
+        <div class="compare-pair-label">${esc(base)}/${esc(quote)}</div>
+        <div class="compare-rate-label">${fmtRate(rate, 4)}</div>
       </div>
-      <div class="sparkline-wrap" id="spark-${base}-${quote}">
-        <span class="skeleton" style="display:block;height:48px;width:100%"></span>
-      </div>`;
+      <div class="sparkline-wrap" id="spark-${base}-${quote}"><span class="skeleton" style="height:1.75rem"></span></div>
+      <div class="cmp-change" id="cmp-chg-${base}-${quote}"></div>
+      <button type="button" class="btn-remove-compare" data-base="${esc(base)}" data-quote="${esc(quote)}" aria-label="Remove ${esc(base)}/${esc(quote)} from your list">Remove</button>`;
 
     card.querySelector('.btn-remove-compare').addEventListener('click', (e) => {
       removeCompareCard(e.currentTarget.dataset.base, e.currentTarget.dataset.quote);
     });
-
     grid.appendChild(card);
 
-    // Load sparkline async
-    fetchSparkline(base, quote).then(values => {
-      const sparkEl = document.getElementById(`spark-${base}-${quote}`);
+    fetchSparkline(base, quote).then((values) => {
+      const sparkEl = $(`spark-${base}-${quote}`);
       if (sparkEl) sparkEl.innerHTML = renderSparklineSVG(values);
+      const chgEl = $(`cmp-chg-${base}-${quote}`);
+      if (chgEl && values.length > 1) {
+        const pct = ((values[values.length - 1] - values[0]) / values[0]) * 100;
+        chgEl.className = `cmp-change ${dirClass(pct)}`;
+        chgEl.textContent = arrowFor(pct) + fmtChange(pct);
+      }
     });
   }
 }
 
-// ── Compare modal ────────────────────────────────────────────────
-const compareModal = document.getElementById('compare-modal');
+const compareModal = $('compare-modal');
 
-document.getElementById('btn-add-compare').addEventListener('click', () => {
+function openCompareModal() {
   compareModal.classList.add('open');
-  document.getElementById('cmp-base').focus();
-});
+  compareModal.querySelector('.den-btn').focus();
+}
 
-document.getElementById('btn-cmp-cancel').addEventListener('click', () => {
+function closeCompareModal() {
   compareModal.classList.remove('open');
-});
+  $('btn-add-compare').focus();
+}
 
-compareModal.addEventListener('click', (e) => {
-  if (e.target === compareModal) compareModal.classList.remove('open');
-});
+$('btn-add-compare').addEventListener('click', openCompareModal);
+$('btn-cmp-cancel').addEventListener('click', closeCompareModal);
+compareModal.addEventListener('click', (e) => { if (e.target === compareModal) closeCompareModal(); });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && compareModal.classList.contains('open')) {
-    compareModal.classList.remove('open');
-    document.getElementById('btn-add-compare').focus();
-  }
+  if (!compareModal.classList.contains('open')) return;
+  if (e.key === 'Escape') { closeCompareModal(); return; }
+  if (e.key !== 'Tab') return;
+  const stops = [...compareModal.querySelectorAll('button, input')]
+    .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+  const first = stops[0], last = stops[stops.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
 
-document.getElementById('btn-cmp-add').addEventListener('click', () => {
-  const base = document.getElementById('cmp-base').value;
-  const quote = document.getElementById('cmp-quote').value;
+$('btn-cmp-add').addEventListener('click', () => {
+  const base = $('cmp-base').value;
+  const quote = $('cmp-quote').value;
   if (!base || !quote) { toast('Select both currencies', 'error'); return; }
   if (base === quote) { toast('Base and quote must differ', 'error'); return; }
   addCompareCard(base, quote);
-  compareModal.classList.remove('open');
+  closeCompareModal();
 });
 
-// ── Refresh button ───────────────────────────────────────────────
-document.getElementById('btn-refresh').addEventListener('click', fetchRates);
+$('btn-refresh').addEventListener('click', fetchRates);
 
-// ── Init ─────────────────────────────────────────────────────────
 async function init() {
-  // Load persisted state
   state.alerts = store.loadAlerts();
   state.comparePairs = store.loadComparePairs();
 
@@ -1975,7 +1720,6 @@ async function init() {
 
   await fetchRates();
 
-  // Re-fetch every hour (free-tier interval per spec — hourly checks)
   setInterval(fetchRates, 3_600_000);
 }
 
