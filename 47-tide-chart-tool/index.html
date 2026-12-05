@@ -160,6 +160,8 @@ ul, ol { list-style: none; }
 .act-primary[aria-busy="true"] { cursor: progress; opacity: 0.85; }
 .act-outline { background: transparent; color: var(--ink); }
 .act-outline:hover:not(:disabled) { background: var(--fog-deep); }
+.act:active:not(:disabled) { transform: scale(0.97); }
+.act { transition: transform 120ms var(--ease-out), background-color 160ms; }
 .act:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .chips {
@@ -516,6 +518,7 @@ ul, ol { list-style: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+.act, .act:active:not(:disabled) { transition: none; transform: none; }
   .chip, .bob, .swell .water-g { animation: none; }
   .flood, .draw, .tag-in, .skiff-drop, .toast { animation: none; }
   .castoff { animation: none; opacity: 0; }
@@ -1214,6 +1217,7 @@ function sceneMarkup(animate) {
 
   if (state.mode !== 'error') {
     out.push(`<g id="bobber"><line id="bob-line" x1="0" x2="0" y1="-22" y2="-100" stroke="var(--ink)" stroke-width="1" opacity=".55"/>
+      <ellipse id="wake" cx="0" cy="0" rx="14" ry="3.5" fill="none" stroke="var(--crest)" stroke-width="1.6" opacity="0"/>
       <g class="bob"><line x1="0" y1="-10" x2="0" y2="-22" stroke="var(--bobber)" stroke-width="2.5" stroke-linecap="round"/>
       <circle cx="0" cy="-3" r="8" fill="var(--crest)" stroke="var(--tar)" stroke-width="1.4"/>
       <path d="M-8,-3 A8 8 0 0 1 8,-3 Z" fill="var(--bobber)" stroke="var(--tar)" stroke-width="1.4"/></g></g>`);
@@ -1327,6 +1331,36 @@ function setScrub(ms, followDay) {
   }
 }
 
+let glideFrame = 0;
+function wake() {
+  const w = $('wake');
+  if (!w || REDUCED.matches) return;
+  w.style.transformBox = 'fill-box';
+  w.style.transformOrigin = 'center';
+  w.animate(
+    [{ transform: 'scale(0.5)', opacity: 0.9 }, { transform: 'scale(2.6)', opacity: 0 }],
+    { duration: 760, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+  );
+}
+function glideTo(target, followDay, done) {
+  cancelAnimationFrame(glideFrame);
+  const from = currentMs();
+  if (REDUCED.matches || Math.abs(target - from) < MIN) {
+    setScrub(target, followDay);
+    if (done) done();
+    return;
+  }
+  const t0 = performance.now();
+  const dur = Math.min(520, 240 + Math.abs(target - from) / DAY * 90);
+  const tick = now => {
+    const k = Math.min(1, (now - t0) / dur);
+    setScrub(from + (target - from) * (1 - Math.pow(1 - k, 3)), followDay);
+    if (k < 1) glideFrame = requestAnimationFrame(tick);
+    else { if (done) done(); wake(); }
+  };
+  glideFrame = requestAnimationFrame(tick);
+}
+
 function bindSlider() {
   const slider = $('bobber-slider');
   const scroller = $('pier-scroll');
@@ -1342,14 +1376,14 @@ function bindSlider() {
     else if (e.key === 'End') next = weekEnd() - MIN;
     else if (e.key === 'Home') {
       e.preventDefault();
-      state.scrub = null;
-      updateScrub();
       if (state.view.single) selectDay(Math.min(6, Math.floor((homeMs() - weekStart()) / DAY)), true);
+      glideTo(homeMs(), false, () => { state.scrub = null; updateScrub(); });
       return;
     }
     if (next === null) return;
     e.preventDefault();
-    setScrub(next, true);
+    if (e.key === 'PageUp' || e.key === 'PageDown' || e.key === 'End') glideTo(next, true);
+    else { cancelAnimationFrame(glideFrame); setScrub(next, true); }
   });
   const move = e => {
     const rect = scroller.getBoundingClientRect();
@@ -1360,10 +1394,12 @@ function bindSlider() {
     if (!dragging) return;
     dragging = false;
     scroller.classList.remove('scrubbing');
+    wake();
     elHeadline.setAttribute('aria-live', 'polite');
   };
   slider.addEventListener('pointerdown', e => {
     dragging = true;
+    cancelAnimationFrame(glideFrame);
     slider.setPointerCapture(e.pointerId);
     scroller.classList.add('scrubbing');
     elHeadline.setAttribute('aria-live', 'off');
@@ -1375,7 +1411,9 @@ function bindSlider() {
   slider.addEventListener('pointercancel', stop);
   $('tide-svg').addEventListener('click', e => {
     if (e.pointerType === 'touch') return;
-    move(e);
+    const rect = scroller.getBoundingClientRect();
+    const x = e.clientX - rect.left + scroller.scrollLeft;
+    glideTo(weekStart() + x / state.view.totalW * 7 * DAY, false);
   });
 }
 
@@ -1702,14 +1740,27 @@ function updateSlip() {
     elCopyBtn.disabled = true;
     return;
   }
+  const changed = elSlip.textContent !== text;
   elSlip.textContent = text;
   elSlip.classList.remove('is-blank');
+  if (changed && !REDUCED.matches) {
+    elSlip.animate(
+      [{ transform: 'translateY(-8px)', opacity: 0.35 }, { transform: 'none', opacity: 1 }],
+      { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+  }
   elCopyBtn.disabled = false;
 }
 
 elCopyBtn.addEventListener('click', () => {
   navigator.clipboard.writeText(elSlip.textContent || '').then(() => {
     toast('Client note copied', 'success');
+    if (!REDUCED.matches) {
+      elSlip.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(0.985) translateY(2px)' }, { transform: 'scale(1)' }],
+        { duration: 260, easing: 'ease-out' }
+      );
+    }
   }).catch(() => {
     toast('Could not copy. Select the note and copy it by hand.', 'warn');
   });
