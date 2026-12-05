@@ -216,8 +216,15 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.
 #flight-map .leader { stroke: var(--phosphor); stroke-width: calc(1px * var(--px, 1)); opacity: 0.8; }
 #flight-map .blk-call { font-family: var(--font-display); font-weight: 700; fill: var(--phosphor); font-size: calc(13px * var(--px, 1)); paint-order: stroke; stroke: var(--glass); stroke-width: calc(3px * var(--px, 1)); }
 #flight-map .blk { font-family: var(--font-body); font-weight: 500; fill: var(--phosphor); font-size: calc(12px * var(--px, 1)); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--glass); stroke-width: calc(3px * var(--px, 1)); }
-.fresh .glyph, .fresh .gnd { animation: appear 0.5s var(--ease-out); }
+.fresh .glyph, .fresh .gnd { animation: appear 0.5s var(--ease-out) var(--d, 0s) backwards; }
 @keyframes appear { from { opacity: 0; } }
+#flight-map .ping { display: none; fill: none; stroke: var(--phosphor); stroke-width: calc(1.5px * var(--px, 1)); opacity: 0; transform-box: fill-box; transform-origin: center; }
+.fresh .ping { display: block; animation: ping 0.8s ease-out var(--d, 0s) both; }
+@keyframes ping { from { transform: scale(0.3); opacity: 0.9; } to { transform: scale(2.2); opacity: 0; } }
+#flight-map .ring-sel.lock { transform-box: fill-box; transform-origin: center; animation: lock 0.3s var(--ease-out); }
+@keyframes lock { from { transform: scale(2.2); opacity: 0; } }
+.scope.paint .sweep { display: block; animation: sweep 1.4s linear 1 both; }
+.tape { touch-action: none; }
 
 .deck { display: flex; flex-direction: column; gap: var(--space-3); }
 .deck-a { display: flex; gap: var(--space-3); align-items: stretch; }
@@ -439,7 +446,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.
   .console { grid-template-columns: minmax(0, 1fr); }
   .tape-wrap { flex-direction: row; align-items: stretch; }
   .tape-title { writing-mode: horizontal-tb; align-self: center; }
-  .tape { flex-direction: row; height: auto; }
+  .tape { flex-direction: row; height: auto; touch-action: pan-y; }
   .band { min-height: 56px; }
   .band::after { display: none; }
   .band[aria-checked="true"]::before { width: auto; right: 0; height: 5px; bottom: 0; top: auto; }
@@ -473,6 +480,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.
 }
 @media (prefers-reduced-motion: reduce) {
   .fresh .glyph, .fresh .gnd { animation: none; }
+  .fresh .ping, .scope.paint .sweep { display: none; }
+  #flight-map .ring-sel.lock { animation: none; }
 }
 </style>
 </head>
@@ -1074,19 +1083,32 @@ function renderMap(opts = {}) {
     const body = f.onGround
       ? `<circle class="gnd" r="${(3.2 * PX).toFixed(2)}"/>`
       : `<path class="glyph" d="M0,${-size} L${size * 0.62},${size * 0.75} L0,${size * 0.35} L${-size * 0.62},${size * 0.75} Z" transform="rotate(${f.track ?? 0})"/>`;
-    markers.push(`<g class="ret" role="button" tabindex="0" data-icao="${f.icao24}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" aria-label="${returnLabel(f)}">
+    const bearing = (Math.atan2(x - SVG_W / 2, SVG_H / 2 - y) * 180 / Math.PI + 360) % 360;
+    const delay = (bearing / 360 * 1.4).toFixed(2);
+    const lock = isSel && state.ringShown !== f.icao24;
+    markers.push(`<g class="ret" role="button" tabindex="0" data-icao="${f.icao24}" style="--d:${delay}s" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" aria-label="${returnLabel(f)}">
       <circle class="hit" r="${(13 * PX).toFixed(1)}"/>
       ${body}
       ${isTracked ? `<circle class="ring-track" r="${(10 * PX).toFixed(1)}"/>` : ''}
-      ${isSel ? `<circle class="ring-sel" r="${(14 * PX).toFixed(1)}"/>` : ''}
+      ${opts.fresh && !f.onGround ? `<circle class="ping" r="${(10 * PX).toFixed(1)}"/>` : ''}
+      ${isSel ? `<circle class="ring-sel${lock ? ' lock' : ''}" r="${(14 * PX).toFixed(1)}"/>` : ''}
       ${isFound ? `<circle class="ring-find" r="${(14 * PX).toFixed(1)}"/>` : ''}
       <circle class="focus-ring" r="${(16 * PX).toFixed(1)}"/>
     </g>`);
   }
 
   const layer = $('aircraft-layer');
+  state.ringShown = state.selected;
   layer.classList.toggle('fresh', !!opts.fresh);
   layer.innerHTML = markers.join('');
+  if (opts.fresh && !reduceMotion.matches && $('scope').dataset.sweep !== 'on') {
+    const scope = $('scope');
+    const sweepEl = $('sweep');
+    scope.classList.remove('paint');
+    void scope.offsetWidth;
+    scope.classList.add('paint');
+    sweepEl.addEventListener('animationend', () => scope.classList.remove('paint'), { once: true });
+  }
   renderHistory();
   renderBlocks();
 
@@ -1404,6 +1426,25 @@ function radioGroup(group, onChange, keys = { next: ['ArrowRight', 'ArrowDown'],
   };
 }
 
+function scrubTape(tape) {
+  let dragging = false;
+  const bandAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest('#level-tape .band');
+  const take = (e) => {
+    const band = bandAt(e);
+    if (band && band.getAttribute('aria-checked') !== 'true') band.click();
+  };
+  tape.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    dragging = true;
+    tape.setPointerCapture(e.pointerId);
+    take(e);
+  });
+  tape.addEventListener('pointermove', (e) => { if (dragging) take(e); });
+  const end = () => { dragging = false; };
+  tape.addEventListener('pointerup', end);
+  tape.addEventListener('pointercancel', end);
+}
+
 function restartSweep() {
   const sweep = $('sweep');
   sweep.style.animation = 'none';
@@ -1711,7 +1752,15 @@ function init() {
 
   regionGroup = radioGroup($('region-keys'), (v) => { if (v !== state.region) setRegion(v); });
   const fire = (id) => $(id).dispatchEvent(new Event('input', { bubbles: true }));
-  radioGroup($('level-tape'), (v) => { $('min-alt-slider').value = v; fire('min-alt-slider'); }, { next: ['ArrowUp', 'ArrowRight'], prev: ['ArrowDown', 'ArrowLeft'] });
+  radioGroup($('level-tape'), (v, band) => {
+    $('min-alt-slider').value = v;
+    fire('min-alt-slider');
+    if (!reduceMotion.matches && band.animate) {
+      const from = window.matchMedia('(max-width: 1000px)').matches ? 'translateY(8px)' : 'translateX(-8px)';
+      band.animate([{ transform: from, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::before' });
+    }
+  }, { next: ['ArrowUp', 'ArrowRight'], prev: ['ArrowDown', 'ArrowLeft'] });
+  scrubTape($('level-tape'));
   radioGroup($('speed-keys'), (v) => { $('min-vel-slider').value = v; fire('min-vel-slider'); });
   radioGroup($('sort-keys'), (v, r, again) => setSort(v, again));
   setupRegistry();
