@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Sunrise, golden hour and blue hour for any place on any day, printed as a contact sheet.">
 <meta name="color-scheme" content="light">
+<script>document.documentElement.classList.add("booting");(function(){var d=function(){document.documentElement.classList.remove("booting")};Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,1500)})]).then(d,d)})()</script>
 <title>Goldenhour: plan the light, frame by frame</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -76,6 +77,7 @@ button { font: inherit; color: inherit; }
 }
 
 .masthead { max-width: 40rem; margin-bottom: 36px; }
+.booting .masthead, .booting .masthead ~ * { visibility: hidden; }
 .title {
   font-family: var(--font-display);
   font-weight: 400;
@@ -246,6 +248,10 @@ td[aria-selected="true"] .dp-day { background: var(--rebate); color: var(--paper
 }
 .btn-primary:hover:not(:disabled) { background: oklch(28% 0.012 60); }
 .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-primary { transition: background-color 150ms var(--ease-out), transform 120ms var(--ease-out); }
+.btn-primary:active:not(:disabled) { transform: scale(0.97); }
+.btn-primary .notch { transition: transform 160ms var(--ease-out); }
+.btn-primary:active:not(:disabled) .notch { transform: translateY(3px) scaleY(0.6); }
 .notch { width: 8px; height: 14px; border-radius: 2px; background: var(--paper); flex-shrink: 0; }
 
 .link-btn {
@@ -360,7 +366,8 @@ td[aria-selected="true"] .dp-day { background: var(--rebate); color: var(--paper
   cursor: grab;
   touch-action: pan-y;
 }
-.loupe.ready { transition: transform 160ms var(--ease-out); }
+.loupe.ready { transition: transform 300ms cubic-bezier(0.34, 1.5, 0.64, 1); }
+.loupe.ready.drag { transition-duration: 110ms; transition-timing-function: var(--ease-out); }
 .loupe::after {
   content: "";
   position: absolute;
@@ -390,6 +397,8 @@ td[aria-selected="true"] .dp-day { background: var(--rebate); color: var(--paper
 .notes-for { margin-top: 2px; font-size: 0.875rem; color: var(--ink-muted); }
 .notes-for .loc { font-family: var(--font-display); font-size: 1.125rem; color: var(--ink); }
 .notes { margin-top: 10px; }
+.notes > div { animation: note-in 320ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+@keyframes note-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .notes > div {
   display: flex;
   align-items: baseline;
@@ -612,7 +621,9 @@ td[aria-selected="true"] .dp-day { background: var(--rebate); color: var(--paper
 }
 @media (prefers-reduced-motion: reduce) {
   .sheet.develop .fimg, .sheet.fade, .loops path, .sleeve.fresh, .spinner, .loc-btn[aria-busy="true"] svg { animation: none !important; }
-  .loupe.ready, .toast, .btn-primary { transition: none; }
+  .loupe.ready, .toast, .btn-primary, .btn-primary .notch { transition: none; }
+  .notes > div { animation: none; }
+  .btn-primary:active:not(:disabled), .btn-primary:active:not(:disabled) .notch { transform: none; }
 }
 </style>
 </head>
@@ -1379,7 +1390,12 @@ function setCur(i) {
   const f = S.frames[S.cur];
   const range = `${fmtMin(f.start)} to ${fmtMin(f.end)}`;
   loupe.setAttribute('aria-valuetext', `Frame ${S.cur + 1}, ${range}, ${PHASE_NAME[f.phase]}`);
+  const phaseChanged = $('ro-phase').dataset.phase !== f.phase;
+  $('ro-phase').dataset.phase = f.phase;
   $('ro-phase').textContent = cap(PHASE_NAME[f.phase]);
+  if (phaseChanged && !reduceMotion && $('ro-phase').animate) {
+    $('ro-phase').animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  }
   $('ro-time').textContent = range;
   $('ro-frame').textContent = `Frame ${S.cur + 1} of ${NF}`;
   const next = S.frames.findIndex((g, j) => j > S.cur && g.phase !== f.phase);
@@ -1414,6 +1430,7 @@ sheetWrap.addEventListener('pointerdown', (e) => {
   const i = frameFromPoint(e.clientX, e.clientY);
   if (i < 0 && !e.target.closest('.loupe')) return;
   dragging = true;
+  loupe.classList.add('drag');
   if (i >= 0) setCur(i);
   loupe.focus({ preventScroll: true });
 });
@@ -1422,7 +1439,7 @@ sheetWrap.addEventListener('pointermove', (e) => {
   const i = frameFromPoint(e.clientX, e.clientY);
   if (i >= 0 && i !== S.cur) setCur(i);
 });
-['pointerup', 'pointercancel', 'pointerleave'].forEach(t => sheetWrap.addEventListener(t, () => { dragging = false; }));
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => sheetWrap.addEventListener(t, () => { dragging = false; loupe.classList.remove('drag'); }));
 
 new ResizeObserver(() => { placeLoupe(); drawLoops(false); }).observe(sheetWrap);
 
@@ -1441,8 +1458,8 @@ function renderNotes(data) {
     ['Evening', 'blue', range(bh.pm_start, bh.pm_end)],
     ['Daylight', '', fmtDuration(data.day_length)],
   ];
-  $('cards-grid').innerHTML = rows.map(([name, hand, val]) =>
-    `<div><dt>${name}${hand ? `<span class="hand">${hand}</span>` : ''}</dt><dd>${val}</dd></div>`
+  $('cards-grid').innerHTML = rows.map(([name, hand, val], i) =>
+    `<div style="--i:${i}"><dt>${name}${hand ? `<span class="hand">${hand}</span>` : ''}</dt><dd>${val}</dd></div>`
   ).join('');
 }
 
