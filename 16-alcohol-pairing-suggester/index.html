@@ -220,7 +220,10 @@ body.guest-mode .js-hide-guest, body.guest-mode #btn-open-qr { display: none !im
   fill: var(--liq); transform: scaleY(0); transform-box: fill-box; transform-origin: 50% 100%;
   transition: transform 520ms ease-out calc(420ms + var(--i, 0) * 90ms);
 }
-[data-state="poured"] .glass { transform: none; }
+[data-state="poured"] .glass { transform: none; translate: 0 0; transition: transform 420ms var(--ease-pour) calc(var(--i, 0) * 90ms), translate 220ms var(--ease-out); }
+[data-state="poured"] .well:hover .glass, [data-state="poured"] .well:focus-visible .glass { translate: 0 -6px; }
+[data-state="poured"] .well.selected .glass { translate: 0 -10px; }
+.glass svg { transform-origin: 50% 100%; }
 [data-state="poured"] .liq { transform: scaleY(var(--lvl, 1)); }
 [data-state="draining"] .glass { transform: none; transition: none; }
 [data-state="draining"] .liq { transform: scaleY(0); transition: transform 180ms ease-in; }
@@ -438,6 +441,7 @@ body.guest-mode .lower { grid-template-columns: minmax(0, 720px); justify-conten
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .glass { translate: none !important; }
   .glass, .liq, .coaster-disc, .sg-dot, .diamond, .tag, .well-hole { transition: none !important; }
   .note-text { width: 100%; }
 .note-text.fresh, .slot.settle .punt, .modal-overlay.open .tent-back { animation: none !important; }
@@ -536,7 +540,7 @@ body.guest-mode .lower { grid-template-columns: minmax(0, 720px); justify-conten
       <section class="pulp more-pours" id="more-pours" hidden></section>
 
       <section class="coaster-note" id="sommelier-section" aria-label="Sommelier note" hidden>
-        <div class="pulp coaster-round"><p class="note-text" id="sommelier-note" aria-live="polite"></p></div>
+        <div class="pulp coaster-round" id="coaster-round"><p class="note-text" id="sommelier-note" aria-live="polite"></p></div>
         <div class="note-side">
           <p class="note-for" id="note-for"></p>
           <p class="note-hint">Written on the coaster for the glass you picked.</p>
@@ -1235,7 +1239,14 @@ function revealPaddle() {
   }
 }
 
-function selectWell(i) {
+function swirl(i) {
+  if (reduceMotion()) return;
+  const svg = document.querySelectorAll('.pairing-card')[i]?.querySelector('.glass svg');
+  if (svg) svg.animate({ transform: ['rotate(0)', 'rotate(-5deg)', 'rotate(4deg)', 'rotate(-2deg)', 'rotate(0)'] }, { duration: 520, easing: 'ease-out' });
+  $('coaster-round').animate({ transform: ['rotate(-9deg) scale(1.04)', 'rotate(0) scale(1)'], opacity: [0.6, 1] }, { duration: 360, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+}
+
+function selectWell(i, user = false) {
   const w = flight.wells[i];
   if (!w) return;
   document.querySelectorAll('.pairing-card').forEach((c, n) => {
@@ -1248,18 +1259,19 @@ function selectWell(i) {
   void note.offsetWidth;
   note.classList.add('fresh');
   $('note-for').textContent = `${w.noteDrink} with ${w.noteFood.toLowerCase()}`;
+  if (user) swirl(i);
 }
 
 $('pairing-section').addEventListener('click', e => {
   const c = e.target.closest('.pairing-card');
-  if (c) selectWell(Number(c.dataset.i));
+  if (c) selectWell(Number(c.dataset.i), true);
 });
 $('pairing-section').addEventListener('keydown', e => {
   const card = e.target.closest('.pairing-card');
   if (!card) return;
   const cards = [...document.querySelectorAll('.pairing-card')];
   const i = cards.indexOf(card);
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectWell(i); return; }
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectWell(i, true); return; }
   const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: cards.length - 1 }[e.key];
   if (to === undefined) return;
   e.preventDefault();
