@@ -83,7 +83,9 @@ a { color: inherit; }
 }
 .cookie:hover { color: var(--lamp); }
 .cookie[aria-selected="true"] { color: var(--lamp); border-bottom-color: var(--lamp); }
-.cookie-disc { position: relative; display: block; width: 88px; height: 88px; }
+.cookie-disc { position: relative; display: block; width: 88px; height: 88px; transition: transform 220ms var(--ease-out); }
+.cookie:hover .cookie-disc, .cookie.checking .cookie-disc { transform: translateY(-4px); }
+.cookie[aria-selected="true"] .cookie-disc { transform: translateY(-7px); }
 .cookie-disc svg { display: block; width: 88px; height: 88px; overflow: visible; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.5)); }
 .cookie-disc img { position: absolute; left: 28px; top: 28px; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--bark); }
 .cookie .ring { stroke-width: 0.8; }
@@ -102,7 +104,7 @@ a { color: inherit; }
 #alerts-list li + li { border-top: 1px dashed var(--pencil-line); }
 .log-line { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 8px 0; text-align: left; font-size: 0.9375rem; }
 .log-line:hover .log-who { text-decoration: underline; }
-.log-line .pin { position: static; flex: none; align-self: center; width: 10px; height: 10px; box-shadow: none; }
+.log-line .pin { animation: pin-drop 380ms cubic-bezier(.3,1.7,.5,1) backwards; animation-delay: calc(var(--i, 0) * 90ms + 120ms); position: static; flex: none; align-self: center; width: 10px; height: 10px; box-shadow: none; }
 .log-date { flex: none; color: var(--dim); }
 .log-who { font-weight: 700; }
 .log-msg { color: var(--dim); }
@@ -225,6 +227,8 @@ a { color: inherit; }
 .board-meta { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 8px; color: var(--dim); font-size: 0.9375rem; }
 .stamp { padding: 1px 8px; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--lamp); border: 1.5px solid var(--lamp); transform: rotate(-1.5deg); }
 .board-row { animation: rise 360ms var(--ease-out) backwards; }
+#alerts-list li:not(.log-none) { animation: rise 320ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 90ms); }
+@keyframes pin-drop { from { transform: scale(0); } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 .stack-none { padding: 24px 0; color: var(--dim); }
 .stack-end { margin-top: 8px; padding: 22px 0 36px; color: var(--dim); background: repeating-linear-gradient(90deg, var(--dim) 0 7px, transparent 7px 12px) top / 100% 3px no-repeat; }
@@ -326,6 +330,8 @@ a { color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) {
   .skel circle { animation: none; }
+  .cookie-disc { transition: none; }
+  #alerts-list li, #alerts-list li:not(.log-none), .board-row, .log-line .pin { animation: none; }
   .board-btn:hover .board { transform: none; }
 }
 </style>
@@ -511,6 +517,11 @@ function loadMotion() {
   return motionPromise;
 }
 
+function pulse(els, frames, step = 30) {
+  if (reduceMotion()) return;
+  els.forEach((el, n) => el.animate(frames, { duration: 380, delay: n * step, easing: 'cubic-bezier(.2,.8,.2,1)' }));
+}
+
 function plural(n, word) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
@@ -681,7 +692,10 @@ function patchCookie(el, c, tabbable) {
     svg.innerHTML = ringsMarkup(c.weekly, c.alertThreshold || 10, 96, 17, 45, hashSeed(c.username)).markup;
     el.dataset.sig = sig;
   }
-  el.querySelector('.pin').hidden = !flagged;
+  const pin = el.querySelector('.pin');
+  const wasHidden = pin.hidden;
+  pin.hidden = !flagged;
+  if (wasHidden && flagged) pulse([pin], [{ transform: 'scale(0)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }]);
   el.querySelector('.cookie-name').textContent = name;
   el.setAttribute('aria-selected', String(currentUsername === c.username));
   el.setAttribute('aria-label', `${name}, @${c.username}${flagged ? ', flagged' : ''}`);
@@ -1029,8 +1043,17 @@ function recolor() {
   const svg = $('slab-svg');
   if (!svg || !reading.weekly) return;
   const { weekly, mark, total, week, username } = reading;
-  svg.querySelectorAll('.ring').forEach(p => p.classList.toggle('hot', weekly[+p.dataset.i] >= mark));
-  document.querySelectorAll('#ring-reader .cell').forEach(c => c.classList.toggle('hot', weekly[+c.dataset.i] >= mark));
+  const flipped = { rings: [], cells: [] };
+  const paint = (els, bucket) => els.forEach(p => {
+    const hot = weekly[+p.dataset.i] >= mark;
+    if (svg.dataset.painted && p.classList.contains('hot') !== hot) bucket.push(p);
+    p.classList.toggle('hot', hot);
+  });
+  paint(svg.querySelectorAll('.ring'), flipped.rings);
+  paint(document.querySelectorAll('#ring-reader .cell'), flipped.cells);
+  svg.dataset.painted = '1';
+  pulse(flipped.rings, [{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }, { transform: 'scale(1)' }], 25);
+  pulse(flipped.cells, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.3)' }, { transform: 'scaleY(1)' }], 25);
   document.querySelectorAll('.ticks i').forEach(t => t.classList.toggle('q', weekly[+t.dataset.i] < mark / 3));
   svg.setAttribute('aria-label', `Tree-ring slab for @${username}. Thirteen weekly rings, oldest at the centre. ${plural(total, 'commit')} in 90 days, ${week} this week. Amber rings are weeks at or above your mark of ${mark}.`);
   updateReading();
@@ -1074,6 +1097,8 @@ async function checkAllAlerts() {
   const results = [];
 
   for (const candidate of candidates) {
+    const cookie = $('watchlist').querySelector(`[data-username="${CSS.escape(candidate.username)}"]`);
+    cookie?.classList.add('checking');
     try {
       const user = await ghFetch(`/users/${candidate.username}`);
       const newAlerts = [];
@@ -1091,6 +1116,8 @@ async function checkAllAlerts() {
       candidate.alerts = [...(candidate.alerts || []).filter(a => a !== 'new-repo'), ...newAlerts];
     } catch {
       continue;
+    } finally {
+      cookie?.classList.remove('checking');
     }
   }
 
@@ -1100,7 +1127,7 @@ async function checkAllAlerts() {
 
   const today = shortDate(new Date());
   list.innerHTML = results.length
-    ? results.map(r => `<li><button type="button" class="log-line" data-username="${esc(r.username)}"><span class="pin"></span><span class="log-date">${today}</span><span><span class="log-who">@${esc(r.username)}</span> <span class="log-msg">${esc(r.msg)}</span></span></button></li>`).join('')
+    ? results.map((r, n) => `<li style="--i:${n}"><button type="button" class="log-line" data-username="${esc(r.username)}"><span class="pin"></span><span class="log-date">${today}</span><span><span class="log-who">@${esc(r.username)}</span> <span class="log-msg">${esc(r.msg)}</span></span></button></li>`).join('')
     : '<li class="log-none">No new alerts. Every slab is inside its mark.</li>';
 
   btn.disabled = false;
