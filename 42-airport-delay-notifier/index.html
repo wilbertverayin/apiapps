@@ -299,6 +299,19 @@ h1 {
 @keyframes stamp-press { from { scale: 1.15; } }
 @keyframes strap-drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 @keyframes crossfade { from { opacity: 0.2; } }
+.scan { position: absolute; inset: 8px 0 0 0; overflow: hidden; pointer-events: none; }
+.scan::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 34%;
+  background: linear-gradient(90deg, transparent, oklch(42% 0.11 262 / 0.28), transparent);
+  animation: scan-sweep 900ms ease-in-out infinite;
+}
+@keyframes scan-sweep { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.rolling-out { animation: roll-out 240ms cubic-bezier(0.5, 0, 0.75, 0) both; pointer-events: none; }
+@keyframes roll-out { to { transform: translateX(70px); opacity: 0; } }
+.pouch.clip-on { transform-origin: 50% -18px; animation: clip-on 560ms var(--ease-out) both; }
+@keyframes clip-on { 0% { transform: translateY(-14px) rotate(-7deg); opacity: 0; } 45% { transform: rotate(3deg); opacity: 1; } 75% { transform: rotate(-1.2deg); } 100% { transform: none; } }
+.manifest tbody tr { animation: feed-out 320ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes feed-out { from { transform: translateY(-10px); opacity: 0; } }
 
 .chalk {
   position: relative; display: grid; place-items: center; min-height: 232px;
@@ -540,7 +553,7 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .roll-in, .stamp.press, .strap { animation: none !important; }
+  .roll-in, .stamp.press, .strap, .scan, .rolling-out, .pouch.clip-on, .manifest tbody tr { animation: none !important; }
   .moved { animation-duration: 120ms !important; animation-iteration-count: 1 !important; }
   .rocker .rk-knob, .toast { transition: none !important; }
 }
@@ -551,6 +564,7 @@ h1 {
 <a class="skip" href="#floor">Skip to the floor</a>
 
 <main class="shell" id="main">
+<script>try{if(!JSON.parse(localStorage.getItem('rw_watched')||'[]').length)document.getElementById('main').classList.add('is-empty')}catch{document.getElementById('main').classList.add('is-empty')}</script>
 
   <section class="wall" aria-label="Shed wall">
     <div class="wordmark">
@@ -1094,9 +1108,10 @@ function uldHtml(iata) {
     </div>` : '';
 
   return `
-    <li class="uld" data-iata="${iata}" data-kind="${k}" data-stamp="${stampOf(s, busy)}">
+    <li class="uld" ${busy ? 'data-busy ' : ''}data-iata="${iata}" data-kind="${k}" data-stamp="${stampOf(s, busy)}">
       <div class="uld-body">
         <div class="tag">
+          ${busy ? '<span class="scan" aria-hidden="true"></span>' : ''}
           <div class="tag-top">
             <h3 class="tag-head"><span class="tag-code">${iata}</span><span class="tag-city">${esc(a?.city ?? '')}</span></h3>
             <span class="stamp">${stampOf(s, busy)}</span>
@@ -1458,8 +1473,8 @@ function renderManifest() {
     <table class="manifest">
       <caption class="sr">Load manifest written at ${esc(fmtTime(state.digest.at))}</caption>
       <thead><tr><th scope="col">Container</th><th scope="col">Lane</th><th scope="col" class="m-reason">Reading</th><th scope="col">Waybills</th></tr></thead>
-      <tbody>${rows.map(r => `
-        <tr>
+      <tbody>${rows.map((r, i) => `
+        <tr style="--i:${i}">
           <td><span class="m-code">${r.iata}</span><small>${esc(r.city)}</small></td>
           <td class="m-lane">${esc(r.lane)}</td>
           <td class="m-reason">${esc(r.reading)}${r.reason ? `<small>${esc(r.reason)}</small>` : ''}</td>
@@ -1589,7 +1604,22 @@ $('floor').addEventListener('click', async e => {
   const slack = t.closest('[data-alert-slack]');
   const dismiss = t.closest('[data-alert-dismiss]');
   if (refresh) checkAirport(refresh.dataset.refresh);
-  else if (unload) { removeFromWatchlist(unload.dataset.unload); $('floor').focus({ preventScroll: true }); }
+  else if (unload) {
+    const card = unload.closest('.uld');
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      removeFromWatchlist(unload.dataset.unload);
+      $('floor').focus({ preventScroll: true });
+    };
+    if (reducedMotion() || !card) done();
+    else {
+      card.classList.add('rolling-out');
+      card.addEventListener('animationend', ev => { if (ev.target === card) done(); });
+      setTimeout(done, 400);
+    }
+  }
   else if (email) sendEmailAlert(email.dataset.alertEmail);
   else if (slack) await sendSlackAlert(slack.dataset.alertSlack);
   else if (dismiss) { activeAlerts.delete(dismiss.dataset.alertDismiss); renderAll(); }
@@ -1639,6 +1669,7 @@ function addShipment() {
   ['ship-flight', 'ship-origin', 'ship-dest', 'ship-eta'].forEach(id => { $(id).value = ''; });
   renderFloor();
   renderRail();
+  $('shipment-list').lastElementChild?.classList.add('clip-on');
   toast(`Waybill ${flight} clipped`, 'success');
 }
 $('btn-add-shipment').addEventListener('click', addShipment);
