@@ -389,6 +389,13 @@ h1, h2, h3 { font-weight: 400; }
 .spine::before { top: 8px; }
 .spine::after { bottom: 34px; }
 .spine:hover, .spine:focus-visible { translate: 0 -6px; }
+.spine { cursor: grab; touch-action: manipulation; }
+.spine.dragging { cursor: grabbing; translate: 0 0; transition: none; z-index: 3; box-shadow: inset 3px 0 0 rgb(0 0 0 / 0.2), 0 14px 18px -8px rgb(0 0 0 / 0.7); }
+.spine.ready { outline: 2px solid var(--marigold); outline-offset: 3px; }
+.fly-spine { position: fixed; z-index: 90; width: 28px; height: 40px; border-radius: 2px; pointer-events: none; background: var(--era-unknown); box-shadow: 0 6px 12px rgb(0 0 0 / 0.5); }
+.fly-spine[data-era="classic"] { background: var(--era-classic); }
+.fly-spine[data-era="modern"] { background: var(--era-modern); }
+.fly-spine[data-era="new"] { background: var(--era-new); }
 .spine-title {
   flex: 1;
   min-height: 0;
@@ -1373,9 +1380,51 @@ function buildSpine(book) {
     <span class="spine-title">${esc(shortTitle(book.title))}</span>
     <span class="spine-year">${year || ''}</span>
     <span class="sticker" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5l2.5 2.5L10 3.5"/></svg></span>`;
-  btn.addEventListener('click', () => openDetail(book, btn));
+  btn.addEventListener('click', () => { if (!btn.dataset.dragged) openDetail(book, btn); });
+  enableSpineDrag(btn, book);
   li.appendChild(btn);
   return li;
+}
+
+const PULL_DISTANCE = 64;
+
+function settleSpine(btn, from) {
+  btn.classList.remove('dragging');
+  btn.animate({ transform: [from, 'translateY(0) rotate(0deg)'] }, { duration: 320, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }).onfinish = () => { btn.style.transform = ''; };
+}
+
+function enableSpineDrag(btn, book) {
+  if (reduced) return;
+  let startY = 0, dy = 0, id = null;
+  const pose = () => `translateY(${dy}px) rotate(${Math.max(dy, -90) / -11}deg)`;
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    startY = e.clientY; dy = 0; id = e.pointerId;
+    delete btn.dataset.dragged;
+  });
+  btn.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return;
+    dy = Math.min(0, e.clientY - startY);
+    if (dy < -6 && !btn.classList.contains('dragging')) { btn.setPointerCapture(id); btn.classList.add('dragging'); }
+    if (btn.classList.contains('dragging')) {
+      btn.dataset.dragged = '1';
+      btn.style.transform = pose();
+      btn.classList.toggle('ready', dy <= -PULL_DISTANCE);
+    }
+  });
+  const end = (e) => {
+    if (e.pointerId !== id) return;
+    id = null;
+    if (!btn.classList.contains('dragging')) return;
+    const pulled = dy <= -PULL_DISTANCE;
+    const from = pose();
+    btn.classList.remove('ready');
+    settleSpine(btn, from);
+    if (pulled) openDetail(book, btn);
+    setTimeout(() => delete btn.dataset.dragged, 0);
+  };
+  btn.addEventListener('pointerup', end);
+  btn.addEventListener('pointercancel', end);
 }
 
 function renderShelves(books, animateIn) {
@@ -1471,8 +1520,8 @@ function openDetail(book, trigger) {
     ? `<ul class="detail-subjects" aria-label="Subjects">${subjects.slice(0, 20).map(s => `<li class="strip">${esc(s)}</li>`).join('')}</ul>`
     : '<p>No subject data on file for this title.</p>';
 
-  $('detail-recommend-btn').onclick = () => { addToReadingList(book); closeDetail(); };
-  $('detail-add-list-btn').onclick = () => { addToReadingList(book); closeDetail(); };
+  $('detail-recommend-btn').onclick = () => { addToReadingList(book, $('detail-cover')); closeDetail(); };
+  $('detail-add-list-btn').onclick = () => { addToReadingList(book, $('detail-cover')); closeDetail(); };
 
   $('detail-overlay').classList.add('open');
   document.body.style.overflow = 'hidden';
@@ -1517,7 +1566,34 @@ document.addEventListener('keydown', (e) => {
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
 
-function addToReadingList(book) {
+function flyToBag(from, book) {
+  const a = from.getBoundingClientRect();
+  const b = $('reading-list-toggle').getBoundingClientRect();
+  if (!a.width || !b.width) return;
+  const chip = document.createElement('div');
+  chip.className = 'fly-spine';
+  chip.dataset.era = eraOf(book.first_publish_year);
+  chip.style.cssText = `left:${a.left + a.width / 2 - 14}px;top:${a.top + a.height / 2 - 20}px`;
+  document.body.appendChild(chip);
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+  const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  chip.animate([
+    { transform: 'translate(0, 0) scale(3.2) rotate(0deg)', opacity: 1 },
+    { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 70}px) scale(1.6) rotate(-14deg)`, opacity: 1, offset: 0.5 },
+    { transform: `translate(${dx}px, ${dy}px) scale(0.5) rotate(-30deg)`, opacity: 0.8 },
+  ], { duration: 520, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)' }).onfinish = () => {
+    chip.remove();
+    settleBag();
+  };
+}
+
+function settleBag() {
+  const bag = $('reading-list-toggle');
+  if (fx.lib) fx.lib.animate(bag, { rotate: [0, -4, 3, 0], scale: [1, 1.06, 1] }, { duration: 0.5 });
+  else bag.animate({ transform: ['scale(1)', 'scale(1.06) rotate(-3deg)', 'scale(1)'] }, { duration: 400, easing: 'ease-out' });
+}
+
+function addToReadingList(book, from) {
   const key  = readingListKey();
   const list = storage.readingList.get(key);
   if (list.some(b => b.key === book.key)) {
@@ -1528,12 +1604,17 @@ function addToReadingList(book) {
   storage.readingList.save(key, list);
   updateReadingListToggle();
   toast(`“${book.title}” is in the bag`, 'success');
-  if (fx.lib && !reduced) fx.lib.animate($('reading-list-toggle'), { rotate: [0, -4, 3, 0], scale: [1, 1.06, 1] }, { duration: 0.5 });
+  if (reduced) return;
+  if (from) flyToBag(from, book);
+  else settleBag();
 }
 
 function updateReadingListToggle() {
   const count = storage.readingList.get(readingListKey()).length;
-  $('rl-count').textContent = count;
+  const countEl = $('rl-count');
+  const changed = countEl.textContent !== String(count);
+  countEl.textContent = count;
+  if (changed && !reduced && document.readyState === 'complete') countEl.animate({ transform: ['translateY(-10px)', 'translateY(0)'], opacity: [0, 1] }, { duration: 280, delay: 480, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'backwards' });
   $('rl-unit').textContent = count === 1 ? 'book' : 'books';
   markBagged();
 }
