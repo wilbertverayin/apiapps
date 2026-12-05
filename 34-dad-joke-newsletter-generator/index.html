@@ -167,6 +167,10 @@ button { cursor: pointer; }
 }
 .tile.flip { transition: transform 520ms var(--ease-snap); transition-delay: calc(var(--i, 0) * 40ms); }
 .tile-row.down .tile.flip { transform: rotateY(180deg); }
+.tile-row.down { touch-action: pan-y; cursor: grab; }
+.tile-row.scrubbing { cursor: grabbing; user-select: none; }
+.tile-row.scrubbing .tile.flip { transition-duration: 220ms; transition-delay: 0s; }
+.tile-row.scrubbing .tile.flip.peeked { transform: rotateY(0deg); }
 .joke-tiles.loading .tile { opacity: 0.35; }
 .ghost { display: block; height: 40px; border-radius: 4px; background: oklch(72% 0.07 118); animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.5; } }
@@ -359,11 +363,11 @@ button { cursor: pointer; }
   background: var(--glass);
 }
 .jar-fill {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  height: calc(var(--n, 0) / 20 * 100%);
+  position: absolute; inset: 0;
+  transform: translateY(calc((1 - var(--n, 0) / 20) * 100%));
   background: repeating-linear-gradient(172deg, oklch(78% 0.06 72) 0 9px, oklch(66% 0.06 68) 9px 11px);
   border-top: 3px solid var(--kraft);
-  transition: height 420ms var(--ease-snap);
+  transition: transform 420ms var(--ease-snap);
 }
 .kraft-label {
   position: absolute; left: 50%; top: 50%;
@@ -439,7 +443,7 @@ button { cursor: pointer; }
   .jar { width: 190px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tile.flip { transition: none; }
+  .tile.flip, .tile-row.scrubbing .tile.flip { transition: none; }
   .tile { animation: fade 120ms linear; }
   .batch-item { animation: none; }
   .jar-fill, .cat-magnet, .btn-action, .toast { transition: none; }
@@ -753,6 +757,7 @@ function renderFeaturedJoke(joke) {
       t.insertAdjacentHTML('beforeend', '<span class="b"></span>');
     });
     tiles.appendChild(row);
+    scrubPunchline(row);
     flip.hidden = false;
     flip.setAttribute('aria-expanded', 'false');
     flip.textContent = 'Flip the punchline';
@@ -768,6 +773,37 @@ function renderFeaturedJoke(joke) {
     const els = [...tiles.querySelectorAll('.tile-row:not(.down) .tile')];
     motion.animate(els, { opacity: [0, 1], y: [8, 0] }, { type: 'spring', stiffness: 500, damping: 22, delay: motion.stagger(0.025) });
   }
+}
+
+function scrubPunchline(row) {
+  let startX = 0, active = false, moved = false;
+  const tiles = [...row.querySelectorAll('.tile')];
+  const peekTo = (x) => tiles.forEach((t) => {
+    const r = t.getBoundingClientRect();
+    t.classList.toggle('peeked', x > r.left + r.width / 2);
+  });
+  row.addEventListener('pointerdown', (e) => {
+    if (!row.classList.contains('down') || e.button) return;
+    active = true; moved = false; startX = e.clientX;
+    row.setPointerCapture(e.pointerId);
+  });
+  row.addEventListener('pointermove', (e) => {
+    if (!active) return;
+    if (!moved && Math.abs(e.clientX - startX) < 6) return;
+    moved = true;
+    row.classList.add('scrubbing');
+    peekTo(e.clientX);
+  });
+  const end = () => {
+    if (!active) return;
+    active = false;
+    const done = tiles.filter((t) => t.classList.contains('peeked')).length;
+    row.classList.remove('scrubbing');
+    tiles.forEach((t) => t.classList.remove('peeked'));
+    if (!moved || done >= tiles.length / 2) flipPunchline();
+  };
+  row.addEventListener('pointerup', end);
+  row.addEventListener('pointercancel', () => { active = false; row.classList.remove('scrubbing'); tiles.forEach((t) => t.classList.remove('peeked')); });
 }
 
 function flipPunchline() {
@@ -905,8 +941,19 @@ async function saveJoke(joke, fromEl) {
   updateSaveBtn();
   await flySlip(fromEl);
   renderSavedList();
+  settleJar();
   toast('Saved to the jar');
   return true;
+}
+
+function settleJar() {
+  if (reduceMotion) return;
+  $('jar').animate(
+    [{ transform: 'scale(1, 1)' }, { transform: 'scale(1.05, 0.95)', offset: 0.3 }, { transform: 'scale(0.98, 1.03)', offset: 0.65 }, { transform: 'scale(1, 1)' }],
+    { duration: 460, easing: 'ease-out' }
+  );
+  const first = $('saved-list').firstElementChild;
+  if (first) first.animate([{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
 
 function removeSaved(id) {
