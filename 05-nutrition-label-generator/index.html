@@ -343,9 +343,12 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   font-weight: 600;
   font-size: 1rem;
   white-space: nowrap;
-  transition: background 0.15s var(--ease-out);
+  transition: background 0.15s var(--ease-out), transform 0.12s var(--ease-out);
 }
 .btn-primary:hover { background: var(--color-accent-hover); }
+.btn-primary:active, .btn-outline:active { transform: translateY(1px) scale(0.98); }
+.strip-item .sticker { touch-action: pan-y; cursor: grab; }
+.strip-item .sticker.dragging { cursor: grabbing; }
 .btn-primary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 
 .filed { margin-top: 20px; border-top: 2px solid var(--color-ink); padding-top: 14px; }
@@ -475,7 +478,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .notes-line { font-size: 1.0625rem; font-weight: 500; }
 .notes-line strong { font-weight: 700; font-variant-numeric: tabular-nums; }
 .split-bar { display: flex; height: 14px; background: rgb(255 255 255 / 0.35); border: 1px solid var(--color-ink); overflow: hidden; }
-.split-bar > div { height: 100%; width: 0; transition: width 0.4s var(--ease-out); }
+.split-bar > div { height: 100%; width: 0; transform-origin: left center; }
 .split-bar > div + div { border-left: 1px solid var(--color-liner); }
 .seg-fat { background: var(--color-macro-fat); }
 .seg-carbs { background: var(--color-macro-carbs); }
@@ -535,8 +538,6 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 
 @media (prefers-reduced-motion: reduce) {
   .sticker, .strip-item .sticker { transform: none; }
-  .split-bar > div { transition: none; }
-  .nf-label { animation: none; }
 }
 
 @media print {
@@ -548,9 +549,8 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 }
 
 @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-.nf-label { animation: rise-in 0.28s var(--ease-out) both; }
 .result-row { animation: rise-in 0.2s var(--ease-out) both; }
-@media (prefers-reduced-motion: reduce) { .result-row { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .result-row { animation: none; } .btn-primary, .btn-primary:active, .btn-outline:active { transition: none; transform: none; } }
 </style>
 </head>
 <body>
@@ -750,6 +750,20 @@ const r   = (v) => Math.round(v ?? 0);
 const r1  = (v) => parseFloat((v ?? 0).toFixed(1));
 const r2  = (v) => parseFloat((v ?? 0).toFixed(2));
 const dateLabel = () => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+function play(el, frames, opts) {
+  if (!el || reduceMotion.matches || !el.animate) return null;
+  return el.animate(frames, { easing: EASE, fill: 'backwards', ...opts });
+}
+function landSticker(el) {
+  play(el, [
+    { opacity: 0, transform: 'translateY(-28px) rotate(-3deg) scale(1.04)' },
+    { opacity: 1, transform: 'translateY(3px) rotate(0.4deg) scale(0.995)', offset: 0.7 },
+    { opacity: 1 },
+  ], { duration: 420 });
+}
 
 let toastTimer;
 function toast(msg, type = '', action) {
@@ -1013,6 +1027,7 @@ function generateLabel() {
 
   $('main-empty').hidden = true;
   $('main-content').hidden = false;
+  landSticker($('nf-label-1').parentElement);
 }
 
 function renderNFLabel(elId, p, servingQty, servingUnit, servingsPer) {
@@ -1102,7 +1117,9 @@ function renderProofNotes(p) {
 
   const grams = { fat: p.fat, carbs: p.carbs, protein: p.protein };
   shares.forEach((s) => {
-    $(`bar-${s.key}`).style.width = `${total ? s.cal / total * 100 : 0}%`;
+    const seg = $(`bar-${s.key}`);
+    seg.style.width = `${total ? s.cal / total * 100 : 0}%`;
+    play(seg, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 520, delay: 160 + shares.indexOf(s) * 90 });
     $(`bar-${s.key}-pct`).textContent = `${s.pct}% (${r1(grams[s.key])} g)`;
   });
   $('split-bar').setAttribute('aria-label', `Calories from fat ${shares[0].pct}%, carbohydrate ${shares[1].pct}%, protein ${shares[2].pct}%`);
@@ -1126,10 +1143,57 @@ function addCompareSlot() {
   const s = servingNow();
   compareSlots.push({ nut: JSON.parse(JSON.stringify(currentNutrition)), name, servingQty: s.qty, servingUnit: s.unit, servingsPer: s.per });
   renderCompareLabels();
+  landSticker($('compare-labels').lastElementChild?.querySelector('.sticker'));
   if (name === shownName) $('strip-hint').textContent = 'Added. Change the sheet and add another product to compare.';
   else toast(`${name} added to the strip.`);
 }
 $('btn-add-compare').addEventListener('click', addCompareSlot);
+
+function peelOff(li, name, idx, dir) {
+  const sticker = li.querySelector('.sticker');
+  const from = sticker.style.transform;
+  const fly = { duration: 260, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' };
+  play(li, [{ opacity: 1 }, { opacity: 0 }], fly);
+  const anim = play(sticker, [
+    from ? { transform: from } : {},
+    { transform: `translateX(${dir * 140}px) rotate(${dir * 8}deg)` },
+  ], fly);
+  if (anim) anim.finished.then(() => removeCompareSlot(name, idx), () => {});
+  else removeCompareSlot(name, idx);
+}
+
+function enablePeelDrag(li, name, idx) {
+  const sticker = li.querySelector('.sticker');
+  let startX = 0, dx = 0, lastX = 0, lastT = 0, v = 0, active = false;
+  sticker.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    active = true; startX = lastX = e.clientX; lastT = e.timeStamp; dx = 0; v = 0;
+    sticker.setPointerCapture(e.pointerId);
+    sticker.classList.add('dragging');
+  });
+  sticker.addEventListener('pointermove', (e) => {
+    if (!active) return;
+    dx = e.clientX - startX;
+    const dt = e.timeStamp - lastT;
+    if (dt > 0) v = (e.clientX - lastX) / dt;
+    lastX = e.clientX; lastT = e.timeStamp;
+    sticker.style.transform = `translateX(${dx}px) rotate(${dx / 30}deg)`;
+  });
+  const end = () => {
+    if (!active) return;
+    active = false;
+    sticker.classList.remove('dragging');
+    if (Math.abs(dx) > 90 || Math.abs(v) > 0.8 && Math.abs(dx) > 30) {
+      peelOff(li, name, idx, dx < 0 ? -1 : 1);
+      return;
+    }
+    const from = sticker.style.transform;
+    sticker.style.transform = '';
+    play(sticker, [{ transform: from }, {}], { duration: 380, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
+  };
+  sticker.addEventListener('pointerup', end);
+  sticker.addEventListener('pointercancel', end);
+}
 
 function removeCompareSlot(name, nextFocusIdx) {
   compareSlots = compareSlots.filter(s => s.name !== name);
@@ -1155,7 +1219,8 @@ function renderCompareLabels() {
       </div>
       <div class="sticker"><div class="nf-label" id="compare-label-${i}" role="img" aria-label="Nutrition Facts panel for ${esc(slot.name)}"></div></div>
     `;
-    li.querySelector('button').addEventListener('click', () => removeCompareSlot(slot.name, i));
+    li.querySelector('button').addEventListener('click', () => peelOff(li, slot.name, i, 1));
+    enablePeelDrag(li, slot.name, i);
     list.appendChild(li);
     renderNFLabel(`compare-label-${i}`, p, slot.servingQty, slot.servingUnit, slot.servingsPer);
   });
@@ -1220,6 +1285,7 @@ function commitSave(name, replace) {
   closeOverwrite(false);
   persistFormulas();
   renderSavedList();
+  play($('saved-list').firstElementChild, [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 320 });
   toast(`${formula.name} filed.`, 'success');
 }
 
