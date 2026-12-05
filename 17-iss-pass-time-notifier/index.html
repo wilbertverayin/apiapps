@@ -69,7 +69,8 @@ h1, h2 { font-family: var(--font-display); font-weight: 400; font-style: normal;
 @keyframes sweep { 0% { transform: scaleX(0); transform-origin: left; } 49% { transform: scaleX(1); transform-origin: left; } 51% { transform: scaleX(1); transform-origin: right; } 100% { transform: scaleX(0); transform-origin: right; } }
 .where-actions { display: flex; align-items: center; gap: 14px; margin-top: 30px; }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 26px; border-radius: 3px; font-weight: 600; font-size: 1rem; line-height: 1; transition: background 160ms, color 160ms, border-color 160ms; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 26px; border-radius: 3px; font-weight: 600; font-size: 1rem; line-height: 1; transition: background 160ms, color 160ms, border-color 160ms, transform 120ms; }
+.btn:active:not(:disabled):not([aria-disabled="true"]), .compass-btn:active { transform: scale(0.97); }
 .btn-primary { background: var(--moon); color: var(--ground); }
 .btn-primary:hover:not(:disabled) { background: oklch(96% 0.01 230); }
 .btn-primary:disabled { cursor: progress; opacity: 0.8; }
@@ -80,7 +81,7 @@ h1, h2 { font-family: var(--font-display); font-weight: 400; font-style: normal;
 .btn-link { text-decoration: underline; text-underline-offset: 4px; font-weight: 600; padding: 4px 2px; }
 .btn-link:hover { text-decoration-color: var(--moon); }
 
-.compass-btn { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--moon-dim); display: grid; place-items: center; transition: border-color 160ms, background 160ms; }
+.compass-btn { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--moon-dim); display: grid; place-items: center; transition: border-color 160ms, background 160ms, transform 120ms; }
 .compass-btn:hover { border-color: var(--moon); background: var(--ground); }
 .compass-btn svg { width: 26px; height: 26px; transition: rotate 500ms var(--ease-out); }
 .compass-btn:hover svg { rotate: 45deg; }
@@ -112,7 +113,15 @@ h1, h2 { font-family: var(--font-display); font-weight: 400; font-style: normal;
 .you-stroke { stroke: var(--torch); fill: none; stroke-width: 3; stroke-linecap: round; }
 .station-dot { fill: var(--station); }
 .station-halo { fill: var(--station); opacity: 0.22; }
-.pass-dot { offset-rotate: 0deg; }
+.pass-dot { offset-rotate: 0deg; outline: none; }
+.pass-dot[role="slider"] { cursor: grab; }
+.pass-dot.dragging { cursor: grabbing; }
+.scrub-hit { fill: transparent; touch-action: none; }
+.scrub-ring { fill: none; stroke: var(--moon); stroke-width: 2; opacity: 0; transition: opacity 140ms; }
+.pass-dot:focus-visible .scrub-ring, .pass-dot.dragging .scrub-ring { opacity: 1; }
+.scrub-label { fill: var(--moon); font-size: 17px; text-anchor: middle; paint-order: stroke; stroke: var(--sky); stroke-width: 5px; stroke-linejoin: round; opacity: 0; transition: opacity 140ms; pointer-events: none; }
+.pass-dot:focus-visible .scrub-label, .pass-dot.dragging .scrub-label, .pass-dot:hover .scrub-label { opacity: 1; }
+.tick-bar { transform-origin: left center; }
 
 .ground-line { background: var(--ground); color: var(--moon-dim); padding: 4px var(--gutter) 22px; font-size: 0.9375rem; }
 .ground-line p { max-width: var(--measure); margin-inline: auto; }
@@ -174,6 +183,7 @@ h1, h2 { font-family: var(--font-display); font-weight: 400; font-style: normal;
 .map-iss { fill: var(--station); stroke: var(--ground); stroke-width: 1.5; transition: cx 0.8s ease, cy 0.8s ease; }
 .map-iss-halo { fill: var(--station); opacity: 0.25; transition: cx 0.8s ease, cy 0.8s ease; }
 .map-you { fill: var(--torch); stroke: var(--ground); stroke-width: 1.5; }
+.map-you, .map-you-ring { transform-box: fill-box; transform-origin: center; }
 .map-you-ring { fill: none; stroke: var(--torch); stroke-width: 1.5; opacity: 0.6; }
 
 .remind-form { margin-top: 22px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px 14px; font-size: 1.1875rem; }
@@ -526,7 +536,6 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
   let passes     = [];
   let selected   = -1;
   let passesReady = false;
-  let firstRibbon = true;
   let toastedOffline = false;
   let drawToken  = 0;
 
@@ -776,6 +785,7 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
     userLon = lon;
     passesReady = false;
     placeUser(lat, lon);
+    ping();
     if (issData) updateLocationInfo(issData.latitude, issData.longitude);
     $('btn-subscribe').removeAttribute('aria-disabled');
     const note = $('alert-note');
@@ -1006,8 +1016,6 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
       list.setAttribute('aria-label', `The next ${count} nights, no passes ${userLat === null ? 'yet' : 'visible'}`);
       list.removeAttribute('tabindex');
     }
-    if (firstRibbon && passes.length) firstRibbon = false;
-    else list.querySelectorAll('.tick').forEach(t => { t.style.animation = 'none'; });
   }
 
   function setCaption(html) { $('pano-caption').innerHTML = html; }
@@ -1043,10 +1051,28 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
     const yApex = yFor(p.maxEl);
     const cx = 2 * a1 - (a0 + a2) / 2;
     const cy = 2 * yApex - y0;
-    return { d: `M${a0.toFixed(1)} ${y0} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${a2.toFixed(1)} ${y0}`, x0: a0, apexX: a1, apexY: yApex };
+    return { d: `M${a0.toFixed(1)} ${y0} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${a2.toFixed(1)} ${y0}`, x0: a0, x2: a2, apexX: a1, apexY: yApex };
+  }
+
+  let scrub = null;
+
+  function rise(els) {
+    if (reduceMotion.matches) return;
+    els.forEach((el, i) => el.animate(
+      [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 380, delay: i * 70, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' }
+    ));
+  }
+
+  function ping() {
+    if (reduceMotion.matches) return;
+    const ease = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
+    userRingOuter.animate([{ transform: 'scale(0.3)', opacity: 1 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 1000, easing: ease });
+    userDot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.5)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 500, easing: ease });
   }
 
   function clearArc() {
+    scrub = null;
     drawToken++;
     $('pano-arc').innerHTML = '';
     $('pano-you').innerHTML = '';
@@ -1092,22 +1118,87 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
       g.setAttribute('class', 'pass-dot');
       g.style.offsetPath = `path("${a.d}")`;
       g.style.offsetDistance = offset;
-      g.innerHTML = '<circle class="station-halo" r="15"/><circle class="station-dot" r="7"/>';
+      g.innerHTML = '<circle class="scrub-ring" r="21"/><circle class="station-halo" r="15"/><circle class="station-dot" r="7"/>';
       dots.appendChild(g);
       return g;
     };
 
+    const arm = (gs, anims, frac) => {
+      const mid = gs[1];
+      const pathEl = arcG.children[1];
+      const len = pathEl.getTotalLength();
+      mid.insertAdjacentHTML('beforeend', '<circle class="scrub-hit" r="26"/><text class="scrub-label"></text>');
+      const label = mid.querySelector('.scrub-label');
+      mid.setAttribute('role', 'slider');
+      mid.setAttribute('tabindex', '0');
+      mid.setAttribute('aria-label', 'Scrub along the pass');
+      mid.setAttribute('aria-valuemin', '0');
+      mid.setAttribute('aria-valuemax', '100');
+      scrub = { anims, frac };
+      const set = f => {
+        scrub.frac = f = Math.min(1, Math.max(0, f));
+        gs.forEach(g => { g.style.offsetDistance = `${f * 100}%`; });
+        const pt = pathEl.getPointAtLength(f * len);
+        const el = Math.max(MIN_EL_DEG, Math.round((PANO_GROUND - pt.y) / PX_PER_DEG));
+        const when = fmtTime(new Date(p.start.getTime() + f * p.duration * 60000));
+        const text = `${when}, ${el} degrees up`;
+        label.textContent = text;
+        label.setAttribute('y', pt.y < 70 ? 40 : -24);
+        mid.setAttribute('aria-valuenow', String(Math.round(f * 100)));
+        mid.setAttribute('aria-valuetext', text);
+      };
+      const take = () => {
+        if (!scrub.anims.length) return;
+        const f = scrub.anims[0].effect.getComputedTiming().progress ?? scrub.frac;
+        scrub.anims.forEach(a => a.cancel());
+        scrub.anims = [];
+        scrub.frac = f;
+      };
+      set(frac);
+      const toFrac = e => {
+        const m = $('pano-svg').getScreenCTM().inverse();
+        const x = e.clientX * m.a + e.clientY * m.c + m.e;
+        return (x - paths[1].x0) / (paths[1].x2 - paths[1].x0);
+      };
+      mid.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        take();
+        mid.setPointerCapture(e.pointerId);
+        mid.classList.add('dragging');
+        mid.focus({ preventScroll: true });
+        set(toFrac(e));
+      });
+      mid.addEventListener('pointermove', e => { if (mid.classList.contains('dragging')) set(toFrac(e)); });
+      const end = () => mid.classList.remove('dragging');
+      mid.addEventListener('pointerup', end);
+      mid.addEventListener('pointercancel', end);
+      mid.addEventListener('keydown', e => {
+        const step = e.shiftKey ? 0.25 : 0.05;
+        let f;
+        take();
+        if (e.key === 'ArrowRight' || e.key === 'ArrowUp') f = scrub.frac + step;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') f = scrub.frac - step;
+        else if (e.key === 'Home') f = 0;
+        else if (e.key === 'End') f = 1;
+        else if (e.key === 'PageUp') f = scrub.frac + 0.25;
+        else if (e.key === 'PageDown') f = scrub.frac - 0.25;
+        else return;
+        e.preventDefault();
+        e.stopPropagation();
+        set(f);
+      });
+    };
+
     if (!animate || reduceMotion.matches) {
-      paths.forEach(a => makeDot(a, '50%'));
+      arm(paths.map(a => makeDot(a, '50%')), [], 0.5);
       return;
     }
     const seconds = Math.min(5, Math.max(2, p.duration * 0.5));
     setTimeout(() => {
       if (token !== drawToken) return;
-      paths.forEach(a => {
-        const g = makeDot(a, '0%');
-        g.animate([{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: seconds * 1000, easing: 'ease-in-out', fill: 'forwards' });
-      });
+      const gs = paths.map(a => makeDot(a, '0%'));
+      const anims = gs.map(g => g.animate([{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: seconds * 1000, easing: 'ease-in-out', fill: 'forwards' }));
+      arm(gs, anims, 0);
     }, 1100);
   }
 
@@ -1152,8 +1243,14 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
     if (opts.focus) $(`pass-${i}`).focus();
     setCaption(`<strong>${escHtml(fmtDay(p.start))}, ${escHtml(fmtTime(p.start))}.</strong> Rises in the ${dirWord(p.startDir)}, climbs ${fistsPhrase(p.maxEl)} (${p.maxEl} degrees) towards the ${dirWord(p.apexDir)}, sets in the ${dirWord(p.endDir)}. Visible for ${plural(p.duration, 'minute', 'minutes')}.`);
     drawArc(p, opts.animate !== false);
+    if (opts.animate !== false) {
+      rise([$('pano-caption')]);
+      const bar = $(`pass-${i}`).querySelector('.tick-bar');
+      if (!reduceMotion.matches) bar.animate([{ transform: 'scaleX(0.3)' }, { transform: 'scaleX(1.12)', offset: 0.65 }, { transform: 'scaleX(1)' }], { duration: 450, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
+    }
     scrollPanoTo((((unwrapAz(p)[1] % 360) + 360) % 360) / 360, opts.animate !== false);
     renderSteps(p);
+    if (opts.animate !== false) rise([...$('tips-body').children]);
   }
 
   const passList = $('passes-list');
