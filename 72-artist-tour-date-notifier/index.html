@@ -202,9 +202,13 @@ a { color: inherit; }
 }
 .subline { margin-top: 12px; font-size: 0.95rem; color: var(--ink-2); font-weight: 500; }
 .subline strong { color: var(--ink); font-weight: 600; }
-.legs { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 22px; }
+.legs { position: relative; display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 22px; }
 .legs button { font-weight: 600; font-size: 1rem; padding: 6px 0 5px; color: var(--ink-2); border-bottom: 3px solid transparent; min-height: 36px; }
-.legs button:hover { color: var(--ink); }
+.legs button:hover, .legs button.near { color: var(--ink); }
+.pin { position: absolute; left: 0; top: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 2px var(--stock); cursor: grab; touch-action: none; transition: transform 340ms cubic-bezier(.3,1.5,.5,1); z-index: 1; }
+.pin::after { content: ""; position: absolute; inset: -14px; }
+.pin.held { cursor: grabbing; transition: none; }
+.is-proof .pin { display: none; }
 .legs button[aria-checked="true"] { color: var(--ink); border-bottom-color: var(--mark); }
 .ladder-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; padding-bottom: 20px; border-bottom: 1.5px solid var(--ink); }
 .mini { font-size: 0.85rem; color: var(--ink-2); font-weight: 500; }
@@ -434,7 +438,7 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .switching .date-row, .just .glyph .tick { animation: none; }
-  .slip, .series-tab, .btn { transition: none; }
+  .slip, .series-tab, .btn, .pin { transition: none; }
 }
 @media print { .clip, .strip { display: none; } }
 .booting #admat { visibility: hidden; }
@@ -478,6 +482,7 @@ a { color: inherit; }
         <button type="button" role="radio" aria-checked="false" tabindex="-1" data-geo="UK">UK</button>
         <button type="button" role="radio" aria-checked="false" tabindex="-1" data-geo="Asia">Asia</button>
         <button type="button" role="radio" aria-checked="false" tabindex="-1" data-geo="Global">Elsewhere</button>
+        <span class="pin" id="leg-pin" aria-hidden="true"></span>
       </div>
       <div class="ladder-row">
         <span class="mini" id="cap-label">Room size</span>
@@ -799,12 +804,30 @@ function renderWatchlist() {
   populateManualArtist();
 }
 
+const slideFace = dir => {
+  if (reduceMotion || !dir) return;
+  [document.querySelector('#admat .headline-box'), document.getElementById('calendar-count')].forEach((el, i) => el.animate(
+    [{ transform: `translateX(${dir * 36}px) rotate(${dir * 0.6}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+    { duration: 260, delay: i * 40, easing: 'cubic-bezier(.2,.9,.25,1.1)', fill: 'backwards' }));
+};
+const artistIds = () => [...document.querySelectorAll('#watchlist [role="tab"]')].map(t => t.dataset.artistId);
+function stepArtist(d) {
+  const ids = artistIds();
+  const n = ids[ids.indexOf(activeArtist) + d];
+  if (n === undefined) return false;
+  selectArtist(n, false);
+  return true;
+}
+
 function selectArtist(id, focus) {
+  const ids = artistIds();
+  const dir = Math.sign(ids.indexOf(id) - ids.indexOf(activeArtist));
   activeArtist = id;
   animateSwitch = true;
   renderWatchlist();
   renderCalendar();
   renderAlertEvents();
+  slideFace(dir);
   if (focus) document.querySelector(`[data-artist-id="${CSS.escape(id)}"]`)?.focus();
   else document.querySelector(`[data-artist-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
@@ -896,6 +919,50 @@ document.getElementById('calendar-months').addEventListener('click', e => {
   if (copy) copyEventAlert(copy.dataset.copyEvent);
 });
 
+const legs = document.getElementById('geo-chips');
+const pin = document.getElementById('leg-pin');
+const legBtns = () => [...legs.querySelectorAll('[role="radio"]')];
+function placePin(glide) {
+  const b = legs.querySelector('[aria-checked="true"]');
+  if (!b || !b.offsetWidth) return;
+  if (!glide) pin.style.transition = 'none';
+  pin.style.transform = `translate(${b.offsetLeft + b.offsetWidth / 2 - 8}px, ${b.offsetTop + b.offsetHeight - 10}px)`;
+  if (!glide) { pin.offsetWidth; pin.style.transition = ''; }
+}
+const pinDrag = { id: null, near: null };
+pin.addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  pin.setPointerCapture(e.pointerId);
+  pinDrag.id = e.pointerId;
+  pin.classList.add('held');
+  e.preventDefault();
+});
+pin.addEventListener('pointermove', e => {
+  if (e.pointerId !== pinDrag.id) return;
+  const r = legs.getBoundingClientRect();
+  const x = Math.min(Math.max(e.clientX - r.left, 0), r.width);
+  const y = Math.min(Math.max(e.clientY - r.top, 0), r.height);
+  pin.style.transform = `translate(${x - 8}px, ${y - 8}px) scale(1.25)`;
+  const near = legBtns().reduce((best, b) => {
+    const d = Math.hypot(b.offsetLeft + b.offsetWidth / 2 - x, b.offsetTop + b.offsetHeight / 2 - y);
+    return d < best.d ? { b, d } : best;
+  }, { b: null, d: Infinity }).b;
+  if (near !== pinDrag.near) { pinDrag.near?.classList.remove('near'); near?.classList.add('near'); pinDrag.near = near; }
+});
+function dropPin(e) {
+  if (e.pointerId !== pinDrag.id) return;
+  const { near } = pinDrag;
+  Object.assign(pinDrag, { id: null, near: null });
+  pin.classList.remove('held');
+  near?.classList.remove('near');
+  if (near && e.type === 'pointerup' && near.getAttribute('aria-checked') !== 'true') near.click();
+  else placePin(true);
+}
+pin.addEventListener('pointerup', dropPin);
+pin.addEventListener('pointercancel', dropPin);
+new ResizeObserver(() => placePin(false)).observe(legs);
+document.fonts?.ready.then(() => placePin(false));
+
 let motionMod = null;
 async function slapSnipes(ids) {
   if (reduceMotion) return;
@@ -964,7 +1031,9 @@ function setMarkup(id, v, el) {
   store.markup.save(markup);
   el = el || document.querySelector(`[data-markup-event="${CSS.escape(id)}"]`);
   if (!el) return;
+  const prev = Number(el.getAttribute('aria-valuenow'));
   el.textContent = `+${v}% resale`;
+  if (!reduceMotion && v !== prev) el.animate([{ transform: `translateY(${v > prev ? 7 : -7}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'cubic-bezier(.2,.9,.25,1)' });
   el.setAttribute('aria-valuenow', v);
   el.setAttribute('aria-valuetext', `${v} percent resale`);
 }
@@ -1530,6 +1599,7 @@ function roving(root, sel, attr, activate) {
 }
 function markRadio(root, el) {
   root.querySelectorAll('[role="radio"]').forEach(b => { const on = b === el; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+  if (root.id === 'geo-chips' && typeof placePin === 'function') placePin(true);
 }
 function radioGroup(root, onPick) {
   root.addEventListener('click', e => { const b = e.target.closest('[role="radio"]'); if (b) { markRadio(root, b); onPick(b); } });
@@ -1537,7 +1607,7 @@ function radioGroup(root, onPick) {
 }
 function setGeo(v) { geoFilter = v; markRadio(document.getElementById('geo-chips'), document.querySelector(`[data-geo="${v}"]`)); renderAll(); }
 function setCap(v) { capFilter = v; markRadio(document.getElementById('cap-chips'), document.querySelector(`[data-cap="${v}"]`)); renderAll(); }
-radioGroup(document.getElementById('geo-chips'), b => { geoFilter = b.dataset.geo; renderAll(); });
+radioGroup(document.getElementById('geo-chips'), b => { geoFilter = b.dataset.geo; animateSwitch = true; renderAll(); });
 radioGroup(document.getElementById('cap-chips'), b => { capFilter = b.dataset.cap; renderAll(); });
 radioGroup(document.querySelector('.billsort'), b => { sortMode = b.id === 'btn-sort-score' ? 'score' : 'date'; renderCalendar(); });
 radioGroup(document.getElementById('channel-radios'), b => {
