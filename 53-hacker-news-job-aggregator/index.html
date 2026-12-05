@@ -962,8 +962,15 @@ body { padding-bottom: 72px; }
 .job-card:nth-child(n+8) { animation-delay: 280ms; }
 .job-card:active, .btn-primary:active, .btn-digest:active { transform: scale(0.99); }
 @media (max-width: 640px) {
-  .chip { min-height: 40px; padding: 3px 14px; }
+  .chip { min-height: 44px; padding: 3px 14px; }
   .toast { bottom: 72px; right: var(--space-4); left: var(--space-4); }
+}
+@media (max-width: 768px) {
+  .chip { min-height: 44px; }
+}
+@media (max-width: 768px) {
+  .search-input, .icon-btn, .digest-email-input, .btn-digest, .job-hn-link { min-height: 44px; }
+  .job-hn-link { display: inline-flex; align-items: center; }
 }
 </style>
 </head>
@@ -1182,7 +1189,7 @@ body { padding-bottom: 72px; }
 // ── Constants ─────────────────────────────────────────────────
 const ALGOLIA_BASE = 'https://hn.algolia.com/api/v1';
 const HN_ITEM_BASE = 'https://news.ycombinator.com/item?id=';
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 200;
 const MAX_FREE_SEARCHES = 2;
 const LS_DIGEST_EMAIL  = 'hn-jobs-digest-email';
 
@@ -1282,7 +1289,9 @@ function decodeHtmlEntities(str) {
     .replace(/&quot;/g, '"')
     .replace(/&#x27;/g, "'")
     .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ');
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)));
 }
 
 function stripHtml(html) {
@@ -1297,6 +1306,8 @@ function stripHtml(html) {
     .replace(/&#x27;/g, "'")
     .replace(/&#39;/g, "'")
     .replace(/&nbsp;/g, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
@@ -1349,7 +1360,11 @@ function parseJobPosting(item) {
   // Role heuristic
   let role = 'Software Engineer';
   const roleMatch = text.match(/(?:hiring|seeking|looking for|need(?:ing)?)\s+(?:a\s+|an\s+)?([^\n|.]{5,70}?)(?:\.|,|\n|to |\bat \b)/i);
-  if (roleMatch) {
+  const roleSegment = firstLine.split('|').slice(1).map(seg => seg.trim())
+    .find(seg => /engineer|developer|designer|scientist|manager|lead|analyst|architect|devops|sre|intern|researcher/i.test(seg) && seg.length < 80);
+  if (roleSegment) {
+    role = roleSegment;
+  } else if (roleMatch) {
     role = roleMatch[1].trim().replace(/^(a|an)\s+/i, '');
   } else {
     const engMatch = text.match(/\b(Senior|Staff|Principal|Lead|Junior|Mid-?\s*level)?\s*(Software|Backend|Frontend|Full[- ]?Stack|Platform|Infrastructure|DevOps|ML|AI|Data|Mobile|iOS|Android|Site Reliability|Security|Embedded)?\s*Engineer(?:ing)?\b/i);
@@ -1748,7 +1763,7 @@ function buildJobCard(job) {
   // Open detail on card click
   card.addEventListener('click', () => openDetail(job));
   card.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(job); }
+    if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(job); }
   });
 
   return card;
@@ -2071,6 +2086,7 @@ renderBookmarks();
 renderSavedSearches();
 initDigestForm();
 loadWhoIsHiring(true);
+document.getElementById('digest-email').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('digest-btn').click(); });
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>

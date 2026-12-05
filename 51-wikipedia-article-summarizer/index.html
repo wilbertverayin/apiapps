@@ -1058,10 +1058,14 @@ body { padding-bottom: 72px; }
   .nav { grid-template-columns: auto 1fr; padding: 0 var(--space-4); gap: var(--space-3); }
   .nav-right { display: none; }
   .nav-center { justify-content: flex-end; gap: var(--space-3); }
-  .nav-link { display: inline-flex; align-items: center; min-height: 40px; }
+  .nav-link { display: inline-flex; align-items: center; min-height: 44px; }
   .search-wrap { width: 100%; }
   .search-input, .btn-search { min-height: 44px; }
   .stat-hero { padding-top: 0; }
+}
+@media (max-width: 768px) {
+  .btn-modal-cancel, .btn-modal-confirm, .nav-wordmark { min-height: 44px; }
+  .nav-wordmark { display: inline-flex; align-items: center; }
 }
 </style>
 </head>
@@ -1244,8 +1248,8 @@ const API = {
   summary:  t => `https://en.wikipedia.org/api/rest_v1/page/summary/${enc(t)}`,
   search:   q => `https://en.wikipedia.org/w/api.php?action=opensearch&search=${enc(q)}&limit=${AC_LIMIT}&namespace=0&format=json&origin=*`,
   extract:  t => `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=true&explaintext=true&titles=${enc(t)}&format=json&origin=*`,
-  cats:     t => `https://en.wikipedia.org/w/api.php?action=query&prop=categories&titles=${enc(t)}&format=json&origin=*&cllimit=20`,
-  links:    t => `https://en.wikipedia.org/w/api.php?action=query&prop=links&titles=${enc(t)}&format=json&origin=*&pllimit=25&plnamespace=0`,
+  cats:     t => `https://en.wikipedia.org/w/api.php?action=query&prop=categories&titles=${enc(t)}&format=json&origin=*&clshow=!hidden&cllimit=50`,
+  links:    t => `https://en.wikipedia.org/w/api.php?action=query&prop=links&titles=${enc(t)}&format=json&origin=*&pllimit=100&plnamespace=0`,
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -1326,10 +1330,13 @@ searchClear.addEventListener('click', () => {
   acHide();
 });
 
+let acGen = 0;
 async function fetchSuggestions(q) {
+  const gen = acGen;
   try {
-    const res = await fetch(API.search(q));
+    const res = await fetch(API.search(q), { signal: AbortSignal.timeout(8000) });
     const data = await res.json();
+    if (gen !== acGen) return;
     acItems = data[1] || [];
     acRender();
   } catch {
@@ -1404,21 +1411,23 @@ function extractTitle(input) {
 async function fetchArticle(query) {
   const title = extractTitle(query);
   currentTitle = title;
+  acGen++;
+  acHide();
   setLoading(true);
 
   try {
     // Parallel fetch: summary + categories + links
     const [summaryRes, catsRes, linksRes] = await Promise.all([
-      fetch(API.summary(title)),
-      fetch(API.cats(title)),
-      fetch(API.links(title)),
+      fetch(API.summary(title), { signal: AbortSignal.timeout(8000) }),
+      fetch(API.cats(title), { signal: AbortSignal.timeout(8000) }),
+      fetch(API.links(title), { signal: AbortSignal.timeout(8000) }),
     ]);
 
     if (!summaryRes.ok) {
       if (summaryRes.status === 404) {
         showError(`No Wikipedia article found for "${esc(title)}". Check the spelling and try again.`);
       } else {
-        showError(`Wikipedia returned an error (${summaryRes.status}). Please try again.`);
+        showError(`Wikipedia returned an error (${summaryRes.status}). Please try again.`, 'Wikipedia error');
       }
       return;
     }
@@ -1466,7 +1475,7 @@ async function fetchArticle(query) {
     addToHistory(currentArticle);
 
   } catch (err) {
-    showError('Something went wrong fetching the article. Check your connection and try again.');
+    showError('Something went wrong fetching the article. Check your connection and try again.', 'Could not reach Wikipedia');
   } finally {
     setLoading(false);
   }
@@ -1481,7 +1490,7 @@ function parseCats(data, articleTitle) {
     if (!page || !page.categories) return [];
     return page.categories
       .map(c => c.title.replace(/^Category:/, '').trim())
-      .filter(c => !c.includes(':') && c.toLowerCase() !== (articleTitle || '').toLowerCase())
+      .filter(c => !c.includes(':') && c.toLowerCase() !== (articleTitle || '').toLowerCase() && !/^(All |Articles |Wikipedia |Pages |CS1|Use |Webarchive|Short description|Coordinates)/.test(c))
       .slice(0, 8);
   } catch { return []; }
 }
@@ -1495,7 +1504,7 @@ function parseLinks(data, articleTitle) {
     return page.links
       .map(l => l.title.trim())
       .filter(t =>
-        t && t !== articleTitle &&
+        t && t !== articleTitle && !/^[\d.]/.test(t) &&
         !t.startsWith('Wikipedia:') && !t.startsWith('Help:') &&
         !t.startsWith('File:') && !t.startsWith('Template:') &&
         !t.startsWith('Category:') && !t.startsWith('Portal:')
@@ -1506,7 +1515,7 @@ function parseLinks(data, articleTitle) {
 
 function extractKeyFacts(text) {
   if (!text) return [];
-  const sentences = text.match(/[^.!?]+[.!?]+/g) || [];
+  const sentences = text.split(/(?<=[.!?])\s+(?=[A-Z"“(])/);
   const FACT_REGEX = /\b\d{4}\b|\b\d[\d,\.]+\s*(million|billion|thousand|km|m|kg|mph|km\/h|acres|sq)\b|percent|\bfounded\b|\bborn\b|\bdied\b|\bestablished\b|\bincorporated\b|\bpopulation\b|\blargest\b|\bfirst\b/i;
   return sentences
     .filter(s => FACT_REGEX.test(s))
@@ -1559,9 +1568,7 @@ function showDisambiguation(summary, linksData) {
     ? `<ul class="disambiguation-list" role="list">${
         disambigLinks.map(t => `
           <li>
-            <a role="button" tabindex="0"
-              onclick="acSelect('${esc(t)}')"
-              onkeydown="if(event.key==='Enter')acSelect('${esc(t)}')"
+            <a role="button" tabindex="0" data-topic="${esc(t)}"
               aria-label="Open article: ${esc(t)}">${esc(t)}</a>
           </li>`).join('')
       }</ul>`
@@ -1577,14 +1584,14 @@ function showDisambiguation(summary, linksData) {
 }
 
 // ── Error state ───────────────────────────────────────────────
-function showError(msg) {
+function showError(msg, heading = 'Article not found') {
   emptyState.style.display = 'none';
   contentArea.style.display = 'block';
   contentArea.innerHTML = `
     <div class="error-card" role="alert">
       <span class="error-icon" aria-hidden="true">⚠️</span>
       <div class="error-body">
-        <h3>Article not found</h3>
+        <h3>${heading}</h3>
         <p>${msg}</p>
       </div>
     </div>
@@ -1633,9 +1640,7 @@ function renderBrief(article) {
   const relatedHtml = article.relatedTopics.length
     ? `<div class="chips-wrap">${
         article.relatedTopics.map(t => `
-          <span class="chip" role="button" tabindex="0"
-            onclick="acSelect('${esc(t)}')"
-            onkeydown="if(event.key==='Enter')acSelect('${esc(t)}')"
+          <span class="chip" role="button" tabindex="0" data-topic="${esc(t)}"
             aria-label="Load article: ${esc(t)}">${esc(t)}</span>
         `).join('')
       }</div>`
@@ -2080,9 +2085,9 @@ function parseBatchTitles(text) {
 
 async function fetchArticleForBatch(title) {
   const [summaryRes, catsRes, linksRes] = await Promise.all([
-    fetch(API.summary(title)),
-    fetch(API.cats(title)),
-    fetch(API.links(title)),
+    fetch(API.summary(title), { signal: AbortSignal.timeout(8000) }),
+    fetch(API.cats(title), { signal: AbortSignal.timeout(8000) }),
+    fetch(API.links(title), { signal: AbortSignal.timeout(8000) }),
   ]);
   if (!summaryRes.ok) throw new Error(summaryRes.status === 404 ? 'Not found' : 'HTTP ' + summaryRes.status);
   const summary = await summaryRes.json();
@@ -2245,6 +2250,17 @@ document.getElementById('newProjectName').addEventListener('keydown', function(e
 // Save to project modal wiring
 document.getElementById('btnSaveModalCancel').addEventListener('click', closeSaveToProjectModal);
 document.getElementById('saveToProjectModal').addEventListener('click', function(e) { if (e.target === this) closeSaveToProjectModal(); });
+document.addEventListener('click', function(e) {
+  const topic = e.target.closest('[data-topic]');
+  if (topic) acSelect(topic.dataset.topic);
+});
+document.addEventListener('keydown', function(e) {
+  const topic = e.target.closest && e.target.closest('[data-topic]');
+  if (topic && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); acSelect(topic.dataset.topic); }
+  if (e.key !== 'Escape') return;
+  closeNewProjectModal();
+  closeSaveToProjectModal();
+});
 
 // Back to projects
 document.getElementById('btnBackToProjects').addEventListener('click', function() {

@@ -366,6 +366,7 @@ a { color: inherit; text-decoration: none; }
 
 .forecast-x-labels {
   display: flex;
+  overflow: hidden;
   justify-content: space-between;
   margin-top: var(--space-2);
   padding: 0 4px;
@@ -376,7 +377,9 @@ a { color: inherit; text-decoration: none; }
   color: var(--color-ink-muted);
   font-variant-numeric: tabular-nums;
   text-align: center;
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 /* ── Donut chart ── */
@@ -820,6 +823,13 @@ input[type="range"]:focus-visible {
 .btn-primary:active, .btn-ghost:active { transform: scale(0.97); }
 @media (max-width: 720px) { .toast { bottom: 64px; } }
 body { padding-bottom: 72px; }
+@media (max-width: 768px) {
+  .input-sm, .btn-ghost { min-height: 44px; }
+}
+@media (max-width: 768px) {
+  .btn-primary { min-height: 44px; }
+}
+.live-chip[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -1623,9 +1633,9 @@ function updateDelta(val) {
 // ── UK API fetch ──────────────────────────────────────────────
 async function fetchUKNational() {
   const [intRes, genRes, fcRes] = await Promise.all([
-    fetch('https://api.carbonintensity.org.uk/intensity'),
-    fetch('https://api.carbonintensity.org.uk/generation'),
-    fetch(`https://api.carbonintensity.org.uk/intensity/date/${new Date().toISOString().slice(0,10)}`),
+    fetch('https://api.carbonintensity.org.uk/intensity', { signal: AbortSignal.timeout(8000) }),
+    fetch('https://api.carbonintensity.org.uk/generation', { signal: AbortSignal.timeout(8000) }),
+    fetch(`https://api.carbonintensity.org.uk/intensity/date/${new Date().toISOString().slice(0,10)}`, { signal: AbortSignal.timeout(8000) }),
   ]);
 
   const intJson = await intRes.json();
@@ -1636,7 +1646,7 @@ async function fetchUKNational() {
 }
 
 async function fetchUKRegional(regionId) {
-  const res = await fetch('https://api.carbonintensity.org.uk/regional');
+  const res = await fetch('https://api.carbonintensity.org.uk/regional', { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error('Regional API unavailable');
   const json = await res.json();
   const regions = json.data?.[0]?.regions ?? [];
@@ -1674,8 +1684,7 @@ function buildStaticFcSlots(baseIntensity) {
 // ── Webhook trigger ───────────────────────────────────────────
 async function fireWebhook(url, payload) {
   try {
-    await fetch(url, {
-      method: 'POST',
+    await fetch(url, { signal: AbortSignal.timeout(8000), method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       mode: 'no-cors',
@@ -1770,8 +1779,7 @@ async function fetchUKRegionalForecast(regionId) {
   const from = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   const to   = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
   const res  = await fetch(
-    `https://api.carbonintensity.org.uk/regional/intensity/${from}/${to}/regionid/${regionId}`
-  );
+    `https://api.carbonintensity.org.uk/regional/intensity/${from}/${to}/regionid/${regionId}`, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error('Regional forecast unavailable');
   const json = await res.json();
   return json.data?.data ?? [];
@@ -1844,8 +1852,7 @@ async function loadRegion() {
         // Fall back to national forecast for timing/shape
         try {
           const fcRes = await fetch(
-            `https://api.carbonintensity.org.uk/intensity/date/${new Date().toISOString().slice(0, 10)}`
-          );
+            `https://api.carbonintensity.org.uk/intensity/date/${new Date().toISOString().slice(0, 10)}`, { signal: AbortSignal.timeout(8000) });
           if (fcRes.ok) { const j = await fcRes.json(); fcData = j.data; }
         } catch {}
       }
@@ -1886,12 +1893,20 @@ async function loadRegion() {
     renderMonthlyReport();
     checkAndFireWebhook();
     updEl.textContent = `Updated ${new Date().toLocaleTimeString('en-GB')} · UK Carbon Intensity API`;
+    document.querySelector('.live-chip').hidden = false;
 
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : 'Unknown error';
     document.getElementById('updatedAt').textContent = `Error loading data: ${errMsg}`;
     const errBanner = document.getElementById('intensityBadgeMain');
     if (errBanner) { errBanner.textContent = 'Load failed'; errBanner.className = 'intensity-badge badge-high'; }
+    document.querySelector('.live-chip').hidden = true;
+    const unavailable = '<p style="font-size:var(--text-sm);color:var(--color-ink-muted);margin:0">Unavailable until the grid data loads.</p>';
+    if (document.querySelector('#donutLegend .skeleton')) {
+      document.getElementById('donutLegend').innerHTML = unavailable;
+      document.querySelectorAll('#donutSvg text').forEach((t, i) => { t.textContent = i ? '' : 'No data'; });
+    }
+    if (/Loading forecast/.test(document.getElementById('windowsList').textContent)) document.getElementById('windowsList').innerHTML = unavailable;
     toast('Could not load data — check your connection.', '');
   } finally {
     regionEl.disabled = false;

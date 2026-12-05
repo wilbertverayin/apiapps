@@ -252,7 +252,7 @@ a { color: inherit; text-decoration: none; }
 
 .ing-table-header {
   display: grid;
-  grid-template-columns: 1fr 64px 72px 88px 64px 28px;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 28px;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   background: var(--color-paper);
@@ -265,12 +265,14 @@ a { color: inherit; text-decoration: none; }
   color: var(--color-ink-muted);
 }
 .th.right { text-align: right; }
+.ing-table-header > .th:first-child { display: none; }
+.ing-name-cell { grid-column: 1 / -1; }
 
 .ing-rows { display: flex; flex-direction: column; }
 
 .ing-row {
   display: grid;
-  grid-template-columns: 1fr 64px 72px 88px 64px 28px;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 28px;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border);
@@ -724,9 +726,8 @@ a { color: inherit; text-decoration: none; }
 }
 
 @media (max-width: 540px) {
-  .ing-table-header { display: none; }
-  .ing-row { grid-template-columns: 1fr 52px 60px 60px 28px; }
-  .ing-row > :nth-child(5) { display: none; }
+  .btn-remove, .btn-lookup { min-width: 44px; min-height: 44px; }
+  .ing-row { grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; }
   .summary-grid { grid-template-columns: 1fr; }
   .bento-app-name { font-size: var(--text-3xl); }
 }
@@ -749,7 +750,10 @@ a { color: inherit; text-decoration: none; }
 body { padding-bottom: 72px; }
 .toast { bottom: 72px; }
 @media (max-width: 540px) {
-  .btn-primary, .btn-secondary, .btn-sm, .input-sm { min-height: 40px; }
+  .btn-primary, .btn-secondary, .btn-sm, .input-sm { min-height: 44px; }
+}
+@media (max-width: 768px) {
+  .btn-new, .input-api-key, .btn-save-key { min-height: 44px; }
 }
 </style>
 </head>
@@ -826,7 +830,7 @@ body { padding-bottom: 72px; }
 
           <div class="ing-table">
             <div class="ing-table-header" aria-hidden="true">
-              <span class="th">Ingredient — ↗ to autocomplete name</span>
+              <span class="th">Ingredient</span>
               <span class="th">Qty</span>
               <span class="th">Unit</span>
               <span class="th right">$ / unit</span>
@@ -937,7 +941,7 @@ body { padding-bottom: 72px; }
 <script>
 // ── Helpers ───────────────────────────────────────────────────
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const todayStr = () => new Date().toLocaleDateString('en-CA');
 const fmt$ = (n) => (n == null || isNaN(n)) ? '—' : '$' + Number(n).toFixed(2);
 const fmtPct = (n) => (n == null || isNaN(n)) ? '—' : Number(n).toFixed(1) + '%';
 const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -1220,7 +1224,7 @@ async function doLookup(ing, nameInput, btn, qtyInput, priceInput, row) {
 
   try {
     const url = `https://api.spoonacular.com/food/ingredients/search?query=${encodeURIComponent(query)}&number=8&apiKey=${encodeURIComponent(key)}`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
 
     if (!res.ok) {
       const code = res.status;
@@ -1256,7 +1260,7 @@ async function doLookup(ing, nameInput, btn, qtyInput, priceInput, row) {
       if (id && key) {
         try {
           const infoUrl = `https://api.spoonacular.com/food/ingredients/${id}/information?amount=1&apiKey=${encodeURIComponent(key)}`;
-          const infoRes = await fetch(infoUrl);
+          const infoRes = await fetch(infoUrl, { signal: AbortSignal.timeout(8000) });
           if (!infoRes.ok) return;
           const info = await infoRes.json();
           const cost = info.estimatedCost;
@@ -1319,7 +1323,11 @@ function updateSummary() {
   const healthSub = document.getElementById('s-health-sub');
   const labels = { green: 'Good margin', amber: 'Watch margin', red: 'Margin risk' };
   const subs   = { green: 'Below target', amber: 'Near limit', red: 'Above target' };
-  if (c.health) {
+  if (!(c.costPerServing > 0)) {
+    healthEl.textContent = 'No costs yet';
+    healthEl.className = 'summary-value muted';
+    healthSub.textContent = 'add ingredient prices';
+  } else if (c.health) {
     healthEl.textContent = labels[c.health];
     healthEl.className = 'summary-value ' + c.health;
     healthSub.textContent = subs[c.health];
@@ -1450,8 +1458,9 @@ document.getElementById('btn-add-ing').addEventListener('click', () => {
 const apiKeyInput = document.getElementById('api-key-input');
 apiKeyInput.value = db.apiKey.get();
 document.getElementById('btn-save-key').addEventListener('click', () => {
-  db.apiKey.set(apiKeyInput.value.trim());
-  toast('API key saved', 'success');
+  const key = apiKeyInput.value.trim();
+  db.apiKey.set(key);
+  toast(key ? 'API key saved' : 'API key cleared. Enter names and prices manually.', key ? 'success' : '');
 });
 apiKeyInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') document.getElementById('btn-save-key').click();

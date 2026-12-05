@@ -644,6 +644,11 @@ a { color: inherit; text-decoration: none; }
   .toast { transition: opacity 0.1s; transform: translateY(0); }
   .stat-primary { transition: none; }
 }
+@media (max-width: 768px) {
+  .nav-back-btn, .block-lock, .block-copy, .field-select, .btn-generate, .btn-randomize, .seed-hex, .btn-lock, .export-tab, .btn-copy-export, .btn-save-palette { min-height: 44px; }
+  .block-lock, .btn-lock { min-width: 44px; }
+  .nav-back-btn { display: inline-flex; align-items: center; }
+}
 </style>
 </head>
 <body>
@@ -876,7 +881,8 @@ function luminance(hex) {
 
 /* Best readable text color (black or white) for a given bg */
 function readableOn(hex) {
-  return luminance(hex) > 0.35 ? '#111111' : '#ffffff';
+  const l = luminance(hex);
+  return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? '#000000' : '#ffffff';
 }
 
 /* Hue-based color name */
@@ -939,15 +945,8 @@ let seeds = Array.from({ length: NUM_SEEDS }, () => ({ hex: randomHex(), locked:
 let currentPalette = []; // array of hex strings, length 5
 let currentExportFmt = 'css';
 
-/* ─────────────────────────────────────────────
-   Colormind API
-   Direct HTTP endpoint is used first. On HTTPS deployments
-   the browser blocks HTTP mixed content, so we fall back to
-   a CORS proxy (corsproxy.io) transparently.
-   ───────────────────────────────────────────── */
-const COLORMIND_API = 'http://colormind.io/api/';
-const COLORMIND_LIST = 'http://colormind.io/list/';
-const CORS_PROXY = 'https://corsproxy.io/?';
+const COLORMIND_API = 'https://colormind.io/api/';
+const COLORMIND_LIST = 'https://colormind.io/list/';
 
 async function fetchModels() {
   const sel = document.getElementById('model-select');
@@ -965,15 +964,7 @@ async function fetchModels() {
   };
 
   try {
-    let res;
-    try {
-      res = await fetch(COLORMIND_LIST, { signal: AbortSignal.timeout(6000) });
-    } catch {
-      // Mixed-content blocked (HTTPS page → HTTP API) — retry via proxy
-      res = await fetch(CORS_PROXY + encodeURIComponent(COLORMIND_LIST), {
-        signal: AbortSignal.timeout(8000),
-      });
-    }
+    const res = await fetch(COLORMIND_LIST, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error('list fetch failed');
     const data = await res.json();
     populate(data.result || hardcoded);
@@ -985,19 +976,7 @@ async function fetchModels() {
 async function callColormind(model, inputSeeds) {
   // inputSeeds: array of 5 items, each either [R,G,B] or "N"
   const body = JSON.stringify({ model, input: inputSeeds });
-  const opts = { method: 'POST', body, signal: AbortSignal.timeout(10000) };
-
-  let res;
-  try {
-    res = await fetch(COLORMIND_API, opts);
-  } catch {
-    // Mixed-content blocked (HTTPS page → HTTP API) — retry via proxy
-    res = await fetch(CORS_PROXY + encodeURIComponent(COLORMIND_API), {
-      method: 'POST',
-      body,
-      signal: AbortSignal.timeout(12000),
-    });
-  }
+  const res = await fetch(COLORMIND_API, { method: 'POST', body, signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`Colormind error ${res.status}`);
   const data = await res.json();
   if (!data.result || !Array.isArray(data.result)) throw new Error('Bad response');

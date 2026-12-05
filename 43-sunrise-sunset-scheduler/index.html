@@ -404,6 +404,9 @@ a { color: inherit; text-decoration: none; }
   margin-bottom: var(--space-4);
 }
 
+.timeline-labels.has-low { height: 60px; }
+.timeline-label.is-low { top: 28px; }
+.timeline-label.is-low .timeline-label-tick { height: 33px; }
 .timeline-label {
   position: absolute;
   transform: translateX(-50%);
@@ -954,7 +957,7 @@ function dateFromStr(s) {
 
 function formatTime(isoStr) {
   if (!isoStr || isoStr === 'always_up' || isoStr === 'always_down') return '—';
-  return new Date(isoStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return new Date(isoStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: S.tz || undefined });
 }
 
 function addMins(isoStr, m) {
@@ -975,7 +978,7 @@ function fmtDuration(seconds) {
 function timeToFrac(isoStr) {
   if (!isoStr) return null;
   const d = new Date(isoStr);
-  const local = new Date(d.toLocaleString('en-US'));
+  const local = new Date(d.toLocaleString('en-US', { timeZone: S.tz || undefined }));
   const h = local.getHours() + local.getMinutes() / 60 + local.getSeconds() / 3600;
   return h / 24;
 }
@@ -1050,9 +1053,7 @@ async function geocode(q) {
   acShow();
   try {
     const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5`,
-      { headers: { 'User-Agent': 'Goldenhour/1.0' } }
-    );
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5`, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'Goldenhour/1.0' } });
     const data = await res.json();
     renderAC(data);
   } catch {
@@ -1107,9 +1108,7 @@ document.getElementById('btn-geolocate').addEventListener('click', () => {
     // Reverse geocode via Nominatim
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
-        { headers: { 'User-Agent': 'Goldenhour/1.0' } }
-      );
+        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'Goldenhour/1.0' } });
       const data = await res.json();
       const parts = (data.display_name || '').split(',');
       S.location = {
@@ -1145,7 +1144,7 @@ document.getElementById('btn-lookup').addEventListener('click', () => {
 // ── Fetch sun data ────────────────────────────────────────────────────────────
 async function fetchSunData(lat, lng, date) {
   const url = `https://api.sunrise-sunset.org/json?lat=${lat}&lng=${lng}&date=${date}&formatted=0`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
   if (json.status !== 'OK') throw new Error(json.status);
@@ -1164,9 +1163,12 @@ async function fetchAndRender() {
       return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
     });
 
-    const results = await Promise.all(
-      dates.map(dt => fetchSunData(S.location.lat, S.location.lng, dt))
-    );
+    const [results, tz] = await Promise.all([
+      Promise.all(dates.map(dt => fetchSunData(S.location.lat, S.location.lng, dt))),
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.location.lat}&longitude=${S.location.lng}&timezone=auto&forecast_days=1`, { signal: AbortSignal.timeout(8000) })
+        .then(r => r.json()).then(d => d.timezone).catch(() => null),
+    ]);
+    S.tz = tz;
 
     S.sunData = results[0];
     S.weekData = results.map((data, i) => ({ date: dates[i], data }));
@@ -1289,7 +1291,8 @@ function renderTimeline(data, date) {
   });
 
   // Now marker
-  const nowFrac = (new Date().getHours() + new Date().getMinutes()/60) / 24;
+  const nowLocal = new Date(new Date().toLocaleString('en-US', { timeZone: S.tz || undefined }));
+  const nowFrac = (nowLocal.getHours() + nowLocal.getMinutes()/60) / 24;
   const nowEl = document.createElement('div');
   nowEl.className = 'now-marker';
   nowEl.style.left = `${(nowFrac*100).toFixed(2)}%`;
@@ -1305,16 +1308,20 @@ function renderTimeline(data, date) {
     { iso: data.civil_twilight_end,   label: 'Dusk',    time: formatTime(data.civil_twilight_end) },
   ];
 
+  let prevFrac = -1, prevLow = false, anyLow = false;
   labels.innerHTML = keyTimes.map(k => {
     if (!k.iso || k.iso === 'always_up' || k.iso === 'always_down') return '';
     const frac = timeToFrac(k.iso);
     if (frac == null) return '';
-    return `<div class="timeline-label" style="left:${(frac*100).toFixed(2)}%">
+    const low = frac - prevFrac < 0.09 && !prevLow;
+    prevFrac = frac; prevLow = low; anyLow = anyLow || low;
+    return `<div class="timeline-label${low ? ' is-low' : ''}" style="left:${(frac*100).toFixed(2)}%">
       <div class="timeline-label-tick"></div>
       <div class="timeline-label-time">${k.time}</div>
       <div class="timeline-label-name">${k.label}</div>
     </div>`;
   }).join('');
+  labels.classList.toggle('has-low', anyLow);
 }
 
 // ── Cards render ──────────────────────────────────────────────────────────────

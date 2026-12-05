@@ -1373,6 +1373,11 @@ a { color: inherit; text-decoration: none; }
 }
 @media (min-width: 769px) { .sidebar-scroll, .main-scroll, .report-scroll { padding-bottom: calc(var(--space-6) + 72px); } }
 .btn-new:active { transform: scale(0.98); }
+@media (max-width: 768px) {
+  .nav-all-apps, .btn-new, .btn-ghost, .date-nav-btn, .btn-primary { min-height: 44px; }
+  .btn-new, .date-nav-btn { min-width: 44px; }
+  .nav-all-apps { display: inline-flex; align-items: center; }
+}
 </style>
 </head>
 <body>
@@ -1482,7 +1487,7 @@ a { color: inherit; text-decoration: none; }
             <input type="password" class="input-sm" id="api-app-key" placeholder="••••••••••••••••••••••••••••••••" autocomplete="off">
           </div>
           <div class="api-config-notice">
-            Get free API keys at <a href="https://developer.nutritionix.com/" target="_blank" rel="noopener">developer.nutritionix.com</a>. Keys are saved locally in your browser.
+            Optional: without keys, foods come from Open Food Facts (per 100 g). Get free API keys at <a href="https://developer.nutritionix.com/" target="_blank" rel="noopener">developer.nutritionix.com</a>. Keys are saved locally in your browser.
           </div>
           <button class="btn-primary btn-full" id="btn-save-api-keys">Save Keys</button>
         </div>
@@ -1884,7 +1889,7 @@ function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=docu
 //  Helpers
 // ══════════════════════════════════════════════════════════════
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const todayStr = () => new Date().toLocaleDateString('en-CA');
 const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const clamp01 = (v, max) => max > 0 ? Math.min(1, v / max) : 0;
 const fmtG = (n) => Math.round(n) + 'g';
@@ -1916,6 +1921,7 @@ const store = {
 // ══════════════════════════════════════════════════════════════
 const GOAL_OFFSETS = { loss: -500, maintenance: 0, gain: 300 };
 const MACRO_RATIOS = { p: 0.30, c: 0.45, f: 0.25 }; // % of kcal
+const DEFAULT_TARGETS = { kcal: 2000, p: 150, c: 225, f: 56 };
 
 function calcBMR(client) {
   const { weight, height, age, sex } = client;
@@ -2177,6 +2183,7 @@ function hideMainContent() {
 //  Render: Ring summary
 // ══════════════════════════════════════════════════════════════
 function renderRing(totals, targets) {
+  targets = targets || DEFAULT_TARGETS;
   const kcalTarget = targets ? targets.kcal : 2000;
   const pPct = clamp01(totals.kcal, kcalTarget);
   const offset = RING_CIRCUMFERENCE - pPct * RING_CIRCUMFERENCE;
@@ -2206,6 +2213,7 @@ function renderRing(totals, targets) {
 //  Render: Totals bar
 // ══════════════════════════════════════════════════════════════
 function renderTotalsBar(totals, targets) {
+  targets = targets || DEFAULT_TARGETS;
   const kcalTarget = targets?.kcal ?? 0;
   const pTarget = targets?.p ?? 0;
   const cTarget = targets?.c ?? 0;
@@ -2494,10 +2502,29 @@ async function doSearch(query) {
   if (!query) { showSearchState('Search for a food above to add it to the log.'); return; }
 
   if (!hasApiKeys()) {
-    showSearchState(
-      'Nutritionix API keys required. Click <strong>Configure</strong> in the sidebar to add your keys. ' +
-      'Get free keys at <a href="https://developer.nutritionix.com/" target="_blank" rel="noopener" style="color:var(--color-accent);text-decoration:underline;">developer.nutritionix.com</a>.'
-    );
+    if (searchAbort) searchAbort.abort();
+    searchAbort = new AbortController();
+    showSkeletons();
+    try {
+      const res = await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&fields=product_name,brands,nutriments&page_size=20`, { signal: AbortSignal.any([searchAbort.signal, AbortSignal.timeout(8000)]) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const items = (data.hits || []).filter(h => h.product_name && h.nutriments?.['energy-kcal_100g'] != null).slice(0, 10).map(h => ({
+        food_name: h.product_name,
+        brand_name: [].concat(h.brands || []).map(b => b.replace(/^\w\w:/, '').replace(/-/g, ' ')).join(', '),
+        serving_qty: 100,
+        serving_unit: 'g',
+        serving_weight_grams: 100,
+        nf_calories: h.nutriments['energy-kcal_100g'],
+        nf_protein: h.nutriments.proteins_100g || 0,
+        nf_total_carbohydrate: h.nutriments.carbohydrates_100g || 0,
+        nf_total_fat: h.nutriments.fat_100g || 0,
+      }));
+      renderSearchResults([], items);
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      showSearchState('Could not reach Open Food Facts. Check your connection, or add Nutritionix keys under Configure.');
+    }
     return;
   }
 
@@ -2543,8 +2570,7 @@ async function fetchNutritionixItem(foodName, isCommon) {
   try {
     let res;
     if (isCommon) {
-      res = await fetch(endpoint, {
-        method: 'POST',
+      res = await fetch(endpoint, { signal: AbortSignal.timeout(8000), method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-app-id': appId,
@@ -2554,8 +2580,7 @@ async function fetchNutritionixItem(foodName, isCommon) {
         body: JSON.stringify({ query: foodName }),
       });
     } else {
-      res = await fetch(`${endpoint}?nix_item_id=${encodeURIComponent(foodName)}`, {
-        headers: {
+      res = await fetch(`${endpoint}?nix_item_id=${encodeURIComponent(foodName)}`, { signal: AbortSignal.timeout(8000), headers: {
           'x-app-id': appId,
           'x-app-key': appKey,
           'x-remote-user-id': '0',

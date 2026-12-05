@@ -1423,6 +1423,14 @@ a { color: inherit; text-decoration: none; }
   .btn-copy:hover { transform: none; }
   .spinner { animation: none; border-top-color: var(--color-accent); }
 }
+@media (max-width: 768px) {
+  .nav-back, .league-pill, select, .input-sm, .btn-connect { min-height: 44px; }
+  .nav-back { display: inline-flex; align-items: center; }
+}
+@media (max-width: 768px) {
+  .input-search, .btn-search, .input-text, .input-color, .trigger-item { min-height: 44px; }
+  .trigger-item { display: inline-flex; align-items: center; }
+}
 </style>
 </head>
 <body>
@@ -1930,7 +1938,11 @@ function renderResults(events, teamName) {
       else if (awayScore > homeScore) outcome = isHome ? 'loss' : 'win';
       else outcome = 'draw';
     }
-    const outcomeLabel = { win: 'WIN', loss: 'LOSS', draw: 'DRAW' }[outcome];
+    const neutral = hasScore && !(ev.strHomeTeam || '').toLowerCase().includes(teamName.toLowerCase()) && !(ev.strAwayTeam || '').toLowerCase().includes(teamName.toLowerCase());
+    const outcomeLabel = neutral
+      ? (homeScore === awayScore ? 'DRAW' : homeScore > awayScore ? 'HOME WIN' : 'AWAY WIN')
+      : { win: 'WIN', loss: 'LOSS', draw: 'DRAW' }[outcome];
+    if (neutral && homeScore !== awayScore) outcome = 'win';
 
     const card = document.createElement('div');
     card.className = 'result-card';
@@ -2019,7 +2031,11 @@ function updateTicker(events, teamName) {
       if (homeScore > awayScore) outcome = isHome ? 'win' : 'loss';
       else if (awayScore > homeScore) outcome = isHome ? 'loss' : 'win';
     }
-    const badgeLabel = { win:'WIN', loss:'LOSS', draw:'DRAW' }[outcome];
+    const neutral = hasScore && !isHome && !(ev.strAwayTeam || '').toLowerCase().includes(teamName.toLowerCase());
+    const badgeLabel = neutral
+      ? (homeScore === awayScore ? 'DRAW' : homeScore > awayScore ? 'HOME WIN' : 'AWAY WIN')
+      : { win:'WIN', loss:'LOSS', draw:'DRAW' }[outcome];
+    if (neutral && homeScore !== awayScore) outcome = 'win';
 
     const item = document.createElement('div');
     item.className = 'ticker-item';
@@ -2482,13 +2498,10 @@ async function postToMeta() {
   if (socialAccounts.fb) {
     try {
       const res = await fetch(
-        `https://graph.facebook.com/v18.0/${encodeURIComponent(socialAccounts.fb.pageId)}/feed`,
-        {
-          method: 'POST',
+        `https://graph.facebook.com/v18.0/${encodeURIComponent(socialAccounts.fb.pageId)}/feed`, { signal: AbortSignal.timeout(8000), method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: text, access_token: socialAccounts.fb.token }),
-        }
-      );
+        });
       const json = await res.json();
       if (json.error) throw new Error(json.error.message);
       posted.push('Facebook');
@@ -2501,9 +2514,7 @@ async function postToMeta() {
     try {
       // Step 1: create media container (text-only via IMAGE type with placeholder)
       const createRes = await fetch(
-        `https://graph.facebook.com/v18.0/${encodeURIComponent(socialAccounts.ig.accountId)}/media`,
-        {
-          method: 'POST',
+        `https://graph.facebook.com/v18.0/${encodeURIComponent(socialAccounts.ig.accountId)}/media`, { signal: AbortSignal.timeout(8000), method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             caption: text,
@@ -2511,19 +2522,15 @@ async function postToMeta() {
             image_url: brandConfig.logo || 'https://placehold.co/1080x1080/1a1a2e/cc3300?text=ScorePost',
             access_token: socialAccounts.ig.token,
           }),
-        }
-      );
+        });
       const createJson = await createRes.json();
       if (createJson.error) throw new Error(createJson.error.message);
       // Step 2: publish container
       const pubRes = await fetch(
-        `https://graph.facebook.com/v18.0/${encodeURIComponent(socialAccounts.ig.accountId)}/media_publish`,
-        {
-          method: 'POST',
+        `https://graph.facebook.com/v18.0/${encodeURIComponent(socialAccounts.ig.accountId)}/media_publish`, { signal: AbortSignal.timeout(8000), method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ creation_id: createJson.id, access_token: socialAccounts.ig.token }),
-        }
-      );
+        });
       const pubJson = await pubRes.json();
       if (pubJson.error) throw new Error(pubJson.error.message);
       posted.push('Instagram');
@@ -2565,10 +2572,8 @@ async function sendToMeta(text) {
   if (social.fb) {
     try {
       const res = await fetch(
-        `https://graph.facebook.com/v18.0/${encodeURIComponent(social.fb.pageId)}/feed`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text, access_token: social.fb.token }) }
-      );
+        `https://graph.facebook.com/v18.0/${encodeURIComponent(social.fb.pageId)}/feed`, { signal: AbortSignal.timeout(8000), method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text, access_token: social.fb.token }) });
       const json = await res.json();
       if (json.error) throw new Error(json.error.message);
     } catch(e) {
@@ -2581,21 +2586,17 @@ async function sendToMeta(text) {
     try {
       const brand = store.brand.get();
       const createRes = await fetch(
-        `https://graph.facebook.com/v18.0/${encodeURIComponent(social.ig.accountId)}/media`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        `https://graph.facebook.com/v18.0/${encodeURIComponent(social.ig.accountId)}/media`, { signal: AbortSignal.timeout(8000), method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             caption: text, media_type: 'IMAGE',
             image_url: brand.logo || 'https://placehold.co/1080x1080/1a1a2e/cc3300?text=ScorePost',
             access_token: social.ig.token,
-          }) }
-      );
+          }) });
       const createJson = await createRes.json();
       if (createJson.error) throw new Error(createJson.error.message);
       const pubRes = await fetch(
-        `https://graph.facebook.com/v18.0/${encodeURIComponent(social.ig.accountId)}/media_publish`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ creation_id: createJson.id, access_token: social.ig.token }) }
-      );
+        `https://graph.facebook.com/v18.0/${encodeURIComponent(social.ig.accountId)}/media_publish`, { signal: AbortSignal.timeout(8000), method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ creation_id: createJson.id, access_token: social.ig.token }) });
       const pubJson = await pubRes.json();
       if (pubJson.error) throw new Error(pubJson.error.message);
     } catch(e) {

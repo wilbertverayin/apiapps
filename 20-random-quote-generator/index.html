@@ -947,11 +947,17 @@ a { color: inherit; text-decoration: none; }
 .page-wrap { padding-bottom: 72px; }
 .toast { bottom: 72px; }
 @media (max-width: 768px) {
-  .btn-random, .btn-action, .quote-list-item, .input-color { min-height: 40px; }
+  .btn-random, .btn-action, .quote-list-item, .input-color, .input-filter, .today-refresh-btn { min-height: 44px; }
+  .today-strip { flex-wrap: wrap; }
+  .today-content { flex-basis: 100%; order: 3; }
+  .today-refresh-btn { margin-left: auto; }
   .page-wrap { padding-bottom: 80px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .quote-list-item, .saved-item { animation: none; }
+}
+@media (max-width: 768px) {
+  .btn-load-more, .input-select { min-height: 44px; }
 }
 </style>
 </head>
@@ -1117,7 +1123,7 @@ a { color: inherit; text-decoration: none; }
         <p class="embed-desc">Paste this snippet on any website to show a rotating daily quote automatically.</p>
         <div class="embed-code-wrap">
           <pre class="embed-code" id="embed-code">&lt;div id="quoteflow-widget"&gt;&lt;/div&gt;
-&lt;script&gt;(function(){fetch('https://dummyjson.com/quotes/random').then(r=&gt;r.json()).then(d=&gt;{document.getElementById('quoteflow-widget').innerHTML='&lt;blockquote style="font-family:serif;font-size:1.1rem;border-left:3px solid #888;padding:8px 16px;margin:0"&gt;&lt;p&gt;'+d.quote+'&lt;/p&gt;&lt;footer style="font-size:.85rem;color:#888;margin-top:6px"&gt;&amp;mdash; '+d.author+'&lt;/footer&gt;&lt;/blockquote&gt;'})})();&lt;/script&gt;</pre>
+&lt;script&gt;(function(){fetch('https://dummyjson.com/quotes/random', { signal: AbortSignal.timeout(8000) }).then(r=&gt;r.json()).then(d=&gt;{document.getElementById('quoteflow-widget').innerHTML='&lt;blockquote style="font-family:serif;font-size:1.1rem;border-left:3px solid #888;padding:8px 16px;margin:0"&gt;&lt;p&gt;'+d.quote+'&lt;/p&gt;&lt;footer style="font-size:.85rem;color:#888;margin-top:6px"&gt;&amp;mdash; '+d.author+'&lt;/footer&gt;&lt;/blockquote&gt;'})})();&lt;/script&gt;</pre>
           <button class="btn-action ghost" id="btn-copy-embed" aria-label="Copy embed code">Copy snippet</button>
         </div>
       </div>
@@ -1232,13 +1238,13 @@ function toast(msg, type = '') {
 
 /* ── API helpers ─────────────────────────────────────────── */
 async function fetchQuotes(skip = 0) {
-  const res = await fetch(`${API_BASE}?limit=${LIMIT}&skip=${skip}`);
+  const res = await fetch(`${API_BASE}?limit=${LIMIT}&skip=${skip}`, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json(); // { quotes, total, skip, limit }
 }
 
 async function fetchRandom() {
-  const res = await fetch(`${API_BASE}/random`);
+  const res = await fetch(`${API_BASE}/random`, { signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json(); // { id, quote, author }
 }
@@ -1260,6 +1266,7 @@ async function loadQuotes(skip = 0) {
     toast('Failed to load quotes. Check your connection.', 'error');
     btnLoadMore.disabled = false;
     btnLoadMore.textContent = 'Retry';
+    if (!allQuotes.length) listEmpty.textContent = 'Could not load quotes. Check your connection and press Retry.';
   }
 }
 
@@ -1281,7 +1288,7 @@ function renderList() {
   [...listEl.querySelectorAll('.quote-list-item')].forEach(el => el.remove());
   listEmpty.style.display = filteredList.length ? 'none' : '';
   if (!filteredList.length) {
-    listEmpty.textContent = allQuotes.length ? 'No matches — try a different filter.' : 'Loading quotes…';
+    listEmpty.textContent = allQuotes.length ? 'No matches. Try a different filter.' : 'Loading quotes…';
     return;
   }
   const frag = document.createDocumentFragment();
@@ -1525,7 +1532,7 @@ function restoreSaved(s) {
 
 /* ── Today's quote ───────────────────────────────────────── */
 async function loadTodayQuote() {
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = new Date().toLocaleDateString('en-CA');
   try {
     const cached = JSON.parse(localStorage.getItem(LS_TODAY) || 'null');
     if (cached && cached.date === todayKey) {

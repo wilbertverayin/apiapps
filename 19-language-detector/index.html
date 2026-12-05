@@ -1161,10 +1161,13 @@ a { color: inherit; text-decoration: none; }
 .main-scroll { padding-bottom: 72px; }
 .toast { bottom: 72px; }
 @media (max-width: 768px) {
-  .btn-copy, .btn-zd-test, .btn-zd-save, .wb-tab, .toggle-btn, .vol-tab, .btn-bulk-run { min-height: 40px; }
+  .btn-copy, .btn-zd-test, .btn-zd-save, .wb-tab, .toggle-btn, .vol-tab, .btn-bulk-run { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .candidate-bar, .vol-bar { transition: none; }
+}
+@media (max-width: 768px) {
+  .wb-input, .btn-wb-add, .rule-input, .btn-add-rule, .zd-input { min-height: 44px; }
 }
 </style>
 </head>
@@ -1686,12 +1689,14 @@ function runDetection(text) {
   if (!results.length) { clearResult(); return; }
 
   // Convert scores to confidence %
-  const total = results.slice(0, 10).reduce((s, [, score]) => s + score, 0) || 1;
+  const topScore = results[0][1];
+  const weight = score => Math.exp(20 * (score - topScore));
+  const total = results.slice(0, 10).reduce((s, [, score]) => s + weight(score), 0) || 1;
   const candidates = results.slice(0, 5).map(([code, score], i) => ({
     rank: i + 1,
     code,
     score,
-    confidence: total > 0 ? score / total : 0,
+    confidence: weight(score) / total,
     info: LANG_DB[code] || null,
   })).filter(c => c.confidence >= confidenceThreshold);
 
@@ -2136,7 +2141,7 @@ async function fireZendeskWebhook(top, text) {
   try {
     const headers = { 'Content-Type': 'application/json' };
     if (zdApiToken) headers['Authorization'] = 'Basic ' + btoa(zdApiToken);
-    const res = await fetch(zdWebhookUrl, { method: 'POST', headers, body: JSON.stringify(payload) });
+    const res = await fetch(zdWebhookUrl, { signal: AbortSignal.timeout(8000), method: 'POST', headers, body: JSON.stringify(payload) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   } catch (err) {
     toast(`Zendesk webhook failed: ${err.message}`, 'error');
@@ -2151,8 +2156,7 @@ async function testZendeskWebhook() {
   try {
     const headers = { 'Content-Type': 'application/json' };
     if (zdApiToken) headers['Authorization'] = 'Basic ' + btoa(zdApiToken);
-    const res = await fetch(zdWebhookUrl, {
-      method: 'POST',
+    const res = await fetch(zdWebhookUrl, { signal: AbortSignal.timeout(8000), method: 'POST',
       headers,
       body: JSON.stringify({ test: true, source: 'Glossa', ts: new Date().toISOString() }),
     });
@@ -2222,6 +2226,7 @@ renderRuleChips();
 renderHistory();
 updateZdUI();
 renderVolumeDashboard();
+document.getElementById('zdWebhookUrl').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('zdSaveBtn').click(); });
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>

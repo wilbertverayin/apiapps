@@ -986,6 +986,9 @@ a { color: inherit; text-decoration: none; }
   .btn-analyze:hover { transform: none; }
   .toast { transition: opacity 0.15s var(--ease-out); transform: translateY(0); }
 }
+@media (max-width: 768px) {
+  .btn-upload, .api-key-input, .btn-save-key, .chip, .tab, .btn-analyze, .btn-export, select { min-height: 44px; }
+}
 </style>
 </head>
 <body>
@@ -1464,8 +1467,7 @@ function analyzeEmail(raw) {
     result.suggestion = directFix;
     result.suggestionEmail = result.local + '@' + directFix;
     result.flags.push('typo');
-  } else {
-    // Levenshtein ≤ 2 against major domains
+  } else if (!MAJOR_DOMAINS.includes(result.domain)) {
     for (const major of MAJOR_DOMAINS) {
       const dist = levenshtein(result.domain, major);
       if (dist > 0 && dist <= 2) {
@@ -1516,7 +1518,7 @@ function getApiKey() {
 
 async function validateEmailWithAPI(email, apiKey) {
   const url = `https://emailvalidation.abstractapi.com/v1/?api_key=${encodeURIComponent(apiKey)}&email=${encodeURIComponent(email)}`;
-  const resp = await fetch(url);
+  const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!resp.ok) {
     if (resp.status === 401) throw new Error('INVALID_KEY');
     if (resp.status === 429) throw new Error('RATE_LIMIT');
@@ -1667,7 +1669,7 @@ function parseEmails(text) {
   return text
     .split(/[\n,;]+/)
     .map(e => e.trim())
-    .filter(e => e.length > 0 && e.includes('@'));
+    .filter(e => e.length > 0 && !/\s/.test(e));
 }
 
 function parseCSV(text) {

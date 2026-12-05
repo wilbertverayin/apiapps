@@ -75,9 +75,6 @@ a { color: inherit; text-decoration: none; }
   font-weight: 500;
   letter-spacing: -0.02em;
   color: var(--color-ink);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
 }
 .nav-wordmark span { color: var(--color-accent); }
 
@@ -495,7 +492,7 @@ a { color: inherit; text-decoration: none; }
   color: var(--color-ink-muted);
   cursor: pointer;
   transition: background-color 0.15s var(--ease-out), border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
 }
 .quick-chip:hover {
@@ -673,7 +670,7 @@ a { color: inherit; text-decoration: none; }
   color: var(--color-ink-muted);
   cursor: pointer;
   transition: background-color 0.15s var(--ease-out), border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-  min-height: 40px;
+  min-height: 44px;
 }
 .btn-save-word:hover {
   background: var(--color-accent-subtle);
@@ -977,7 +974,10 @@ body { padding-bottom: 72px; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 .quick-chip:active, .btn-save-word:active, .search-btn:active { transform: scale(0.98); }
 #search-input::-webkit-search-cancel-button { display: none; }
-.search-clear-btn, .play-btn { min-height: 40px; min-width: 40px; }
+.search-clear-btn, .play-btn { min-height: 44px; min-width: 40px; }
+@media (max-width: 768px) {
+  .quick-chip { min-height: 44px; }
+}
 </style>
 </head>
 <body>
@@ -1238,7 +1238,7 @@ function renderRecent() {
   }
   section.style.display = '';
   container.innerHTML = list.map(w => `
-    <button class="history-chip" onclick="lookupWord('${esc(w)}')" aria-label="Look up ${esc(w)}">
+    <button class="history-chip" onclick="lookupWord(${esc(JSON.stringify(w))})" aria-label="Look up ${esc(w)}">
       ${esc(w)}
     </button>`).join('');
 }
@@ -1260,12 +1260,12 @@ function renderWordList() {
       role="listitem"
       tabindex="0"
       aria-label="Look up ${esc(w)}"
-      onclick="lookupWord('${esc(w)}')"
-      onkeydown="if(event.key==='Enter'||event.key===' ')lookupWord('${esc(w)}')">
+      onclick="lookupWord(${esc(JSON.stringify(w))})"
+      onkeydown="if(event.key==='Enter'||event.key===' ')lookupWord(${esc(JSON.stringify(w))})">
       <span class="word-list-item-name">${esc(w)}</span>
       <button class="word-list-item-remove"
         aria-label="Remove ${esc(w)} from word list"
-        onclick="event.stopPropagation(); removeSaved('${esc(w)}')">
+        onclick="event.stopPropagation(); removeSaved(${esc(JSON.stringify(w))})">
         <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
           <path d="M1.5 1.5l8 8M9.5 1.5l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
@@ -1313,7 +1313,7 @@ async function lookupWord(word) {
   document.getElementById('loading-text').textContent = `Looking up "${trimmed}"…`;
 
   try {
-    const res = await fetch(API_BASE + encodeURIComponent(trimmed));
+    const res = await fetch(API_BASE + encodeURIComponent(trimmed), { signal: AbortSignal.timeout(8000) });
     if (res.status === 404) throw Object.assign(new Error('not_found'), { type: 'not_found' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -1360,7 +1360,7 @@ function renderResult(data) {
           ${phonText ? `<span class="phonetic-text">${esc(phonText)}</span>` : ''}
           ${audioUrl ? `
             <button class="play-btn" id="play-btn"
-              onclick="playAudio('${esc(audioUrl)}', this)"
+              onclick="playAudio(${esc(JSON.stringify(audioUrl))}, this)"
               aria-label="Play pronunciation of ${esc(word)}">
               <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
                 <path d="M3 2.5l7 4-7 4V2.5z" fill="currentColor"/>
@@ -1372,7 +1372,7 @@ function renderResult(data) {
       <div class="word-header-actions">
         <button class="btn-save-word${saved ? ' saved' : ''}" id="save-word-btn"
           aria-pressed="${saved}"
-          onclick="toggleSaved('${esc(word)}')">
+          onclick="toggleSaved(${esc(JSON.stringify(word))})">
           ${saved
             ? `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7l3.5 3.5L12 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Saved`
             : `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> Save word`
@@ -1429,13 +1429,13 @@ function renderMeaning(meaning) {
               <div class="related-row">
                 <span class="related-label syn">Synonyms</span>
                 ${allSyn.map(s => `
-                  <button class="word-chip" onclick="lookupWord('${esc(s)}')" aria-label="Look up synonym: ${esc(s)}">${esc(s)}</button>`).join('')}
+                  <button class="word-chip" onclick="lookupWord(${esc(JSON.stringify(s))})" aria-label="Look up synonym: ${esc(s)}">${esc(s)}</button>`).join('')}
               </div>` : ''}
             ${allAnt.length ? `
               <div class="related-row">
                 <span class="related-label ant">Antonyms</span>
                 ${allAnt.map(a => `
-                  <button class="word-chip" onclick="lookupWord('${esc(a)}')" aria-label="Look up antonym: ${esc(a)}">${esc(a)}</button>`).join('')}
+                  <button class="word-chip" onclick="lookupWord(${esc(JSON.stringify(a))})" aria-label="Look up antonym: ${esc(a)}">${esc(a)}</button>`).join('')}
               </div>` : ''}
           </div>` : ''}
       </div>

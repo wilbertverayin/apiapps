@@ -990,7 +990,7 @@ select.input-field {
 
 @media (max-width: 768px) {
   .panel-left { padding-bottom: 24px; }
-  .radio-pill, .btn-cta, .btn-secondary, .btn-geo, .btn-schedule, .panel-tab, .input-field { min-height: 40px; }
+  .radio-pill, .btn-cta, .btn-secondary, .btn-geo, .btn-schedule, .panel-tab, .input-field { min-height: 44px; }
   .radio-pill { display: inline-flex; align-items: center; }
 }
 
@@ -1421,10 +1421,15 @@ let campaigns = db.campaigns.get();
 let currentAnalysis = null; // { campaign, location, days (7), hourly (7×24), windows, recs }
 let activeCampaignId = null;
 
-// ── Geocoding via Nominatim ────────────────────────────────────────────────
+// ── Geocoding via Open-Meteo, Nominatim for addresses ────────────────────────────────────────────────
 async function geocode(query) {
+  try {
+    const om = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en`, { signal: AbortSignal.timeout(8000) });
+    const hit = om.ok ? (await om.json()).results?.[0] : null;
+    if (hit) return { name: [hit.name, hit.admin1 || hit.country].filter(Boolean).join(', '), lat: hit.latitude, lon: hit.longitude };
+  } catch {}
   const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1`;
-  const r = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'Accept-Language': 'en' } });
   if (!r.ok) throw new Error('Geocoding failed');
   const data = await r.json();
   if (!data.length) throw new Error(`Location not found: "${query}"`);
@@ -1444,7 +1449,7 @@ async function fetchForecastOpenMeteo(lat, lon) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
     `&hourly=precipitation_probability,cloudcover,temperature_2m,windspeed_10m` +
     `&daily=precipitation_sum&timezone=auto&forecast_days=7`;
-  const r = await fetch(url);
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`Open-Meteo error (${r.status})`);
   return r.json();
 }
@@ -1452,7 +1457,7 @@ async function fetchForecastOpenMeteo(lat, lon) {
 async function fetchForecastOWM(lat, lon, apiKey) {
   // OpenWeatherMap 5-day/3-hour forecast (spec provider)
   const url = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${encodeURIComponent(apiKey)}&units=metric&cnt=40`;
-  const r = await fetch(url);
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) {
     let msg = `OpenWeatherMap error (${r.status})`;
     try { const j = await r.json(); if (j.message) msg = j.message; } catch {}
@@ -1960,7 +1965,7 @@ function useMyLocation() {
   navigator.geolocation.getCurrentPosition(async pos => {
     const { latitude: lat, longitude: lon } = pos.coords;
     try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`, { headers: { 'Accept-Language': 'en' } });
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`, { signal: AbortSignal.timeout(8000), headers: { 'Accept-Language': 'en' } });
       const data = await r.json();
       const name = [data.address?.city || data.address?.town || data.address?.village || data.address?.county, data.address?.country].filter(Boolean).join(', ');
       document.getElementById('location-input').value = name;
@@ -2049,8 +2054,7 @@ async function connectMailchimp() {
   statusEl.textContent = 'Connecting…';
 
   try {
-    const r = await fetch(`https://${dc}.api.mailchimp.com/3.0/ping`, {
-      headers: { 'Authorization': `Bearer ${apiKey}` },
+    const r = await fetch(`https://${dc}.api.mailchimp.com/3.0/ping`, { signal: AbortSignal.timeout(8000), headers: { 'Authorization': `Bearer ${apiKey}` },
     });
     if (r.ok) {
       localStorage.setItem(MC_KEY, JSON.stringify({ apiKey, listId, dc }));
@@ -2104,8 +2108,7 @@ async function scheduleWithMailchimp() {
   btn.disabled = true;
 
   try {
-    const createRes = await fetch(`https://${config.dc}.api.mailchimp.com/3.0/campaigns`, {
-      method: 'POST',
+    const createRes = await fetch(`https://${config.dc}.api.mailchimp.com/3.0/campaigns`, { signal: AbortSignal.timeout(8000), method: 'POST',
       headers: { 'Authorization': `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
@@ -2115,8 +2118,7 @@ async function scheduleWithMailchimp() {
     }
     const campaign = await createRes.json();
 
-    const schedRes = await fetch(`https://${config.dc}.api.mailchimp.com/3.0/campaigns/${campaign.id}/actions/schedule`, {
-      method: 'POST',
+    const schedRes = await fetch(`https://${config.dc}.api.mailchimp.com/3.0/campaigns/${campaign.id}/actions/schedule`, { signal: AbortSignal.timeout(8000), method: 'POST',
       headers: { 'Authorization': `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ schedule_time: scheduleTime }),
     });
@@ -2218,6 +2220,7 @@ document.getElementById('location-input').addEventListener('keydown', e => {
 // ── Init ───────────────────────────────────────────────────────────────────
 renderCampaigns();
 updateMcUI();
+document.getElementById('mc-list-id').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-mc-connect').click(); });
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>

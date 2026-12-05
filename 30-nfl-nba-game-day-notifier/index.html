@@ -1081,6 +1081,12 @@ a { color: inherit; text-decoration: none; }
   .btn-ics:active,
   .btn-generate:active { transform: none; }
 }
+@media (max-width: 768px) {
+  .sport-btn, .venue-input, .template-select, .copy-select, .btn-generate, .btn-ics, .copy-tab { min-height: 44px; }
+}
+@media (max-width: 768px) {
+  .variant-btn, .btn-copy, .sub-email-input, .btn-send-alerts { min-height: 44px; }
+}
 </style>
 </head>
 <body>
@@ -1518,13 +1524,31 @@ function pad(n) { return String(n).padStart(2, '0'); }
 /* ─────────────────────────────────────────────────────────────
    API
 ───────────────────────────────────────────────────────────── */
+async function resolveSportsDbId(teamId) {
+  const team = [...NFL_TEAMS, ...NBA_TEAMS].find(t => t.id === teamId);
+  if (!team) return teamId;
+  const key = 'gd_sportsdb_ids';
+  let ids = {};
+  try { ids = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
+  if (ids[teamId]) return ids[teamId];
+  const fullName = `${team.city} ${team.name}`;
+  const res = await fetch(`${SPORTSDB_BASE}/searchteams.php?t=${encodeURIComponent(fullName)}`, { signal: AbortSignal.timeout(8000) });
+  const data = res.ok ? await res.json() : {};
+  const match = (data.teams || []).find(t => t.strTeam.toLowerCase() === fullName.toLowerCase());
+  if (!match) return teamId;
+  ids[teamId] = match.idTeam;
+  try { localStorage.setItem(key, JSON.stringify(ids)); } catch {}
+  return match.idTeam;
+}
+
 async function fetchNextEvents(teamId) {
   if (eventCache[teamId]) return eventCache[teamId];
   try {
     const sig = () => AbortSignal.timeout(8000);
+    const apiId = await resolveSportsDbId(teamId);
     const [nextRes, lastRes] = await Promise.all([
-      fetch(`${SPORTSDB_BASE}/eventsnext.php?id=${teamId}`, { signal: sig() }),
-      fetch(`${SPORTSDB_BASE}/eventslast.php?id=${teamId}`, { signal: sig() }),
+      fetch(`${SPORTSDB_BASE}/eventsnext.php?id=${apiId}`, { signal: sig() }),
+      fetch(`${SPORTSDB_BASE}/eventslast.php?id=${apiId}`, { signal: sig() }),
     ]);
     if (!nextRes.ok || !lastRes.ok) {
       throw new Error(`API error: ${nextRes.status || lastRes.status}`);

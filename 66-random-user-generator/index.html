@@ -1010,7 +1010,16 @@ tbody tr:last-child td { border-bottom: none; }
 .card-grid > .user-card:nth-child(n+8) { animation-delay: 280ms; }
 .btn-generate:active:not(:disabled) { transform: scale(0.98); }
 .results-section { padding-bottom: 96px; }
-@media (max-width: 768px) { .btn-generate, .btn-export, .seg-btn, .preset-select { min-height: 40px; } }
+@media (max-width: 768px) { .btn-generate, .btn-export, .seg-btn, .preset-select { min-height: 44px; } }
+@media (max-width: 768px) {
+  .btn-all-apps, .nat-check, .field-check, select, .btn-sm { min-height: 44px; }
+  .btn-all-apps { display: inline-flex; align-items: center; }
+}
+@media (max-width: 768px) {
+  .input-text, .btn-ghost, .modal-close, .nav-wordmark { min-height: 44px; }
+  .nav-wordmark { display: inline-flex; align-items: center; }
+}
+#count-slider:focus-visible, #age-min-slider:focus-visible, #age-max-slider:focus-visible { outline: 2px solid var(--color-focus, var(--color-accent)); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -1039,7 +1048,7 @@ tbody tr:last-child td { border-bottom: none; }
   <section class="stat-section" id="configure" aria-label="Configuration and output">
     <div class="stat-hero">
       <span class="stat-main" id="count-label" aria-live="polite">10 users</span>
-      <span class="stat-sub">ready to generate</span>
+      <span class="stat-sub" id="count-sub">ready to generate</span>
     </div>
     <div class="sub-metrics" aria-label="Current configuration summary">
       <div class="sub-metric">
@@ -1341,6 +1350,7 @@ const countSlider = document.getElementById('count-slider');
 const countLabel = document.getElementById('count-label');
 countSlider.addEventListener('input', () => {
   countLabel.textContent = `${countSlider.value} user${countSlider.value == 1 ? '' : 's'}`;
+  document.getElementById('count-sub').textContent = 'ready to generate';
 });
 
 // ── Age range sliders ──────────────────────────────────────────
@@ -1400,6 +1410,7 @@ function getCurrentConfig() {
 function applyConfig(cfg) {
   countSlider.value = cfg.count ?? 10;
   countLabel.textContent = `${countSlider.value} user${countSlider.value == 1 ? '' : 's'}`;
+  document.getElementById('count-sub').textContent = 'ready to generate';
 
   const genderRadio = document.querySelector(`input[name="gender"][value="${cfg.gender ?? ''}"]`);
   if (genderRadio) genderRadio.checked = true;
@@ -1511,7 +1522,7 @@ async function generateUsers() {
   if (seed) url += `&seed=${encodeURIComponent(seed)}`;
 
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`API error ${res.status}`);
     const data = await res.json();
     state.users = data.results.filter(u => u.dob.age >= state.ageMin && u.dob.age <= state.ageMax);
@@ -1521,6 +1532,8 @@ async function generateUsers() {
     state.sortDir = 1;
     enableExport(state.users.length > 0);
     renderAll();
+    countLabel.textContent = `${state.users.length} user${state.users.length === 1 ? '' : 's'}`;
+    document.getElementById('count-sub').textContent = 'generated';
     if (state.users.length === 0) {
       toast(`No users found in age range ${state.ageMin}–${state.ageMax}. Try widening the range.`, 'error');
     } else {
@@ -2058,6 +2071,7 @@ document.getElementById('btn-download').addEventListener('click', () => {
   const users = getExportUsers();
   toast(`Downloaded ${users.length} user${users.length !== 1 ? 's' : ''} as .${ext}`, 'success');
 });
+document.getElementById('preset-name').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-save-preset').click(); });
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>

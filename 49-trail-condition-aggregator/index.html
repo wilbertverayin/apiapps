@@ -995,6 +995,13 @@ a { color: inherit; text-decoration: none; }
 body { padding-bottom: 72px; }
 .btn-refresh:disabled { box-shadow: none; }
 @media (max-width: 640px) { .btn-refresh { min-height: 44px; } .toast { bottom: 64px; } }
+@media (max-width: 768px) {
+  .btn-api-config, .btn-api-dismiss, .input-search, .date-input, .select-filter, .chip { min-height: 44px; }
+  .btn-api-dismiss { min-width: 44px; }
+}
+@media (max-width: 768px) {
+  .btn-subscribe, .btn-tour-new, .btn-view-detail { min-height: 44px; }
+}
 </style>
 </head>
 <body>
@@ -1400,9 +1407,9 @@ function initDatePicker() {
   const el = document.getElementById('trip-date');
   const today = new Date();
   const max = new Date(); max.setDate(today.getDate() + 6);
-  el.min = today.toISOString().slice(0, 10);
+  el.min = today.toLocaleDateString('en-CA');
   el.max = max.toISOString().slice(0, 10);
-  el.value = today.toISOString().slice(0, 10);
+  el.value = today.toLocaleDateString('en-CA');
   el.addEventListener('change', () => {
     const picked = new Date(el.value);
     const diff = Math.round((picked - today) / 86400000);
@@ -1533,7 +1540,7 @@ function buildCard(trail, idx) {
     </div>`;
 
   art.addEventListener('click', () => openDetail(trail.id));
-  art.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(trail.id); } });
+  art.addEventListener('keydown', e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(trail.id); } });
 
   return art;
 }
@@ -1630,7 +1637,7 @@ function renderDetailAlerts(trail) {
   const alerts = appState.npsAlerts[trail.nps_park_code];
   if (alerts === undefined) {
     container.innerHTML = `<div class="nps-no-alerts">Loading park alerts…</div>`;
-    fetchNPSAlerts(trail.nps_park_code).then(() => renderDetailAlerts(trail));
+    fetchNPSAlerts([trail.nps_park_code]).then(() => renderDetailAlerts(trail));
     return;
   }
   if (appState.npsSample[trail.nps_park_code]) {
@@ -1792,19 +1799,24 @@ async function fetchWeather(trail) {
   } catch { return { _fetchError: true }; }
 }
 
-async function fetchNPSAlerts(parkCode) {
-  if (appState.npsAlerts[parkCode] !== undefined) return;
+async function fetchNPSAlerts(parkCodes) {
+  const codes = parkCodes.filter(code => appState.npsAlerts[code] === undefined);
+  if (!codes.length) return;
   const apiKey = localStorage.getItem('nps_api_key') || 'DEMO_KEY';
   try {
-    const url = `https://developer.nps.gov/api/v1/alerts?parkCode=${parkCode}&api_key=${encodeURIComponent(apiKey)}&limit=10`;
+    const url = `https://developer.nps.gov/api/v1/alerts?parkCode=${codes.join(',')}&api_key=${encodeURIComponent(apiKey)}&limit=200`;
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    appState.npsAlerts[parkCode] = data.data || [];
-    appState.npsSample[parkCode] = false;
+    codes.forEach(code => {
+      appState.npsAlerts[code] = (data.data || []).filter(a => a.parkCode === code).slice(0, 10);
+      appState.npsSample[code] = false;
+    });
   } catch {
-    appState.npsAlerts[parkCode] = [];
-    appState.npsSample[parkCode] = true;
+    codes.forEach(code => {
+      appState.npsAlerts[code] = [];
+      appState.npsSample[code] = true;
+    });
   }
 }
 
@@ -1822,7 +1834,7 @@ async function loadAll() {
   const parkCodes = [...new Set(TRAILS.map(t => t.nps_park_code))];
 
   // Fetch NPS alerts in parallel (non-blocking)
-  parkCodes.forEach(code => fetchNPSAlerts(code));
+  fetchNPSAlerts(parkCodes);
 
   // Fetch weather in batches
   for (let i = 0; i < TRAILS.length; i += BATCH) {
@@ -1980,7 +1992,7 @@ function startClosurePolling() {
       const prev = appState.npsAlerts[code];
       if (!Array.isArray(prev)) continue; // skip if not yet loaded or errored
       appState.npsAlerts[code] = undefined; // allow re-fetch
-      await fetchNPSAlerts(code);
+      await fetchNPSAlerts([code]);
       const curr = appState.npsAlerts[code];
       if (!Array.isArray(curr)) continue;
       const newAlerts = curr.filter(a => !prev.some(p => p.id === a.id));
@@ -2013,6 +2025,7 @@ function init() {
 }
 
 init();
+document.getElementById('digest-email').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-subscribe').click(); });
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>

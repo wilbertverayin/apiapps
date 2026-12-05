@@ -948,7 +948,7 @@ tbody tr:nth-child(n+8) { animation-delay: 280ms; }
 .toast { bottom: 72px; max-width: calc(100vw - 32px); white-space: normal; }
 
 @media (max-width: 768px) {
-  .btn-primary, .btn-secondary, .btn-copy, .btn-export, button, select, input[type="text"], input[type="number"] { min-height: 40px; }
+  .btn-primary, .btn-secondary, .btn-copy, .btn-export, button, select, input[type="text"], input[type="number"] { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1168,7 +1168,7 @@ tbody tr:nth-child(n+8) { animation-delay: 280ms; }
       ↓ Export CSV
     </button>
     <span class="status-msg" id="status-msg" aria-live="polite"></span>
-    <span class="footer-api-credit">Geo data via ipwho.is · PPP indices from World Bank GNI ~2023</span>
+    <span class="footer-api-credit">Geo data via GeoJS · PPP indices from World Bank GNI ~2023</span>
   </div>
 
 </main>
@@ -1177,8 +1177,13 @@ tbody tr:nth-child(n+8) { animation-delay: 280ms; }
 <div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
-// ip-api.com free tier is HTTP-only (403 over HTTPS); ipwho.is is free over HTTPS. Normalise to the ip-api shape.
-function geoFetch(ip){return fetch('https://ipwho.is/'+(ip||'')).then(function(r){return r.json().then(function(d){return new Response(JSON.stringify({status:d.success?'success':'fail',country:d.country,countryCode:d.country_code,regionName:d.region,city:d.city,query:d.ip}),{status:r.status,headers:{'Content-Type':'application/json'}})})})}
+async function geoFetch(ip) {
+  const path = ip ? `geo/${encodeURIComponent(ip)}.json` : 'geo.json';
+  const r = await fetch(`https://get.geojs.io/v1/ip/${path}`, { signal: AbortSignal.timeout(8000) });
+  const d = r.ok ? await r.json() : {};
+  const ok = !!d.country_code;
+  return new Response(JSON.stringify({ status: ok ? 'success' : 'fail', message: ok ? '' : 'invalid query', country: d.country, countryCode: d.country_code, regionName: d.region, city: d.city, query: d.ip || ip }), { status: r.ok || r.status === 404 ? 200 : r.status, headers: { 'Content-Type': 'application/json' } });
+}
 
 // ── PPP Data (World Bank GNI per capita PPP, ~2023, US=100) ──────────────────
 // Source is hardcoded as fallback; override by serving ./ppp-data.json from your backend.
@@ -1251,7 +1256,7 @@ const TIER_BRACKETS = [9, 19, 29, 49, 79, 99, 149, 199];
 // ── Fetch PPP data from backend (optional) ────────────────────────────────────
 async function fetchPPPData() {
   try {
-    const res = await fetch('./ppp-data.json');
+    const res = await fetch('./ppp-data.json', { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return; // silently use fallback
     const data = await res.json();
     if (Array.isArray(data) && data.length > 0) {
@@ -1332,7 +1337,7 @@ function clearIPError() {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function flagEmoji(code) {
-  return [...code].map(c => String.fromCodePoint(0x1F1E0 + c.charCodeAt(0) - 65)).join('');
+  return [...code].map(c => String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65)).join('');
 }
 
 function fmt$(n, digits = 0) {

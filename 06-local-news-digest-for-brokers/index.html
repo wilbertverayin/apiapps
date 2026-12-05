@@ -946,11 +946,15 @@ body { padding-bottom: 72px; }
 .toast { bottom: 72px; max-width: calc(100vw - 32px); white-space: normal; }
 
 @media (max-width: 768px) {
-  button, select, input[type="text"], input[type="email"], input[type="number"] { min-height: 40px; }
+  button, select, input[type="text"], input[type="email"], input[type="number"] { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
+}
+@media (max-width: 768px) {
+  .nav-back-btn, .feed-item { min-height: 44px; }
+  .nav-back-btn, .feed-item { display: inline-flex; align-items: center; }
 }
 </style>
 </head>
@@ -1221,7 +1225,7 @@ const FEEDS = {
   },
   government: {
     name: 'Government',
-    url: 'https://www.govinfo.gov/rss/news.xml',
+    url: 'https://www.consumerfinance.gov/about-us/newsroom/feed/',
     badge: 'government',
   },
   construction: {
@@ -1398,7 +1402,7 @@ btnLocate.addEventListener('click', async () => {
 
   try {
     const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`;
-    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'Accept': 'application/json' } });
     if (!res.ok) throw new Error('Lookup failed');
     const data = await res.json();
 
@@ -1613,67 +1617,29 @@ function highlightKeywords(text, keywords) {
   return result;
 }
 
-// ── RSS Parsing ────────────────────────────────────────────────
-function parseRSS(xmlText, category, feedName) {
-  try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xmlText, 'text/xml');
-    const items = Array.from(doc.querySelectorAll('item'));
-    return items.slice(0, 12).map(item => {
-      const title = item.querySelector('title')?.textContent?.trim() || 'Untitled';
-      const link  = item.querySelector('link')?.textContent?.trim() || '#';
-      let desc    = item.querySelector('description')?.textContent?.trim() || '';
-      const pub   = item.querySelector('pubDate')?.textContent?.trim() || new Date().toISOString();
-
-      // Strip HTML tags from description
-      const tmpDiv = document.createElement('div');
-      tmpDiv.innerHTML = desc;
-      desc = tmpDiv.textContent?.trim() || desc;
-
-      // Trim to ~200 chars
-      if (desc.length > 220) desc = desc.slice(0, 217) + '…';
-
-      return {
-        id: uid(),
-        category,
-        title,
-        excerpt: desc,
-        source: feedName,
-        published: new Date(pub).toISOString(),
-        url: link,
-      };
-    }).filter(a => a.title && a.title !== 'Untitled');
-  } catch {
-    return [];
-  }
-}
-
-// ── Fetch a single RSS with proxy fallback cascade ─────────────
+// ── Fetch a single RSS feed via rss2json ───────────────────────
 async function fetchFeed(feedUrl, category, feedName) {
-  // Try allorigins.win first (JSON wrapper), then corsproxy.io (raw)
-  const proxies = [
-    {
-      build: (u) => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`,
-      extract: async (res) => { const d = await res.json(); return d.contents || ''; },
-    },
-    {
-      build: (u) => `https://corsproxy.io/?${encodeURIComponent(u)}`,
-      extract: async (res) => res.text(),
-    },
-  ];
-
-  for (const proxy of proxies) {
-    try {
-      const res = await fetch(proxy.build(feedUrl), { signal: AbortSignal.timeout(9000) });
-      if (!res.ok) continue;
-      const contents = await proxy.extract(res);
-      const articles = parseRSS(contents, category, feedName);
-      if (articles.length > 0) return articles;
-    } catch {
-      // try next proxy
-    }
-  }
-  throw new Error('All proxies failed');
+  const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}`, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  if (data.status !== 'ok') throw new Error(data.message || 'Feed unavailable');
+  const strip = html => { const div = document.createElement('div'); div.innerHTML = html || ''; return (div.textContent || '').trim(); };
+  const articles = (data.items || []).slice(0, 12).map(item => {
+    let desc = strip(item.description);
+    if (desc.length > 220) desc = desc.slice(0, 217) + '…';
+    const published = new Date((item.pubDate || '').replace(' ', 'T') + 'Z');
+    return {
+      id: uid(),
+      category,
+      title: (item.title || '').trim(),
+      excerpt: desc,
+      source: feedName,
+      published: isNaN(published) ? new Date().toISOString() : published.toISOString(),
+      url: item.link || '#',
+    };
+  }).filter(a => a.title);
+  if (!articles.length) throw new Error('Empty feed');
+  return articles;
 }
 
 // ── Demo articles filtered by selected categories ──────────────

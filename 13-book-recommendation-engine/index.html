@@ -1063,7 +1063,6 @@ select.input-sm {
   inset: 0;
   z-index: 400;
   background: var(--color-shadow);
-  backdrop-filter: blur(2px);
   animation: fade-in 0.2s var(--ease-out);
 }
 .detail-overlay.open { display: block; }
@@ -1266,6 +1265,31 @@ select.input-sm {
   .toast { transition: opacity 0.15s var(--ease-out); }
   .skeleton { animation: none; }
 }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.book-card { animation: rise-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.book-card:nth-child(2) { animation-delay: 40ms; }
+.book-card:nth-child(3) { animation-delay: 80ms; }
+.book-card:nth-child(4) { animation-delay: 120ms; }
+.book-card:nth-child(5) { animation-delay: 160ms; }
+.book-card:nth-child(6) { animation-delay: 200ms; }
+.book-card:nth-child(7) { animation-delay: 240ms; }
+.book-card:nth-child(n+8) { animation-delay: 280ms; }
+.book-card:active, .btn-primary:active { transform: scale(0.98); }
+.btn-primary:disabled { background: var(--color-paper-3); color: var(--color-ink-muted); opacity: 1; }
+.doc-wrap { padding-bottom: 96px; }
+.toast { bottom: 72px; }
+@media (max-width: 640px) {
+  .nav-search-pill { display: none; }
+  .btn-primary, .btn-secondary { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-card { animation: none; }
+}
+@media (max-width: 768px) {
+  .chip, .pref-btn, .nav-back { min-height: 44px; }
+  .nav-back { display: inline-flex; align-items: center; }
+}
+
 </style>
 </head>
 <body>
@@ -1537,7 +1561,7 @@ const storage = {
     get: () => { try { return JSON.parse(localStorage.getItem('shelf_sessions') || '[]'); } catch { return []; } },
     save: (list) => localStorage.setItem('shelf_sessions', JSON.stringify(list.slice(0, 5))),
     push: (session) => {
-      const list = storage.sessions.get();
+      const list = storage.sessions.get().filter(x => !(x.seedTitle === session.seedTitle && x.genre === session.genre && x.customer === session.customer));
       list.unshift(session);
       storage.sessions.save(list);
     },
@@ -1688,7 +1712,7 @@ async function doBookSearch(query) {
 
   try {
     const url = `${OL_SEARCH}?q=${encodeURIComponent(query)}&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average,ratings_count&limit=20`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error('Network error');
     const data = await res.json();
     const docs = data.docs || [];
@@ -1834,7 +1858,7 @@ async function fetchSeedRecs(seedBook) {
   try {
     // Fetch books for each of the top 3 subjects in parallel
     const fetches = subjects.map(subj =>
-      fetch(`${OL_SEARCH}?subject=${encodeURIComponent(subj)}&limit=12&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average`)
+      fetch(`${OL_SEARCH}?subject=${encodeURIComponent(subj)}&limit=12&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average`, { signal: AbortSignal.timeout(8000) })
         .then(r => r.ok ? r.json() : { docs: [] })
         .then(d => d.docs || [])
         .catch(() => [])
@@ -1886,7 +1910,7 @@ async function fetchGenreRecs(genre) {
   const subject = GENRE_SUBJECTS[genre] || genre.toLowerCase();
 
   try {
-    const res  = await fetch(`${OL_SEARCH}?subject=${encodeURIComponent(subject)}&limit=20&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average`);
+    const res  = await fetch(`${OL_SEARCH}?subject=${encodeURIComponent(subject)}&limit=20&fields=key,title,author_name,first_publish_year,cover_i,subject,number_of_pages_median,ratings_average`, { signal: AbortSignal.timeout(8000) });
     const data = res.ok ? await res.json() : { docs: [] };
     let books = data.docs || [];
 
@@ -1940,6 +1964,7 @@ function showRecs(books, subtitle) {
   document.getElementById('recs-meta').textContent = subtitle || '';
 
   const container = document.getElementById('recs-container');
+  document.getElementById('recs-section').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 
   if (!books.length) {
     container.innerHTML = `<div style="color:var(--color-ink-muted);font-size:var(--text-sm);padding:var(--space-8) 0;">
@@ -2203,26 +2228,6 @@ function printRecommendationCard(books, customerName) {
       .footer { margin-top: 48px; font-size: 12px; color: #999; text-align: center; }
       @media print { body { margin: 0; } }
     
-@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.book-card { animation: rise-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.book-card:nth-child(2) { animation-delay: 40ms; }
-.book-card:nth-child(3) { animation-delay: 80ms; }
-.book-card:nth-child(4) { animation-delay: 120ms; }
-.book-card:nth-child(5) { animation-delay: 160ms; }
-.book-card:nth-child(6) { animation-delay: 200ms; }
-.book-card:nth-child(7) { animation-delay: 240ms; }
-.book-card:nth-child(n+8) { animation-delay: 280ms; }
-.book-card:active, .btn-primary:active { transform: scale(0.98); }
-.btn-primary:disabled { background: var(--color-paper-3); color: var(--color-ink-muted); opacity: 1; }
-.doc-wrap { padding-bottom: 96px; }
-.toast { bottom: 72px; }
-@media (max-width: 640px) {
-  .nav-search-pill { display: none; }
-  .btn-primary, .btn-secondary { min-height: 40px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .book-card { animation: none; }
-}
 </style>
   </head><body>
     <h1>Reading List for ${esc(customerName)}</h1>

@@ -746,11 +746,17 @@
 .doc-wrap { padding-bottom: 96px; }
 .toast { bottom: 72px; }
 @media (max-width: 640px) {
-  .btn-export, .chip-btn, #search-input, .search-clear { min-height: 40px; }
+  .btn-export, .chip-btn, #search-input, .search-clear { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .data-card { animation: none; }
 }
+@media (max-width: 768px) {
+  .nav-wordmark, .nav-back { min-height: 44px; }
+  .nav-wordmark, .nav-back { display: inline-flex; align-items: center; }
+}
+.doc-section[hidden] { display: none; }
+#search-input:focus-visible { outline: 2px solid var(--color-focus, var(--color-accent)); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -822,7 +828,7 @@
         </svg>
       </div>
       <p class="empty-title">Search a country above</p>
-      <p class="empty-sub">Type any country name to load its full trade intelligence brief — capital, currency, languages, timezones, trade blocs, and neighboring markets.</p>
+      <p class="empty-sub">Type any country name to load its full trade intelligence brief — capital, currency, languages, trade blocs and neighboring markets.</p>
     </div>
 
     <!-- Dashboard -->
@@ -1036,6 +1042,15 @@ function getLanguages(c) {
   return Object.values(c.languages);
 }
 
+const TRADE_BLOCS = [
+  { acronym: 'EU', name: 'European Union', members: 'AUT BEL BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN IRL ITA LVA LTU LUX MLT NLD POL PRT ROU SVK SVN ESP SWE'.split(' ') },
+  { acronym: 'EFTA', name: 'European Free Trade Association', members: 'CHE NOR ISL LIE'.split(' ') },
+  { acronym: 'ASEAN', name: 'Association of Southeast Asian Nations', members: 'BRN KHM IDN LAO MYS MMR PHL SGP THA VNM TLS'.split(' ') },
+  { acronym: 'USMCA', name: 'United States, Mexico, Canada Agreement', members: 'USA MEX CAN'.split(' ') },
+  { acronym: 'MERCOSUR', name: 'Southern Common Market', members: 'ARG BRA PRY URY BOL'.split(' ') },
+  { acronym: 'GCC', name: 'Gulf Cooperation Council', members: 'SAU ARE KWT QAT BHR OMN'.split(' ') },
+];
+
 function getTimezones(c) {
   return (c.timezones || []).slice(0, 12); // cap at 12 for display
 }
@@ -1056,7 +1071,8 @@ function getOfficialName(c) {
 }
 
 function getBlocs(c) {
-  return c.regionalBlocs || [];
+  if (c.regionalBlocs && c.regionalBlocs.length) return c.regionalBlocs;
+  return TRADE_BLOCS.filter(b => b.members.includes(c.cca3));
 }
 
 function getBorders(c) {
@@ -1132,9 +1148,8 @@ function renderDashboard(c) {
     tzChips.innerHTML = timezones.map(tz =>
       `<span class="chip">${esc(tz)}</span>`
     ).join('');
-  } else {
-    tzChips.innerHTML = '<span class="chip">—</span>';
   }
+  document.getElementById('tz-section').hidden = !timezones.length;
 
   // Trade blocs
   const blocList = document.getElementById('bloc-list');
@@ -1147,7 +1162,7 @@ function renderDashboard(c) {
       </div>
     `).join('');
   } else {
-    blocList.innerHTML = '<p class="bloc-empty">No major bloc data available for this country.</p>';
+    blocList.innerHTML = '<p class="bloc-empty">Not a member of the EU, EFTA, ASEAN, USMCA, Mercosur or GCC.</p>';
   }
 
   // Borders — need to load as clickable chips (alpha codes)
@@ -1423,9 +1438,8 @@ searchInput.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowUp')   { e.preventDefault(); moveFocus(-1); }
   if (e.key === 'Enter') {
     e.preventDefault();
-    if (focusedAcIndex >= 0 && acResults[focusedAcIndex]) {
-      loadCountryFromResult(acResults[focusedAcIndex]);
-    }
+    const pick = acResults[focusedAcIndex >= 0 ? focusedAcIndex : 0];
+    if (pick && document.getElementById('ac-list').classList.contains('open')) loadCountryFromResult(pick);
   }
   if (e.key === 'Escape') closeAc();
 });
