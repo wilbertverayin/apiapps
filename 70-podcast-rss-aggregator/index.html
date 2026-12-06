@@ -265,7 +265,40 @@ ul { list-style: none; }
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(0 0 0 / 0.25), 0 3px 0 var(--walnut-deep), 0 8px 10px -6px rgb(0 0 0 / 0.5);
   scroll-snap-align: start;
 }
-.strip-top { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+.strip-top { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+.vu {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 38px;
+  height: 22px;
+  margin-left: -19px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.32);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.4), 0 1px 0 rgb(255 255 255 / 0.1);
+  pointer-events: none;
+}
+.vu::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(from -50deg at 50% 125%, rgb(246 211 140 / 0.6) 0 1.5deg, transparent 1.5deg 12.5deg);
+  mask-image: conic-gradient(from -50deg at 50% 125%, #000 0 100deg, transparent 100deg);
+}
+.vu-needle {
+  position: absolute;
+  left: 50%;
+  bottom: -3px;
+  width: 2px;
+  height: 20px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: #F0A93A;
+  transform-origin: 50% 100%;
+  transform: rotate(-34deg);
+}
+.strip.is-muted .vu-needle { opacity: 0.4; }
 .strip-num { font: 400 22px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .strip-cap, .cap-swatch {
   width: 22px;
@@ -980,6 +1013,16 @@ if (!DETENTS.includes(maxEpisodes)) maxEpisodes = 10;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let motion = null;
 const canAnimate = () => motion && !reducedMotion.matches;
+const waapi = (el, keyframes, options) => { if (el && !reducedMotion.matches) return el.animate(keyframes, { fill: 'backwards', ...options }); };
+const NEEDLE_REST = -34;
+const NEEDLE_SPRING = Array.from({ length: 21 }, (_, i) => {
+  const t = i / 20;
+  return { transform: `rotate(${(NEEDLE_REST + 46 * Math.exp(-5 * t) * Math.sin(t * 17)).toFixed(2)}deg)` };
+});
+function kickNeedle(url) {
+  const strip = $$('.strip', $('#feed-list')).find(s => s.dataset.feedUrl === url);
+  waapi(strip?.querySelector('.vu-needle'), NEEDLE_SPRING, { duration: 750, easing: 'linear' });
+}
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -1235,6 +1278,7 @@ async function loadFeed(feed) {
     setStatusRow(feed);
   }
   renderFeedList();
+  if (feed.status === 'ok') kickNeedle(feed.url);
   rebuildEpisodes();
   updateFilterBar();
   renderEpisodes();
@@ -1419,7 +1463,7 @@ function renderFeedList() {
       ? `<button type="button" class="key key-retry" data-retry="${esc(f.url)}" aria-label="Retry ${esc(f.name)}">Retry</button>`
       : `<button type="button" class="key key-solo" data-feed-filter="${esc(f.url)}" aria-pressed="${soloOn}" aria-label="Solo ${esc(f.name)}"${f.enabled ? '' : ' disabled'}>Solo</button>`;
     el.innerHTML = `
-      <div class="strip-top"><span class="strip-num">${String(i + 1).padStart(2, '0')}</span><span class="strip-cap${i >= 6 ? ' hatch' : ''}" aria-hidden="true"></span></div>
+      <div class="strip-top"><span class="strip-num">${String(i + 1).padStart(2, '0')}</span><span class="vu" aria-hidden="true"><span class="vu-needle"></span></span><span class="strip-cap${i >= 6 ? ' hatch' : ''}" aria-hidden="true"></span></div>
       <div class="tape" title="${esc(f.url)}"><span class="tape-name" id="strip-name-${i}">${esc(f.name)}</span></div>
       <p class="strip-status"><span class="lamp ${st.cls}" aria-hidden="true"></span><span class="status-word">${st.word}</span></p>
       <p class="strip-meta">${f.status === 'ok' ? `${epCount} ep${epCount === 1 ? '' : 's'}` : '&nbsp;'}</p>
@@ -1489,7 +1533,14 @@ function muteFeed(f) {
   renderEpisodes();
 }
 
-function pullFeed(f) {
+const leavingFeeds = new Set();
+async function pullFeed(f) {
+  if (leavingFeeds.has(f) || activeFeeds.indexOf(f) === -1) return;
+  leavingFeeds.add(f);
+  const strip = $$('.strip', $('#feed-list')).find(s => s.dataset.feedUrl === f.url);
+  const out = waapi(strip, { opacity: [1, 0], transform: ['translateY(0)', 'translateY(28px)'] }, { duration: 200, easing: 'ease-in', fill: 'forwards' });
+  if (out) await out.finished.catch(() => {});
+  leavingFeeds.delete(f);
   const idx = activeFeeds.indexOf(f);
   if (idx === -1) return;
   activeFeeds.splice(idx, 1);
@@ -1520,6 +1571,7 @@ function setSolo(url) {
   feedFilter = feedFilter === url ? 'all' : url;
   rebuildEpisodes();
   renderFeedList();
+  if (feedFilter === url) kickNeedle(url);
   updateFilterBar();
   renderEpisodes();
 }
@@ -1675,6 +1727,7 @@ function generateDigest() {
     });
   });
   const count = showDigest(lines.join('\n'));
+  waapi($('#digest-output'), { opacity: [0, 1], transform: ['translateY(-14px)', 'translateY(0)'] }, { duration: 320, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
   const status = `Running order printed: ${count} episode${count === 1 ? '' : 's'}`;
   $('#print-hint').hidden = false;
   $('#print-hint').textContent = status;
@@ -1720,6 +1773,7 @@ function saveDigest() {
   digests = digests.slice(0, 5);
   db.digests.save(digests);
   renderSidebarDigests();
+  waapi($('#sidebar-digest-list .tray-sheet'), { opacity: [0, 1], transform: ['translateY(-34px) rotate(-3deg)', 'translateY(0) rotate(0)'] }, { duration: 420, easing: 'cubic-bezier(0.34, 1.4, 0.64, 1)' });
   toast('Sheet filed in the wire tray', 'success');
 }
 

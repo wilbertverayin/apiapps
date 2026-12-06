@@ -120,6 +120,10 @@ table { border-collapse: collapse; width: 100%; }
 .face.is-prev { transform-origin: 0 50%; transform: translateX(-4%) rotateY(-64deg); }
 .face.is-next { transform-origin: 100% 50%; transform: translateX(4%) rotateY(64deg); }
 .face.is-far { transform: scale(0.9); }
+.face.dealing .pocket { animation: deal 460ms var(--ease-out) both; animation-delay: calc(var(--n, 0) * 38ms + 180ms); }
+@keyframes deal { from { transform: translateY(26px); opacity: 0; } }
+.rack-stage { touch-action: pan-y; cursor: grab; }
+.rack-stage:active { cursor: grabbing; }
 .face-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 22px; }
 .face-title { font-size: 1.6rem; }
 .face-sub { color: var(--color-ink-muted); }
@@ -389,7 +393,8 @@ table { border-collapse: collapse; width: 100%; }
   .face, .face.is-prev, .face.is-next, .face.is-far { transition: opacity 0ms; transform: none; }
   .face.is-prev, .face.is-next { opacity: 0; visibility: hidden; }
   .cover:hover, .box-end:hover, .tab:hover, .spine:hover { translate: none; }
-  .slip, .toast.show, .sheet { animation: none; }
+  .slip, .toast.show, .sheet, .face.dealing .pocket { animation: none; }
+  .rack-stage { cursor: auto; }
 }
 @media print {
   .pole, .crown, .wall, .floor, .toast, .panel-head button { display: none !important; }
@@ -1061,8 +1066,8 @@ function coverButton(r, extra = '') {
   return `<button class="cover" data-rid="${esc(r.id)}" ${extra} aria-label="${esc(label)}">${makeCoverSVG(r.title, r.publisher, r.issue, false, r.price, r.date)}${boxesTab(r)}${onList ? `<span class="on-list" aria-hidden="true"><svg viewBox="0 0 48 34" fill="none" stroke="#1e2027" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18 C 11 22, 14 26, 18 30 C 26 18, 34 9, 43 4"/></svg></span>` : ''}</button>`;
 }
 
-function pocketHTML(r, fresh, tab) {
-  return `<div class="pocket">
+function pocketHTML(r, fresh, tab, n = 0) {
+  return `<div class="pocket" style="--n:${n}">
     ${coverButton(r, `tabindex="${tab}"`)}
     <div class="pocket-meta">
       <span class="p-title">${esc(r.title)}</span>
@@ -1095,7 +1100,7 @@ function faceHTML(f, i, active) {
       label: filtered ? 'Clear the filters' : 'Rack an issue by hand',
     })}</div>`;
   } else {
-    body = `<div class="face-grid">${shown.map((r, n) => pocketHTML(r, i === 0, i === active && n === 0 ? 0 : -1)).join('')}</div>${f.items.length > shown.length ? `<button class="btn-quiet more" data-more="${f.key}">Show the other ${f.items.length - shown.length}</button>` : ''}`;
+    body = `<div class="face-grid">${shown.map((r, n) => pocketHTML(r, i === 0, i === active && n === 0 ? 0 : -1, n)).join('')}</div>${f.items.length > shown.length ? `<button class="btn-quiet more" data-more="${f.key}">Show the other ${f.items.length - shown.length}</button>` : ''}`;
   }
   return `<section class="face ${pos}" data-face="${f.key}" aria-label="${esc(title)}" ${off === 0 ? '' : 'inert aria-hidden="true"'}>
     <header class="face-head"><h2 class="face-title">${esc(title)}</h2>${i === 0 ? '<span class="sticker">This Wednesday</span>' : ''}<p class="face-sub">${esc(faceSentence(f))}</p></header>
@@ -1135,6 +1140,12 @@ function turnRack() {
     el.inert = off !== 0;
     if (off === 0) el.removeAttribute('aria-hidden'); else el.setAttribute('aria-hidden', 'true');
   });
+  const dealt = $('.face.is-active');
+  if (dealt && !reduceMotion()) {
+    dealt.classList.remove('dealing');
+    void dealt.offsetWidth;
+    dealt.classList.add('dealing');
+  }
   $$('.face [data-rid]').forEach(b => { b.tabIndex = -1; });
   const first = $('.face.is-active [data-rid]');
   if (first) first.tabIndex = 0;
@@ -1799,6 +1810,62 @@ radioGroup($('#rel-date-tags'), '').addEventListener('change', e => {
 });
 stepper($('#rel-issue'), 1, 9999);
 stepper($('#rel-variants'), 1, 20);
+
+function enableRackDrag() {
+  const host = $('#upcoming-content');
+  let drag = null;
+  let swallow = false;
+  const face = () => $('.face.is-active', host);
+  const settle = () => { const f = face(); if (f) { f.style.transition = ''; f.style.transform = ''; f.style.opacity = ''; } };
+  const stepWeek = dir => {
+    const tags = $$('#date-filter [role="radio"]');
+    const at = tags.findIndex(t => t.dataset.value === $('#date-filter').value);
+    const to = tags[at + dir];
+    if (to) to.click();
+    return !!to;
+  };
+  host.addEventListener('pointerdown', e => {
+    if (e.button || !e.target.closest('.rack-stage') || reduceMotion()) return;
+    drag = { x: e.clientX, id: e.pointerId, dx: 0, t: e.timeStamp, v: 0, live: false };
+  });
+  host.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.live) {
+      if (Math.abs(dx) < 10) return;
+      drag.live = true;
+      host.setPointerCapture(e.pointerId);
+      const f = face();
+      if (f) f.style.transition = 'none';
+    }
+    drag.v = (dx - drag.dx) / Math.max(1, e.timeStamp - drag.t);
+    drag.dx = dx;
+    drag.t = e.timeStamp;
+    const f = face();
+    if (f) {
+      f.style.transform = `translateX(${dx * 0.35}px) rotateY(${Math.max(-40, Math.min(40, dx * 0.12))}deg)`;
+      f.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 700));
+    }
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.live) return;
+    swallow = true;
+    setTimeout(() => { swallow = false; }, 0);
+    settle();
+    stepWeek((d.dx < -60 || d.v < -0.5) ? 1 : (d.dx > 60 || d.v > 0.5) ? -1 : 0);
+  };
+  host.addEventListener('pointerup', end);
+  host.addEventListener('pointercancel', end);
+  host.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+  host.addEventListener('keydown', e => {
+    if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
+    if (stepWeek(e.key === 'PageDown' ? 1 : -1)) e.preventDefault();
+  });
+}
+enableRackDrag();
 
 $('#upcoming-content').addEventListener('click', e => {
   const cover = e.target.closest('[data-rid]');

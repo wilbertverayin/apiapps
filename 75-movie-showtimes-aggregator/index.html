@@ -269,6 +269,15 @@ h1.unnamed { color: var(--foyer-muted); text-shadow: none; }
   color: var(--opal);
   text-align: left;
 }
+.bar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--torch); opacity: 0; transition: opacity 140ms linear; }
+.bar.lit::after { opacity: 1; }
+.stage { position: relative; }
+.axis-track { touch-action: none; cursor: ew-resize; }
+.ph { position: absolute; top: 0; bottom: 0; left: 124px; right: 0; z-index: 2; pointer-events: none; overflow-x: clip; }
+.ph-line { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--torch); box-shadow: 0 0 14px 2px oklch(80% 0.15 75 / 0.6); will-change: transform; }
+.ph-handle { position: absolute; top: 0; left: 0; width: 52px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0 0 6px 6px; background: var(--torch); color: var(--ink); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: auto; cursor: grab; touch-action: none; }
+.ph-handle:active { cursor: grabbing; }
+.ph-read { padding: 8px 10px; min-height: 2.6em; font-size: 0.875rem; border-top: 1px solid oklch(22% 0.02 265 / 0.3); }
 .bar .trailer { flex: 0 0 var(--tw); background: repeating-linear-gradient(135deg, oklch(97% 0.012 90 / 0.6) 0 2px, transparent 2px 5px); }
 .bar-text { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 2px 8px; line-height: 1.15; }
 .bar-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
@@ -513,7 +522,7 @@ dialog.sheet-dialog::backdrop { background: oklch(8% 0.01 50 / 0.62); }
   background: var(--opal); color: var(--ink);
   font-weight: 500;
   translate: -50% 24px; opacity: 0; pointer-events: none;
-  transition: translate 220ms var(--ease-out), opacity 160ms;
+  transition: translate 420ms linear(0, 0.55 18%, 1.12 42%, 0.97 62%, 1.01 80%, 1), opacity 160ms;
   -webkit-mask: radial-gradient(circle 8px at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle 8px at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat;
   mask: radial-gradient(circle 8px at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle 8px at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat;
 }
@@ -554,6 +563,7 @@ dialog.sheet-dialog::backdrop { background: oklch(8% 0.01 50 / 0.62); }
   dialog.sheet-dialog[open] { animation-name: sheet-up; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .bar::after { transition: none; }
   .tab.next.warm, .lamp.warm, .glint.go, .screen-preview .door, dialog.sheet-dialog[open] { animation: none; }
   .tab-panel.active { animation-duration: 120ms; }
   .toast { transition: opacity 120ms; }
@@ -1506,6 +1516,100 @@ function getBoothEvents(day) {
   return out;
 }
 
+let phCancel = () => {};
+function mountPlayhead(sheet, { events, startMin, endMin, today, fresh }) {
+  phCancel();
+  const ph = sheet.querySelector('.ph');
+  const line = ph.querySelector('.ph-line');
+  const handle = line.firstElementChild;
+  const read = sheet.querySelector('.ph-read');
+  const barEvents = [];
+  sheet.querySelectorAll('.lane').forEach((lane, n) => {
+    const laneEv = events.filter((e) => e.screen === n + 1).sort((a, b) => a.st - b.st);
+    lane.querySelectorAll('.bar').forEach((el, i) => barEvents.push({ el, e: laneEv[i] }));
+  });
+  const clock = (m) => pad2(Math.floor(m / 60) % 24) + ':' + pad2(Math.round(m) % 60);
+  const first = Math.min(...events.map((e) => e.st));
+  const nowMin = (() => { const d = new Date(); const m = d.getHours() * 60 + d.getMinutes(); return m < 360 ? m + 1440 : m; })();
+  const clamp = (m) => Math.min(endMin, Math.max(startMin, m));
+  let t = clamp(!fresh && state.playMin != null ? state.playMin : today ? nowMin : first);
+  let raf = 0;
+  const W = 52;
+
+  const paint = (m) => {
+    const w = ph.offsetWidth;
+    const x = (m - startMin) / (endMin - startMin) * w;
+    line.style.transform = `translateX(${x}px)`;
+    handle.style.transform = `translateX(${Math.min(Math.max(x - W / 2, 0), w - W) - x}px)`;
+    const label = clock(m);
+    if (handle.textContent !== label) handle.textContent = label;
+    const on = new Set();
+    barEvents.forEach(({ el, e }) => {
+      const lit = e && m >= e.st && m < e.st + e.dur;
+      el.classList.toggle('lit', !!lit);
+      if (lit) on.add(`${e.movie.title} is on screen ${e.screen}`);
+    });
+    const text = on.size ? `At ${label}, ${[...on].join('; ')}.` : `At ${label}, every screen is dark.`;
+    read.textContent = text;
+    handle.setAttribute('aria-valuemin', startMin);
+    handle.setAttribute('aria-valuemax', endMin);
+    handle.setAttribute('aria-valuenow', Math.round(m));
+    handle.setAttribute('aria-valuetext', text);
+  };
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+  phCancel = () => { stop(); ro.disconnect(); };
+  const set = (m) => { stop(); t = clamp(m); state.playMin = t; paint(t); };
+  const fromX = (cx) => {
+    const r = ph.getBoundingClientRect();
+    return Math.round(((cx - r.left) / r.width * (endMin - startMin) + startMin) / 5) * 5;
+  };
+  const reveal = () => {
+    const wrap = sheet.parentElement;
+    const x = 124 + (t - startMin) / (endMin - startMin) * ph.offsetWidth;
+    if (x < wrap.scrollLeft + 154) wrap.scrollLeft = Math.max(0, x - 154);
+    else if (x > wrap.scrollLeft + wrap.clientWidth - 30) wrap.scrollLeft = x - wrap.clientWidth + 30;
+  };
+
+  handle.addEventListener('keydown', (ev) => {
+    const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -60, PageUp: 60 }[ev.key];
+    if (ev.key === 'Home') set(startMin);
+    else if (ev.key === 'End') set(endMin);
+    else if (step === undefined) return;
+    else set(t + step * (ev.shiftKey ? 6 : 1));
+    ev.preventDefault();
+    reveal();
+  });
+  const drag = (ev) => set(fromX(ev.clientX));
+  sheet.addEventListener('pointerdown', (ev) => {
+    const hit = ev.target.closest('.axis-track, .ph-handle');
+    if (!hit || ev.button) return;
+    ev.preventDefault();
+    hit.setPointerCapture(ev.pointerId);
+    handle.focus({ preventScroll: true });
+    drag(ev);
+    hit.addEventListener('pointermove', drag);
+    const end = () => { hit.removeEventListener('pointermove', drag); hit.removeEventListener('pointerup', end); hit.removeEventListener('pointercancel', end); };
+    hit.addEventListener('pointerup', end);
+    hit.addEventListener('pointercancel', end);
+  });
+  const ro = new ResizeObserver(() => paint(t));
+  ro.observe(ph);
+
+  if (fresh && !reduced() && t > startMin) {
+    const target = t;
+    const t0 = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - t0) / 700);
+      t = startMin + (target - startMin) * (1 - Math.pow(1 - p, 3));
+      paint(t);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else { raf = 0; t = target; }
+    };
+    paint(startMin);
+    raf = requestAnimationFrame(tick);
+  } else paint(t);
+}
+
 function renderWeeklyGrid() {
   const days = getWeekDays();
   const today = todayStr();
@@ -1514,7 +1618,7 @@ function renderWeeklyGrid() {
 
   const daysEl = $('booth-days');
   if (!daysEl.dataset.bound) {
-    bindRadioGroup(daysEl, (r) => { state.boothDay = r.dataset.day; renderWeeklyGrid(); renderCarpets(); });
+    bindRadioGroup(daysEl, (r) => { state.boothDay = r.dataset.day; state.drawBars = true; renderWeeklyGrid(); renderCarpets(); });
     daysEl.dataset.bound = '1';
   }
   const hadFocus = daysEl.contains(document.activeElement);
@@ -1567,11 +1671,15 @@ function renderWeeklyGrid() {
   const freeLine = laneCount === 1 ? 'Screen 1 is free all day.' : `Screens 1 to ${laneCount} are free all day.`;
   $('weekly-grid').innerHTML = `
     <div class="sheet" style="--hours:${hours}">
-      <div class="axis"><div class="axis-gutter">Screen</div><div class="axis-track">${ticks}</div></div>
+      <div class="stage"><div class="axis"><div class="axis-gutter">Screen</div><div class="axis-track">${ticks}</div></div>
       ${lanes}
+      ${events.length ? '<div class="ph"><div class="ph-line"><button type="button" class="ph-handle" role="slider" aria-label="Projector playhead, minutes on the booth sheet" aria-orientation="horizontal"></button></div></div></div>' : '</div>'}
+      ${events.length ? '<p class="ph-read" aria-hidden="true"></p>' : ''}
       ${events.length ? '' : `<p class="sheet-note">${freeLine}</p>`}
-      <p class="sheet-legend">Hatching marks the ${TRAILERS} minutes of trailers before each film. Minutes between bars are changeovers. Crossed bars clash.</p>
+      <p class="sheet-legend">Hatching marks the ${TRAILERS} minutes of trailers before each film. Minutes between bars are changeovers. Crossed bars clash. Drag the amber playhead along the time axis, or focus it and use the arrow keys, to see what is on screen.</p>
     </div>`;
+  if (events.length) mountPlayhead($('weekly-grid').querySelector('.sheet'), { events, startMin, endMin, today: state.boothDay === today, fresh: state.drawBars });
+  state.drawBars = false;
   const firstBar = $('weekly-grid').querySelector('.bar, .show-bar');
   const wrap = $('weekly-grid').closest('.sheet-wrap');
   wrap.scrollLeft = firstBar ? Math.max(0, firstBar.offsetLeft - 20) : 0;

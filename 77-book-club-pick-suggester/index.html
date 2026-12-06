@@ -336,7 +336,7 @@ h1, h2, h3, .display { font-family: var(--font-display); font-weight: 700; lette
   box-shadow: 0 1px 0 rgb(38 36 32 / 0.4), 0 10px 14px -8px rgb(38 36 32 / 0.5);
   overflow: hidden;
 }
-.cover img { width: 100%; height: 100%; object-fit: cover; }
+.cover img { width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; user-select: none; }
 .cover-fallback {
   width: 100%;
   height: 100%;
@@ -383,6 +383,12 @@ h1, h2, h3, .display { font-family: var(--font-display); font-weight: 700; lette
 .slip-author { display: block; font-size: 14px; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slip-meta { display: block; font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 2px; }
 
+.book-card { cursor: grab; }
+.book-card.lifted { opacity: 0.35; }
+.drag-ghost { position: fixed; z-index: 60; margin: 0; pointer-events: none; will-change: transform; box-shadow: 0 6px 0 rgb(38 36 32 / 0.25); }
+#shortlist-row .jar-stand { transition: transform 160ms ease-out; }
+#shortlist-row.drop-ready .jar-stand { transform: translateY(-4px); }
+#shortlist-row.drop-ready .jar-glass { background: rgb(169 207 198 / 0.95); }
 .arrive .book-card { animation: face-up 380ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
 @keyframes face-up { from { opacity: 0; transform: perspective(600px) rotateY(80deg); } }
 .kraft .cover { background: #b99a6b; box-shadow: 0 1px 0 rgb(38 36 32 / 0.4); }
@@ -633,6 +639,7 @@ h1, h2, h3, .display { font-family: var(--font-display); font-weight: 700; lette
 
 @media (prefers-reduced-motion: reduce) {
   .arrive .book-card { animation: fade-in 120ms linear both; animation-delay: 0ms; }
+  #shortlist-row .jar-stand { transition: none; }
   .chip::after, .pace-name::after { transition: none; }
   .slip, .drawer, .bean-card, .scrim { transition: opacity 120ms linear; }
   .drawer, .bean-card { transform: none; }
@@ -881,6 +888,7 @@ function makeCover(book, size, alt = '', eager = false) {
   const img = document.createElement('img');
   img.src = `https://covers.openlibrary.org/b/id/${book.coverId}-${size}.jpg`;
   img.alt = alt;
+  img.draggable = false;
   img.width = 200;
   img.height = 300;
   img.loading = eager ? 'eager' : 'lazy';
@@ -1330,7 +1338,7 @@ document.addEventListener('keydown', e => {
   trapFocus($('vote-overlay'), e);
 });
 
-function toggleShortlist(book) {
+function toggleShortlist(book, dragRect) {
   if (!book) return;
   const idx = state.shortlist.findIndex(b => b.key === book.key);
   let flip = null;
@@ -1340,7 +1348,7 @@ function toggleShortlist(book) {
       return;
     }
     const src = document.querySelector('#detail-top .cover');
-    flip = src ? src.getBoundingClientRect() : null;
+    flip = dragRect || (src ? src.getBoundingClientRect() : null);
     state.shortlist.push(book);
     if (!state.votes[book.key]) state.votes[book.key] = 0;
     toast(`Jar set out for ${book.title}`, 'success');
@@ -1410,7 +1418,7 @@ function renderShortlist() {
     thumb.classList.add('jar-thumb');
     li.querySelector('.jar-thumb-slot').replaceWith(thumb);
     li.querySelector('[data-act="vote"]').addEventListener('click', () => dropBean(book));
-    li.querySelector('[data-act="remove"]').addEventListener('click', () => toggleShortlist(book));
+    li.querySelector('[data-act="remove"]').addEventListener('click', e => tipOutJar(book, e.currentTarget));
     row.appendChild(li);
   }
 }
@@ -1425,6 +1433,96 @@ async function dropBean(book) {
   const m = await loadMotion();
   const bean = jarBtn && jarBtn.querySelector('.pile .bean:last-child');
   if (m && bean) m.animate(bean, { y: [-120, 0], rotate: [-70, 0], opacity: [0, 1] }, { type: 'spring', stiffness: 420, damping: 18 });
+  if (m && jarBtn) {
+    const slot = jarBtn.closest('.jar-slot');
+    jarBtn.animate({ transform: ['rotate(0deg)', 'rotate(-2.5deg)', 'rotate(1.5deg)', 'rotate(0deg)'] }, { duration: 420, delay: 120, easing: 'ease-out' });
+    slot.querySelector('.tally').animate({ transform: ['scale(1)', 'scale(1.35)', 'scale(1)'] }, { duration: 300, delay: 120, easing: 'ease-out' });
+  }
+}
+
+function tipOutJar(book, btn) {
+  const jar = btn.closest('.jar-slot').querySelector('.jar-stand');
+  if (reduceMotion.matches || !jar.animate) { toggleShortlist(book); return; }
+  btn.disabled = true;
+  jar.style.transformOrigin = '100% 100%';
+  jar.animate(
+    { transform: ['rotate(0deg)', 'rotate(-22deg) translateY(-6px)'], opacity: [1, 0] },
+    { duration: 260, easing: 'ease-in', fill: 'forwards' }
+  ).finished.then(() => toggleShortlist(book), () => toggleShortlist(book));
+}
+
+let suppressClick = false;
+function initCoverDrag() {
+  const grid = $('books-grid');
+  let drag = null;
+  const jarUnder = (x, y) => {
+    const el = document.elementFromPoint(x, y);
+    return el && el.closest('#shortlist-row');
+  };
+  let scrollRaf = 0, lastX = 0, lastY = 0;
+  const updateTarget = () => $('shortlist-row').classList.toggle('drop-ready', !!jarUnder(lastX, lastY));
+  const autoScroll = () => {
+    scrollRaf = 0;
+    if (!drag || !drag.ghost) return;
+    const edge = 90, h = window.innerHeight;
+    const speed = lastY < edge ? -(edge - lastY) / 4 : lastY > h - edge ? (lastY - (h - edge)) / 4 : 0;
+    if (!speed) return;
+    window.scrollBy(0, speed);
+    updateTarget();
+    scrollRaf = requestAnimationFrame(autoScroll);
+  };
+  const end = () => {
+    cancelAnimationFrame(scrollRaf);
+    scrollRaf = 0;
+    if (!drag) return;
+    if (drag.ghost) drag.ghost.remove();
+    drag.card.classList.remove('lifted');
+    $('shortlist-row').classList.remove('drop-ready');
+    drag = null;
+  };
+  grid.addEventListener('pointerdown', e => {
+    const card = e.target.closest('.book-card[data-key]');
+    if (!card || e.pointerType === 'touch' || e.button !== 0) return;
+    drag = { card, x: e.clientX, y: e.clientY, id: e.pointerId, ghost: null };
+  });
+  grid.addEventListener('dragstart', e => e.preventDefault());
+  window.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.ghost) {
+      if (Math.hypot(dx, dy) < 8) return;
+      const cover = drag.card.querySelector('.cover');
+      const r = cover.getBoundingClientRect();
+      const ghost = cover.cloneNode(true);
+      ghost.classList.add('drag-ghost');
+      ghost.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+      document.body.appendChild(ghost);
+      drag.ghost = ghost;
+      drag.card.classList.add('lifted');
+    }
+    drag.ghost.style.transform = `translate(${dx}px, ${dy}px) rotate(${Math.max(-8, Math.min(8, dx / 20))}deg) scale(1.05)`;
+    lastX = e.clientX; lastY = e.clientY;
+    updateTarget();
+    if (!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll);
+  });
+  window.addEventListener('pointerup', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.ghost) { end(); return; }
+    const key = drag.card.dataset.key;
+    const book = state.suggestions.find(b => b.key === key);
+    const rect = drag.ghost.getBoundingClientRect();
+    const over = jarUnder(e.clientX, e.clientY);
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
+    end();
+    if (!over || !book) return;
+    if (state.shortlist.some(b => b.key === key)) toast(`${book.title} already has a jar`);
+    else toggleShortlist(book, rect);
+  });
+  window.addEventListener('pointercancel', end);
+  grid.addEventListener('click', e => {
+    if (suppressClick) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
 }
 
 function generateVoteUrl() {
@@ -1597,6 +1695,7 @@ function init() {
   renderHistoryList();
   renderShortlist();
   renderSuggestions();
+  initCoverDrag();
   checkApiStatus();
   checkVoteMode();
 }

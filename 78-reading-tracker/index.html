@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Reading pile</title>
 <meta name="description" content="A reading log kept as a pile of books against a door frame, with a class wall for teachers.">
+<script>document.documentElement.classList.add('booting');Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]).then(()=>document.documentElement.classList.remove('booting'));</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Cabin:wght@400;500;600&family=Schoolbell&display=swap" rel="stylesheet">
@@ -14,6 +15,7 @@
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
+.booting .wall, .booting .floor { visibility: hidden; }
 html { overflow-x: clip; }
 body {
   overflow-x: clip;
@@ -246,10 +248,19 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.125r
 }
 .book-wrap .spine { margin-right: 30px; width: calc(100% - 30px); }
 .tab-card {
-  position: absolute; left: 0; width: 30px; height: 16px; background: var(--color-tape);
+  position: absolute; left: 0; top: 0; width: 30px; height: 16px; background: var(--color-tape);
   border: 1px solid #b9ab78; border-left: 0; border-radius: 0 3px 3px 0; box-shadow: 1px 1px 0 var(--color-shadow);
-  bottom: calc(var(--p) * (100% - 16px)); transition: bottom var(--dur-base) var(--ease-out);
+  translate: 0 calc((1 - var(--p)) * (var(--th) - 16px)); transition: translate 320ms var(--ease-out);
 }
+.tab.dragging .tab-card { transition: none; }
+.tab:focus-visible .tab-card, .tab.dragging .tab-card { scale: 1.12 1.25; transform-origin: left center; }
+.tab-card { transition: translate 320ms var(--ease-out), scale 140ms var(--ease-out); }
+@media (hover: hover) {
+  .row:not(.reading) .spine { transition: filter var(--dur-base), opacity var(--dur-base), outline-offset var(--dur-fast), translate 180ms var(--ease-out); }
+  .row:not(.reading) .spine:hover { translate: 7px 0; }
+}
+.goal-line.bump { animation: goal-bump 900ms var(--ease-out); }
+@keyframes goal-bump { 30% { opacity: 0.25; } 60% { opacity: 1; } }
 .tab:focus-visible { outline-offset: 2px; }
 
 .lean-area {
@@ -469,7 +480,9 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.125r
 }
 @media (prefers-reduced-motion: reduce) {
   .mark.fresh::before { animation: none; }
-  .tab-card, .toast, .record { transition: none; }
+  .tab-card, .toast, .record, .spine { transition: none !important; }
+  .goal-line.bump { animation: none; }
+  .row:not(.reading) .spine:hover { translate: none; }
 }
 </style>
 </head>
@@ -755,7 +768,11 @@ function playMotion(before) {
     const a = before.get(id);
     const b = el.getBoundingClientRect();
     if (!a) {
-      if (id === add) M.animate(el, { opacity: [0, 1], transform: ['translateX(48px)', 'translateX(0px)'] }, { type: 'spring', stiffness: 220, damping: 20 });
+      if (id === add) {
+        M.animate(el, { opacity: [0, 1], transform: ['translateX(48px)', 'translateX(0px)'] }, { type: 'spring', stiffness: 220, damping: 20 });
+        const lean = el.querySelector('.lean');
+        if (lean) lean.animate({ rotate: ['-14deg', '0deg'] }, { duration: 520, easing: 'cubic-bezier(.3,1.5,.5,1)', delay: 120, fill: 'backwards' });
+      }
       return;
     }
     const dx = a.left - b.left, dy = a.top - b.top;
@@ -1141,7 +1158,7 @@ function renderScene() {
     parts.push(`<div class="goal-line" style="bottom:${goalH}px" aria-hidden="true"><span class="goal-label">${goal} books, about here</span></div>`);
     parts.push(`<div class="empty-pile"><div class="chalk" aria-hidden="true"></div><p>Your first book goes here</p><button type="button" class="btn-primary" id="btn-first">Add your first book</button></div>`);
   } else {
-    parts.push(`<div class="goal-line" style="bottom:${goalH}px" aria-hidden="true"><span class="goal-label">${goal} books, ${fin.length ? 'about here' : 'to go'}</span></div>`);
+    parts.push(`<div class="goal-line${justFinished ? ' bump' : ''}" style="bottom:${goalH}px" aria-hidden="true"><span class="goal-label">${goal} books, ${fin.length ? 'about here' : 'to go'}</span></div>`);
     if (show('reading') && reading.length) {
       parts.push(`<p class="cap-line">Reading now <span class="n">${reading.length}</span></p><div role="list" aria-label="Books being read">`);
       reading.forEach(b => {
@@ -1152,7 +1169,7 @@ function renderScene() {
         parts.push(`<div class="row reading" role="listitem" data-flip="${b.id}"><div class="jamb-cell" aria-hidden="true"></div>
           <div class="book-wrap" style="--rot:${rot}deg;--w:${w}px">
             ${spineBtn(b, 'reading-spine', `--w:${w}px;height:${h}px;`)}<span class="spine-title">${esc(b.title)}</span><span class="spine-meta">${b.pages ? `page ${b.currentPage} of ${b.pages}` : `page ${b.currentPage}`}</span></button>
-            ${b.pages > 0 ? `<div class="tab" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Bookmark in ${esc(b.title)}" aria-valuemin="0" aria-valuemax="${b.pages}" aria-valuenow="${b.currentPage}" aria-valuetext="page ${b.currentPage} of ${b.pages}" data-book-id="${b.id}" data-fk="tab:${b.id}" style="--p:${p};height:${h}px"><span class="tab-card"></span></div>` : ''}
+            ${b.pages > 0 ? `<div class="tab" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Bookmark in ${esc(b.title)}" aria-valuemin="0" aria-valuemax="${b.pages}" aria-valuenow="${b.currentPage}" aria-valuetext="page ${b.currentPage} of ${b.pages}" data-book-id="${b.id}" data-fk="tab:${b.id}" style="--p:${p};--th:${h}px;height:${h}px"><span class="tab-card"></span></div>` : ''}
           </div></div>`);
       });
       parts.push('</div>');
@@ -1488,6 +1505,7 @@ document.addEventListener('pointerdown', (e) => {
   const b = books.find(x => x.id === tab.dataset.bookId);
   if (!b) return;
   drag = { tab, b, page: b.currentPage };
+  tab.classList.add('dragging');
   tab.setPointerCapture(e.pointerId);
   tab.focus();
   moveDrag(e);
@@ -1503,6 +1521,7 @@ document.addEventListener('pointermove', moveDrag);
 document.addEventListener('pointerup', () => {
   if (!drag) return;
   const { b, page } = drag;
+  drag.tab.classList.remove('dragging');
   drag = null;
   setPage(b, page);
 });
