@@ -397,6 +397,19 @@ main { overflow-x: clip; }
 .slats30 li { background: repeating-linear-gradient(45deg, oklch(60% 0.008 70 / 0.5) 0 3px, transparent 3px 6px), var(--primer); height: 28%; border: 1px solid var(--creosote); }
 .slats30 li.up { background: var(--flood); height: 100%; box-shadow: 0 0 8px var(--flood-glow); }
 .slats30.blank li { height: 28%; opacity: 0.6; }
+.slats30 li { transform-origin: bottom; }
+.slats30.play li { animation: slat-rise 380ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 16ms); }
+.slats30.play li.up { animation-name: slat-rise, slat-flood; animation-duration: 380ms, 520ms; animation-delay: calc(var(--i) * 16ms), calc(var(--i) * 16ms + 260ms); animation-fill-mode: backwards, none; }
+@keyframes slat-rise { from { transform: scaleY(0.2); opacity: 0; } }
+@keyframes slat-flood { 40% { transform: scaleY(1.06); filter: brightness(1.25); } }
+.rate-sentence.play { animation: rise-in 420ms var(--ease-out) backwards; }
+@keyframes rise-in { from { transform: translateY(6px); opacity: 0; } }
+.rota.play .lv { animation: lamp-on 460ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 70ms + var(--r, 0) * 40ms); }
+@keyframes lamp-on { 0% { opacity: 0; transform: scaleX(0.6); } 55% { opacity: 1; } 70% { transform: scaleX(1.08); } }
+.roll.unrolling { animation: roll-drop 520ms var(--ease-out) backwards; }
+.roll.unrolling .roll-end { animation: roll-spin 700ms var(--ease-out) backwards; }
+@keyframes roll-drop { from { transform: translateY(-14px) rotate(-1.2deg); opacity: 0; } }
+@keyframes roll-spin { from { transform: rotate(-300deg); } }
 .slats30-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 14px; color: var(--creosote-2); font-weight: 500; }
 .rate-note { margin-top: 12px; font-size: 15px; color: var(--creosote-2); }
 
@@ -805,6 +818,9 @@ const categoryPresets = {
   custom:     { headline: '{{weather}} day in {{city}}', desc: 'This is your own copy. Change it above.', cta: 'Learn more' },
 };
 
+let lastSimKey = '';
+let lastRotaKey = '';
+let newRollId = null;
 const state = {
   location: null,
   weather: null,
@@ -1196,7 +1212,7 @@ function renderCampaignList() {
   const shown = shownCampaign();
   el.innerHTML = state.campaigns.map(c => {
     const n = ruleWords(c).length;
-    return `<div class="roll${c.id === shown?.id ? ' selected' : ''}${c.paused ? ' paused' : ''}" data-id="${c.id}" style="--hue:${categoryHues[c.category] ?? 80}">
+    return `<div class="roll${c.id === newRollId ? ' unrolling' : ''}${c.id === shown?.id ? ' selected' : ''}${c.paused ? ' paused' : ''}" data-id="${c.id}" style="--hue:${categoryHues[c.category] ?? 80}">
       <button type="button" class="roll-pick" data-act="pick" aria-pressed="${c.id === shown?.id}">
         <span class="roll-end" aria-hidden="true"></span>
         <span><span class="roll-name">${esc(c.name)}</span><span class="roll-meta">${esc(categoryLabels[c.category] || c.category)}, ${n} condition${n !== 1 ? 's' : ''}${c.paused ? ', paused' : ''}</span></span>
@@ -1375,13 +1391,16 @@ function renderForecastTable() {
     </th>`).join('');
 
   const body = active.length
-    ? active.map(c => `<tr><th scope="row">${esc(c.name)}</th>${state.forecast.map(day => {
+    ? active.map((c, ri) => `<tr style="--r:${ri}"><th scope="row">${esc(c.name)}</th>${state.forecast.map((day, di) => {
         const { allMet } = evalCampaign(c, dailyDataPoint(day));
-        return `<td><i class="lv ${allMet ? 'up' : 'down'}" aria-hidden="true"></i><span class="sr">${allMet ? 'up' : 'down'}</span></td>`;
+        return `<td><i class="lv ${allMet ? 'up' : 'down'}" style="--i:${di}" aria-hidden="true"></i><span class="sr">${allMet ? 'up' : 'down'}</span></td>`;
       }).join('')}</tr>`).join('')
     : `<tr><td class="empty-row" colspan="8">No bills on the rack yet, so every plate is bare.</td></tr>`;
 
-  wrap.innerHTML = `<div class="rota-scroll"><table class="rota" aria-label="Seven-day rota of which bills are up">
+  const rotaKey = active.map(c => c.id + JSON.stringify(c.conditions) + JSON.stringify(c.thresholds)).join('|') + state.forecast.map(d => d.date + d.tempMax + d.code).join('');
+  const playRota = rotaKey !== lastRotaKey;
+  lastRotaKey = rotaKey;
+  wrap.innerHTML = `<div class="rota-scroll"><table class="rota${playRota ? ' play' : ''}" aria-label="Seven-day rota of which bills are up">
     <thead><tr><th scope="col" class="corner">Bill</th>${head}</tr></thead>
     <tbody>${body}</tbody>
   </table></div>`;
@@ -1393,6 +1412,7 @@ function renderSimulation() {
   if (!campaign) {
     content.innerHTML = `<p class="rate-sentence">Pick a bill from the store to see how often it would have gone up last month.</p>
       <ol class="slats30 blank" aria-hidden="true">${'<li></li>'.repeat(30)}</ol>`;
+    lastSimKey = '';
     return;
   }
 
@@ -1420,8 +1440,11 @@ function renderSimulation() {
     ? `Up on ${daysActive} of 30 days, longest run ${maxRun} day${maxRun !== 1 ? 's' : ''}.`
     : `Stayed down all month: ${city} never met ${ruleWords(campaign).join(' and ') || 'a rule'}.`;
 
-  content.innerHTML = `<p class="rate-sentence">${esc(sentence)}</p>
-    <ol class="slats30" aria-label="Last 30 days for ${esc(campaign.name)}">${days.map((up, i) => `<li class="${up ? 'up' : ''}" aria-label="Day ${i + 1}: ${up ? 'up' : 'down'}"></li>`).join('')}</ol>
+  const simKey = campaign.id + days.join('');
+  const play = simKey !== lastSimKey;
+  lastSimKey = simKey;
+  content.innerHTML = `<p class="rate-sentence${play ? ' play' : ''}">${esc(sentence)}</p>
+    <ol class="slats30${play ? ' play' : ''}" aria-label="Last 30 days for ${esc(campaign.name)}">${days.map((up, i) => `<li class="${up ? 'up' : ''}" style="--i:${i}" aria-label="Day ${i + 1}: ${up ? 'up' : 'down'}"></li>`).join('')}</ol>
     <div class="slats30-axis" aria-hidden="true"><span>30 days ago</span><span>Yesterday</span></div>
     <p class="rate-note">Simulated from today's sky, not a forecast.</p>`;
 }
@@ -1458,7 +1481,9 @@ $('btnSave').addEventListener('click', () => {
   state.campaigns.push(campaign);
   db.campaigns.save(state.campaigns);
   state.selectedCampaignId = campaign.id;
+  newRollId = campaign.id;
   renderAll();
+  newRollId = null;
   toast(`${name} is pasted up.`, 'success');
 });
 

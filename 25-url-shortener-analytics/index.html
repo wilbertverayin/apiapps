@@ -64,6 +64,7 @@ ol, ul { list-style: none; }
 }
 .venue-name:hover, .venue-name:focus { border-bottom-color: var(--color-ink-muted); }
 .venue-tail { font: 400 var(--text-lg)/1.2 var(--font-display); color: var(--color-ink-muted); }
+@media (max-width: 640px) { .venue-tail { flex-basis: 100%; } }
 .sign-sub { font-size: var(--text-sm); color: var(--color-ink-muted); max-width: 34ch; margin-inline: auto; }
 .print-status { margin-top: 14px; font-size: var(--text-sm); color: var(--color-ink-muted); display: inline-flex; align-items: center; gap: 8px; }
 .print-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--chrome); }
@@ -165,6 +166,11 @@ ol, ul { list-style: none; }
 }
 .lift-in { animation: lift 240ms var(--ease-out); }
 @keyframes lift { from { transform: none; } to { transform: translateY(-8px) rotate(-2.5deg); } }
+.sheet-in { animation: sheet-in 280ms var(--ease-out); }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(14px); } }
+.kick-in { animation: kick 520ms ease-out; }
+@keyframes kick { 0%, 100% { transform: translateY(-8px) rotate(-2.5deg); } 30% { transform: translateY(-8px) rotate(4deg); } 65% { transform: translateY(-8px) rotate(-5deg); } }
+@media (pointer: fine) { #link-rows { cursor: grab; } #link-rows.dragging { cursor: grabbing; user-select: none; scroll-snap-type: none; } }
 
 .links-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 0 20px; }
 .bare { display: flex; }
@@ -738,6 +744,7 @@ function selectHanger(id) {
   if (!activeLinkId) return;
   const row = $('link-rows').querySelector(`[data-id="${CSS.escape(id)}"]`);
   animateEl(row?.querySelector('.swing'), { y: [0, -8], rotate: [0, -2.5] }, { type: 'spring', stiffness: 260, damping: 14 }, 'lift-in');
+  animateEl($('claim-sheet'), { opacity: [0, 1], y: [14, 0] }, { duration: 0.28, ease: 'easeOut' }, 'sheet-in');
   const sheet = $('claim-sheet');
   const top = sheet.getBoundingClientRect().top;
   if (top > innerHeight * 0.55 || top < 0) sheet.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
@@ -747,6 +754,36 @@ $('link-rows').addEventListener('click', e => {
   const row = e.target.closest('.link-row');
   if (row && !row.classList.contains('dim')) selectHanger(row.dataset.id);
 });
+(() => {
+  const rail = $('link-rows');
+  let start = null, vel = 0, last = 0, lastX = 0, moved = false, raf = 0;
+  const lean = v => rail.querySelectorAll('.swing').forEach(el => { el.style.rotate = v ? `${v}deg` : ''; });
+  const settle = () => {
+    if (reduceMotion.matches || Math.abs(vel) < 0.2) { vel = 0; lean(0); rail.classList.remove('dragging'); return; }
+    rail.scrollLeft -= vel; vel *= 0.93;
+    lean(Math.max(-9, Math.min(9, vel * 0.6)));
+    raf = requestAnimationFrame(settle);
+  };
+  rail.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || rail.scrollWidth <= rail.clientWidth) return;
+    cancelAnimationFrame(raf);
+    start = { x: e.clientX, left: rail.scrollLeft }; lastX = e.clientX; last = e.timeStamp; vel = 0; moved = false;
+  });
+  window.addEventListener('pointermove', e => {
+    if (!start) return;
+    if (!moved && Math.abs(e.clientX - start.x) < 5) return;
+    moved = true; rail.classList.add('dragging');
+    rail.scrollLeft = start.left - (e.clientX - start.x);
+    const dt = Math.max(e.timeStamp - last, 1);
+    vel = 0.6 * vel + 0.4 * ((e.clientX - lastX) / dt) * 16;
+    last = e.timeStamp; lastX = e.clientX;
+    if (!reduceMotion.matches) lean(Math.max(-9, Math.min(9, vel * 0.6)));
+  });
+  const end = () => { if (!start) return; start = null; if (moved) settle(); };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+  rail.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+})();
 $('link-rows').addEventListener('keydown', e => {
   const opts = [...$('link-rows').querySelectorAll('.link-row:not(.dim)')];
   const i = opts.indexOf(document.activeElement);
@@ -912,6 +949,7 @@ function renderDetail(link) {
     toast(`Claim logged on hook ${hookNo(link)}`, 'success');
     freshId = link.id;
     renderLinks();
+    animateEl($('link-rows').querySelector(`[data-id="${CSS.escape(link.id)}"] .swing`), { y: [-8, -8, -8, -8], rotate: [-2.5, 4, -5, -2.5] }, { duration: 0.52, ease: 'easeOut' }, 'kick-in');
   });
 }
 
@@ -1110,6 +1148,7 @@ function copyText(text, btn) {
       clearTimeout(copyTimer);
       copyTimer = setTimeout(() => { btn.classList.remove('copied'); btn.textContent = orig; }, 1800);
     }
+    if (btn && !reduceMotion.matches) btn.animate({ transform: ['none', 'translateY(-7px) rotate(-3deg)', 'none'] }, { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)' });
     toast('Copied', 'success');
   }).catch(() => toast('Copy failed', 'error'));
 }

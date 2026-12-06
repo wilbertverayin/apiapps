@@ -143,6 +143,16 @@ h2 {
 .lamp.lamp-answers { background: var(--lamp-answers); box-shadow: 0 0 10px 1px oklch(72% 0.17 150 / 0.55); }
 .lamp.lamp-dead { background: var(--lamp-dead); box-shadow: 0 0 10px 1px oklch(63% 0.2 32 / 0.55); }
 .lamp.lamp-opal { background: var(--lamp-opal); box-shadow: 0 0 0 2px var(--board), 0 0 0 3px var(--lamp-opal); border: 1px dashed var(--carbon-soft); }
+.lamp.lit { animation: lamp-lit 340ms var(--ease-out) backwards; }
+@keyframes lamp-lit { 0% { transform: scale(0.4); opacity: 0.2; } 55% { transform: scale(1.4); opacity: 1; } }
+.ledger.arrive tbody tr { animation: row-in 280ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 32ms); }
+@keyframes row-in { from { transform: translateY(10px); opacity: 0; } }
+.slip.landing { animation: slip-land 460ms var(--ease-out) backwards; }
+@keyframes slip-land { 0% { transform: translateY(-34px) rotate(-3deg); opacity: 0; } 60% { opacity: 1; } }
+.modal-backdrop.open { animation: modal-fade 160ms linear; }
+.modal-backdrop.open .tariff-card { animation: card-pin 380ms var(--ease-out); }
+@keyframes modal-fade { from { opacity: 0; } }
+@keyframes card-pin { from { transform: translateY(-28px) rotate(-2deg); opacity: 0; } 55% { opacity: 1; } }
 .lamp.lamp-dead::after {
   content: "";
   position: absolute; inset: 0;
@@ -1116,6 +1126,7 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
   .lamp, .key, .lamp-key, .csv-sheet, .slip, .toast, .lever-cap, .key-slip { transition: none; }
   .combo-list { animation: none; }
+  .lamp.lit, .ledger.arrive tbody tr, .slip.landing, .modal-backdrop.open, .modal-backdrop.open .tariff-card { animation: none; }
   .spinner { animation-duration: 1.6s; }
 }
 .nil { color: var(--ink-dim); font-style: normal; }
@@ -1578,6 +1589,8 @@ function addToHistory(phoneObj, status, raw) {
   history = [entry, ...history.filter(h => h.e164 !== entry.e164 && h.raw !== raw)].slice(0, 20);
   saveHistory();
   renderHistory();
+  const slip = $('history-list').querySelector('li .slip');
+  if (slip) { slip.classList.add('landing'); slip.addEventListener('animationend', () => slip.classList.remove('landing'), { once: true }); }
 }
 
 function syncLever() {
@@ -2128,7 +2141,13 @@ function lightJacks(from, to) {
   const lamps = $('jack-strips').querySelectorAll('.jack .lamp');
   for (let i = from; i < Math.min(to, lamps.length); i++) {
     const r = bulkResults[i];
-    if (r) lamps[i].className = 'lamp ' + STATUS[r.status].lamp;
+    if (!r) continue;
+    const cls = STATUS[r.status].lamp;
+    if (lamps[i].classList.contains(cls)) continue;
+    lamps[i].className = 'lamp ' + cls;
+    if (reduceMotion.matches) continue;
+    lamps[i].style.animationDelay = Math.min((i - from) * 45, 900) + 'ms';
+    lamps[i].classList.add('lit');
   }
 }
 function setJackProgress(done, total, text) {
@@ -2277,6 +2296,10 @@ function renderBulkResults() {
   html += '</tbody></table></div>';
   area.innerHTML = html;
   bindRadioGroup($('lamp-keys'), applyFilter);
+  const ledger = $('ledger');
+  [...ledger.tBodies[0].rows].forEach((row, i) => row.style.setProperty('--i', Math.min(i, 14)));
+  ledger.classList.add('arrive');
+  setTimeout(() => ledger.classList.remove('arrive'), 1000);
 }
 
 async function applyFilter(f) {

@@ -109,11 +109,12 @@ h1, h2, h3 { text-wrap: balance; line-height: 1.15; }
 .fi-instagram { width: 12px; height: 15px; }
 .fi-linkedin { width: 20px; height: 9px; }
 .poster-stage { display: flex; justify-content: center; padding: 14px 8px 26px; background: repeating-linear-gradient(90deg, transparent 0 79px, #ffffff08 79px 80px), linear-gradient(#0f2227, #0d1d21); border: 1px solid #24393F; border-radius: 4px; margin-bottom: 18px; min-height: 340px; }
-.poster { position: relative; background: var(--paper); color: var(--ink-dark); width: 100%; max-width: 480px; min-height: 250px; padding: 28px 26px 20px; box-shadow: 0 16px 28px -12px #000, 0 2px 0 var(--paper-edge); transform: rotate(-0.6deg); align-self: flex-start; transition: max-width 320ms var(--ease-out), min-height 320ms var(--ease-out); display: flex; flex-direction: column; }
+.poster { position: relative; background: var(--paper); color: var(--ink-dark); width: 100%; max-width: 480px; min-height: 250px; padding: 28px 26px 20px; box-shadow: 0 16px 28px -12px #000, 0 2px 0 var(--paper-edge); transform: rotate(-0.6deg); align-self: flex-start; display: flex; flex-direction: column; }
 .poster[data-frame="instagram"] { max-width: 360px; min-height: 440px; }
 .poster[data-frame="linkedin"] { max-width: 640px; min-height: 220px; }
 .poster.settle { animation: settle 520ms var(--ease-out); }
 @keyframes settle { from { transform: rotate(-1.5deg) translateY(-6px); } to { transform: rotate(-0.6deg); } }
+.stamp { position: absolute; right: 18px; bottom: 16px; padding: 4px 14px; border: 3px solid #8A2F22; border-radius: 4px; color: #8A2F22; font-weight: 800; font-size: 1.5rem; transform: rotate(-11deg); opacity: 0; pointer-events: none; }
 .tape { position: absolute; top: -10px; width: 74px; height: 22px; background: #E7D9A0cc; border: 1px solid #C9B97A66; }
 .tape.tl { left: -16px; transform: rotate(-38deg); }
 .tape.tr { right: -16px; transform: rotate(36deg); }
@@ -166,8 +167,11 @@ h1, h2, h3 { text-wrap: balance; line-height: 1.15; }
 .sign::before { content: ""; position: absolute; top: 0; left: 20px; right: 20px; height: 4px; background: var(--mortar); border-radius: 2px; }
 .chain { position: absolute; top: 4px; width: 2px; height: 34px; background: var(--mortar); }
 .chain.c1 { left: 52px; } .chain.c2 { right: 52px; }
-.sign-board { position: relative; display: block; height: 96px; transform-style: preserve-3d; transition: transform 420ms var(--ease-out); }
-.sign[aria-checked="true"] .sign-board { transform: rotateY(180deg); }
+.sign-board { --flip: 0; --drag: 0deg; position: relative; display: block; height: 96px; transform-style: preserve-3d; transition: transform 420ms var(--ease-out); transform: rotateY(calc(var(--flip) * 180deg + var(--drag))); }
+.sign[aria-checked="true"] .sign-board { --flip: 1; }
+.sign { touch-action: pan-y; cursor: grab; }
+.sign.dragging { cursor: grabbing; }
+.sign.dragging .sign-board { transition: none; }
 .face { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 10px; border-radius: 8px; font-weight: 800; font-size: 1.3125rem; line-height: 1.15; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .face-off { background: #211E1B; color: #D8CFBE; border: 3px dashed var(--mortar); }
 .face-on { background: #2A0F19; color: #FFE3EA; border: 3px solid var(--rose); transform: rotateY(180deg); text-shadow: 0 0 8px var(--rose); box-shadow: 0 0 16px #FF5C8666, inset 0 0 12px #FF5C8644; }
@@ -350,7 +354,7 @@ h1, h2, h3 { text-wrap: balance; line-height: 1.15; }
 
       <div class="poster-stage">
         <div class="poster paper blank" id="poster" role="tabpanel" aria-label="Post preview" data-frame="twitter">
-          <span class="tape tl" aria-hidden="true"></span><span class="tape tr" aria-hidden="true"></span>
+          <span class="tape tl" aria-hidden="true"></span><span class="tape tr" aria-hidden="true"></span><span class="stamp" id="poster-stamp" aria-hidden="true"></span>
           <div class="poster-head">
             <span class="poster-swatch" aria-hidden="true"></span>
             <span class="poster-venue" id="poster-venue">Your bar</span>
@@ -918,6 +922,33 @@ function setKind(kind) {
   kindGroup.select(kindGroup.items.find((i) => i.dataset.kind === kind));
 }
 
+function retape() {
+  if (reduceMotion) return;
+  const poster = $('poster');
+  poster.classList.remove('settle');
+  void poster.offsetWidth;
+  poster.classList.add('settle');
+  poster.addEventListener('animationend', (e) => { if (e.target === poster) poster.classList.remove('settle'); }, { once: true });
+}
+
+function stampPoster(word) {
+  const stamp = $('poster-stamp');
+  stamp.textContent = word;
+  stamp.getAnimations().forEach((a) => a.cancel());
+  if (reduceMotion) {
+    stamp.style.opacity = 1;
+    setTimeout(() => { stamp.style.opacity = 0; }, 1800);
+    return;
+  }
+  stamp.animate([
+    { opacity: 0, transform: 'rotate(-11deg) scale(1.9)', offset: 0 },
+    { opacity: 0.92, transform: 'rotate(-11deg) scale(0.94)', offset: 0.22 },
+    { opacity: 0.92, transform: 'rotate(-11deg) scale(1)', offset: 0.34 },
+    { opacity: 0.92, transform: 'rotate(-11deg) scale(1)', offset: 0.85 },
+    { opacity: 0, transform: 'rotate(-11deg) scale(1)', offset: 1 },
+  ], { duration: 2200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+}
+
 function openPostGenerator(event, teamName, template) {
   currentMatchData = { event, teamName };
   setKind(template);
@@ -927,12 +958,7 @@ function openPostGenerator(event, teamName, template) {
   updatePostNowButton();
   const poster = $('poster');
   poster.classList.remove('blank');
-  if (!reduceMotion) {
-    poster.classList.remove('settle');
-    void poster.offsetWidth;
-    poster.classList.add('settle');
-    poster.addEventListener('animationend', () => poster.classList.remove('settle'), { once: true });
-  }
+  retape();
   if (poster.getBoundingClientRect().top < 0 || poster.getBoundingClientRect().top > innerHeight - 160) {
     $('window').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }
@@ -1040,6 +1066,7 @@ const frameGroup = radioGroup($('frame-group'), (tab) => {
   activePlatform = tab.dataset.platform;
   $('poster').dataset.frame = activePlatform;
   generatePost();
+  retape();
 });
 const voiceGroup = radioGroup($('voice-group'), (pill) => {
   activeTone = pill.dataset.tone;
@@ -1059,6 +1086,7 @@ $('btn-copy').addEventListener('click', () => {
   if (!text || text === PLACEHOLDER) return;
   navigator.clipboard.writeText(text).then(() => {
     toast('Post copied', 'success');
+    stampPoster('Copied');
     savePost(text);
   }).catch(() => toast('Copy failed. Select the text instead.', 'error'));
 });
@@ -1093,6 +1121,41 @@ const autopostToggle = $('autopost-toggle');
 const autopostSwitch = $('autopost-switch');
 const scheduleStatus = $('schedule-status');
 const pollMs = (s) => Number(s.interval) * 60 * 1000;
+
+let suppressClick = false;
+autopostSwitch.addEventListener('click', (e) => {
+  if (!suppressClick || e.detail === 0) { suppressClick = false; return; }
+  suppressClick = false;
+  e.stopImmediatePropagation();
+}, true);
+autopostSwitch.addEventListener('pointerdown', (e) => {
+  suppressClick = false;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const startX = e.clientX;
+  const board = autopostSwitch.querySelector('.sign-board');
+  let dx = 0;
+  const move = (m) => {
+    dx = m.clientX - startX;
+    if (Math.abs(dx) < 6 && !autopostSwitch.classList.contains('dragging')) return;
+    autopostSwitch.classList.add('dragging');
+    board.style.setProperty('--drag', `${Math.max(-70, Math.min(70, dx * 0.6))}deg`);
+  };
+  const up = (e) => {
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
+    const dragged = autopostSwitch.classList.contains('dragging');
+    autopostSwitch.classList.remove('dragging');
+    board.style.removeProperty('--drag');
+    if (dragged) {
+      if (Math.abs(dx) > 40) autopostSwitch.click();
+      suppressClick = e.pointerType !== 'touch' && autopostSwitch.contains(e.target);
+    }
+  };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+});
 
 function renderSwitch(swing) {
   const on = autopostToggle.checked;
@@ -1325,6 +1388,7 @@ async function postToMeta() {
 
   if (posted.length) {
     toast(`Posted to ${posted.join(' and ')}`, 'success');
+    stampPoster('Posted');
     savePost(text);
   }
   if (errors.length) {

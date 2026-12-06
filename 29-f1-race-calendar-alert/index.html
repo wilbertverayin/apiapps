@@ -586,6 +586,18 @@ ul { list-style: none; }
   .pass { padding: 38px 20px 22px; }
 }
 
+.car {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  width: 26px;
+  height: 12px;
+  pointer-events: none;
+  will-change: transform;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 12'%3E%3Cpath d='M1 8h4l2-5h9l3 3h7l-1 3H1z' fill='%23f2efe6'/%3E%3Ccircle cx='7' cy='10' r='2.2' fill='%23f2efe6' stroke='%2333363a' stroke-width='1.2'/%3E%3Ccircle cx='20' cy='10' r='2.2' fill='%23f2efe6' stroke='%2333363a' stroke-width='1.2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .corner { animation: none; }
   .lap-done, .toast, .corner, .btn-download { transition: none; }
@@ -1078,11 +1090,49 @@ function stepRound(delta, focus) {
 function selectRound(round, { focus = false } = {}) {
   const changed = state.selected !== round;
   const had = state.selected !== null;
+  const from = state.selected;
   state.selected = round;
   updateSelection();
+  if (changed && had) driveCar(from, round);
   if (changed) renderSheet(had);
   updateEarlierLater();
   if (focus) $(`corner-${round}`)?.focus();
+}
+
+function lapPoint(round) {
+  const path = $('lap-path');
+  const n = state.races.length;
+  const i = state.races.findIndex(r => r.round === round);
+  return { i, s: state.pathLen * (i + 0.5) / n, path };
+}
+
+let carAnim = null;
+function driveCar(fromRound, toRound) {
+  if (reduceMotion || !state.pathLen) return;
+  const a = lapPoint(fromRound), b = lapPoint(toRound);
+  if (a.i < 0 || b.i < 0 || a.i === b.i) return;
+  const grid = $('calendar-grid');
+  const w = grid.clientWidth, h = grid.clientHeight;
+  const steps = Math.min(28, Math.max(4, Math.abs(b.i - a.i) * 3));
+  const frames = [];
+  for (let k = 0; k <= steps; k++) {
+    const s = a.s + (b.s - a.s) * k / steps;
+    const p = a.path.getPointAtLength(s);
+    const q = a.path.getPointAtLength(s + (b.s >= a.s ? 1 : -1));
+    const ang = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI + (b.s < a.s ? 180 : 0);
+    const x = (p.x - 60) / 7 / 100 * w, y = (p.y - 50) / 5.1 / 100 * h;
+    frames.push({ transform: `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${ang}deg)`, offset: k / steps });
+  }
+  carAnim?.cancel();
+  document.querySelectorAll('.car').forEach(c => c.remove());
+  const car = document.createElement('span');
+  car.className = 'car';
+  car.setAttribute('aria-hidden', 'true');
+  grid.appendChild(car);
+  const dur = Math.min(900, 260 + Math.abs(b.s - a.s) / state.pathLen * 1800);
+  carAnim = car.animate(frames, { duration: dur, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' });
+  const anim = carAnim;
+  anim.onfinish = anim.oncancel = () => car.remove();
 }
 
 function updateEarlierLater() {
@@ -1152,6 +1202,11 @@ function renderSheet(tear) {
   $('btn-add-weekend').addEventListener('click', () => downloadRaceICS(race));
   sheet.querySelectorAll('.row-add').forEach(btn => btn.addEventListener('click', () => downloadSessionICS(race, sessions[+btn.dataset.i])));
   if (clone) tearOff(clone);
+  if (tear && !reduceMotion) {
+    sheet.querySelectorAll('.srow').forEach((row, i) => row.animate(
+      [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 280, delay: 120 + i * 40, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'backwards' }));
+  }
 }
 
 function clockTime(tz) {
@@ -1339,11 +1394,16 @@ function setLead(value, focus) {
   updateSummaries();
 }
 
-function showSubSuccess(sub) {
+function showSubSuccess(sub, slam) {
   const el = $('sub-success');
   const types = (sub.types && sub.types.length) ? sub.types : getSelectedSessionTypes();
   el.innerHTML = `Pass saved: ${leadWords(sub.leadTime)} before ${esc(listWords(types))}<small>${esc(sub.email)}</small>`;
   el.classList.add('show');
+  if (slam && !reduceMotion) {
+    el.animate(
+      [{ opacity: 0, transform: 'scale(1.7) rotate(-6deg)' }, { opacity: 1, transform: 'scale(0.96) rotate(0.5deg)', offset: 0.6 }, { opacity: 1, transform: 'none' }],
+      { duration: 380, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' });
+  }
   $('btn-subscribe').textContent = 'Update my reminders';
 }
 
@@ -1396,7 +1456,7 @@ function wireSubscription() {
 
     const sub = { email, phone: phone || null, leadTime: state.leadTime, types: getSelectedSessionTypes(), ts: Date.now() };
     try { localStorage.setItem('f1_sub', JSON.stringify(sub)); } catch {}
-    showSubSuccess(sub);
+    showSubSuccess(sub, true);
     showToast('Reminders saved on this device', 'success');
   });
 }

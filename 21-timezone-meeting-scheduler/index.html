@@ -391,9 +391,12 @@ h2 { font-family: var(--font-display); font-weight: 400; font-size: 2rem; line-h
   .key { grid-template-columns: 1fr; }
 }
 
+.btn, .hour-row { transition: background 0.15s, transform 0.12s var(--ease-out); }
+.btn:active, .hour-row:active { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) {
   .card-section { animation: none; }
   .toast, .hour-row, .btn { transition: none; }
+  .btn:active, .hour-row:active { transform: none; }
 }
 </style>
 </head>
@@ -643,6 +646,8 @@ let dragging = false;
 let handAnim = null;
 let M = null;
 const drawn = new Set();
+const rowsSeen = new Set();
+let miniAngle = null;
 let wedgeSig = '';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -935,7 +940,7 @@ function dialMarkup(S, mem, o) {
     const [x0, y0] = pt(cx, cy, hubR, a), [x1, y1] = pt(cx, cy, Rbi + 1, a);
     const [ax, ay] = pt(cx, cy, Rbi + bezW * 0.45, a);
     const [bx, by] = pt(cx, cy, Rbi + 1, a - 3.5), [bx2, by2] = pt(cx, cy, Rbi + 1, a + 3.5);
-    s += `<line class="hand-body" x1="${f(x0)}" y1="${f(y0)}" x2="${f(x1)}" y2="${f(y1)}"/><polygon class="hand-arrow" points="${f(ax)},${f(ay)} ${f(bx)},${f(by)} ${f(bx2)},${f(by2)}"/>`;
+    s += `<g class="mini-hand" data-a="${f(a)}"><line class="hand-body" x1="${f(x0)}" y1="${f(y0)}" x2="${f(x1)}" y2="${f(y1)}"/><polygon class="hand-arrow" points="${f(ax)},${f(ay)} ${f(bx)},${f(by)} ${f(bx2)},${f(by2)}"/></g>`;
   }
 
   return { svg: `<svg viewBox="0 0 ${S} ${S}" role="img" aria-label="${esc(o.label || '')}" focusable="false">${s}</svg>`, g, all };
@@ -1050,7 +1055,10 @@ function handValueText() {
 
 function updateHandUI() {
   $('readout').hidden = members.length === 0;
-  $('readoutTime').textContent = `${pad(handHour)}:00`;
+  const rt = $('readoutTime');
+  const nextTime = `${pad(handHour)}:00`;
+  if (rt.textContent !== nextTime && rt.textContent !== '--:--' && !reducedMotion()) rt.animate({ opacity: [0.35, 1], transform: ['translateY(-7px)', 'none'] }, { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  rt.textContent = nextTime;
   $('readoutDate').textContent = fmtLong(weekdays[dayIdx]);
   handEl.setAttribute('aria-valuenow', String(handHour));
   handEl.setAttribute('aria-valuetext', handValueText());
@@ -1113,6 +1121,10 @@ function renderRoster() {
       <button type="button" class="m-off" aria-label="Take ${esc(m.name)} off the dial">Take off</button>`;
     li.querySelector('.m-off').addEventListener('click', () => removeMember(m.id));
     memberList.appendChild(li);
+    if (!rowsSeen.has(m.id)) {
+      rowsSeen.add(m.id);
+      if (canAnimate()) li.animate({ opacity: [0, 1], transform: ['translateX(-10px)', 'none'] }, { duration: 350, delay: i * 60, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+    }
   });
 }
 
@@ -1172,6 +1184,8 @@ function renderCard() {
     const lm = getLocalHour(m.tzId, slot.utcHour);
     return `<li><span class="cw-name">${esc(m.name)}<span class="cw-city">${esc(cityShort(m))}, ${formatOffset(getOffsetMinutes(m.tzId))}</span></span><span class="cw-time"><span class="sw sw-${cellType(lm)}"></span><span class="t">${localHourMinStr(lm)}</span> ${typeWord(lm)}</span></li>`;
   }).join('');
+  const prevMini = miniAngle;
+  miniAngle = slot.utcHour * 15;
   proposalCard.innerHTML = `
     <div class="card">
       <div class="card-dial">${mini.svg}</div>
@@ -1186,6 +1200,16 @@ function renderCard() {
         <button type="button" class="link-btn" id="btnCopy">Copy as text</button>
       </div>
     </div>`;
+  const mh = proposalCard.querySelector('.mini-hand');
+  if (mh && canAnimate()) {
+    const from = prevMini == null ? 0 : prevMini;
+    const d = mod(miniAngle - from, 360);
+    const delta = prevMini == null ? d : (d > 180 ? d - 360 : d);
+    const rot = (v) => mh.setAttribute('transform', `rotate(${f(v)} 60 60)`);
+    const base = miniAngle - delta;
+    rot(base - miniAngle);
+    M.animate(0, delta, { type: 'spring', stiffness: 120, damping: 14, onUpdate: (v) => rot(v - delta) });
+  }
   $('btnShare').addEventListener('click', () => generateShareLink(slot));
   $('btnCopy').addEventListener('click', () => copyProposal(slot));
   $('btnIcs').addEventListener('click', () => downloadIcs(slot));
@@ -1358,6 +1382,8 @@ function removeMember(id) {
   };
   const ring = gridContainer.querySelector(`[data-ring="${id}"]`);
   if (canAnimate() && ring) {
+    const row = memberList.querySelector(`.m-row[data-id="${id}"]`);
+    if (row) row.animate({ opacity: [1, 0], transform: ['none', 'translateX(10px)'] }, { duration: 200, fill: 'forwards' });
     const a = M.animate(ring, { opacity: 0 }, { duration: 0.2 });
     let ran = false;
     const go = () => { if (!ran) { ran = true; finish(); } };
