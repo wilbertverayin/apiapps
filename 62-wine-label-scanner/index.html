@@ -112,9 +112,10 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; font-style: nor
 
 .film { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity var(--dur-base); }
 .film::before { content: ''; position: absolute; inset: 0; background: oklch(24% 0.015 50 / 0.12); }
-.film i { position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--color-label-ink); box-shadow: 0 0 0 1px var(--color-label-stock); animation: squeegee 900ms var(--ease-out) infinite; }
+.film i { position: absolute; inset: 0; background: linear-gradient(var(--color-label-stock) 0 1px, var(--color-label-ink) 1px 7px, var(--color-label-stock) 7px 8px) 0 0 / 100% 8px no-repeat; }
+.burnishing .film i { animation: squeegee 900ms var(--ease-out) infinite; }
 .burnishing .film, .photo-wrap.burnishing .film { opacity: 1; }
-@keyframes squeegee { from { top: 0; } to { top: calc(100% - 6px); } }
+@keyframes squeegee { from { transform: translateY(0); } to { transform: translateY(calc(100% - 8px)); } }
 
 .ocr { display: none; flex-direction: column; gap: var(--space-2); font-size: var(--text-xs); color: var(--color-label-soft); }
 .ocr.visible { display: flex; }
@@ -218,7 +219,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; font-style: nor
 .main-loading { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-6); padding: var(--space-8) 0; }
 .main-loading.visible { display: flex; }
 .ghost-label { position: relative; width: min(100%, 300px); aspect-ratio: 3 / 4; margin: 5px; border: 1px solid var(--color-pencil-soft); background: oklch(93% 0.02 85 / 0.06); overflow: hidden; }
-.ghost-label i { position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--color-pencil); animation: squeegee 900ms var(--ease-out) infinite; }
+.ghost-label i { position: absolute; inset: 0; background: linear-gradient(var(--color-pencil), var(--color-pencil)) 0 0 / 100% 8px no-repeat; animation: squeegee 900ms var(--ease-out) infinite; }
 .ghost-wrap { position: relative; }
 .ghost-wrap .pc { background: transparent; border: 0; clip-path: none; width: 26px; height: 26px; }
 .ghost-wrap .pc::before { content: ''; position: absolute; inset: 0; border: 2px solid var(--color-pencil-soft); }
@@ -347,6 +348,13 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; font-style: nor
 .history-empty { font-size: var(--text-sm); color: var(--color-pencil-soft); padding: var(--space-2) 0; }
 .history-list { display: flex; flex-direction: column; gap: var(--space-2); max-height: 280px; overflow-y: auto; padding: 4px; }
 .history-item { padding: var(--space-2) var(--space-3); min-height: 44px; background: var(--color-label-stock); color: var(--color-label-ink); cursor: pointer; border-left: 4px solid transparent; }
+.history-item { transition: translate var(--dur-fast) var(--ease-out); }
+.history-item:hover, .history-item:focus-visible { translate: 0 -2px; }
+.history-item.drop { animation: slipdrop 420ms var(--ease-out) backwards; }
+@keyframes slipdrop { from { translate: 0 -18px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
+.swatch .glass.pour { animation: pour 420ms linear(0, 0.4 14%, 0.9 30%, 1.12 46%, 0.98 64%, 1.02 80%, 1) both; }
+@keyframes pour { from { transform: scale(0.55); opacity: 0.4; } to { transform: none; opacity: 1; } }
+.recolour .pencil-note > :not(.leader), .recolour .sommelier { animation: clipin 300ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms); }
 .history-item:nth-child(odd) { transform: rotate(-0.4deg); }
 .history-item:nth-child(even) { transform: rotate(0.3deg); }
 .history-item[aria-selected="true"] { border-left-color: var(--color-leaf); box-shadow: 0 0 0 2px var(--color-pencil); }
@@ -544,6 +552,8 @@ let currentResult = null;
 let pendingFile = null;
 let errorRetryFn = null;
 let vintage = null;
+let dropNewSlip = false;
+let recolourTimer;
 
 const YEAR = new Date().getFullYear();
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -728,6 +738,7 @@ let freshTimer;
 function present(result, message, type) {
   currentResult = result;
   scanHistory.add(result);
+  dropNewSlip = true;
   lift(() => {
     setBurnish(false);
     renderResult(result);
@@ -968,7 +979,13 @@ function chooseColour(colour) {
   scanHistory.update(r);
   renderResult(r);
   renderHistory();
-  $('rtab-detail').querySelector('.swatch[aria-checked="true"]').focus();
+  const checked = $('rtab-detail').querySelector('.swatch[aria-checked="true"]');
+  checked.focus();
+  const panel = $('result-panel');
+  panel.classList.add('recolour');
+  checked.querySelector('.glass').classList.add('pour');
+  clearTimeout(recolourTimer);
+  recolourTimer = setTimeout(() => panel.classList.remove('recolour'), 800);
 }
 
 function onSwatchKey(e) {
@@ -1072,7 +1089,7 @@ function renderHistory() {
   entries.forEach((r, i) => {
     const div = document.createElement('div');
     const selected = currentResult && currentResult.id === r.id;
-    div.className = 'history-item';
+    div.className = 'history-item' + (i === 0 && dropNewSlip ? ' drop' : '');
     div.setAttribute('role', 'option');
     div.setAttribute('aria-selected', selected ? 'true' : 'false');
     div.tabIndex = i === activeIndex ? 0 : -1;
@@ -1084,6 +1101,7 @@ function renderHistory() {
     div.addEventListener('click', () => loadFromHistory(r));
     container.appendChild(div);
   });
+  dropNewSlip = false;
 }
 
 $('history-list').addEventListener('keydown', e => {
@@ -1182,15 +1200,21 @@ function setVintage(v) {
     spin.setAttribute('aria-valuetext', String(v));
   }
 }
+function rollVintage(dir) {
+  if (reduceMotion() || !spin.animate) return;
+  spin.animate([{ transform: `translateY(${dir * 45}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 170, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
 function stepVintage(delta) {
   const base = vintage === null ? YEAR : vintage + delta;
-  setVintage(Math.min(YEAR, Math.max(1900, base)));
+  const next = Math.min(YEAR, Math.max(1900, base));
+  if (next !== vintage) rollVintage(delta > 0 ? 1 : -1);
+  setVintage(next);
 }
 spin.setAttribute('aria-valuemax', String(YEAR));
 spin.addEventListener('keydown', e => {
   const steps = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
   if (e.key in steps) { e.preventDefault(); stepVintage(steps[e.key]); }
-  else if (e.key === 'Home' || e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); setVintage(null); }
+  else if (e.key === 'Home' || e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); rollVintage(-1); setVintage(null); }
   else if (e.key === 'End') { e.preventDefault(); setVintage(YEAR); }
 });
 $('vintage-up').addEventListener('click', () => { stepVintage(1); spin.focus(); });

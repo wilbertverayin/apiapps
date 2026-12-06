@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pocket chart, animal pictures for children's apps</title>
+<script>document.documentElement.classList.add('booting')</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://images.dog.ceo" crossorigin>
@@ -642,12 +643,15 @@ h1 {
   gap: 10px;
 }
 .held-photo { background: var(--color-wall-shade); }
-.held-photo img { width: 100%; max-height: 56vh; object-fit: contain; margin: 0 auto; }
+.held-photo img { -webkit-user-drag: none; user-select: none; width: 100%; max-height: 56vh; object-fit: contain; margin: 0 auto; }
 .held-strip { display: grid; gap: 8px; }
 .held-name { display: block; font-weight: 700; font-size: 1.35rem; line-height: 1.2; padding: 8px 12px 8px; border: 2px solid var(--color-ink-soft); border-radius: 3px; background: repeating-linear-gradient(90deg, var(--color-rule-blue) 0 7px, transparent 7px 12px) 0 50% / 100% 1px no-repeat, linear-gradient(var(--color-rule-red), var(--color-rule-red)) 0 calc(100% - 9px) / 100% 1px no-repeat, var(--color-card); }
 .held-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .lb-counter { font-variant-numeric: tabular-nums; font-weight: 700; margin-right: auto; }
+.lb-save { display: inline-flex; align-items: center; gap: 6px; }
+.lb-save svg { width: 17px; height: 17px; flex: none; fill: none; stroke: var(--color-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; transform-origin: 50% 55%; }
 .lb-save[aria-pressed="true"] { background: oklch(96% 0.07 90); }
+.lb-save[aria-pressed="true"] svg { fill: var(--color-star); }
 .lb-tab {
   position: absolute;
   top: 50%;
@@ -687,12 +691,22 @@ h1 {
 .toast.show { opacity: 1; translate: -50% 0; }
 .toast.error { border-color: var(--color-error); color: var(--color-error); }
 
+.booting .tote { visibility: hidden; }
+.img-card .photo img { transition: translate 0.25s var(--ease-spring); }
+.img-card:hover .photo img, .img-card:focus-within .photo img { translate: 0 -10px; }
+.held { transition: translate 0.35s var(--ease-spring), scale 0.35s var(--ease-spring); translate: 0 28px; scale: 0.94; }
+.lightbox.open .held { translate: 0 0; scale: 1; }
+.held-photo { touch-action: pan-y; cursor: grab; }
+.held-photo.dragging { cursor: grabbing; }
+.card-action.save svg { transform-origin: 50% 55%; }
 .pockets:not([data-motion]) .img-card { animation: drop 0.45s var(--ease-spring) backwards; animation-delay: calc(var(--row, 0) * 60ms); }
 @keyframes drop { from { translate: 0 -44px; opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .dial[data-on="true"] { animation-duration: calc(var(--secs) * 1s) !important; animation-iteration-count: infinite !important; animation-timing-function: steps(var(--secs), end) !important; }
   .pocket.blank { animation: none !important; }
+  .img-card .photo img, .held { transition: none !important; }
+  .img-card:hover .photo img, .img-card:focus-within .photo img { translate: none; }
 }
 
 @media (max-width: 1100px) {
@@ -873,12 +887,12 @@ h1 {
   <button type="button" class="btn-secondary lb-close" id="lb-close">Close</button>
   <button type="button" class="lb-tab lb-prev" id="lb-prev" aria-label="Previous card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <figure class="held">
-    <div class="held-photo"><img id="lb-img" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" width="520" height="520"></div>
+    <div class="held-photo"><img id="lb-img" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" width="520" height="520" draggable="false"></div>
     <figcaption class="held-strip">
       <span class="held-name" id="lb-name"></span>
       <div class="held-row">
         <span class="lb-counter" id="lb-counter" aria-live="polite">1 of 1</span>
-        <button type="button" class="btn-secondary lb-save" id="lb-save" aria-pressed="false">Keep</button>
+        <button type="button" class="btn-secondary lb-save" id="lb-save" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg><span>Keep</span></button>
         <button type="button" class="btn-secondary" id="lb-download">Download</button>
       </div>
     </figcaption>
@@ -1035,7 +1049,7 @@ function syncKeep() {
   if (cur && lightbox.classList.contains('open')) {
     const on = isSaved(cur.url);
     lbSave.setAttribute('aria-pressed', String(on));
-    lbSave.textContent = on ? 'Kept' : 'Keep';
+    lbSave.lastElementChild.textContent = on ? 'Kept' : 'Keep';
   }
 }
 
@@ -1331,6 +1345,7 @@ function createCard(img, index) {
     if (isSaved(img.url)) { removeSaved(img.url); showToast('Card taken off the ring'); return; }
     loadMotion();
     saveImage(img.url, img.label, card.querySelector('img'));
+    popStar(card.querySelector('.save'));
   });
   card.querySelector('.copy').addEventListener('click', () => copyText(img.url, 'Link copied'));
   card.querySelector('.download').addEventListener('click', () => downloadImage(img.url, img.label));
@@ -1376,7 +1391,17 @@ async function loadImages(userStart = false) {
 }
 
 function takeDown() {
-  state.req++;
+  const cards = [...gallery.querySelectorAll('.img-card')];
+  if (cards.length && !reduceMotion.matches) {
+    cards.forEach((c, i) => c.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(56px) rotate(2deg)', opacity: 0 }], { duration: 240, delay: i * 25, easing: 'ease-in', fill: 'forwards' }));
+  }
+  const wait = cards.length && !reduceMotion.matches ? 240 + cards.length * 25 : 0;
+  const token = ++state.req;
+  btnTakeDown.disabled = true;
+  setTimeout(() => { if (state.req === token) finishTakeDown(); }, wait);
+}
+
+function finishTakeDown() {
   state.loading = false;
   state.images = [];
   state.status = 'idle';
@@ -1420,12 +1445,54 @@ function updateLightbox() {
   syncKeep();
 }
 
+const held = lightbox.querySelector('.held');
+const heldPhoto = lightbox.querySelector('.held-photo');
+const SNAP = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+
+function slideHeld(from, opacity = 1) {
+  if (reduceMotion.matches) return;
+  held.animate([{ transform: `translateX(${from}px) rotate(${from / 24}deg)`, opacity }, { transform: 'none', opacity: 1 }], { duration: 380, easing: SNAP });
+}
+
 function navigateLightbox(dir) {
   const imgs = state.lightboxFromSaved ? state.savedImages : state.images;
   if (!imgs.length) return;
   state.lightboxIndex = (state.lightboxIndex + dir + imgs.length) % imgs.length;
   updateLightbox();
+  slideHeld(dir * 64, 0.3);
 }
+
+function popStar(btn) {
+  const svg = btn.querySelector('svg');
+  if (!svg || reduceMotion.matches) return;
+  svg.animate([{ transform: 'scale(0.6) rotate(-25deg)' }, { transform: 'scale(1.35) rotate(8deg)', offset: 0.6 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+}
+
+let drag = null;
+heldPhoto.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  drag = { id: e.pointerId, x: e.clientX, t: e.timeStamp, dx: 0 };
+  heldPhoto.setPointerCapture(e.pointerId);
+  heldPhoto.classList.add('dragging');
+});
+heldPhoto.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.dx = e.clientX - drag.x;
+  held.style.transform = `translateX(${drag.dx}px) rotate(${drag.dx / 24}deg)`;
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { dx, t } = drag;
+  const fast = Math.abs(dx) / Math.max(e.timeStamp - t, 1) > 0.5;
+  drag = null;
+  heldPhoto.classList.remove('dragging');
+  held.style.transform = '';
+  const imgs = state.lightboxFromSaved ? state.savedImages : state.images;
+  if (imgs.length > 1 && (Math.abs(dx) > 90 || (fast && Math.abs(dx) > 30))) navigateLightbox(dx < 0 ? 1 : -1);
+  else slideHeld(dx);
+}
+heldPhoto.addEventListener('pointerup', endDrag);
+heldPhoto.addEventListener('pointercancel', endDrag);
 
 function showBreedBack(name, facts, note) {
   const card = $('breed-card');
@@ -1672,6 +1739,7 @@ lbSave.addEventListener('click', () => {
     }
   } else {
     saveImage(img.url, img.label, null);
+    popStar(lbSave);
   }
 });
 $('lb-download').addEventListener('click', () => {
@@ -1693,6 +1761,7 @@ document.addEventListener('keydown', e => {
   }
 });
 
+Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(() => document.documentElement.classList.remove('booting'));
 drawCounts();
 loadSaved();
 renderSavedGrid();

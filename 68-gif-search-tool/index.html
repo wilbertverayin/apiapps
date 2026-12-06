@@ -215,6 +215,18 @@ button { cursor: pointer; }
   flex: 1; background: linear-gradient(100deg, var(--bezel) 40%, oklch(0.18 0.012 250) 50%, var(--bezel) 60%);
   background-size: 250% 100%; animation: scan 1.6s linear infinite;
 }
+@keyframes power {
+  0% { opacity: 0; transform: scale(0.9, 0.04); }
+  45% { opacity: 1; transform: scale(1, 0.04); }
+  100% { opacity: 1; transform: none; }
+}
+.monitor.power { animation: power 340ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 30ms); }
+@keyframes slam { from { opacity: 0; transform: scale(1.7); } to { opacity: 1; transform: none; } }
+.monitor.slam .dump-label { animation: slam 240ms var(--ease-out) both; }
+@keyframes seat { from { opacity: 0.75; } to { opacity: 0; } }
+@keyframes settle { 0% { transform: scale(1.12); } 100% { transform: none; } }
+.slot.landed { animation: settle 360ms var(--ease-out); }
+.slot.landed::after { content: ''; position: absolute; inset: 0; background: var(--cleared); pointer-events: none; animation: seat 600ms ease-out both; }
 @keyframes scan { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
 .load-more-wrap { display: flex; justify-content: center; padding-top: 18px; }
@@ -1445,7 +1457,7 @@ el.modalSaveTagged.addEventListener('click', storeCurrent);
 async function flyToSlot(srcEl, id) {
   const slot = el.libraryGrid.querySelector(`[data-slot-id="${CSS.escape(id)}"]`);
   if (!slot) return;
-  const finish = () => slot.classList.remove('pending');
+  const finish = () => { slot.classList.remove('pending'); slot.classList.add('landed'); };
   if (reduced.matches) { finish(); return; }
   const m = await loadMotion();
   if (!m || !srcEl.src) { finish(); return; }
@@ -1528,7 +1540,7 @@ async function loadGifs(append = false, focusNew = false) {
     hideSkeleton();
     const before = el.gifGrid.children.length;
     state.allGifs = state.allGifs.concat(gifs);
-    renderWall(append);
+    renderWall(append, { fresh: true });
     const after = el.gifGrid.children.length;
 
     if (!after && !append) showEmpty(false);
@@ -1563,7 +1575,7 @@ function wallItems() {
   return list.map(gif => ({ gif, dumped: isFiltered(gif) }));
 }
 
-function renderWall(append = false) {
+function renderWall(append = false, opts = {}) {
   const items = wallItems();
   const start = append ? el.gifGrid.children.length : 0;
   if (!append) el.gifGrid.innerHTML = '';
@@ -1576,13 +1588,16 @@ function renderWall(append = false) {
       d.className = 'monitor dumped';
       d.setAttribute('role', 'listitem');
       d.setAttribute('aria-label', `Source ${pad(n)}, dumped`);
+      if (opts.was && !opts.was.has(it.gif.id)) d.classList.add('slam');
       d.innerHTML = `<span class="dump-label">Dumped</span><div class="umd"><span class="n">${pad(n)}</span><span class="t">Removed by the dump bank</span></div>`;
       frag.appendChild(d);
       return;
     }
     const big = bigCount < 2;
     if (big) bigCount++;
-    frag.appendChild(createMonitor(it.gif, n, big));
+    const m = createMonitor(it.gif, n, big);
+    if (opts.fresh || opts.was?.has(it.gif.id)) { m.classList.add('power'); m.style.setProperty('--i', Math.min(k, 11)); }
+    frag.appendChild(m);
   });
   el.gifGrid.appendChild(frag);
   const btns = el.gifGrid.querySelectorAll('.mon-btn');
@@ -1612,8 +1627,9 @@ el.safetyKeys.forEach(key => {
   key.addEventListener('click', () => {
     const on = key.getAttribute('aria-pressed') !== 'true';
     key.setAttribute('aria-pressed', String(on));
+    const was = new Set(wallItems().filter(i => i.dumped).map(i => i.gif.id));
     state.safetyFilters[key.dataset.category] = on;
-    renderWall(false);
+    renderWall(false, { was });
   });
 });
 

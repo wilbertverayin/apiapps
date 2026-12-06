@@ -183,6 +183,11 @@ button { cursor: pointer; }
   outline-offset: 4px;
 }
 .template-card:first-child { margin-left: 0; }
+.template-card.deal { animation: deal 360ms var(--ease-out) both; animation-delay: calc(var(--i) * 40ms); }
+@keyframes deal { from { translate: 0 18px; } to { translate: 0 0; } }
+.template-grid.flicking { scroll-snap-type: none; cursor: grabbing; }
+.template-grid.flicking .template-card { pointer-events: none; }
+.paper-img { -webkit-user-drag: none; user-select: none; }
 .template-card:hover, .template-card:focus-visible { transform: translateY(-8px) rotate(0deg); z-index: 3; }
 .template-card.selected { z-index: 2; }
 .paper {
@@ -511,15 +516,17 @@ button { cursor: pointer; }
 .lever-knob {
   position: absolute;
   top: 3px;
-  left: calc(var(--n) / 8 * (100% - 28px));
+  left: 0;
+  translate: calc(var(--n) * var(--step, 14px)) 0;
   width: 28px;
   height: 38px;
   border-radius: 6px;
   background: var(--putty-key);
   border: 1px solid var(--toner);
   box-shadow: 0 3px 0 var(--seam-deep), inset 0 -10px 0 rgb(0 0 0 / 0.06);
-  transition: left var(--dur-base) var(--ease-out);
+  transition: translate 340ms linear(0, 0.42 8%, 0.92 20%, 1.09 32%, 1.03 46%, 0.995 62%, 1);
 }
+.lever-track.dragging .lever-knob { transition-duration: 90ms; transition-timing-function: ease-out; }
 .lever-knob::after { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; margin-top: -1px; background: var(--toner); }
 .lever-ends { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--toner-soft); }
 .lever-ends output { color: var(--toner); }
@@ -1064,7 +1071,7 @@ async function fetchTemplates() {
     const data = await res.json();
     if (!data.success) throw new Error('Imgflip API failure');
     state.templates = data.data.memes.map((t, i) => ({ ...t, rank: i + 1, category: classifyTemplate(t.name) }));
-    applyFilter();
+    applyFilter(false);
   } catch (err) {
     tGrid.innerHTML = '';
     loreNote.textContent = 'The lore file would not open. Check your connection and reload.';
@@ -1072,15 +1079,15 @@ async function fetchTemplates() {
   }
 }
 
-function applyFilter() {
+function applyFilter(deal = true) {
   const q = searchInput.value.trim().toLowerCase();
   const cat = state.activeCategory;
   state.filtered = state.templates.filter(t => (!q || t.name.toLowerCase().includes(q)) && (cat === 'all' || t.category === cat));
   state.displayCount = PAGE_SIZE;
-  renderTemplates();
+  renderTemplates(deal);
 }
 
-function renderTemplates() {
+function renderTemplates(deal = false) {
   const visible = state.filtered.slice(0, state.displayCount);
   tGrid.innerHTML = '';
   visible.forEach((tpl, i) => {
@@ -1091,6 +1098,7 @@ function renderTemplates() {
     card.setAttribute('aria-selected', String(selected));
     card.tabIndex = i === 0 ? 0 : -1;
     card.dataset.id = tpl.id;
+    if (deal && i < 8 && !reduceMotion) { card.classList.add('deal'); card.style.setProperty('--i', i); }
     card.style.setProperty('--tilt', `${((i % 5) - 2) * 0.7}deg`);
     card.innerHTML = `<div class="paper">
       <svg class="clip" viewBox="0 0 18 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12V30a4 4 0 008 0V8a6 6 0 00-12 0v20"/></svg>
@@ -1116,6 +1124,45 @@ function renderTemplates() {
   else if (!visible.length) loreNote.textContent = 'No original matches that search. Try another name or tab.';
   else loreNote.textContent = `${visible.length} of ${state.filtered.length} originals in this tab, ranked by popularity.`;
 }
+
+(() => {
+  let down = null, last = null, vx = 0, moved = false, raf = 0;
+  const stop = () => { cancelAnimationFrame(raf); tGrid.classList.remove('flicking'); };
+  tGrid.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    cancelAnimationFrame(raf);
+    down = { x: e.clientX, left: tGrid.scrollLeft }; last = { x: e.clientX, t: e.timeStamp }; vx = 0; moved = false;
+  });
+  addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - down.x;
+    if (!moved && Math.abs(dx) < 6) return;
+    if (!moved) { moved = true; tGrid.classList.add('flicking'); }
+    tGrid.scrollLeft = down.left - dx;
+    const dt = e.timeStamp - last.t;
+    if (dt > 0) vx = 0.8 * vx + 0.2 * ((e.clientX - last.x) / dt);
+    last = { x: e.clientX, t: e.timeStamp };
+  });
+  const release = e => {
+    if (!down) return;
+    down = null;
+    if (!moved) return;
+    if (reduceMotion || Math.abs(vx) < 0.15) { stop(); return; }
+    let v = -vx * 16;
+    const step = () => {
+      tGrid.scrollLeft += v;
+      v *= 0.94;
+      if (Math.abs(v) > 0.4) raf = requestAnimationFrame(step); else stop();
+    };
+    raf = requestAnimationFrame(step);
+  };
+  let swallow = false;
+  tGrid.addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+  addEventListener('pointerup', () => { swallow = moved; setTimeout(() => { swallow = false; }, 0); }, true);
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+  tGrid.addEventListener('wheel', stop, { passive: true });
+})();
 
 loreMore.addEventListener('click', () => { state.displayCount += PAGE_SIZE; renderTemplates(); });
 
@@ -1444,10 +1491,12 @@ function leverFromPointer(e) {
   setDarkness(Math.round(((e.clientX - r.left - 14) / (r.width - 28)) * 8));
 }
 let leverDrag = false;
-lever.addEventListener('pointerdown', e => { leverDrag = true; lever.setPointerCapture(e.pointerId); knob.focus(); leverFromPointer(e); });
+new ResizeObserver(() => lever.style.setProperty('--step', `${(lever.clientWidth - 28) / 8}px`)).observe(lever);
+lever.addEventListener('pointerdown', e => { leverDrag = true; lever.classList.add('dragging'); lever.setPointerCapture(e.pointerId); knob.focus(); leverFromPointer(e); });
 lever.addEventListener('pointermove', e => { if (leverDrag) leverFromPointer(e); });
-lever.addEventListener('pointerup', () => { leverDrag = false; });
-lever.addEventListener('pointercancel', () => { leverDrag = false; });
+const leverRelease = () => { leverDrag = false; lever.classList.remove('dragging'); };
+lever.addEventListener('pointerup', leverRelease);
+lever.addEventListener('pointercancel', leverRelease);
 knob.addEventListener('keydown', e => {
   const map = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
   if (e.key in map) { e.preventDefault(); setDarkness(state.outlineWidth + map[e.key]); }
@@ -1531,7 +1580,7 @@ tabs.addEventListener('keydown', e => {
   pickTab(tabEls[n]);
 });
 
-searchInput.addEventListener('input', applyFilter);
+searchInput.addEventListener('input', () => applyFilter());
 searchInput.addEventListener('keydown', e => {
   if (e.key === 'Escape' && searchInput.value) { searchInput.value = ''; applyFilter(); }
 });

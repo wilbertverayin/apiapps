@@ -96,7 +96,7 @@ svg.g { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .vial::after {
   content: ''; position: absolute; top: 14%; bottom: 14%; width: 4cqw; border-radius: 50%;
   background: var(--porcelain); border: .15cqw solid var(--ink-soft);
-  left: calc(50% - 2cqw + var(--bub) * 1cqw); transition: left 320ms var(--ease-out);
+  left: calc(50% - 2cqw); translate: calc(var(--bub) * 1cqw) 0; transition: translate 320ms var(--ease-out);
 }
 
 .pan { position: absolute; top: 50%; width: var(--pan-w); height: calc(var(--str) + 3cqw); margin-left: calc(var(--pan-w) / -2); transform-origin: 50% 0; transform: rotate(calc(var(--angle) * -1)); }
@@ -235,6 +235,10 @@ svg.g { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
   background: transparent; border-radius: 16px; border: 1px solid transparent;
   transition: background 160ms, border-color 160ms;
 }
+.rm { touch-action: pan-y; }
+.rm.dragging { position: relative; z-index: 80; cursor: grabbing; transition: none; scale: 1.12; }
+.rm.homing { transition: translate 280ms var(--ease-out), scale 280ms var(--ease-out); }
+.stage.drop-ready .pan-r .plate { background: var(--vial); }
 .ramekin-btn:hover { background: color-mix(in srgb, var(--porcelain) 70%, transparent); border-color: var(--vein); }
 .ramekin-btn[aria-pressed="true"] { background: var(--porcelain); border-color: var(--ink); }
 .ramekin-btn[aria-disabled="true"] { cursor: not-allowed; }
@@ -300,6 +304,8 @@ svg.g { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 
 .scaling { padding: 18px 20px 20px; background: var(--parchment); border: 1px solid var(--ink-soft); border-radius: 6px 6px 16px 16px; }
 .scaling[hidden] { display: none; }
+.scaling { animation: unfold 280ms var(--ease-out); }
+@keyframes unfold { from { opacity: 0; translate: 0 -10px; } }
 .scaling h2 { font-family: var(--font-display); font-weight: 400; font-size: 22px; }
 .qr-subtitle { margin: 4px 0 12px; color: var(--ink-soft); font-size: 14px; }
 .table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
@@ -315,7 +321,10 @@ svg.g { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .bench-edge div { display: flex; gap: 4px; flex-wrap: wrap; }
 
 .layer { position: fixed; inset: 0; z-index: 40; display: none; place-items: center; padding: 16px; background: rgb(35 38 43 / .5); overflow-y: auto; }
-.layer.visible { display: grid; }
+.layer.visible { display: grid; animation: layer-in 200ms ease-out; }
+.layer.visible .card { animation: card-in 320ms var(--ease-out); }
+@keyframes layer-in { from { opacity: 0; } }
+@keyframes card-in { from { opacity: 0; translate: 0 28px; } }
 .card {
   width: min(100%, 560px); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px 24px 24px;
   background: var(--parchment); border: 1px solid var(--ink-soft); border-radius: 8px 8px 20px 20px; box-shadow: 0 24px 60px -20px rgb(35 38 43 / .6);
@@ -348,6 +357,9 @@ svg.g { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
   position: relative; display: grid; gap: 2px; margin-left: 4px; padding: 10px 14px 10px 54px; font-size: 15px;
   background: radial-gradient(circle at 25px 50%, transparent 0 5px, var(--porcelain) 5.5px); border: 1px solid var(--vein); border-radius: 3px 8px 8px 3px;
 }
+.slip-row { animation: spike-on 320ms var(--ease-out) backwards; }
+.slip-row:nth-child(2) { animation-delay: 60ms; } .slip-row:nth-child(3) { animation-delay: 120ms; } .slip-row:nth-child(n+4) { animation-delay: 180ms; }
+@keyframes spike-on { from { opacity: 0; translate: 0 -22px; } }
 .slip-row:nth-child(odd) { rotate: -.5deg; } .slip-row:nth-child(even) { rotate: .4deg; }
 .slip-row b { font-weight: 600; }
 .slip-row .when { font-size: 13px; color: var(--ink-soft); }
@@ -412,7 +424,8 @@ svg.g { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
   .stage.rocking { animation: none; }
   .vial::after { transition: none; }
   .sub-card, .wt-l.stamped { animation: none; }
-  .example, .btn-primary, .toast { transition: none; }
+  .example, .btn-primary, .toast, .rm.homing, .vial::after { transition: none; }
+  .layer.visible, .layer.visible .card, .scaling, .slip-row { animation: none; }
 }
 @media (hover: none) { .example:hover { translate: none; } }
 </style>
@@ -1312,6 +1325,51 @@ function buildCard(sub, filteredOut, isBest) {
   return li;
 }
 
+let dragSuppress = false;
+$('subs-grid').addEventListener('click', (e) => {
+  if (dragSuppress) { e.stopPropagation(); e.preventDefault(); dragSuppress = false; }
+}, true);
+$('subs-grid').addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' || e.button !== 0 || reduceMotion()) return;
+  const btn = e.target.closest('.ramekin-btn');
+  const rm = btn && e.target.closest('.rm');
+  if (!rm || btn.getAttribute('aria-disabled') === 'true') return;
+  const x0 = e.clientX, y0 = e.clientY;
+  const panEl = () => $('load-r').closest('.pan').getBoundingClientRect();
+  const overPan = (ev) => { const r = panEl(); return ev.clientX > r.left - 30 && ev.clientX < r.right + 30 && ev.clientY > r.top && ev.clientY < r.bottom + 30; };
+  let dragging = false;
+  const move = (ev) => {
+    const dx = ev.clientX - x0, dy = ev.clientY - y0;
+    if (!dragging && Math.hypot(dx, dy) < 8) return;
+    if (!dragging) { dragging = true; rm.classList.remove('homing'); rm.classList.add('dragging'); btn.setPointerCapture(e.pointerId); }
+    rm.style.translate = `${dx}px ${dy}px`;
+    stage.classList.toggle('drop-ready', overPan(ev));
+  };
+  const end = (ev) => {
+    btn.removeEventListener('pointermove', move);
+    btn.removeEventListener('pointerup', end);
+    btn.removeEventListener('pointercancel', end);
+    if (!dragging) return;
+    const hit = ev.type === 'pointerup' && overPan(ev);
+    stage.classList.remove('drop-ready');
+    rm.classList.remove('dragging');
+    if (hit) {
+      rm.style.scale = '';
+      btn.click();
+      setTimeout(() => { rm.style.translate = ''; }, 0);
+      return;
+    }
+    dragSuppress = true;
+    setTimeout(() => { dragSuppress = false; }, 0);
+    rm.classList.add('homing');
+    rm.style.translate = '';
+    rm.addEventListener('transitionend', () => rm.classList.remove('homing'), { once: true });
+  };
+  btn.addEventListener('pointermove', move);
+  btn.addEventListener('pointerup', end);
+  btn.addEventListener('pointercancel', end);
+});
+
 $('subs-grid').addEventListener('keydown', (e) => {
   const keys = { ArrowDown: 1, ArrowUp: -1 };
   const btns = [...document.querySelectorAll('#subs-grid .ramekin-btn')];
@@ -1410,6 +1468,7 @@ async function weigh(sub, sourceEl) {
   if (animated) rightLoad.classList.add('pending');
   if (animated) await fly(sourceEl, rightLoad);
   rightLoad.classList.remove('pending');
+  if (animated) ['slip', 'slip-flow'].forEach(id => $(id).animate([{ opacity: 0, translate: '0 -8px' }, { opacity: 1, translate: '0 0' }], { duration: 260, easing: 'ease-out' }));
   if (weighedSub === sub) setBeam(CONF_ANGLE[sub.confidence], CONF_BUBBLE[sub.confidence]);
 }
 

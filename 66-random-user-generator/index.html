@@ -265,9 +265,13 @@ h1, h2, h3, p { margin: 0; }
 .tape {
   position: absolute; z-index: 3; top: 4px; left: -14px; width: 66px; height: 20px; pointer-events: none;
   background: oklch(64% 0.16 245 / 0.9); rotate: -38deg; transform-origin: left center; transform: scaleX(0);
-  transition: transform 180ms var(--ease-out);
+  transition: transform 460ms linear(0, 0.5 14%, 0.95 28%, 1.1 42%, 1.02 60%, 1 80%, 1) calc(var(--sweep, 0) * 28ms), rotate 460ms var(--ease-out) calc(var(--sweep, 0) * 28ms);
 }
-.is-held .tape { transform: scaleX(1); }
+.is-held .tape { transform: scaleX(1); rotate: -35deg; }
+.photo img { opacity: 0; transition: opacity 500ms ease-out; }
+.photo img.dev { opacity: 1; }
+.note.show { animation: slip-in 320ms var(--ease-out); }
+@keyframes slip-in { from { opacity: 0; transform: translateY(14px); } }
 .turn { display: block; width: 100%; margin-top: 10px; padding: 0; background: none; border: 0; text-align: left; }
 .print-name { font: 600 1.25rem/1.1 var(--font-display); display: block; overflow-wrap: anywhere; }
 .turn:hover .print-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
@@ -389,8 +393,8 @@ tr.is-held td { box-shadow: inset 0 -2px 0 oklch(64% 0.16 245 / 0.35); }
   .lines .lbl { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tape { transition: none; }
-  .user-card { transition: none; }
+  .tape, .user-card, .photo img { transition: none; }
+  .note.show { animation: none; }
 }
 </style>
 </head>
@@ -1037,13 +1041,15 @@ function setView(v) {
   if (state.users.length) renderPagedView();
 }
 
-function syncHolds() {
+function syncHolds(sweep = false) {
+  if (sweep) document.querySelectorAll('#card-grid .user-card').forEach((el, i) => el.style.setProperty('--sweep', Math.min(i, 24)));
   document.querySelectorAll('[data-select-idx]').forEach((el) => {
     const on = state.selected.has(parseInt(el.dataset.selectIdx, 10));
     if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', String(on));
     else el.setAttribute('aria-checked', String(on));
     el.closest('.user-card, tr')?.classList.toggle('is-held', on);
   });
+  if (sweep) setTimeout(() => document.querySelectorAll('#card-grid .user-card').forEach((el) => el.style.removeProperty('--sweep')), 1100);
   updateStatus();
 }
 function toggleHold(idx) {
@@ -1051,8 +1057,8 @@ function toggleHold(idx) {
   else state.selected.add(idx);
   syncHolds();
 }
-$('btn-select-all').addEventListener('click', () => { state.users.forEach((_, i) => state.selected.add(i)); syncHolds(); });
-$('btn-deselect-all').addEventListener('click', () => { state.selected.clear(); syncHolds(); });
+$('btn-select-all').addEventListener('click', () => { state.users.forEach((_, i) => state.selected.add(i)); syncHolds(true); });
+$('btn-deselect-all').addEventListener('click', () => { state.selected.clear(); syncHolds(true); });
 
 function renderAll(M) {
   const hasUsers = state.users.length > 0;
@@ -1093,6 +1099,7 @@ function renderPagedView(M) {
 
   if (state.view === 'cards') {
     renderCards(pageUsers);
+    document.querySelectorAll('#card-grid .photo img').forEach((im) => { if (im.complete) im.classList.add('dev'); });
     renderPagination('card-pagination', totalPages);
     if (M) hang(M);
   } else {
@@ -1138,7 +1145,7 @@ function renderCards(pageUsers) {
         <span class="tape" aria-hidden="true"></span>
         <div class="photo">
           ${f.has('avatar')
-            ? `<img src="${esc(u.picture.large)}" width="128" height="171" alt="Headshot of ${esc(name)}" loading="lazy" decoding="async" onerror="this.remove()">`
+            ? `<img src="${esc(u.picture.large)}" width="128" height="171" alt="Headshot of ${esc(name)}" loading="lazy" decoding="async" onload="this.classList.add('dev')" onerror="this.remove()">`
             : ''}
           <div class="photo-fallback" aria-hidden="true">${esc(initials(u))}</div>
           <button type="button" class="hold" data-select-idx="${idx}" aria-pressed="${state.selected.has(idx)}" aria-label="Hold ${esc(name)}">Hold</button>

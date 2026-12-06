@@ -126,6 +126,9 @@ ol, ul { list-style: none; }
   rotate: -1.2deg;
   box-shadow: 0 1px 0 var(--board-edge), 0 14px 22px -12px rgb(0 0 0 / 0.55);
 }
+.slip.dragging { z-index: 50; }
+.slip.dragging .slip-head { cursor: grabbing; }
+.slip.dragging { box-shadow: 0 1px 0 var(--board-edge), 0 26px 30px -12px rgb(0 0 0 / 0.6); }
 .slip::before {
   content: '';
   position: absolute;
@@ -136,6 +139,8 @@ ol, ul { list-style: none; }
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
 }
 .slip-head {
+  cursor: grab;
+  user-select: none;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -148,6 +153,8 @@ ol, ul { list-style: none; }
   font-size: 1.5rem;
   line-height: 1.1;
 }
+.drag-hint { display: none; margin-left: auto; white-space: nowrap; font-size: 0.75rem; color: var(--ink-soft); }
+@media (hover: hover) { .drag-hint { display: inline; } }
 .slip-sub { margin: 14px 0 8px; font-size: 0.8rem; color: var(--ink-soft); }
 .fact-text {
   min-height: 11rem;
@@ -445,8 +452,8 @@ ol, ul { list-style: none; }
   cursor: pointer;
   box-shadow: 0 1px 0 var(--board-edge), 0 8px 12px -8px rgb(0 0 0 / 0.5);
   transition: translate 140ms var(--ease-out);
-  animation: rise 240ms var(--ease-out) both;
 }
+.spare.fresh { animation: rise 320ms var(--ease-out) both; }
 .spare:nth-child(odd) { rotate: -0.9deg; }
 .spare:nth-child(even) { rotate: 1.1deg; margin-top: 8px; }
 .spare:hover, .spare[aria-selected="true"] { translate: 0 -4px; }
@@ -634,6 +641,7 @@ ol, ul { list-style: none; }
         <div class="slip-head">
           <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><ellipse cx="17" cy="9" rx="11" ry="4"/><path d="M6 9v16c0 2.2 4.9 4 11 4s11-1.800 11-4V9"/><path d="M6 17c0 2.200 4.900 4 11 4s11-1.800 11-4"/></svg>
           <h1 class="slip-title" id="slip-title">Cat fact newsletter</h1>
+          <span class="drag-hint" aria-hidden="true">Drag to pack</span>
         </div>
         <p class="slip-sub">Today's draw from the fact tin</p>
         <p class="fact-text loading" id="daily-fact-text" aria-live="polite">Drawing a fact from the tin.</p>
@@ -1070,11 +1078,15 @@ ol, ul { list-style: none; }
     }
     state.library.unshift(fact);
     saveLibrary();
-    renderLibrary();
+    renderLibrary([0]);
     toast('Kept as a spare');
   }
 
-  function removeFromLibrary(index) {
+  async function removeFromLibrary(index) {
+    const card = $('library-grid').querySelector(`[data-i="${index}"]`);
+    if (card && !reduceMotion.matches) {
+      await card.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 -14px' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+    }
     state.library.splice(index, 1);
     state.activeSpare = Math.min(state.activeSpare, Math.max(state.library.length - 1, 0));
     saveLibrary();
@@ -1093,9 +1105,14 @@ ol, ul { list-style: none; }
     toast('Tray emptied');
   }
 
-  function renderLibrary() {
+  function renderLibrary(fresh = []) {
     const grid = $('library-grid');
-    $('library-count').textContent = `${state.library.length} of ${MAX_LIBRARY}`;
+    const countEl = $('library-count');
+    const countText = `${state.library.length} of ${MAX_LIBRARY}`;
+    if (fresh.length && !reduceMotion.matches && countEl.textContent !== countText) {
+      countEl.parentElement.animate([{ scale: 1 }, { scale: 1.12 }, { scale: 1 }], { duration: 360, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+    }
+    countEl.textContent = countText;
     $('spares-end').hidden = !state.library.length;
 
     if (!state.library.length) {
@@ -1109,15 +1126,15 @@ ol, ul { list-style: none; }
     grid.setAttribute('role', 'listbox');
     grid.setAttribute('aria-label', 'Spare facts');
     grid.innerHTML = state.library.map((fact, i) => `
-      <div class="spare" role="option" id="spare-${i}" data-i="${i}" tabindex="${i === state.activeSpare ? 0 : -1}" aria-selected="${i === state.activeSpare}" aria-describedby="spares-hint">
+      <div class="spare${fresh.includes(i) ? ' fresh' : ''}" role="option" id="spare-${i}" data-i="${i}" tabindex="${i === state.activeSpare ? 0 : -1}" aria-selected="${i === state.activeSpare}" aria-describedby="spares-hint">
         ${esc(fact)}<span class="spare-x" data-remove="${i}" title="Remove this spare" aria-hidden="true">&times;</span>
       </div>`).join('');
   }
 
-  function useSpare(i) {
+  function useSpare(i, el) {
     const fact = state.library[i];
     if (!fact) return;
-    packFact(fact);
+    packFact(fact, el);
   }
 
   function focusSpare(i) {
@@ -1138,7 +1155,7 @@ ol, ul { list-style: none; }
       const rm = e.target.closest('[data-remove]');
       if (rm) { removeFromLibrary(Number(rm.dataset.remove)); return; }
       const opt = e.target.closest('[role="option"]');
-      if (opt) { state.activeSpare = Number(opt.dataset.i); useSpare(state.activeSpare); }
+      if (opt) { state.activeSpare = Number(opt.dataset.i); useSpare(state.activeSpare, opt); }
     });
     grid.addEventListener('keydown', (e) => {
       const opt = e.target.closest('[role="option"]');
@@ -1146,7 +1163,7 @@ ol, ul { list-style: none; }
       const i = Number(opt.dataset.i);
       const moves = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: state.library.length - 1 };
       if (e.key in moves) { e.preventDefault(); focusSpare(moves[e.key]); }
-      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); useSpare(i); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); useSpare(i, opt); }
       else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeFromLibrary(i); }
     });
     $('library-toggle').addEventListener('click', () => {
@@ -1159,13 +1176,13 @@ ol, ul { list-style: none; }
   }
 
   let motionLib;
-  async function flyFact(fromEl, toEl) {
+  async function flyFact(fromEl, toEl, text = fromEl.textContent) {
     motionLib ||= await import('https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm');
     const from = fromEl.getBoundingClientRect();
     const to = toEl.getBoundingClientRect();
     const clone = document.createElement('p');
     clone.className = 'fly';
-    clone.textContent = fromEl.textContent;
+    clone.textContent = text;
     Object.assign(clone.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', maxHeight: from.height + 'px' });
     document.body.appendChild(clone);
     toEl.style.opacity = '0';
@@ -1180,7 +1197,7 @@ ol, ul { list-style: none; }
     }
   }
 
-  async function packFact(fact) {
+  async function packFact(fact, sourceEl) {
     const factEl = $('daily-fact-text');
     const fromVisible = fact === state.currentFact && state.factStatus === 'ready';
     state.currentFact = fact;
@@ -1196,11 +1213,44 @@ ol, ul { list-style: none; }
     const rect = target.getBoundingClientRect();
     const inView = rect.top >= 0 && rect.bottom <= window.innerHeight;
     if (inView && !reduceMotion.matches) {
-      try { await flyFact(factEl, target); } catch {}
+      try { await flyFact(sourceEl || factEl, target, fact); } catch {}
     } else {
       target.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
     }
     toast('Packed into the issue');
+  }
+
+  function wireSlipDrag() {
+    const slip = $('fact-slip');
+    const handle = slip.querySelector('.slip-head');
+    let start = null;
+    const settle = (from) => {
+      if (reduceMotion.matches) return Promise.resolve();
+      return slip.animate([{ translate: from }, { translate: '0 0' }], { duration: 420, easing: 'linear(0, 0.4 12%, 0.85 28%, 1.08 44%, 0.98 62%, 1 80%, 1)' }).finished.catch(() => {});
+    };
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || e.button !== 0) return;
+      handle.setPointerCapture(e.pointerId);
+      start = { x: e.clientX, y: e.clientY };
+      slip.classList.add('dragging');
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      slip.style.translate = `${e.clientX - start.x}px ${e.clientY - start.y}px`;
+    });
+    const end = async (e) => {
+      if (!start) return;
+      const from = slip.style.translate || '0 0';
+      start = null;
+      slip.style.translate = '';
+      slip.classList.remove('dragging');
+      const box = document.querySelector('.email-fact-box').getBoundingClientRect();
+      const over = e.type === 'pointerup' && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+      settle(from);
+      if (over && state.currentFact && state.factStatus === 'ready') packFact(state.currentFact);
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
   }
 
   function parkFillButton() {
@@ -1275,7 +1325,7 @@ ol, ul { list-style: none; }
       if (!state.library.includes(f)) { state.library.push(f); added++; }
     }
     saveLibrary();
-    renderLibrary();
+    renderLibrary(Array.from({ length: added }, (_, k) => state.library.length - added + k));
     toast(added > 0 ? `${added} ${added === 1 ? 'spare' : 'spares'} kept in the tray` : 'All five are already in the tray');
   }
 
@@ -1292,8 +1342,9 @@ ol, ul { list-style: none; }
   $('btn-save-to-preview').addEventListener('click', () => { if (state.currentFact) packFact(state.currentFact); });
   $('batch-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pack]');
-    if (b) packFact(state.batchFacts[Number(b.dataset.pack)]);
+    if (b) packFact(state.batchFacts[Number(b.dataset.pack)], b.closest('.sachet').querySelector('.batch-text'));
   });
+  wireSlipDrag();
 
   $('brand-name').addEventListener('input', syncBrand);
   $('brand-tagline').addEventListener('input', syncBrand);
