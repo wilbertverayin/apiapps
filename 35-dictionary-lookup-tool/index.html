@@ -190,7 +190,7 @@ ul, ol { list-style: none; }
 }
 .colophon a { color: var(--ink); text-underline-offset: 0.2em; }
 
-.recto { position: relative; display: flex; flex-direction: column; }
+.recto { position: relative; display: flex; flex-direction: column; touch-action: pan-y; }
 .recto-inner {
   --margin: 6.5rem;
   position: relative; flex: 1;
@@ -206,27 +206,42 @@ ul, ol { list-style: none; }
 .runhead .folio-letter { font-weight: 700; color: var(--ink); }
 .stage { flex: 1; display: flex; flex-direction: column; padding: 2rem 0 1.5rem; }
 .recto-foot {
-  display: flex; justify-content: space-between;
-  margin-bottom: 1.75rem; padding-top: 0.7rem;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 0.5rem;
+  margin-bottom: 1.75rem; padding-top: 0.2rem;
   border-top: 1px solid var(--ink-soft);
   font: 400 0.8rem var(--sans); color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
+.recto-foot > :last-child { justify-self: end; }
 
 .foredge {
   position: absolute; top: 0; right: 0; bottom: 0; width: 14px;
   background: linear-gradient(90deg, oklch(64% 0.1 82), var(--gilt) 45%, oklch(80% 0.09 84));
   --pos: 0.5;
 }
+.foredge { cursor: grab; touch-action: none; }
+.foredge.grabbing { cursor: grabbing; }
 .notch {
-  position: absolute; right: 0; width: 2.1rem; height: 2.25rem;
-  top: calc(var(--pos) * (100% - 2.25rem));
-  display: grid; place-items: center;
-  background: var(--cloth-deep); color: var(--gilt);
-  border-radius: 1.2rem 0 0 1.2rem;
+  position: absolute; top: 0; right: 0; bottom: 0; width: 2.1rem;
+  transform: translateY(calc(var(--pos) * (100% - 2.25rem)));
+  color: var(--gilt);
   font: 600 0.85rem var(--sans);
-  transition: top 0.38s var(--ease-out);
+  transition: transform 0.38s var(--ease-out);
 }
+.notch::before {
+  content: ""; position: absolute; top: 0; right: 0; left: 0; height: 2.25rem;
+  background: var(--cloth-deep); border-radius: 1.2rem 0 0 1.2rem;
+}
+.notch span { position: absolute; top: 0; right: 0; left: 0; height: 2.25rem; display: grid; place-items: center; }
+.recto-inner.dragging { will-change: transform; }
+.leafnav {
+  display: flex; justify-content: center; gap: 1.5rem;
+  font: 400 0.85rem var(--sans); color: var(--ink-soft);
+}
+.leafnav[hidden] { display: flex; visibility: hidden; }
+.leafnav button { min-height: 2rem; padding: 0 0.5rem; text-decoration: underline; text-underline-offset: 0.25em; }
+.leafnav button:hover:not(:disabled) { color: var(--ink); }
+.leafnav button:disabled { text-decoration: none; opacity: 0.45; cursor: default; }
 
 .leaf {
   position: absolute; inset: 0; z-index: 6;
@@ -300,17 +315,19 @@ ul, ol { list-style: none; }
   font: 600 0.75rem/1.25 var(--sans);
   color: var(--ink);
   isolation: isolate;
-  transition: height 0.3s var(--ease-out);
+  clip-path: inset(0 -1px -9rem -1px);
   transform-origin: top center;
 }
 .ribbon::before {
-  content: ""; position: absolute; inset: 0; z-index: -1;
+  content: ""; position: absolute; top: 0; right: 0; left: 0; height: 8.5rem; z-index: -1;
+  transform: translateY(-3.7rem);
+  transition: background 0.2s, transform 0.3s var(--ease-out);
   background: var(--show-through);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.9rem), 0 100%);
-  transition: background 0.2s;
 }
 .ribbon:hover::before { background: var(--rule); }
 .ribbon[aria-pressed="true"] { height: 8.5rem; color: var(--paper); }
+.ribbon[aria-pressed="true"]::before { transform: none; }
 .ribbon[aria-pressed="true"]::before, .ribbon[aria-pressed="true"]:hover::before { background: var(--ribbon); }
 .ribbon.drop { animation: drop 0.3s var(--ease-out), sway 0.24s ease-out 0.3s; }
 @keyframes drop { from { transform: translateY(-100%); } to { transform: none; } }
@@ -377,8 +394,11 @@ ul, ol { list-style: none; }
   .runhead { padding: 1.4rem var(--margin) 0.5rem 0; }
   .stage { padding: 1.25rem 0 1rem; }
   .foredge { top: 0; left: 0; right: 0; bottom: auto; width: auto; height: 4px; }
-  .notch { top: 0; right: auto; left: calc(var(--pos) * (100% - 2.5rem)); width: 2.5rem; height: 4px; border-radius: 0 0 4px 4px; transition-property: left; }
+  .notch { top: 0; right: 0; bottom: auto; left: 0; width: auto; height: 4px; transform: translateX(calc(var(--pos) * (100% - 2.5rem))); }
+  .notch::before { top: 0; left: 0; right: auto; width: 2.5rem; height: 4px; border-radius: 0 0 4px 4px; }
   .notch span { display: none; }
+  .leafnav { gap: 0.25rem; }
+  .leafnav button { padding: 0 0.3rem; }
   .entry, .specimen { grid-template-columns: minmax(0, 1fr); }
   .entry > *, .specimen > :not(.key), .specimen > .key { grid-column: 1; }
   .contents { display: none; }
@@ -396,7 +416,7 @@ ul, ol { list-style: none; }
 @media (prefers-reduced-motion: reduce) {
   .leaf { animation: fade 0.12s linear forwards; }
   .enter { animation-duration: 0.12s; }
-  .notch, .ribbon, .headline, .kept, .toast, .open-btn::before { transition: none; }
+  .notch, .ribbon, .ribbon::before, .headline, .kept, .toast, .open-btn::before { transition: none; }
   .ribbon.drop { animation: none; }
   .ghost { animation: none; }
   .pron.playing::after { transition: none; }
@@ -491,9 +511,13 @@ ul, ol { list-style: none; }
 
           <div class="result-panel" id="result-panel" aria-label="Word definition" style="display:none;"></div>
         </div>
-        <div class="recto-foot" aria-hidden="true">
-          <span>Lexicon</span>
-          <span id="foot-pos">L, 12 of 26</span>
+        <div class="recto-foot">
+          <span aria-hidden="true">Lexicon</span>
+          <nav class="leafnav" id="leafnav" aria-label="Pages visited" hidden>
+            <button type="button" id="leaf-back">Back a page</button>
+            <button type="button" id="leaf-fwd">Forward a page</button>
+          </nav>
+          <span id="foot-pos" aria-hidden="true">L, 12 of 26</span>
         </div>
       </div>
       <div class="foredge" id="foredge" aria-hidden="true"><div class="notch"><span id="notch-letter">L</span></div></div>
@@ -543,6 +567,8 @@ let audioEl = null;
 let toastTimer = null;
 let lookupSeq = 0;
 let pendingLeaf = null;
+let trail = [];
+let trailPos = -1;
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const searchInput = document.getElementById('search-input');
@@ -589,6 +615,7 @@ function toggleSaved(word) {
   }
   save(SK_SAVED, saved);
   renderWordList();
+  if (adding) landKept();
   updateSaveBtn(w, adding);
 }
 
@@ -704,6 +731,86 @@ function snapshotPage() {
   return clone;
 }
 
+const leafBack = document.getElementById('leaf-back');
+const leafFwd = document.getElementById('leaf-fwd');
+
+function updateLeafNav() {
+  document.getElementById('leafnav').hidden = trail.length < 2;
+  const atStart = trailPos <= 0;
+  const atEnd = trailPos >= trail.length - 1;
+  if (atStart && document.activeElement === leafBack && !atEnd) leafFwd.focus();
+  if (atEnd && document.activeElement === leafFwd && !atStart) leafBack.focus();
+  leafBack.disabled = atStart;
+  leafFwd.disabled = atEnd;
+}
+
+function flip(dir) {
+  const next = trailPos + dir;
+  if (next < 0 || next >= trail.length) return false;
+  trailPos = next;
+  updateLeafNav();
+  lookupWord(trail[next], true);
+  return true;
+}
+
+leafBack.addEventListener('click', () => flip(-1));
+leafFwd.addEventListener('click', () => flip(1));
+
+(function pageDrag() {
+  let start = null;
+  const settle = (dx) => {
+    rectoInner.classList.remove('dragging');
+    rectoInner.style.transform = '';
+    if (dx && !reduceMotion.matches) {
+      rectoInner.animate(
+        [{ transform: `translateX(${dx}px)` }, { transform: 'none' }],
+        { duration: 420, easing: 'cubic-bezier(0.3, 1.6, 0.5, 1)' }
+      );
+    }
+  };
+  rectoEl.addEventListener('pointerdown', (e) => {
+    if (e.button || trail.length < 2) return;
+    const onEdge = e.target.closest('.foredge');
+    if (e.pointerType === 'mouse' && !onEdge) return;
+    if (e.target.closest('button, a, input')) return;
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId, dx: 0, live: false, edge: !!onEdge };
+    if (onEdge || e.pointerType !== 'mouse') rectoEl.setPointerCapture(e.pointerId);
+  });
+  rectoEl.addEventListener('pointermove', (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x;
+    if (!start.live) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - start.y)) return;
+      start.live = true;
+      if (!rectoEl.hasPointerCapture(e.pointerId)) rectoEl.setPointerCapture(e.pointerId);
+      rectoInner.classList.add('dragging');
+      if (start.edge) document.getElementById('foredge').classList.add('grabbing');
+    }
+    start.dx = dx;
+    if (!reduceMotion.matches) rectoInner.style.transform = `translateX(${dx * 0.3}px)`;
+  });
+  const end = (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const { dx, live } = start;
+    start = null;
+    document.getElementById('foredge').classList.remove('grabbing');
+    if (!live) return;
+    const moved = Math.abs(dx) > 60 && flip(dx > 0 ? -1 : 1);
+    settle(moved ? 0 : dx * 0.3);
+  };
+  rectoEl.addEventListener('pointerup', end);
+  rectoEl.addEventListener('pointercancel', end);
+})();
+
+function landKept() {
+  const row = document.querySelector('#word-list .kept');
+  if (!row || reduceMotion.matches) return;
+  row.animate(
+    [{ opacity: 0, transform: 'translateY(-0.6rem)' }, { opacity: 1, transform: 'none' }],
+    { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+  );
+}
+
 function animateEntry() {
   resultPanel.classList.remove('enter');
   if (!pendingLeaf) {
@@ -720,7 +827,7 @@ function animateEntry() {
   pendingLeaf = null;
 }
 
-async function lookupWord(word) {
+async function lookupWord(word, fromTrail = false) {
   const trimmed = word.trim().toLowerCase();
   if (!trimmed) return;
   const seq = ++lookupSeq;
@@ -743,6 +850,12 @@ async function lookupWord(word) {
     const data = await res.json();
     if (seq !== lookupSeq) return;
 
+    if (!fromTrail && trail[trailPos] !== trimmed) {
+      trail = trail.slice(0, trailPos + 1);
+      trail.push(trimmed);
+      trailPos = trail.length - 1;
+    }
+    updateLeafNav();
     addRecent(trimmed);
     renderRecent();
     renderResult(data);

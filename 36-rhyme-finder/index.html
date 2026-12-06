@@ -208,6 +208,7 @@ h1 {
   color: var(--rhyme);
 }
 #slot-word.in { animation: drop .14s ease-out both; }
+.flight { position: fixed; left: 0; top: 0; margin: 0; pointer-events: none; z-index: 50; transform-origin: 0 0; font-family: var(--display); font-size: 1.75rem; line-height: 1.3; color: var(--rhyme); white-space: nowrap; will-change: transform, opacity; }
 .slot-box.has .rest { display: none; }
 @keyframes drop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -341,10 +342,10 @@ h1 {
   position: relative;
   height: var(--pitch);
   flex: none;
-  animation: fade .12s ease-out both;
-  animation-delay: calc(var(--s, 0) * 50ms + 120ms);
+  animation: settle .22s cubic-bezier(.2, .8, .3, 1) both;
+  animation-delay: calc(var(--s, 0) * 50ms + 120ms + var(--i, 0) * 14ms);
 }
-@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes settle { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 .staff > li::after {
   content: '';
   position: absolute;
@@ -877,15 +878,60 @@ function radios(group, onSelect) {
   return { opts, select };
 }
 
-function setSlot(word) {
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let flightAnim = null;
+
+function flyToSlot(from) {
+  const to = slotWord.getBoundingClientRect();
+  const src = from.getBoundingClientRect();
+  const vh = innerHeight;
+  if (calm.matches || !to.width || to.bottom < 0 || to.top > vh || src.bottom < 0 || src.top > vh) return false;
+  const ghost = document.createElement('span');
+  ghost.className = 'flight';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.textContent = slotWord.textContent;
+  document.body.appendChild(ghost);
+  const k = Math.min(1.4, Math.max(.5, src.width / to.width));
+  const a = ghost.animate([
+    { transform: `translate(${src.left}px, ${src.top}px) scale(${k})`, opacity: .9 },
+    { transform: `translate(${to.left}px, ${to.top}px) scale(1)`, opacity: 1 }
+  ], { duration: 260, easing: 'cubic-bezier(.3, .7, .2, 1)', fill: 'forwards' });
+  slotWord.style.opacity = '0';
+  flightAnim?.cancel();
+  flightAnim = a;
+  const land = () => {
+    ghost.remove();
+    if (flightAnim === a) { slotWord.style.opacity = ''; flightAnim = null; }
+  };
+  a.onfinish = land;
+  a.oncancel = land;
+  return true;
+}
+
+function setSlot(word, from) {
   if (slotWord.textContent === word) return;
+  flightAnim?.cancel();
   slotWord.textContent = word;
   slot.classList.toggle('has', !!word);
   slotWord.classList.remove('in');
-  if (word) {
-    void slotWord.offsetWidth;
-    slotWord.classList.add('in');
-  }
+  if (!word) return;
+  if (from && flyToSlot(from)) return;
+  void slotWord.offsetWidth;
+  slotWord.classList.add('in');
+}
+
+function setLetter2(type) {
+  const next = KIND_LETTER[type];
+  if (letter2.textContent === next) return;
+  letter2.textContent = next;
+  if (!calm.matches) letter2.animate([{ opacity: 0, transform: 'translateY(8px) rotate(-8deg)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .8, .3, 1.3)' });
+}
+
+function stampHook(word) {
+  if (calm.matches) return;
+  const w = [...resultsArea.querySelectorAll('.w')].find(x => x.dataset.word === word);
+  const hook = w?.closest('li').querySelector('.hook');
+  hook?.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1.25)', offset: .55 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
 }
 
 function beatLabel(key) {
@@ -933,6 +979,7 @@ function toggleSave(word) {
   persist();
   syncHooks();
   renderSavedWords();
+  stampHook(word);
   if (on) toast(`"${word}" added to the hook list`, 'success');
 }
 
@@ -1028,7 +1075,11 @@ function renderResults() {
       </h2>
       <ul class="staff" role="list"></ul>`;
     const staff = sys.querySelector('.staff');
-    for (const item of groupItems) staff.appendChild(makeLyric(item, (item.score || 0) >= threshold));
+    groupItems.forEach((item, i) => {
+      const li = makeLyric(item, (item.score || 0) >= threshold);
+      li.style.setProperty('--i', Math.min(i, 24));
+      staff.appendChild(li);
+    });
     resultsArea.appendChild(sys);
   });
 
@@ -1125,7 +1176,7 @@ function renderRecentSearches() {
       const opt = kinds.opts.find(o => o.dataset.type === r.type);
       state.currentType = r.type;
       kinds.select(opt, false, true);
-      letter2.textContent = KIND_LETTER[r.type];
+      setLetter2(r.type);
       switchView('overview');
       doSearch(r.word);
     });
@@ -1137,7 +1188,7 @@ function renderRecentSearches() {
 const kinds = radios(kindGroup, o => {
   if (state.currentType === o.dataset.type) return;
   state.currentType = o.dataset.type;
-  letter2.textContent = KIND_LETTER[state.currentType];
+  setLetter2(state.currentType);
   if (state.currentWord) doSearch(state.currentWord);
 });
 
@@ -1161,7 +1212,7 @@ resultsArea.addEventListener('click', e => {
     return;
   }
   const lyric = e.target.closest('.lyric');
-  if (lyric) { copyText(lyric.textContent, `Copied "${lyric.textContent}"`); return; }
+  if (lyric) { setSlot(lyric.textContent, lyric); copyText(lyric.textContent, `Copied "${lyric.textContent}"`); return; }
   const hook = e.target.closest('.hook');
   if (hook) toggleSave(hook.closest('li').querySelector('.w').dataset.word);
 });
@@ -1170,7 +1221,7 @@ resultsArea.addEventListener('focusin', e => {
   const lyric = e.target.closest('.lyric');
   if (!lyric) return;
   setActive(lyric);
-  setSlot(lyric.textContent);
+  setSlot(lyric.textContent, lyric);
 });
 resultsArea.addEventListener('mouseover', e => {
   const lyric = e.target.closest('.lyric');

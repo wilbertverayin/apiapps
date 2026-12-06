@@ -496,7 +496,17 @@ h1:focus { outline: none; box-shadow: none; }
   .final .sheet { padding: 24px 20px; }
   .slip { padding: 30px 18px 24px; }
 }
+.present-option.revealed.correct { animation: reveal-pop 520ms var(--ease-out); }
+.present-option.revealed.correct svg { animation: tick-in 420ms var(--ease-out) 120ms backwards; }
+@keyframes reveal-pop { 0% { transform: scale(0.97); } 45% { transform: scale(1.025); } 100% { transform: scale(1); } }
+@keyframes tick-in { from { transform: scale(0.2) rotate(-25deg); opacity: 0; } }
+.glass { transition: transform 520ms linear(0, 0.42 12%, 0.92 28%, 1.1 40%, 1.06 52%, 0.99 72%, 1); }
+.glass.turned { transform: rotate(-90deg); }
+#page-stack.dragging .page { cursor: grabbing; user-select: none; }
+#present-card { cursor: grab; }
 @media (prefers-reduced-motion: reduce) {
+  .present-option.revealed.correct, .present-option.revealed.correct svg { animation: none; }
+  .glass { transition: none; }
   .sand-top, .sand-heap { transition: none; }
   .tally path.fresh, .ghost-line, .spine.in, .q-card.refill .q-body, .toast { animation: none; }
   .ghost-line { transform: scaleX(1); opacity: 0.3; }
@@ -1418,6 +1428,39 @@ h1:focus { outline: none; box-shadow: none; }
     if (state.presentIdx > 0) turnTo(state.presentIdx - 1);
   }
 
+  (function pageDrag() {
+    const card = $('#present-card');
+    const stack = $('#page-stack');
+    let start = null;
+    const lift = dy => `rotateX(${Math.max(-55, Math.min(30, dy * 0.45))}deg)`;
+    card.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch' || e.button !== 0 || reduceMotion.matches || e.target.closest('button, a, input')) return;
+      start = { y: e.clientY, dy: 0 };
+      card.setPointerCapture(e.pointerId);
+      stack.classList.add('dragging');
+    });
+    card.addEventListener('pointermove', e => {
+      if (!start) return;
+      start.dy = e.clientY - start.y;
+      const blocked = (start.dy < 0 && state.presentIdx >= state.flatQ.length - 1) || (start.dy > 0 && state.presentIdx === 0);
+      card.style.transform = blocked ? '' : lift(start.dy);
+    });
+    const end = e => {
+      if (!start) return;
+      const dy = start.dy;
+      start = null;
+      stack.classList.remove('dragging');
+      card.style.transform = '';
+      if (e.type === 'pointercancel' || Math.abs(dy) < 90) {
+        if (Math.abs(dy) > 8) card.animate([{ transform: lift(dy) }, { transform: 'rotateX(0deg)' }], { duration: 420, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
+        return;
+      }
+      if (dy < 0) nextQuestion(); else prevQuestion();
+    };
+    card.addEventListener('pointerup', end);
+    card.addEventListener('pointercancel', end);
+  })();
+
   function startTimer() {
     stopTimer();
     state.timerInterval = setInterval(() => {
@@ -1425,8 +1468,13 @@ h1:focus { outline: none; box-shadow: none; }
       state.timerRemaining--;
       updateTimerDisplay();
       if (state.timerRemaining === 10) announce('10 seconds left');
-      if (state.timerRemaining <= 0) { stopTimer(); announce('Time is up'); }
+      if (state.timerRemaining <= 0) { stopTimer(); announce('Time is up'); shakeGlass(); }
     }, 1000);
+  }
+
+  function shakeGlass() {
+    if (reduceMotion.matches) return;
+    $('#glass').animate([{ rotate: '0deg' }, { rotate: '-7deg' }, { rotate: '6deg' }, { rotate: '-4deg' }, { rotate: '0deg' }], { duration: 480, easing: 'ease-in-out' });
   }
 
   function stopTimer() {
@@ -1438,6 +1486,7 @@ h1:focus { outline: none; box-shadow: none; }
     stopTimer();
     state.timerRemaining = state.timerSecs;
     state.timerPaused = false;
+    $('#glass').classList.remove('turned');
     const pause = $('#timer-pause-btn');
     pause.setAttribute('aria-pressed', 'false');
     pause.textContent = 'Turn the glass';
@@ -1478,6 +1527,7 @@ h1:focus { outline: none; box-shadow: none; }
 
   $('#timer-pause-btn').addEventListener('click', () => {
     state.timerPaused = !state.timerPaused;
+    $('#glass').classList.toggle('turned', state.timerPaused);
     const pause = $('#timer-pause-btn');
     pause.setAttribute('aria-pressed', String(state.timerPaused));
     pause.textContent = state.timerPaused ? 'Turn it back' : 'Turn the glass';

@@ -216,6 +216,14 @@ img { display: block; }
 .band-tab { position: absolute; left: 0; top: 0; bottom: 0; width: 22px; background: rgb(31 28 44 / 0.18); border-radius: 3px 0 0 3px; transform-origin: left center; }
 .band-email { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 15px; }
 .band-remove { min-height: 44px; padding: 0 14px; border: 0; background: none; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; border-radius: 0 23px 23px 0; }
+dialog[open] { animation: slip-up 320ms var(--ease-out); }
+dialog[open]::backdrop { animation: scrim-in 240ms ease-out; }
+@keyframes slip-up { from { transform: translateY(36px) rotate(-1.2deg); opacity: 0; } }
+@keyframes scrim-in { from { opacity: 0; } }
+.rb { transition: transform 120ms var(--ease-out); }
+.rb:active { transform: scale(0.97); }
+.band { touch-action: pan-y; cursor: grab; }
+.band.dragging { cursor: grabbing; z-index: 2; }
 .band.new { animation: slide-on 260ms var(--ease-out); }
 .band.new .band-tab { animation: fold-tab 260ms ease-out; }
 .band.snip { animation: snip 240ms ease-in forwards; }
@@ -786,9 +794,15 @@ function toggleTeam(teamId) {
   renderAll();
 }
 
+function tick(el, text) {
+  if (el.textContent === text) return;
+  el.textContent = text;
+  if (!reduceMotion) el.animate([{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+}
+
 function updateFollowedBadge() {
   const n = followedIds.size;
-  $('followed-badge').textContent = `${n} ${plural(n, 'team', 'teams')} marked`;
+  tick($('followed-badge'), `${n} ${plural(n, 'team', 'teams')} marked`);
 }
 
 function renderCover() {
@@ -1029,6 +1043,7 @@ function generateCopy() {
     return;
   }
   $('copy-textarea').value = buildCopy(template, copyVariant, selectedGame, venueName);
+  if (!reduceMotion) $('copy-textarea').animate([{ transform: 'translateY(-10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   noticeEdited = false;
   showFixtureLine();
   updateCharCount();
@@ -1204,7 +1219,7 @@ function addSubscriber() {
   toast(`${email} added`, 'success');
 }
 
-function removeSubscriber(email) {
+function removeSubscriber(email, instant) {
   const rows = [...$('sub-list').querySelectorAll('.band')];
   const idx = rows.findIndex(r => r.dataset.email === email);
   const finish = () => {
@@ -1215,10 +1230,40 @@ function removeSubscriber(email) {
     (left[Math.min(idx, left.length - 1)] || $('sub-email-input')).focus();
     toast(`${email} removed`);
   };
-  if (reduceMotion || idx < 0) return finish();
+  if (reduceMotion || instant || idx < 0) return finish();
   rows[idx].classList.add('snip');
   setTimeout(finish, 240);
 }
+$('sub-list').addEventListener('pointerdown', e => {
+  const band = e.target.closest('.band');
+  if (!band || e.target.closest('.band-remove') || e.button) return;
+  const x0 = e.clientX, limit = 96;
+  let dx = 0;
+  band.setPointerCapture(e.pointerId);
+  band.classList.add('dragging');
+  const move = ev => {
+    dx = Math.max(0, ev.clientX - x0);
+    band.style.transform = `translateX(${dx}px) rotate(${Math.min(dx / 40, 3)}deg)`;
+    band.style.opacity = String(1 - Math.min(dx / 240, 0.5));
+  };
+  const end = ev => {
+    band.removeEventListener('pointermove', move);
+    band.removeEventListener('pointerup', end);
+    band.removeEventListener('pointercancel', end);
+    band.classList.remove('dragging');
+    if (ev.type === 'pointerup' && dx > limit) {
+      const email = band.dataset.email;
+      if (reduceMotion) return removeSubscriber(email, true);
+      band.animate([{ transform: band.style.transform, opacity: band.style.opacity }, { transform: 'translateX(140%) rotate(4deg)', opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished.then(() => removeSubscriber(email, true));
+      return;
+    }
+    band.style.transform = band.style.opacity = '';
+    if (!reduceMotion && dx) band.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
+  };
+  band.addEventListener('pointermove', move);
+  band.addEventListener('pointerup', end);
+  band.addEventListener('pointercancel', end);
+});
 $('sub-list').addEventListener('click', e => {
   const b = e.target.closest('.band-remove');
   if (b) removeSubscriber(b.dataset.email);
@@ -1266,7 +1311,7 @@ function importCSV(fileInput) {
 const MAX_VISIBLE_SUBS = 50;
 function renderSubscriberList() {
   const total = subscribers.length;
-  $('sub-count').textContent = total;
+  tick($('sub-count'), String(total));
   $('sub-noun').textContent = plural(total, 'regular', 'regulars');
   const sendBtn = $('btn-send-alerts');
   sendBtn.disabled = total === 0;

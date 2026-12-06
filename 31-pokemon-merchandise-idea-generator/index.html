@@ -288,7 +288,11 @@ ul { list-style: none; }
 .stats li { display: grid; gap: 2px; }
 .stats b { font-weight: 800; }
 .bar { display: block; width: 40px; height: 5px; background: oklch(23% 0.025 262 / .16); }
-.bar i { display: block; height: 100%; background: var(--ink); }
+.bar i { display: block; height: 100%; background: var(--ink); transform-origin: 0 50%; animation: fill 520ms var(--ease-out) backwards; animation-delay: calc(260ms + var(--j, 0) * 70ms); }
+.stats li:nth-child(2) .bar i { --j: 1; }
+.stats li:nth-child(3) .bar i { --j: 2; }
+.stats li:nth-child(4) .bar i { --j: 3; }
+@keyframes fill { from { transform: scaleX(0); } }
 .chest img { display: block; width: min(150px, 100%); height: auto; aspect-ratio: 1; }
 .tee-body .note { font-size: .85rem; }
 .tee-body .obj-foot { justify-content: center; margin-top: 0; }
@@ -315,6 +319,13 @@ ul { list-style: none; }
   border-radius: 16px 24px 16px 24px;
 }
 .stickers li:nth-child(even) { border-radius: 24px 16px 24px 16px; }
+.stickers li { animation: press 260ms var(--ease-out) backwards; animation-delay: calc(240ms + var(--k, 0) * 70ms); }
+.stickers li:nth-child(2) { --k: 1; }
+.stickers li:nth-child(3) { --k: 2; }
+.stickers li:nth-child(4) { --k: 3; }
+.stickers li:nth-child(5) { --k: 4; }
+@keyframes press { from { opacity: 0; scale: 1.12; } }
+.flyer { position: fixed; z-index: 50; margin: 0; pointer-events: none; object-fit: contain; transform-origin: 0 0; }
 .stickers img { width: 52px; height: 52px; }
 .stickers li:nth-child(2) img { rotate: -8deg; }
 .stickers li:nth-child(3) img { rotate: 10deg; }
@@ -476,7 +487,7 @@ ul { list-style: none; }
   .tee, .mug, .sheet, .tote, .sign { grid-column: 1; grid-row: auto; margin-top: 0; margin-bottom: 0; }
   .tote { margin-top: 2.5rem; }
   .tape-obj.tee, .tape-obj.sheet { min-height: 260px; }
-  .roll { margin-left: 0; }
+  .roll { margin-left: 0; flex-basis: 100%; min-height: 43px; }
   .under { padding-top: 4rem; }
 }
 @media (max-width: 520px) {
@@ -493,7 +504,7 @@ ul { list-style: none; }
   .obj.lifted::after, #btn-randomize.shake svg, .strip i.fresh::before, .box.closing::before { animation: none; }
   .strip i.fresh::before { opacity: 0; }
   .main-empty.is-loading .tape-obj { animation: none; }
-  .stuck { animation: none; }
+  .stuck, .bar i, .stickers li { animation: none; }
   @keyframes fadein { from { opacity: 0; } }
 }
 </style>
@@ -823,8 +834,36 @@ function stick(host) {
   host._stickTimer = setTimeout(() => { host.classList.remove('lifted'); label.remove(); }, 1600);
 }
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function stickAll(hosts) {
+  [].concat(hosts).forEach((h, i) => setTimeout(() => stick(h), reducedMotion.matches ? 0 : i * 90));
+}
+
+function flyToBox(fromEl) {
+  const box = document.querySelector('#saved-list .box.closing');
+  if (reducedMotion.matches || !fromEl || !box || !box.animate) return;
+  const target = (box.querySelector('.peek') || box).getBoundingClientRect();
+  const from = fromEl.getBoundingClientRect();
+  const fly = fromEl.cloneNode();
+  fly.removeAttribute('id');
+  fly.className = 'flyer';
+  fly.alt = '';
+  Object.assign(fly.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' });
+  document.body.appendChild(fly);
+  const dx = target.left - from.left;
+  const dy = target.top - from.top;
+  const k = target.width / from.width;
+  const run = fly.animate([
+    { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+    { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 60}px) scale(${(1 + k) / 2})`, opacity: 1, offset: 0.55 },
+    { transform: `translate(${dx}px, ${dy}px) scale(${k})`, opacity: 0.2 }
+  ], { duration: 520, easing: 'cubic-bezier(.3,.7,.3,1)' });
+  run.onfinish = run.oncancel = () => fly.remove();
+}
+
 function copyToClipboard(text, host, label) {
-  const done = () => { stick(host); toast(`${label} copied`, 'success'); };
+  const done = () => { stickAll(host); toast(`${label} copied`, 'success'); };
   if (navigator.clipboard) {
     navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
   } else {
@@ -1314,11 +1353,12 @@ function renderTable(data) {
 
   $('btn-copy-all').onclick = () => {
     const allText = data.ideas.map(copyTextFor).join('\n\n' + '─'.repeat(48) + '\n\n');
-    copyToClipboard(allText, sign, 'Every listing');
+    copyToClipboard(allText, [...grid.querySelectorAll('.obj')], 'Every listing');
   };
 
   $('btn-save-batch').onclick = () => {
     saveBatch(data);
+    flyToBox(grid.querySelector('.chest img'));
     toast(`${pn} boxed`, 'success');
   };
 }

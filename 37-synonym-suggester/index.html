@@ -41,8 +41,11 @@ ul,ol{padding:0;list-style:none}
 .draft{white-space:pre-wrap;font:400 1.5rem/2.2 var(--font-display);font-variation-settings:"opsz" 32;min-height:140px}
 .w{position:relative;display:inline;padding:0 .08em;border:0;border-bottom:1px dotted var(--ink-soft);background:none;font:inherit;color:inherit;transition:background 140ms}
 .w:hover{background:oklch(92% .09 95)}
-.w.selected{color:var(--strike);text-decoration:line-through;text-decoration-thickness:2px;border-bottom-color:transparent}
-.w.selected::after{content:"";position:absolute;left:50%;bottom:-.18em;width:.5em;height:.5em;margin-left:-.25em;border-left:2px solid var(--strike);border-top:2px solid var(--strike);transform:rotate(45deg)}
+.w.selected{color:var(--strike);border-bottom-color:transparent}
+.w.selected::before{content:"";position:absolute;left:0;right:0;top:56%;height:2px;background:var(--strike);transform-origin:left;animation:strike .24s var(--ease-out) both}
+.w.selected::after{content:"";position:absolute;left:50%;bottom:-.18em;width:.5em;height:.5em;margin-left:-.25em;border-left:2px solid var(--strike);border-top:2px solid var(--strike);transform:rotate(45deg);animation:caret .26s var(--ease-out) .18s both}
+@keyframes strike{from{transform:scaleX(0)}}
+@keyframes caret{from{opacity:0;transform:translateY(6px) rotate(45deg) scale(.4)}}
 .w.landed{outline:2px solid var(--focus);outline-offset:3px}
 .w-still{padding:0 .08em}
 .margin{border-left:1px solid var(--rule);padding-left:20px}
@@ -127,6 +130,15 @@ ul,ol{padding:0;list-style:none}
 button.alt:hover{background:color-mix(in oklch,var(--pen,var(--reg-neutral)) 18%,transparent)}
 .alt.reg-formal{--pen:var(--reg-formal)}.alt.reg-neutral{--pen:var(--reg-neutral)}.alt.reg-informal{--pen:var(--reg-informal)}.alt.reg-slang{--pen:var(--reg-slang)}
 .alt.opp{--pen:var(--ink-soft);border-bottom-style:dashed}
+.alt:not(.opp){border-bottom-color:transparent}
+.alt:not(.opp)::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;background:var(--pen);transform-origin:left;animation:pen .4s var(--ease-out) both;animation-delay:calc(var(--b,0)*90ms + var(--i,0)*30ms + 160ms)}
+@keyframes pen{from{transform:scaleX(0)}}
+.alt.q{animation:margin-write .26s var(--ease-out) both;animation-delay:calc(var(--i,0)*28ms)}
+@keyframes margin-write{from{opacity:0;transform:translateX(-8px)}}
+.stet li.fresh{animation:stet-in .32s var(--ease-out) both}
+@keyframes stet-in{from{opacity:0;transform:translateX(-14px)}}
+.view.active{animation:view-in .22s var(--ease-out)}
+@keyframes view-in{from{opacity:0;transform:translateY(6px)}}
 .alt.best{font-weight:600}
 .alt.good{font-weight:400}
 .alt .sc{font-size:.72rem;font-weight:400;color:var(--ink-soft)}
@@ -146,6 +158,8 @@ button.alt:hover{background:color-mix(in oklch,var(--pen,var(--reg-neutral)) 18%
 .headword{font:600 clamp(2.6rem,5vw,3.8rem)/1.05 var(--font-display);font-variation-settings:"opsz" 120}
 .pos{font-size:.92rem;font-weight:500;color:var(--ink-soft);border-bottom:1px solid var(--ink-soft)}
 .keep-btn{margin-left:auto;padding:5px 16px;border:1.5px solid var(--ink);border-radius:999px;background:none;font-weight:500;align-self:center}
+.keep-btn{transition:transform 120ms var(--ease-out)}
+.keep-btn:active{transform:scale(.94)}
 .keep-btn:hover{background:var(--tracing)}
 .keep-btn[aria-pressed="true"]{background:var(--ink);color:var(--galley)}
 .def-text{max-width:60ch;padding-left:16px;border-left:3px solid var(--rule);font:400 1.1rem/1.55 var(--font-display)}
@@ -798,7 +812,7 @@ function altHtml(w, rank, idx, opts = {}) {
   return `<span class="alt-wrap" style="--i:${Math.min(idx, 12)}">${dot}<button type="button" class="${cls}" data-r="1" data-act="pick" data-word="${word}" aria-label="${esc(label)}" tabindex="-1">${word}</button><span class="alt-tools"><button type="button" tabindex="-1" data-act="copy" data-word="${word}" aria-label="Copy ${word}">copy</button><button type="button" tabindex="-1" data-act="keep" data-word="${word}" aria-label="Keep ${word}">keep</button></span></span>`;
 }
 
-function bandHtml(reg, items, opp) {
+function bandHtml(reg, items, opp, bi = 0) {
   const row = items.length
     ? items.map(({ w, rank }, i) => altHtml(w, rank, i, { opp })).join('')
     : '<span class="band-none">Nothing in this band</span>';
@@ -806,7 +820,7 @@ function bandHtml(reg, items, opp) {
     ? `<div class="rail" style="--pen:var(--ink-soft)"><span class="rail-name">Opposites</span><span class="rail-sub">dashed underline</span><span class="rail-n">${items.length} ${items.length === 1 ? 'word' : 'words'}</span></div>`
     : railHtml(reg, items.length);
   const aria = opp ? 'Opposites' : REG[reg].name;
-  return `<div class="band" role="group" aria-label="${aria}" style="--pen:var(--reg-${reg})">${rail}<div class="band-row">${row}</div></div>`;
+  return `<div class="band" role="group" aria-label="${aria}" style="--pen:var(--reg-${reg});--b:${bi}">${rail}<div class="band-row">${row}</div></div>`;
 }
 
 function renderWordGroups(words, isAntonyms = false) {
@@ -819,7 +833,7 @@ function renderWordGroups(words, isAntonyms = false) {
   } else {
     const by = { formal: [], neutral: [], informal: [], slang: [] };
     words.forEach((w, rank) => by[detectFormality(w)].push({ w, rank }));
-    resultsGroups.innerHTML = ORDER.map(r => bandHtml(r, by[r], false)).join('');
+    resultsGroups.innerHTML = ORDER.map((r, bi) => bandHtml(r, by[r], false, bi)).join('');
   }
   setRoving(resultsGroups);
 }
@@ -893,7 +907,7 @@ function toggleSaveWord(word) {
     showToast(`"${word}" kept`, 'success');
   }
   saveCollection();
-  renderCollection();
+  renderCollection(word);
   const btn = $('save-word-btn');
   if (btn) {
     const saved = wordCollection.includes(word);
@@ -906,7 +920,7 @@ function saveWordToCollection(word) {
   if (wordCollection.includes(word)) { showToast(`"${word}" is already kept`); return; }
   wordCollection = [word, ...wordCollection];
   saveCollection();
-  renderCollection();
+  renderCollection(word);
   showToast(`"${word}" kept`, 'success');
 }
 
@@ -914,12 +928,12 @@ function saveCollection() {
   try { localStorage.setItem('syn_collection', JSON.stringify(wordCollection)); } catch {}
 }
 
-function renderCollection() {
+function renderCollection(fresh) {
   if (!wordCollection.length) {
     collectionEl.innerHTML = '<li class="strip-empty">Keep a word and it is marked stet here.</li>';
     return;
   }
-  collectionEl.innerHTML = wordCollection.map(w => `<li><button type="button" class="kept-word" data-act="lookup" data-word="${esc(w)}" aria-label="Look up ${esc(w)}">${esc(w)}</button><button type="button" class="kept-x" data-act="remove" data-word="${esc(w)}" aria-label="Remove ${esc(w)}">&times;</button></li>`).join('');
+  collectionEl.innerHTML = wordCollection.map(w => `<li${w === fresh ? ' class="fresh"' : ''}><button type="button" class="kept-word" data-act="lookup" data-word="${esc(w)}" aria-label="Look up ${esc(w)}">${esc(w)}</button><button type="button" class="kept-x" data-act="remove" data-word="${esc(w)}" aria-label="Remove ${esc(w)}">&times;</button></li>`).join('');
 }
 
 function removeFromCollection(word) {
@@ -1056,9 +1070,9 @@ async function onReplaceWordClick(span) {
     const syns = await fetchWords({ rel_syn: word, max: 20 });
     if (token !== quickToken || selectedReplaceSpan !== span) return;
     if (!syns.length) { replaceSynsList.innerHTML = `<span>No swaps found for "${esc(word)}"</span>`; return; }
-    replaceSynsList.innerHTML = syns.slice(0, 15).map(w => {
+    replaceSynsList.innerHTML = syns.slice(0, 15).map((w, i) => {
       const reg = detectFormality(w);
-      return `<button type="button" class="alt q reg-${reg}" data-act="swap" data-word="${esc(w.word)}" aria-label="Swap in ${esc(w.word)}, ${REG[reg].tag}">${esc(w.word)}</button>`;
+      return `<button type="button" class="alt q reg-${reg}" style="--i:${i}" data-act="swap" data-word="${esc(w.word)}" aria-label="Swap in ${esc(w.word)}, ${REG[reg].tag}">${esc(w.word)}</button>`;
     }).join('');
   } catch {
     if (token === quickToken) replaceSynsList.innerHTML = '<span style="color:var(--error);font-weight:500">Could not fetch swaps</span>';

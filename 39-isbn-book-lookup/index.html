@@ -123,6 +123,7 @@ button:disabled { opacity: 0.55; cursor: progress; }
 }
 .btn:hover:not(:disabled) { background: var(--stock); }
 .btn svg { width: 18px; height: 18px; flex: none; }
+@media (prefers-reduced-motion: no-preference) { .btn:active:not(:disabled) { transform: translateY(1px) scale(0.98); } }
 .btn-primary, #isbn-lookup-btn[data-ready="true"] { background: var(--ultra); border-color: var(--ultra); color: var(--stock); }
 .btn-primary:hover:not(:disabled), #isbn-lookup-btn[data-ready="true"]:hover:not(:disabled) { background: var(--ultra-hover); border-color: var(--ultra-hover); }
 .btn-quiet { background: none; border: 0; padding: 8px 2px; min-height: 44px; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; font-size: 1rem; }
@@ -342,7 +343,7 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .g-tab { flex: none; width: 6px; height: 24px; background: var(--g); }
 .g-name { min-width: 0; }
 .gauge { display: inline-flex; gap: 3px; margin-left: auto; flex: none; }
-.gauge i { width: 6px; height: 16px; border: 1px solid var(--rule-strong); }
+.gauge i { transform-origin: bottom; width: 6px; height: 16px; border: 1px solid var(--rule-strong); }
 .gauge i.on { background: var(--g); border-color: color-mix(in oklch, var(--g) 55%, var(--ink)); }
 .listbox-wrap { position: relative; }
 #category-select { width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px; background: transparent; border: 1px solid var(--rule-strong); text-align: left; font-size: 1.125rem; }
@@ -609,6 +610,7 @@ const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').re
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const SPRING = 'cubic-bezier(0.34, 1.45, 0.64, 1)';
 
 const GRADES = {
   'like-new': { label: 'Like new', n: 4, color: 'var(--grade-like-new)' },
@@ -952,11 +954,12 @@ function setGradeTab(cond, animate = true) {
   if (animate && !REDUCED.matches) tab.animate([{ transform: 'translateY(-14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: EASE });
 }
 
-function setStockSlip() {
+function setStockSlip(stamp = false) {
   const slip = $('stock-slip');
   if (!slip || !currentBook) return;
   const n = entryNo(currentBook.isbn || currentBook.title);
   slip.textContent = n ? `No. ${n}` : '';
+  if (stamp && n && !REDUCED.matches) slip.animate([{ transform: 'scale(1.7) rotate(-6deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: EASE });
 }
 
 const turnGroup = radioGroup($('turn'), (face) => turnTo(face, false));
@@ -971,7 +974,7 @@ function turnTo(face, syncRadio = true) {
 let drag = null;
 scene.addEventListener('pointerdown', (e) => {
   if (mat.dataset.state !== 'book' || e.button > 0 || REDUCED.matches) return;
-  drag = { x: e.clientX, ry: faceRy };
+  drag = { x: e.clientX, ry: faceRy, t: e.timeStamp, v: 0 };
   scene.setPointerCapture(e.pointerId);
   scene.classList.add('dragging');
   bookEl.style.transition = 'none';
@@ -979,15 +982,20 @@ scene.addEventListener('pointerdown', (e) => {
 scene.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const ry = clamp(drag.ry + (e.clientX - drag.x) * 0.55, -200, 12);
+  const dt = e.timeStamp - drag.t;
+  if (dt > 0 && drag.current !== undefined) drag.v = (ry - drag.current) / dt;
+  drag.t = e.timeStamp;
   bookEl.style.setProperty('--ry', ry + 'deg');
   drag.current = ry;
 });
 function endDrag() {
   if (!drag) return;
-  const ry = drag.current ?? drag.ry;
+  const ry = (drag.current ?? drag.ry) + clamp(drag.v, -1, 1) * 140;
+  const flicked = Math.abs(drag.v) > 0.25;
   drag = null;
   scene.classList.remove('dragging');
-  bookEl.style.transition = '';
+  bookEl.style.transition = flicked ? `transform 620ms ${SPRING}` : '';
+  if (flicked) setTimeout(() => { bookEl.style.transition = ''; }, 640);
   const face = Object.entries(FACES).sort((a, b) => Math.abs(a[1] - ry) - Math.abs(b[1] - ry))[0][0];
   turnTo(face);
 }
@@ -1128,7 +1136,11 @@ function renderBookDetail(book) {
   renderStockAction();
 
   const scroll = $('book-scroll');
-  radioGroup($('grades'), (val) => { inventoryState.condition = val; setGradeTab(val); });
+  radioGroup($('grades'), (val) => {
+    inventoryState.condition = val;
+    setGradeTab(val);
+    if (!REDUCED.matches) $('grades').querySelectorAll(`[data-value="${val}"] .gauge i.on`).forEach((n, i) => n.animate([{ transform: 'scaleY(0)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, delay: i * 55, easing: EASE, fill: 'backwards' }));
+  });
   wireShelf();
 
   scroll.querySelectorAll('.author-link').forEach(btn => {
@@ -1176,7 +1188,7 @@ function takeIn() {
   const n = entryNo(key);
   refreshLists(key);
   renderStockAction();
-  setStockSlip();
+  setStockSlip(true);
   dip();
   toast(`Taken into stock as entry ${n}`, 'success');
   $('strike-btn')?.focus({ preventScroll: true });
@@ -1525,9 +1537,7 @@ function renderReadingList(justAdded) {
   if (justAdded && !REDUCED.matches) {
     const row = [...document.querySelectorAll('#rl-list .row')].find(r => r.dataset.isbn === justAdded);
     if (row) {
-      const h = row.offsetHeight;
-      row.style.overflow = 'hidden';
-      row.animate([{ height: '0px', opacity: 0, paddingBlock: '0px' }, { height: h + 'px', opacity: 1 }], { duration: 360, easing: EASE }).finished.then(() => { row.style.overflow = ''; }, () => { row.style.overflow = ''; });
+      row.animate([{ transform: 'translateY(-18px) rotateX(-40deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: EASE });
     }
   }
 }
