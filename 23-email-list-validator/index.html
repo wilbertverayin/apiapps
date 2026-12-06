@@ -1,716 +1,1278 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="dev">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mailroom: sort an email list before it ships</title>
+<title>MailQuality — Email Address Checker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Saira+Stencil+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/kit.css">
 <style>
+/* Hallmark · macrostructure: Long Document · nav: N13 */
+
+/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { overflow-x: clip; }
 body {
   overflow-x: clip;
-  background: var(--bench);
-  color: var(--ink);
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  font-variant-numeric: tabular-nums;
 }
 img, svg { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
-button, input, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; background: none; border: 0; }
-ul { list-style: none; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-.strip {
-  position: sticky; top: 0; z-index: 30;
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
-  height: 56px; padding: 0 max(var(--space-5), calc((100vw - 1320px) / 2 + var(--space-5)));
-  background: var(--bench);
-  border-bottom: 2px solid var(--ink);
+/* ── Local design tokens ── */
+:root {
+  --text-hero: 2.5rem;
+  --color-cat-business-bg: oklch(22% 0.05 230);
+  --color-cat-business-fg: oklch(68% 0.14 230);
+  --color-cat-webmail-bg: oklch(22% 0.05 280);
+  --color-cat-webmail-fg: oklch(68% 0.14 280);
+  --color-cat-edu-bg: oklch(22% 0.06 155);
+  --color-cat-gov-bg: oklch(22% 0.05 30);
+  --color-cat-gov-fg: oklch(68% 0.14 30);
+  --color-score-hi-bg: oklch(22% 0.06 155);
+  --color-score-md-bg: oklch(22% 0.06 72);
+  --color-score-lo-bg: oklch(22% 0.06 25);
+  --color-flag-shared-bg: oklch(22% 0.06 72);
+  --color-flag-tld-bg: oklch(22% 0.06 25);
+  --color-flag-typo-bg: oklch(22% 0.05 280);
+  --color-flag-typo-fg: oklch(68% 0.14 280);
+  --color-suggestion-bg: oklch(22% 0.05 280);
+  --color-suggestion-fg: oklch(68% 0.14 280);
+  --color-check-pass-bg: oklch(22% 0.06 155);
+  --color-check-warn-bg: oklch(22% 0.06 72);
+  --color-check-fail-bg: oklch(22% 0.06 25);
+  /* Category text colors (used in JS) */
+  --color-cat-business-text: oklch(40% 0.12 230);
+  --color-cat-webmail-text:  oklch(40% 0.12 280);
+  --color-cat-gov-text:      oklch(44% 0.12 30);
+  /* Chart fill colors (used in SVG via style="fill:var(...)") */
+  --color-chart-business:    oklch(60% 0.14 230);
+  --color-chart-webmail:     oklch(60% 0.14 280);
+  --color-chart-edu:         oklch(52% 0.22 155);
+  --color-chart-gov:         oklch(60% 0.12 50);
+  --color-chart-unknown:     oklch(70% 0.01 95);
+  --color-chart-invalid:     oklch(55% 0.20 25);
+  --color-chart-text-muted:  oklch(62% 0.008 252);
+  /* Risk badge colors */
+  --color-risk-safe-bg:        oklch(22% 0.06 155);
+  --color-risk-risky-bg:       oklch(22% 0.06 72);
+  --color-risk-invalid-bg:     oklch(22% 0.06 25);
+  --color-risk-disposable-bg:  oklch(22% 0.05 280);
+  --color-risk-disposable-fg:  oklch(68% 0.14 280);
 }
-.wordmark {
-  display: flex; align-items: center; gap: var(--space-3);
-  font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; line-height: 1; letter-spacing: 0.01em;
-}
-.wordmark svg { width: 36px; height: 36px; flex: none; }
-.nav-back { font-weight: 500; font-size: 0.9375rem; padding: var(--space-2) 0; border-bottom: 2px solid transparent; }
-.nav-back:hover { border-bottom-color: var(--ink); }
 
-.bench {
-  max-width: 1320px; margin: 0 auto; padding: var(--space-8) var(--space-5) 120px;
-  display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--space-10);
-  align-items: start;
+/* ── N13 Nav ── */
+.nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 200;
+  height: 52px;
+  background: var(--color-paper);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-6);
+  gap: var(--space-4);
+}
+.nav-logo {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.nav-logo span { color: var(--color-accent); }
+
+.nav-search-pill {
+  flex: 1;
+  max-width: 360px;
+  margin: 0 auto;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  pointer-events: none;
+  user-select: none;
+  min-width: 0;
 }
 
-.sack { position: sticky; top: 76px; display: flex; flex-direction: column; gap: var(--space-5); }
-.tag {
-  position: relative; padding: 52px var(--space-5) var(--space-5);
-  background: var(--bench-2);
-  border: 2px solid var(--ink);
-  border-radius: 6px 6px 22px 22px;
+.nav-back {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+  transition: color 0.15s var(--ease-out);
 }
-.tag::before {
-  content: ""; position: absolute; top: 14px; left: 50%; width: 22px; height: 22px; translate: -50% 0;
-  border-radius: 50%; background: var(--bench); border: 2px solid var(--ink);
-  box-shadow: 0 0 0 5px var(--birch);
+.nav-back:hover { color: var(--color-ink); }
+.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* ── Page layout ── */
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(52px + var(--space-10)) var(--space-6) var(--space-16);
 }
-.tag-label { display: block; font-weight: 600; margin-bottom: var(--space-2); }
+
+/* ── Doc header ── */
+.doc-title {
+  font-family: var(--font-display);
+  font-size: var(--text-hero);
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+  line-height: 1.05;
+}
+.doc-title span { color: var(--color-accent); }
+
+.doc-desc {
+  margin-top: var(--space-3);
+  font-size: var(--text-base);
+  color: var(--color-ink-muted);
+  line-height: 1.6;
+}
+
+.doc-rule {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: var(--space-8) 0 0;
+}
+
+/* ── Doc sections ── */
+.doc-section {
+  padding-top: var(--space-6);
+}
+.doc-section + .doc-section {
+  margin-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+.section-heading {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-style: normal;
+  color: var(--color-ink);
+  margin-bottom: var(--space-4);
+}
+
+/* ── Email input ── */
 .textarea-emails {
-  display: block; width: 100%; height: 252px; resize: vertical;
-  padding: 0 var(--space-1); border: 0; border-radius: 0; background: transparent;
-  line-height: 28px; font-size: 1rem; color: var(--ink); caret-color: var(--ink);
-  background-image: repeating-linear-gradient(to bottom, transparent 0 27px, var(--rule) 27px 28px);
-  background-attachment: local;
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  line-height: 1.6;
+  transition: border-color 0.15s var(--ease-out);
 }
-.textarea-emails::placeholder { color: var(--ink-muted); }
-.textarea-emails:focus-visible { outline: 2px solid var(--ink); outline-offset: 6px; }
-.tag-rule { position: relative; height: 4px; margin-top: var(--space-4); background: var(--rule); overflow: hidden; }
-.progress-bar-fill { position: absolute; inset: 0; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform var(--dur-base) linear; }
-.validation-progress { display: none; margin-top: var(--space-2); font-size: var(--text-sm); color: var(--ink-muted); }
-.validation-progress.visible { display: block; }
+.textarea-emails:focus { outline: none; border-color: var(--color-accent); }
+.textarea-emails::placeholder { color: var(--color-ink-muted); }
 
-.mouth {
-  display: grid; grid-template-columns: 76px 1fr; gap: var(--space-4); align-items: center;
-  padding: var(--space-4); border: 2px dashed var(--ink-muted); border-radius: 4px 4px 28px 28px;
-  transition: border-color var(--dur-base), background-color var(--dur-base);
-}
-.sack.dragging .mouth { border-style: solid; border-color: var(--ink); background: var(--bench-2); }
-.sack-art { width: 76px; height: 76px; overflow: visible; }
-.sack-art .flap { transform-origin: 38px 20px; transition: transform var(--dur-slow) var(--ease-out); }
-.sack.dragging .flap { transform: rotate(-9deg) translateY(-3px); }
-.sack-art .slump { transition: opacity var(--dur-base); }
-.sack[data-filled="true"] .slump { opacity: 0; }
-.sack:not([data-filled="true"]) .full { opacity: 0; }
-.upload-hint { font-size: 0.9375rem; line-height: 1.35; color: var(--ink-muted); margin-bottom: var(--space-2); }
-.upload-row { display: flex; flex-direction: column; align-items: flex-start; }
-
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
-  min-height: 44px; padding: 0 var(--space-5); border-radius: 3px; font-weight: 600; line-height: 1.2;
-  transition: background-color var(--dur-fast), color var(--dur-fast), transform var(--dur-fast);
-}
-.btn-ink { background: var(--ink); color: var(--bench); border: 2px solid var(--ink); }
-.btn-ink:hover:not(:disabled) { background: oklch(32% 0.05 292); }
-.btn-ink:focus-visible { box-shadow: inset 0 0 0 2px var(--bench); }
-.btn-ink:disabled { background: var(--ink-muted); border-color: var(--ink-muted); cursor: not-allowed; opacity: 0.85; }
-.btn-line { border: 2px solid var(--ink); color: var(--ink); }
-.btn-line:hover:not(:disabled) { background: var(--ink); color: var(--bench); }
-.btn-line:disabled { border-color: var(--ink-muted); color: var(--ink-muted); cursor: not-allowed; }
-.btn-analyze { width: 100%; min-height: 52px; font-size: 1.0625rem; }
-
-.col-mapper { display: none; font-size: 0.9375rem; }
-.col-mapper.visible { display: block; }
-
-.meter { border-top: 2px solid var(--ink); }
-.meter-toggle {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  width: 100%; padding: var(--space-3) 0; text-align: left; font-weight: 600;
-}
-.meter-toggle svg { width: 14px; height: 14px; flex: none; transition: transform var(--dur-base) var(--ease-out); }
-.meter-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
-.api-key-status { font-size: var(--text-sm); color: var(--ink-muted); margin-top: calc(var(--space-1) * -1); padding-bottom: var(--space-3); }
-.meter-panel { padding-bottom: var(--space-3); }
-.meter-panel[hidden] { display: none; }
-.meter-panel label { display: block; font-weight: 500; font-size: 0.9375rem; margin-bottom: var(--space-2); }
-.meter-row { display: flex; gap: var(--space-2); }
-.api-key-input {
-  flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--space-3);
-  background: var(--bench); border: 0; border-bottom: 2px solid var(--ink); border-radius: 0;
-}
-.api-key-input::placeholder { color: var(--ink-muted); }
-.btn-save-key { min-height: 44px; padding: 0 var(--space-4); }
-
-.stage { min-width: 0; display: flex; flex-direction: column; gap: var(--space-6); }
-.lede { font-size: clamp(1.4rem, 1.2rem + 0.9vw, 1.9rem); line-height: 1.25; font-weight: 500; max-width: 30ch; letter-spacing: -0.01em; }
-
-.case {
-  background: var(--birch); border-radius: 6px; padding: var(--space-3);
-  box-shadow: inset 0 0 0 2px var(--birch-edge), 0 3px 0 var(--birch-edge);
-}
-.plate-all {
-  display: flex; align-items: baseline; gap: var(--space-3);
-  width: 100%; padding: var(--space-2) var(--space-4); margin-bottom: var(--space-3);
-  background: var(--bench); border: 2px solid var(--ink); border-radius: 3px; text-align: left;
-  font-family: var(--font-display); font-size: 1.125rem;
-}
-.plate-all .plate-sub { font-family: var(--font-body); font-weight: 500; font-size: var(--text-sm); color: var(--ink-muted); }
-.holes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
-.hole {
-  --tone: var(--ink-muted);
-  position: relative; display: flex; flex-direction: column; justify-content: flex-start;
-  height: 236px; padding: var(--space-3); text-align: left;
-  background: var(--bench-2); border: 2px solid var(--birch-edge); border-top: 8px solid var(--birch-edge);
-  border-radius: 3px; box-shadow: inset 0 14px 18px -12px oklch(26% 0.04 292 / 0.35);
-  transition: border-color var(--dur-fast), background-color var(--dur-fast), translate var(--dur-base) var(--ease-out);
-}
-.hole[data-filter="safe"] { --tone: var(--deliver); }
-.hole[data-filter="risky"] { --tone: var(--hold); }
-.hole[data-filter="invalid"] { --tone: var(--return); }
-.hole[data-filter="disposable"] { --tone: var(--dead); }
-.hole:hover:not([aria-disabled="true"]) { border-color: var(--ink); translate: 0 -2px; }
-.hole[aria-checked="true"], .plate-all[aria-checked="true"] { border-color: var(--ink); background: var(--bench); }
-.hole[aria-checked="true"] { border-width: 3px; border-top-width: 8px; translate: 0 -3px; }
-.plate-all[aria-checked="true"] { background: var(--ink); color: var(--bench); }
-.plate-all[aria-checked="true"] .plate-sub { color: var(--bench); }
-.hole[aria-disabled="true"], .plate-all[aria-disabled="true"] { cursor: default; }
-.plate {
-  display: block; align-self: flex-start; padding: 3px var(--space-2); background: var(--bench);
-  border: 2px solid var(--ink); border-radius: 2px;
-  font-family: var(--font-display); font-size: 1rem; line-height: 1.2;
-}
-.hole-count { font-weight: 600; font-size: 1.75rem; line-height: 1; margin-top: var(--space-2); position: relative; z-index: 2; }
-.hole-count small { font-weight: 500; font-size: var(--text-sm); color: var(--ink-muted); margin-left: 4px; }
-.stack { position: absolute; left: 14%; right: 14%; bottom: 8px; height: 122px; display: flex; flex-direction: column-reverse; pointer-events: none; }
-.env {
-  flex: none; height: 5px; margin-top: 0; background: var(--bench); border: 1px solid oklch(26% 0.04 292 / 0.5);
-  border-left: 5px solid var(--tone); border-radius: 1px;
-}
-.hole[data-filter="disposable"] .env { background-image: repeating-linear-gradient(45deg, transparent 0 3px, oklch(40% 0.02 290 / 0.35) 3px 4px); }
-.env:nth-child(3n+1) { translate: -3px 0; }
-.env:nth-child(3n+2) { translate: 4px 0; }
-.chalk { position: absolute; left: 12%; right: 12%; bottom: 14px; border-bottom: 2px dotted var(--rule); }
-.case[data-state="sorted"] .chalk { display: none; }
-.case[data-state="empty"] .hole-count, .case[data-state="empty"] .plate-sub { visibility: hidden; }
-.case[data-state="empty"] .plate-sub { display: none; }
-
-.sorting .env { animation: fly var(--dur-slow) var(--ease-out) both; animation-delay: calc(var(--d) * 25ms); }
-@keyframes fly {
-  from { opacity: 0; transform: translate(calc(-120% - var(--col) * 120%), -110px) rotate(-14deg); }
-  to { opacity: 1; transform: none; }
+.upload-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
-.dealing tr:not(.detail-row) { animation: deal 300ms var(--ease-out) both; animation-delay: calc(var(--r, 0) * 35ms); }
-@keyframes deal { from { opacity: 0; translate: 0 14px; } }
-.dealing .stamp { animation: thump 240ms var(--ease-out) both; animation-delay: calc(var(--r, 0) * 35ms + 160ms); }
-@keyframes thump { from { opacity: 0; scale: 1.35; rotate: -9deg; } }
-.hole .stack { transition: translate var(--dur-base) var(--ease-out); }
-.hole[aria-checked="true"] .stack { translate: 0 -7px; }
-.hole:active:not([aria-disabled="true"]) { translate: 0 1px; }
-.btn-send-export { position: relative; overflow: hidden; }
-.btn-send-export:active:not(:disabled) { transform: scale(0.98); }
-.btn-send-export::before, .btn-send-export::after { content: ""; position: absolute; pointer-events: none; opacity: 0; }
-.btn-send-export::before { left: 0; right: 0; top: 50%; height: 3px; margin-top: -1px; background: var(--bench); transform: scaleX(0); transform-origin: left; }
-.btn-send-export::after { left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 3px solid var(--bench); transform: scale(0); }
-.btn-send-export.tying::before { animation: twine 520ms var(--ease-out) both; }
-.btn-send-export.tying::after { animation: knot 520ms var(--ease-out) both; }
-@keyframes twine { 0% { opacity: 1; transform: scaleX(0); } 70% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
-@keyframes knot { 0%, 55% { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: scale(1.4); } 85% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+.btn-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
+}
+.btn-upload:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
+.btn-upload:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-upload:active { opacity: 0.8; }
 
-.ruler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-3); padding: var(--space-3) var(--space-1) 0; border-top: 2px solid var(--birch-edge); font-size: 0.9375rem; }
-.case[data-state="empty"] .ruler { display: none; }
-.ruler-band { display: flex; flex-direction: column; gap: 6px; }
-.ruler-band .band-row { display: flex; justify-content: space-between; gap: var(--space-2); }
-.ruler-band strong { font-weight: 600; }
-.score-bar-wrap { height: 6px; background: var(--rule); }
-.score-bar-fill { height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform var(--dur-slow) var(--ease-out); }
-.ruler-total { grid-column: 1 / -1; color: var(--ink-muted); font-size: var(--text-sm); }
+.upload-hint {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
 
-.rail { display: flex; align-items: flex-end; gap: var(--space-2); flex-wrap: wrap; padding: 0 var(--space-1); }
+.col-mapper {
+  margin-top: var(--space-3);
+  display: none;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.col-mapper.visible { display: flex; }
+
+.col-mapper-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+.col-mapper select {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  width: 100%;
+}
+.col-mapper select:focus { outline: none; border-color: var(--color-accent); }
+
+.btn-analyze {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-accent);
+  color: var(--color-paper);
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s var(--ease-out), transform 0.15s var(--ease-out);
+  margin-top: var(--space-4);
+}
+.btn-analyze:hover { opacity: 0.88; transform: translateY(-1px); }
+.btn-analyze:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-analyze:active { transform: translateY(0); opacity: 0.75; }
+.btn-analyze:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* ── Filter chips ── */
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 99px;
+  border: 1px solid var(--color-border);
+  background: var(--color-paper);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: border-color 0.12s var(--ease-out), color 0.12s var(--ease-out), background 0.12s var(--ease-out);
+  white-space: nowrap;
+  font-family: var(--font-body);
+}
+.chip:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
+.chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.chip:active { opacity: 0.75; }
+.chip.active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+.chip-count {
+  background: var(--color-border);
+  border-radius: 99px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-ink-muted);
+}
+.chip.active .chip-count {
+  background: var(--color-accent);
+  color: var(--color-paper);
+}
+
+.sort-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  flex-wrap: wrap;
+}
+.sort-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.sort-select {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+}
+.sort-select:focus { outline: none; border-color: var(--color-accent); }
+
+.result-count {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-export {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: border-color 0.12s var(--ease-out), color 0.12s var(--ease-out);
+  margin-top: var(--space-3);
+}
+.btn-export:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
+.btn-export:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-export:active { opacity: 0.75; }
+
+/* ── Stats panel ── */
+.stats-panel { display: flex; flex-direction: column; gap: var(--space-3); }
+
+.stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.stat-label { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.stat-val { font-size: var(--text-sm); font-weight: 700; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+
+.score-bar-wrap {
+  height: 6px;
+  background: var(--color-border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.score-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--color-accent);
+  transition: width 0.4s var(--ease-out);
+}
+.score-bar-fill.green { background: var(--color-success); }
+.score-bar-fill.amber { background: var(--color-warn); }
+.score-bar-fill.red   { background: var(--color-danger); }
+
+/* ── Tabs ── */
+.tab-bar {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-6);
+  gap: var(--space-1);
+}
 .tab {
-  position: relative; min-height: 44px; padding: 0 var(--space-4); background: var(--brass); color: var(--ink); font-weight: 600;
-  border: 2px solid var(--ink); border-bottom: 0; border-radius: 4px 4px 0 0; margin-bottom: -2px;
-  transition: background-color var(--dur-fast);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
+  white-space: nowrap;
+  background: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  font-family: var(--font-body);
 }
-.t-short { display: none; }
-.tab:hover { background: oklch(84% 0.09 86); }
-.tab.active { background: var(--bench); z-index: 1; }
-.tab-panel { display: none; border-top: 2px solid var(--ink); padding-top: var(--space-6); }
-.tab-panel.active { display: block; }
+.tab:hover { color: var(--color-ink); }
+.tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.tab:active { opacity: 0.75; }
+.tab.active { color: var(--color-accent); border-bottom-color: var(--color-accent); }
 
-.docket-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); margin-bottom: var(--space-4); }
-.docket-line { font-size: 1.0625rem; line-height: 2; }
-.docket-line strong { font-weight: 600; }
-.docket-meta { display: flex; align-items: center; gap: var(--space-4); }
-.result-count { font-size: 0.9375rem; color: var(--ink-muted); }
-.btn-export { min-height: 40px; padding: 0 var(--space-4); font-size: 0.9375rem; }
+.tab-panel { display: none; }
+.tab-panel.active { display: flex; flex-direction: column; gap: var(--space-6); }
 
-.lb { position: relative; display: inline-block; }
-.lb-btn {
-  display: inline-flex; align-items: center; gap: 6px; padding: 0 2px; min-height: 32px;
-  font-weight: 600; border-bottom: 2px solid var(--ink); line-height: 1.2;
+/* ── Empty state ── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-4);
+  padding: var(--space-12) var(--space-6);
+  color: var(--color-ink-muted);
 }
-.lb-btn svg { width: 10px; height: 10px; flex: none; }
-.lb-list {
-  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; min-width: 220px; max-height: 280px; overflow-y: auto;
-  background: var(--bench); border: 2px solid var(--ink); border-radius: 3px; padding: 4px;
-  box-shadow: 4px 4px 0 var(--birch-edge); font-weight: 500; line-height: 1.3;
+.empty-state-icon {
+  width: 56px;
+  height: 56px;
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
 }
-.lb-list[hidden] { display: none; }
-.lb-list:focus-visible { outline-offset: 2px; }
-.lb-opt { display: flex; justify-content: space-between; gap: var(--space-4); padding: 8px 10px; cursor: pointer; border-radius: 2px; }
-.lb-opt .lb-count { color: var(--ink-muted); }
-.lb-opt.is-active { background: var(--bench-2); outline: 2px solid var(--ink); outline-offset: -2px; }
-.lb-opt[aria-selected="true"]::before { content: ""; width: 8px; height: 8px; margin: 7px 8px 0 0; background: var(--ink); border-radius: 50%; flex: none; }
-.lb-opt[aria-selected="true"] { justify-content: flex-start; }
-.lb-opt[aria-selected="true"] .lb-count { margin-left: auto; }
-.lb-opt-label { flex: 1; }
-.col-mapper .lb-list { min-width: 200px; }
-
-.empty-line { padding: var(--space-5) 0; border-bottom: 1px solid var(--rule); color: var(--ink-muted); max-width: 62ch; }
-.empty-line strong { display: block; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
-
-.results-table { width: 100%; border-collapse: collapse; }
-.results-table th:first-child { padding-left: var(--space-3); }
-.results-table th { text-align: left; font-weight: 600; padding: 0 var(--space-3) var(--space-2) 0; border-bottom: 2px solid var(--ink); font-size: 0.9375rem; white-space: nowrap; }
-.th-btn { font-weight: 600; display: inline-flex; gap: 6px; align-items: center; padding: 4px 0; }
-.th-btn::after { content: ""; width: 0; height: 0; border: 4px solid transparent; border-top-color: var(--ink-muted); translate: 0 2px; opacity: 0.5; }
-th[aria-sort="ascending"] .th-btn::after { border-top-color: transparent; border-bottom-color: var(--ink); translate: 0 -2px; opacity: 1; }
-th[aria-sort="descending"] .th-btn::after { border-top-color: var(--ink); opacity: 1; }
-.results-table td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom: 1px solid var(--rule); vertical-align: middle; font-size: 0.9375rem; }
-#results-tbody tr:not(.detail-row) { transition: background-color var(--dur-fast), box-shadow var(--dur-fast); cursor: pointer; }
-#results-tbody tr:not(.detail-row):hover { background: var(--bench-2); box-shadow: inset 4px 0 0 var(--ink); }
-#results-tbody tr.selected { background: var(--bench-2); box-shadow: inset 4px 0 0 var(--ink); }
-#results-tbody tr:not(.detail-row) td:first-child { padding-left: var(--space-3); }
-.addr-btn { font-weight: 500; text-align: left; word-break: break-all; padding: 2px 0; }
-.c-score { font-weight: 600; }
-.c-flags { color: var(--ink-muted); }
-.c-cat { color: var(--ink-muted); }
-
-.stamp {
-  display: inline-block; padding: 1px 8px; border: 2px solid var(--tone, var(--ink)); color: var(--tone-text, var(--ink)); border-radius: 3px;
-  font-weight: 700; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; line-height: 1.5;
-  rotate: -4deg; white-space: nowrap;
+.empty-state-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 400;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
 }
-.stamp.safe { --tone: var(--deliver); --tone-text: var(--deliver-text); }
-.stamp.risky { --tone: var(--hold); --tone-text: var(--hold-text); }
-.stamp.invalid { --tone: var(--return); --tone-text: var(--return-text); }
-.stamp.disposable { --tone: var(--dead); --tone-text: var(--dead); background-image: repeating-linear-gradient(45deg, transparent 0 4px, oklch(40% 0.02 290 / 0.2) 4px 5px); }
+.empty-state-sub { font-size: var(--text-sm); max-width: 280px; line-height: 1.65; }
 
-.fwd-label[hidden] { display: none; }
-.fwd-label {
-  display: inline-block; padding: 2px 10px; background: var(--forward); color: var(--ink); font-weight: 500;
-  border-left: 3px solid var(--ink); box-shadow: 1px 2px 0 oklch(26% 0.04 292 / 0.25); rotate: -0.8deg;
+/* ── Results table ── */
+.results-table-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+.results-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 520px;
+}
+.results-table th {
+  background: var(--color-paper-2);
+  padding: var(--space-2) var(--space-4);
+  text-align: left;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.results-table th:hover { color: var(--color-ink); }
+.results-table th.sorted { color: var(--color-accent); }
+
+.results-table td {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+.results-table tr:last-child td { border-bottom: none; }
+.results-table tbody tr {
+  cursor: pointer;
+  transition: background 0.1s var(--ease-out);
+}
+.results-table tbody tr:hover { background: var(--color-paper-3); }
+.results-table tbody tr.selected { background: var(--color-accent-subtle); }
+
+.email-cell {
+  font-family: monospace;
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
 }
 
-.detail-row td { padding: 0 0 var(--space-4); background: var(--bench-2); }
-.detail-panel { display: none; padding: var(--space-5) var(--space-5) var(--space-4); }
-.detail-panel.visible { display: block; animation: rise var(--dur-base) var(--ease-out); }
-@keyframes rise { from { opacity: 0; translate: 0 -6px; } }
-.env-face {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-5);
-  padding: var(--space-5); background: var(--bench); border: 2px solid var(--ink); border-radius: 3px;
+/* Score badge */
+.score-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
-.env-to { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
-.env-kicker { font-size: var(--text-sm); color: var(--ink-muted); }
-.detail-email { font-size: 1.375rem; font-weight: 600; word-break: break-all; line-height: 1.25; }
-.env-lines { display: grid; grid-template-columns: auto auto; gap: 4px var(--space-4); align-content: start; font-size: 0.9375rem; }
-.env-lines dt { color: var(--ink-muted); }
-.env-lines dd { font-weight: 600; display: flex; align-items: center; gap: var(--space-3); }
-.postmarks { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-4) var(--space-5); margin-top: var(--space-5); }
-.postmark { display: grid; grid-template-columns: 44px 1fr; gap: var(--space-3); align-items: center; animation: land 160ms var(--ease-out) both; animation-delay: calc(var(--n) * 60ms); }
-@keyframes land { from { opacity: 0; scale: 1.15; } }
-.ring {
-  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
-  border: 2px solid var(--tone, var(--ink-muted)); color: var(--tone-text, var(--ink-muted)); font-weight: 700; font-size: 1rem;
-  box-shadow: inset 0 0 0 3px var(--bench-2), inset 0 0 0 4px var(--tone, var(--ink-muted)); rotate: -8deg;
+.score-badge.green { background: var(--color-score-hi-bg); color: var(--color-success); }
+.score-badge.amber { background: var(--color-score-md-bg); color: var(--color-warn); }
+.score-badge.red   { background: var(--color-score-lo-bg); color: var(--color-danger); }
+
+/* Category badge */
+.cat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--space-2);
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }
-.postmark.pass { --tone: var(--deliver); --tone-text: var(--deliver-text); }
-.postmark.warn { --tone: var(--hold); --tone-text: var(--hold-text); }
-.postmark.fail { --tone: var(--return); --tone-text: var(--return-text); }
-.postmark.info .ring { border-style: dashed; box-shadow: none; }
-.pm-name { display: block; font-weight: 600; font-size: 0.9375rem; }
-.pm-label { display: block; font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.35; }
+.cat-badge.business   { background: var(--color-cat-business-bg); color: var(--color-cat-business-fg); }
+.cat-badge.webmail    { background: var(--color-cat-webmail-bg); color: var(--color-cat-webmail-fg); }
+.cat-badge.education  { background: var(--color-cat-edu-bg); color: var(--color-success); }
+.cat-badge.government { background: var(--color-cat-gov-bg); color: var(--color-cat-gov-fg); }
+.cat-badge.unknown    { background: var(--color-paper-2); color: var(--color-ink-muted); }
+.cat-badge.invalid    { background: var(--color-score-lo-bg); color: var(--color-danger); }
 
-.report { display: flex; flex-direction: column; gap: var(--space-8); }
-.dispatch-sentence { font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.625rem); line-height: 1.4; font-weight: 500; max-width: 44ch; }
-.dispatch-sentence span, .report-aside span:not(#sum-bounce-sub) { font-weight: 700; }
-.report-aside { font-size: 1rem; color: var(--ink-muted); max-width: 60ch; margin-top: calc(var(--space-4) * -1); }
-.report-aside span:not(#sum-bounce-sub) { color: var(--ink); }
-.report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
-.report-block h3 { font-size: 1rem; font-weight: 600; padding-bottom: var(--space-2); border-bottom: 2px solid var(--ink); margin-bottom: var(--space-3); }
-.report-block.wide { grid-column: 1 / -1; }
-.tally-row, .route { display: grid; grid-template-columns: 110px 1fr 56px; gap: var(--space-3); align-items: center; padding: 6px 0; font-size: 0.9375rem; border-bottom: 1px solid var(--rule); }
-.route { grid-template-columns: minmax(120px, 220px) 1fr 40px; }
-.tally-bar, .route-string { display: block; height: 6px; background: transparent; }
-.tally-bar i, .route-string i { display: block; height: 100%; background: var(--ink); }
-.route-string { height: 2px; background: var(--rule); align-self: center; }
-.route-string i { height: 2px; }
-.tally-n, .route-n { text-align: right; font-weight: 600; }
-.tally-n small { font-weight: 400; color: var(--ink-muted); margin-left: 4px; }
-.route-name { word-break: break-all; }
-#hist-chart { width: 100%; height: auto; max-height: 190px; }
-#hist-chart text { font-family: var(--font-body); font-size: 12px; fill: var(--ink-muted); }
-#hist-chart text.v { fill: var(--ink); font-weight: 600; }
-
-.typo-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-4); }
-.typo-header-title { font-weight: 600; font-size: 1.0625rem; }
-.btn-apply-all { min-height: 40px; padding: 0 var(--space-4); font-size: 0.9375rem; }
-.typo-list { display: flex; flex-direction: column; }
-.typo-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-5); padding: var(--space-4) 0; border-bottom: 1px solid var(--rule); transition: opacity var(--dur-slow), translate var(--dur-slow) var(--ease-out); }
-.typo-item .fwd-label { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 12px; word-break: break-all; }
-.typo-original { color: var(--ink-muted); text-decoration: line-through; text-decoration-color: var(--ink-muted); }
-.typo-arrow { font-size: var(--text-sm); color: var(--ink-muted); }
-.typo-fix { font-weight: 600; }
-.typo-item.peeled .fwd-label { translate: 0 -8px; opacity: 0.4; transition: translate var(--dur-slow) var(--ease-out), opacity var(--dur-slow); }
-.btn-apply-one { min-height: 40px; padding: 0 var(--space-4); font-size: 0.9375rem; }
-.btn-apply-one.applied { border-color: var(--ink-muted); color: var(--ink-muted); }
-
-.counter {
-  grid-column: 1 / -1; margin-top: var(--space-6); padding-top: var(--space-6); border-top: 3px double var(--ink);
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-6) var(--space-10); align-items: center;
+/* Flag icons */
+.flags { display: flex; gap: 4px; align-items: center; }
+.flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: default;
 }
-.counter-text { font-size: 1.25rem; line-height: 1.4; max-width: 46ch; font-weight: 500; }
-.counter-text .lead { font-family: var(--font-display); font-size: 2.5rem; line-height: 1; margin-right: 6px; vertical-align: -3px; }
-.counter-action { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); max-width: 340px; }
-.btn-send-export { min-height: 56px; width: 100%; font-size: 1.0625rem; }
-.counter-sub { font-size: 0.9375rem; color: var(--ink-muted); }
-.log { grid-column: 1 / -1; }
-.log h2 { font-size: 1.0625rem; font-weight: 600; padding-bottom: var(--space-2); border-bottom: 2px solid var(--ink); margin-bottom: var(--space-3); }
-.sessions-list { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); }
-.session-item { display: flex; align-items: center; gap: var(--space-3); text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; border-radius: 40px; }
-.session-item:hover .pm-ring { background: var(--bench-2); }
-.pm-ring {
-  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--ink);
-  box-shadow: inset 0 0 0 3px var(--bench), inset 0 0 0 4px var(--ink); font-size: 0.8125rem; font-weight: 700; line-height: 1.1; text-align: center; rotate: -8deg;
-}
-.session-text { display: block; font-size: 0.9375rem; line-height: 1.35; }
-.session-text strong { display: block; font-weight: 600; }
-.session-text span { color: var(--ink-muted); }
-.doc-footer { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; padding-top: var(--space-4); border-top: 1px solid var(--rule); font-size: var(--text-sm); color: var(--ink-muted); }
+.flag.shared      { background: var(--color-flag-shared-bg); color: var(--color-warn); }
+.flag.unknown-tld { background: var(--color-flag-tld-bg); color: var(--color-danger); }
+.flag.typo        { background: var(--color-flag-typo-bg); color: var(--color-flag-typo-fg); }
 
+/* Suggestion cell */
+.suggestion {
+  font-family: monospace;
+  font-size: var(--text-xs);
+  color: var(--color-suggestion-fg);
+  background: var(--color-suggestion-bg);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+/* Detail panel */
+.detail-panel {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  display: none;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.detail-panel.visible { display: flex; }
+
+.detail-email {
+  font-family: monospace;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--color-ink);
+  word-break: break-all;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+}
+.detail-stat { display: flex; flex-direction: column; gap: 4px; }
+.detail-stat-label { font-size: var(--text-xs); font-weight: 600; color: var(--color-ink-muted); }
+.detail-stat-val { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+
+.check-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+.check-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.check-icon.pass { background: var(--color-check-pass-bg); color: var(--color-success); }
+.check-icon.fail { background: var(--color-check-fail-bg); color: var(--color-danger); }
+.check-icon.warn { background: var(--color-check-warn-bg); color: var(--color-warn); }
+.check-icon.info { background: var(--color-paper-2); color: var(--color-ink-muted); border: 1px solid var(--color-border); }
+
+/* ── Summary tab ── */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+}
+.summary-stat {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.summary-stat-label { font-size: var(--text-xs); color: var(--color-ink-muted); font-weight: 500; }
+.summary-stat-val {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.summary-stat-sub { font-size: var(--text-xs); color: var(--color-ink-muted); }
+
+.charts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.chart-card {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.chart-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+.domain-bars { display: flex; flex-direction: column; gap: var(--space-2); }
+.domain-bar-row {
+  display: grid;
+  grid-template-columns: 100px 1fr 36px;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+.domain-bar-label { color: var(--color-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: monospace; }
+.domain-bar-track { height: 6px; background: var(--color-border); border-radius: 99px; overflow: hidden; }
+.domain-bar-fill { height: 100%; background: var(--color-accent); border-radius: 99px; }
+.domain-bar-val { color: var(--color-ink-muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+.cat-breakdown { display: flex; flex-direction: column; gap: var(--space-2); }
+.cat-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+.cat-row-label { color: var(--color-ink); }
+.cat-row-count { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--color-ink); }
+.cat-row-pct { color: var(--color-ink-muted); font-size: var(--text-xs); min-width: 40px; text-align: right; }
+
+.btn-send-export {
+  align-self: flex-start;
+  padding: var(--space-3) var(--space-6);
+  background: var(--color-accent);
+  color: var(--color-paper);
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s var(--ease-out);
+}
+.btn-send-export:hover { opacity: 0.88; }
+.btn-send-export:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-send-export:active { opacity: 0.75; }
+
+/* ── Typo suggestions ── */
+.typo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.typo-header-title { font-size: var(--text-base); font-weight: 600; color: var(--color-ink); }
+
+.btn-apply-all {
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-accent);
+  color: var(--color-paper);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s var(--ease-out);
+  white-space: nowrap;
+}
+.btn-apply-all:hover { opacity: 0.88; }
+.btn-apply-all:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-apply-all:active { opacity: 0.75; }
+.btn-apply-all:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.typo-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.typo-item {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+}
+.typo-original {
+  font-family: monospace;
+  color: var(--color-danger);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.typo-arrow { color: var(--color-ink-muted); font-size: var(--text-xs); }
+.typo-fix {
+  font-family: monospace;
+  color: var(--color-success);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-apply-one {
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: border-color 0.12s var(--ease-out), color 0.12s var(--ease-out);
+  white-space: nowrap;
+}
+.btn-apply-one:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
+.btn-apply-one:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-apply-one:active { opacity: 0.75; }
+.btn-apply-one.applied { border-color: var(--color-success); color: var(--color-success); pointer-events: none; }
+
+.no-typos {
+  text-align: center;
+  padding: var(--space-12) var(--space-6);
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+/* ── Sessions ── */
+.sessions-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.session-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.12s var(--ease-out);
+  font-size: var(--text-sm);
+}
+.session-item:hover { border-color: var(--color-accent-line); }
+.session-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.session-date { color: var(--color-ink-muted); }
+.session-count { font-weight: 700; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+
+/* ── Footer ── */
+.doc-footer {
+  margin-top: var(--space-8);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+
+/* ── Toast ── */
 .toast {
-  position: fixed; z-index: 60; top: 64px; left: 50%; max-width: min(560px, calc(100vw - 32px));
-  padding: 10px 18px; background: var(--bench); color: var(--ink); border: 2px solid var(--ink); border-radius: 2px;
-  box-shadow: 4px 4px 0 var(--birch-edge); font-size: 0.9375rem; font-weight: 500;
-  translate: -50% -140%; opacity: 0; pointer-events: none;
-  transition: translate var(--dur-slow) var(--ease-out), opacity var(--dur-base);
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: 600;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px var(--color-shadow);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+  pointer-events: none;
 }
-.toast.show { translate: -50% 0; opacity: 1; }
-.toast.error { border-left-width: 8px; border-left-color: var(--return); }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.success { background: var(--color-success); }
+.toast.error { background: var(--color-danger); }
 
-@media (max-width: 1100px) {
-  .bench { grid-template-columns: 320px minmax(0, 1fr); gap: var(--space-8); }
-  .holes { gap: var(--space-2); }
-  .hole { padding: var(--space-2); }
-  .plate { font-size: 0.9375rem; }
+/* ── Risk badge ── */
+.risk-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.risk-badge.safe       { background: var(--color-risk-safe-bg);       color: var(--color-success); }
+.risk-badge.risky      { background: var(--color-risk-risky-bg);      color: var(--color-warn); }
+.risk-badge.invalid    { background: var(--color-risk-invalid-bg);    color: var(--color-danger); }
+.risk-badge.disposable { background: var(--color-risk-disposable-bg); color: var(--color-risk-disposable-fg); }
+
+/* ── API key section ── */
+.api-key-section {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.api-key-label-text {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-style: normal;
+  color: var(--color-ink-muted);
+  margin-bottom: var(--space-2);
+}
+.api-key-optional { font-weight: 400; }
+.api-key-row { display: flex; gap: var(--space-2); align-items: center; }
+.api-key-input {
+  flex: 1;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+.api-key-input:focus { outline: none; border-color: var(--color-accent); }
+.btn-save-key {
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s var(--ease-out), color 0.12s var(--ease-out);
+}
+.btn-save-key:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
+.btn-save-key:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-save-key:active { opacity: 0.75; }
+.api-key-status { font-size: var(--text-xs); color: var(--color-ink-muted); margin-top: var(--space-2); }
+
+/* ── Validation progress ── */
+.validation-progress {
+  display: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  margin-top: var(--space-3);
+}
+.validation-progress.visible { display: flex; }
+.progress-bar-wrap {
+  flex: 1;
+  height: 4px;
+  background: var(--color-border);
+  border-radius: 99px;
+  overflow: hidden;
+  min-width: 60px;
+}
+.progress-bar-fill {
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: 99px;
+  transition: width 0.3s var(--ease-out);
+  width: 0%;
 }
 
-@media (max-width: 900px) {
-  .bench { display: flex; flex-direction: column; gap: var(--space-6); padding-top: var(--space-5); }
-  .bench > * { min-width: 0; }
-  .stage { display: contents; }
-  .lede { order: 0; }
-  .sack { order: 1; position: static; }
-  .case { order: 2; }
-  .tabs-wrap { order: 3; }
-  .counter, .log, .doc-footer { order: 4; }
-  .holes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hole { height: 200px; }
-  .stack { height: 110px; }
-  .ruler { grid-template-columns: 1fr; gap: var(--space-3); }
-  .report-grid { grid-template-columns: 1fr; }
-  .counter { grid-template-columns: 1fr; }
-  .counter-action { max-width: none; width: 100%; }
+/* ── Bounce estimate ── */
+.bounce-estimate {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+.bounce-estimate-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-style: normal;
+  color: var(--color-ink-muted);
+  margin-bottom: var(--space-2);
+}
+.bounce-estimate-val {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-style: normal;
+  color: var(--color-accent);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.bounce-estimate-sub {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-top: var(--space-1);
 }
 
-@media (max-width: 720px) {
-  .results-table thead { display: none; }
-  #results-tbody tr:not(.detail-row) { display: grid; grid-template-columns: auto auto 1fr; gap: 2px var(--space-3); align-items: center; padding: var(--space-3) var(--space-1); border-bottom: 1px solid var(--rule); }
-  #results-tbody tr:not(.detail-row) td { display: block; padding: 0; border: 0; }
-  #results-tbody tr:not(.detail-row) td:first-child { grid-column: 1 / -1; padding-left: 0; }
-  .c-fwd, .c-flags { grid-column: 1 / -1; }
-  td:empty { display: none !important; }
-  .detail-row, .detail-row td { display: block; }
-  .detail-panel { padding: var(--space-4) var(--space-3); }
-  .stamp { rotate: -3deg; }
-  .tally-row { grid-template-columns: 90px 1fr 56px; }
-  .tab { padding: 0 var(--space-3); font-size: 0.9375rem; }
-  .t-long { display: none; }
-  .t-short { display: inline; }
+/* ── Mobile ── */
+@media (max-width: 600px) {
+  .page { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .doc-title { font-size: var(--text-2xl); }
+  .nav-search-pill { display: none; }
+  .summary-grid { grid-template-columns: 1fr 1fr; }
+  .charts-row { grid-template-columns: 1fr; }
+  .detail-grid { grid-template-columns: 1fr 1fr; }
+  .typo-item { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; }
+  .typo-arrow { display: none; }
+  .doc-footer { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sorting .env, .postmark, .detail-panel.visible, .dealing tr, .dealing .stamp, .tying::before, .tying::after { animation: none; }
-  .hole, .tab, .toast, .score-bar-fill, .progress-bar-fill, .typo-item, .sack-art .flap, .hole .stack { transition: none; }
+  .btn-analyze:hover { transform: none; }
+  .toast { transition: opacity 0.15s var(--ease-out); transform: translateY(0); }
 }
 </style>
 </head>
-
 <body>
 
-<nav class="strip" aria-label="Application navigation">
-  <h1 class="wordmark">
-    <svg viewBox="0 0 44 36" fill="none" aria-hidden="true">
-      <circle cx="16" cy="18" r="13" stroke="currentColor" stroke-width="2.4"/>
-      <circle cx="16" cy="18" r="7.5" stroke="currentColor" stroke-width="2.4"/>
-      <path d="M31 10c2-2.5 4 2.5 6 0s4 2.5 6 0M31 18c2-2.5 4 2.5 6 0s4 2.5 6 0M31 26c2-2.5 4 2.5 6 0s4 2.5 6 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-    </svg>
-    Mailroom
-  </h1>
-  <a href="../00-homepage/" class="nav-back">&larr; All apps</a>
+<!-- N13 Nav -->
+<nav class="nav" aria-label="Application navigation">
+  <span class="nav-logo">Mail<span>Quality</span></span>
+  <div class="nav-search-pill" aria-hidden="true">Search or press ⌘K…</div>
+  <a href="../index.html" class="nav-back">← All Apps</a>
 </nav>
 
-<main class="bench">
+<div class="page">
 
-  <section class="sack sidebar" id="sack" aria-label="The sack">
-    <div class="tag">
-      <label class="tag-label" for="email-input">Addresses on this sack</label>
-      <textarea
-        class="textarea-emails"
-        id="email-input"
-        placeholder="ana@brightlabs.dev, one per line or separated by commas"
-        spellcheck="false"
-      ></textarea>
-      <div class="tag-rule" aria-hidden="true"><div class="progress-bar-fill" id="progress-bar-fill"></div></div>
-      <div class="validation-progress" id="validation-progress" role="progressbar" aria-label="Sorting progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <span id="progress-text">Weighing 0 of 0</span>
-      </div>
+  <!-- Doc header -->
+  <header>
+    <h1 class="doc-title">Mail<span>Quality</span></h1>
+    <p class="doc-desc">Validate every email address before your cold outreach campaign goes out.</p>
+  </header>
+  <hr class="doc-rule">
+
+  <!-- Input section — .sidebar class retained for JS drag-and-drop binding -->
+  <section class="doc-section sidebar" aria-label="Email input">
+    <h2 class="section-heading">Email addresses</h2>
+    <textarea
+      class="textarea-emails"
+      id="email-input"
+      placeholder="one@example.com&#10;two@company.org&#10;three@gmail.com&#10;&#10;One per line or comma-separated"
+      aria-label="Paste email addresses, one per line or comma-separated"
+    ></textarea>
+
+    <div class="upload-row">
+      <button class="btn-upload" id="btn-upload" aria-label="Upload CSV file">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M6 1v7M3 5l3-3 3 3M1 10h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Upload CSV
+      </button>
+      <span class="upload-hint" id="upload-hint">or drag &amp; drop</span>
+      <input type="file" id="file-input" accept=".csv,.txt" style="display:none" aria-label="Choose CSV file">
     </div>
 
     <div class="col-mapper" id="col-mapper">
-      <span id="col-label">Addresses are in column</span>
-      <span class="lb" id="col-lb">
-        <button type="button" class="lb-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="col-label col-val"><span class="lb-val" id="col-val">auto-detect</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-        <ul class="lb-list" role="listbox" tabindex="-1" aria-labelledby="col-label" hidden></ul>
-      </span>
-      <select id="col-select" hidden aria-hidden="true" tabindex="-1"><option value="">Auto-detect</option></select>
+      <span class="col-mapper-label">Email column</span>
+      <select id="col-select" aria-label="Select which column contains email addresses">
+        <option value="">Auto-detect</option>
+      </select>
     </div>
 
-    <div class="mouth" id="mouth">
-      <svg class="sack-art" viewBox="0 0 76 76" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <g class="slump"><path d="M16 66c-4-14-2-30 8-40l-4-8c8-4 28-4 36 0l-4 8c10 10 12 26 8 40z" fill="var(--bench-2)"/><path d="M22 52c8 4 24 4 32 0"/></g>
-        <g class="full"><path d="M14 68c-6-18-2-36 10-46l-5-9h38l-5 9c12 10 16 28 10 46z" fill="var(--bench-2)"/><path d="M24 22c8 4 20 4 28 0"/><path d="M30 40h16M28 50h20"/></g>
-        <g class="flap"><path d="M20 14c10-6 26-6 36 0"/></g>
-      </svg>
-      <div class="upload-row">
-        <p class="upload-hint" id="upload-hint">The sack is empty. Paste addresses on the tag or drop a CSV into the sack mouth.</p>
-        <button class="btn btn-line btn-upload" id="btn-upload" type="button" aria-describedby="upload-hint">Add a CSV</button>
-        <input type="file" id="file-input" accept=".csv,.txt" hidden aria-label="Choose CSV file">
+    <div class="api-key-section" id="api-key-section">
+      <label class="api-key-label-text" for="api-key-input">
+        Abstract API Key <span class="api-key-optional">(optional — enables MX record &amp; SMTP checks)</span>
+      </label>
+      <div class="api-key-row">
+        <input type="password" id="api-key-input" class="api-key-input" placeholder="your_abstract_api_key" autocomplete="off" aria-label="Abstract Email Validation API key">
+        <button class="btn-save-key" id="btn-save-key" type="button">Save key</button>
       </div>
+      <div class="api-key-status" id="api-key-status" aria-live="polite">No API key — using client-side validation only</div>
     </div>
 
-    <div class="meter" id="api-key-section">
-      <button type="button" class="meter-toggle" id="meter-toggle" aria-expanded="false" aria-controls="meter-panel">
-        <span>Postage meter key</span>
-        <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-      </button>
-      <p class="api-key-status" id="api-key-status" aria-live="polite">Meter off: syntax and domain list checks only</p>
-      <div class="meter-panel" id="meter-panel" hidden>
-        <label for="api-key-input">Abstract Email Validation key</label>
-        <div class="meter-row">
-          <input type="password" id="api-key-input" class="api-key-input" placeholder="Paste your Abstract key" autocomplete="off">
-          <button class="btn btn-line btn-save-key" id="btn-save-key" type="button">Save key</button>
-        </div>
-      </div>
-    </div>
+    <button class="btn-analyze" id="btn-analyze">Analyze emails</button>
 
-    <button class="btn btn-ink btn-analyze" id="btn-analyze" type="button">Sort the sack</button>
+    <div class="validation-progress" id="validation-progress" aria-live="polite" aria-label="Validation progress">
+      <span id="progress-text">Validating…</span>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progress-bar-fill"></div></div>
+    </div>
   </section>
 
-  <section class="stage" aria-label="Sorting case">
-    <p class="lede">Sort a prospect list before it ships, so less of your campaign comes back.</p>
+  <!-- Filter section -->
+  <section class="doc-section" aria-label="Filter controls">
+    <h2 class="section-heading">Filter</h2>
+    <div class="filter-chips" id="filter-chips" role="group" aria-label="Filter by category">
+      <button class="chip active" data-filter="all" role="button">All <span class="chip-count" id="chip-all">0</span></button>
+      <button class="chip" data-filter="safe" role="button">Safe <span class="chip-count" id="chip-safe">0</span></button>
+      <button class="chip" data-filter="risky" role="button">Risky <span class="chip-count" id="chip-risky">0</span></button>
+      <button class="chip" data-filter="invalid" role="button">Invalid <span class="chip-count" id="chip-invalid">0</span></button>
+      <button class="chip" data-filter="disposable" role="button">Disposable <span class="chip-count" id="chip-disposable">0</span></button>
+      <button class="chip" data-filter="issues" role="button">Low score <span class="chip-count" id="chip-issues">0</span></button>
+      <button class="chip" data-filter="webmail" role="button">Webmail <span class="chip-count" id="chip-webmail">0</span></button>
+      <button class="chip" data-filter="business" role="button">Business <span class="chip-count" id="chip-business">0</span></button>
+      <button class="chip" data-filter="shared" role="button">Shared inbox <span class="chip-count" id="chip-shared">0</span></button>
+      <button class="chip" data-filter="unknown-tld" role="button">Unknown TLD <span class="chip-count" id="chip-unknown-tld">0</span></button>
+    </div>
+    <div class="sort-row">
+      <label for="sort-select" class="sort-label">Sort by</label>
+      <select class="sort-select" id="sort-select" aria-label="Sort results by">
+        <option value="score-desc">Score (high first)</option>
+        <option value="score-asc">Score (low first)</option>
+        <option value="email-asc">Email A–Z</option>
+        <option value="category">Category</option>
+      </select>
+      <span class="result-count" id="result-count" aria-live="polite">0 emails</span>
+    </div>
+    <button class="btn-export" id="btn-export">Export filtered CSV</button>
+  </section>
 
-    <div class="case" id="case" data-state="empty">
-      <div id="filter-chips" role="radiogroup" aria-label="Show mail from">
-        <button type="button" class="chip plate-all" data-filter="all" role="radio" aria-checked="false" tabindex="-1" aria-disabled="true" aria-label="All mail, nothing sorted yet">
-          All mail <span class="plate-sub"><span id="chip-all">0</span> sorted</span>
-        </button>
-        <div class="holes">
-          <button type="button" class="chip hole" data-filter="safe" role="radio" aria-checked="false" tabindex="-1" aria-disabled="true">
-            <span class="plate">Deliver</span><span class="hole-count" id="chip-safe">0</span>
-            <span class="stack" data-stack="safe" aria-hidden="true"></span><span class="chalk" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="chip hole" data-filter="risky" role="radio" aria-checked="false" tabindex="-1" aria-disabled="true">
-            <span class="plate">Hold</span><span class="hole-count" id="chip-risky">0</span>
-            <span class="stack" data-stack="risky" aria-hidden="true"></span><span class="chalk" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="chip hole" data-filter="invalid" role="radio" aria-checked="false" tabindex="-1" aria-disabled="true">
-            <span class="plate">Return to sender</span><span class="hole-count" id="chip-invalid">0</span>
-            <span class="stack" data-stack="invalid" aria-hidden="true"></span><span class="chalk" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="chip hole" data-filter="disposable" role="radio" aria-checked="false" tabindex="-1" aria-disabled="true">
-            <span class="plate">Dead letter</span><span class="hole-count" id="chip-disposable">0</span>
-            <span class="stack" data-stack="disposable" aria-hidden="true"></span><span class="chalk" aria-hidden="true"></span>
-          </button>
+  <!-- Quality distribution section -->
+  <section class="doc-section" aria-label="Quality distribution">
+    <h2 class="section-heading">Quality distribution</h2>
+    <div class="stats-panel" id="stats-panel">
+      <div class="stat-row">
+        <span class="stat-label">Total checked</span>
+        <span class="stat-val" id="stat-total">—</span>
+      </div>
+      <div>
+        <div class="stat-row" style="margin-bottom:var(--space-1)">
+          <span class="stat-label" style="color:var(--color-success)">High (70–100)</span>
+          <span class="stat-val" id="stat-high">—</span>
+        </div>
+        <div class="score-bar-wrap">
+          <div class="score-bar-fill green" id="bar-high" style="width:0%"></div>
         </div>
       </div>
-
-      <div class="ruler" id="stats-panel">
-        <div class="ruler-band">
-          <div class="band-row"><span>Score 70 to 100</span><strong id="stat-high">0</strong></div>
-          <div class="score-bar-wrap"><div class="score-bar-fill" id="bar-high"></div></div>
+      <div>
+        <div class="stat-row" style="margin-bottom:var(--space-1)">
+          <span class="stat-label" style="color:var(--color-warn)">Medium (40–69)</span>
+          <span class="stat-val" id="stat-med">—</span>
         </div>
-        <div class="ruler-band">
-          <div class="band-row"><span>Score 40 to 69</span><strong id="stat-med">0</strong></div>
-          <div class="score-bar-wrap"><div class="score-bar-fill" id="bar-med"></div></div>
+        <div class="score-bar-wrap">
+          <div class="score-bar-fill amber" id="bar-med" style="width:0%"></div>
         </div>
-        <div class="ruler-band">
-          <div class="band-row"><span>Score 0 to 39</span><strong id="stat-low">0</strong></div>
-          <div class="score-bar-wrap"><div class="score-bar-fill" id="bar-low"></div></div>
+      </div>
+      <div>
+        <div class="stat-row" style="margin-bottom:var(--space-1)">
+          <span class="stat-label" style="color:var(--color-danger)">Low (0–39)</span>
+          <span class="stat-val" id="stat-low">—</span>
         </div>
-        <p class="ruler-total">Scores for <span id="stat-total">0</span> sorted addresses</p>
+        <div class="score-bar-wrap">
+          <div class="score-bar-fill red" id="bar-low" style="width:0%"></div>
+        </div>
       </div>
     </div>
+  </section>
 
-    <div class="tabs-wrap">
-      <div class="rail" role="tablist" aria-label="Sorted mail views">
-        <button class="tab active" role="tab" id="tab-btn-results" aria-selected="true" aria-controls="tab-results" tabindex="0" data-tab="results" type="button">Docket</button>
-        <button class="tab" role="tab" id="tab-btn-summary" aria-selected="false" aria-controls="tab-summary" tabindex="-1" data-tab="summary" type="button" aria-label="Postmaster's report"><span class="t-long" aria-hidden="true">Postmaster's report</span><span class="t-short" aria-hidden="true">Report</span></button>
-        <button class="tab" role="tab" id="tab-btn-typos" aria-selected="false" aria-controls="tab-typos" tabindex="-1" data-tab="typos" type="button" aria-label="Forwarding labels"><span class="t-long" aria-hidden="true">Forwarding labels</span><span class="t-short" aria-hidden="true">Labels</span></button>
+  <!-- Analysis results section -->
+  <section class="doc-section" aria-label="Analysis results">
+
+    <div class="tab-bar" role="tablist">
+      <button class="tab active" role="tab" aria-selected="true" data-tab="results">Results</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="summary">Summary</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="typos">Typo Suggestions</button>
+    </div>
+
+    <!-- Results tab -->
+    <div class="tab-panel active" id="tab-results" role="tabpanel" aria-label="Results table">
+      <div class="empty-state" id="results-empty">
+        <div class="empty-state-icon" aria-hidden="true">@</div>
+        <p class="empty-state-title">No data yet</p>
+        <p class="empty-state-sub">Paste email addresses above and click "Analyze emails" to check quality.</p>
       </div>
 
-      <div class="tab-panel active" id="tab-results" role="tabpanel" aria-labelledby="tab-btn-results">
-        <div class="empty-line" id="results-empty">
-          <strong>Nothing sorted yet.</strong>
-          Sorting tells you which addresses would come back before your campaign does.
-        </div>
-
-        <div id="results-content" style="display:none">
-          <div class="docket-head">
-            <div class="docket-line">
-              Showing <strong id="showing-hole">all mail</strong> from
-              <span class="lb" id="filter-lb">
-                <button type="button" class="lb-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Narrow by sender"><span class="lb-val">any sender</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-                <ul class="lb-list" role="listbox" tabindex="-1" aria-label="Narrow by sender" hidden>
-                  <li class="chip lb-opt" role="option" data-value="any" data-label="any sender"><span class="lb-opt-label">Any sender</span></li>
-                  <li class="chip lb-opt" role="option" data-filter="issues" data-value="issues" data-label="low-scoring addresses"><span class="lb-opt-label">Low-scoring addresses</span><span class="lb-count" id="chip-issues">0</span></li>
-                  <li class="chip lb-opt" role="option" data-filter="webmail" data-value="webmail" data-label="webmail"><span class="lb-opt-label">Webmail</span><span class="lb-count" id="chip-webmail">0</span></li>
-                  <li class="chip lb-opt" role="option" data-filter="business" data-value="business" data-label="business domains"><span class="lb-opt-label">Business domains</span><span class="lb-count" id="chip-business">0</span></li>
-                  <li class="chip lb-opt" role="option" data-filter="shared" data-value="shared" data-label="shared inboxes"><span class="lb-opt-label">Shared inboxes</span><span class="lb-count" id="chip-shared">0</span></li>
-                  <li class="chip lb-opt" role="option" data-filter="unknown-tld" data-value="unknown-tld" data-label="unknown TLDs"><span class="lb-opt-label">Unknown TLDs</span><span class="lb-count" id="chip-unknown-tld">0</span></li>
-                </ul>
-              </span>,
-              in order of
-              <span class="lb" id="sort-lb">
-                <button type="button" class="lb-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Order the docket"><span class="lb-val">score, best first</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-                <ul class="lb-list" role="listbox" tabindex="-1" aria-label="Order the docket" hidden>
-                  <li class="lb-opt" role="option" data-value="score-desc" data-label="score, best first"><span class="lb-opt-label">Score, best first</span></li>
-                  <li class="lb-opt" role="option" data-value="score-asc" data-label="score, worst first"><span class="lb-opt-label">Score, worst first</span></li>
-                  <li class="lb-opt" role="option" data-value="email-asc" data-label="address, A to Z"><span class="lb-opt-label">Address, A to Z</span></li>
-                  <li class="lb-opt" role="option" data-value="category" data-label="category"><span class="lb-opt-label">Category</span></li>
-                </ul>
-              </span>.
-            </div>
-            <div class="docket-meta">
-              <span class="result-count" id="result-count" aria-live="polite">0 addresses</span>
-              <button class="btn btn-line btn-export" id="btn-export" type="button">Export this hole</button>
-            </div>
-            <select id="sort-select" hidden aria-hidden="true" tabindex="-1">
-              <option value="score-desc">Score (high first)</option>
-              <option value="score-asc">Score (low first)</option>
-              <option value="email-asc">Email A to Z</option>
-              <option value="category">Category</option>
-            </select>
-          </div>
-
-          <table class="results-table" aria-label="Sorted addresses">
+      <div id="results-content" style="display:none;flex-direction:column;gap:var(--space-4)">
+        <div class="results-table-wrap">
+          <table class="results-table" aria-label="Email quality results">
             <thead>
               <tr>
-                <th data-col="email" scope="col"><button type="button" class="th-btn">Address</button></th>
-                <th data-col="score" class="sorted" scope="col"><button type="button" class="th-btn">Score</button></th>
-                <th data-col="risk" scope="col">Status</th>
-                <th data-col="category" scope="col"><button type="button" class="th-btn">Category</button></th>
-                <th data-col="suggestion" scope="col">Forwarding label</th>
-                <th data-col="flags" scope="col">Notes</th>
+                <th data-col="email">Email address</th>
+                <th data-col="score" class="sorted">Score</th>
+                <th data-col="risk">Risk</th>
+                <th data-col="category">Category</th>
+                <th data-col="suggestion">Suggestion</th>
+                <th data-col="flags">Flags</th>
               </tr>
             </thead>
             <tbody id="results-tbody"></tbody>
           </table>
-          <p class="empty-line" id="docket-none" hidden>No addresses in this hole. Pick another hole or widen the sender filter.</p>
         </div>
 
-        <div id="detail-holder" hidden>
-          <div class="detail-panel" id="detail-panel" aria-label="Envelope face" aria-live="polite">
-            <div class="env-face">
-              <div class="env-to">
-                <span class="env-kicker">Addressed to</span>
-                <div class="detail-email" id="detail-email"></div>
-                <span class="fwd-label" id="detail-forward" hidden></span>
-              </div>
-              <dl class="env-lines">
-                <dt>Score</dt><dd id="detail-score"></dd>
-                <dt>Status</dt><dd id="detail-category"></dd>
-                <dt>Domain</dt><dd id="detail-domain"></dd>
-              </dl>
+        <div class="detail-panel" id="detail-panel" aria-label="Email detail view" aria-live="polite">
+          <div class="detail-email" id="detail-email"></div>
+          <div class="detail-grid">
+            <div class="detail-stat">
+              <span class="detail-stat-label">Quality Score</span>
+              <span class="detail-stat-val" id="detail-score"></span>
             </div>
-            <ul class="postmarks" id="detail-checks" aria-label="Postmarks, one per check"></ul>
-          </div>
-        </div>
-      </div>
-
-      <div class="tab-panel" id="tab-summary" role="tabpanel" aria-labelledby="tab-btn-summary" hidden>
-        <div class="empty-line" id="summary-empty">
-          <strong>No report yet.</strong>
-          After a sort the postmaster reports how much of the list would come back, which routes carry it and how the scores fall.
-        </div>
-
-        <div class="report" id="summary-content" style="display:none">
-          <p class="dispatch-sentence">
-            <span id="sum-total">0</span> sorted: <span id="sum-safe">0</span> deliver, <span id="sum-risky">0</span> held,
-            <span id="sum-invalid">0</span> returned, <span id="sum-disposable">0</span> dead letter.
-            Sent as-is, about <span id="sum-bounce">0%</span> would come back.
-          </p>
-          <p class="report-aside">
-            <span id="sum-bounce-sub"></span>
-            Average score <span id="sum-avg">0</span> of 100. Forwarding labels on <span id="sum-typos">0</span>, shared inboxes <span id="sum-shared">0</span>.
-          </p>
-          <div class="report-grid">
-            <div class="report-block">
-              <h3>Who the mail is for</h3>
-              <div id="cat-breakdown" role="list"></div>
+            <div class="detail-stat">
+              <span class="detail-stat-label">Category</span>
+              <span class="detail-stat-val" id="detail-category"></span>
             </div>
-            <div class="report-block">
-              <h3>How the scores fall</h3>
-              <svg id="hist-chart" viewBox="0 0 280 130" role="img" aria-label="Score histogram"></svg>
-            </div>
-            <div class="report-block wide">
-              <h3>Busiest routes</h3>
-              <ul id="domain-bars"></ul>
+            <div class="detail-stat">
+              <span class="detail-stat-label">Domain</span>
+              <span class="detail-stat-val" id="detail-domain" style="font-family:monospace;font-size:var(--text-xs)"></span>
             </div>
           </div>
-        </div>
-      </div>
-
-      <div class="tab-panel" id="tab-typos" role="tabpanel" aria-labelledby="tab-btn-typos" hidden>
-        <div class="typo-header">
-          <span class="typo-header-title">Forwarding labels</span>
-          <button class="btn btn-line btn-apply-all" id="btn-apply-all" type="button" disabled>Re-address all</button>
-        </div>
-        <div id="typo-list-wrap">
-          <p class="empty-line" id="no-typos">Forwarding labels appear when a domain looks mistyped, like gmial.com for gmail.com, so you can re-address before sending.</p>
-          <div class="typo-list" id="typo-list" style="display:none"></div>
+          <div class="check-list" id="detail-checks" aria-label="Check results"></div>
         </div>
       </div>
     </div>
+
+    <!-- Summary tab -->
+    <div class="tab-panel" id="tab-summary" role="tabpanel" aria-label="Summary statistics">
+      <div class="empty-state" id="summary-empty">
+        <div class="empty-state-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="12" width="4" height="9" rx="1" fill="currentColor" opacity=".4"/>
+            <rect x="10" y="7" width="4" height="14" rx="1" fill="currentColor" opacity=".7"/>
+            <rect x="17" y="3" width="4" height="18" rx="1" fill="currentColor"/>
+          </svg>
+        </div>
+        <p class="empty-state-title">No summary yet</p>
+        <p class="empty-state-sub">Run an analysis to see category breakdowns, score distribution, and domain stats.</p>
+      </div>
+
+      <div id="summary-content" style="display:none;flex-direction:column;gap:var(--space-6)">
+        <div class="summary-grid">
+          <div class="summary-stat">
+            <span class="summary-stat-label">Total checked</span>
+            <span class="summary-stat-val" id="sum-total">0</span>
+            <span class="summary-stat-sub">email addresses</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-stat-label">Average score</span>
+            <span class="summary-stat-val" id="sum-avg">—</span>
+            <span class="summary-stat-sub">out of 100</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-stat-label">Typos detected</span>
+            <span class="summary-stat-val" id="sum-typos">0</span>
+            <span class="summary-stat-sub">suggest corrections</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-stat-label">Shared inboxes</span>
+            <span class="summary-stat-val" id="sum-shared">0</span>
+            <span class="summary-stat-sub">role-based addresses</span>
+          </div>
+        </div>
+
+        <div class="bounce-estimate">
+          <div class="bounce-estimate-title">Estimated bounce rate without validation</div>
+          <div class="bounce-estimate-val" id="sum-bounce">—</div>
+          <div class="bounce-estimate-sub" id="sum-bounce-sub">run an analysis to see the estimate</div>
+        </div>
+
+        <div class="charts-row">
+          <div class="chart-card">
+            <span class="chart-title">Category breakdown</span>
+            <svg id="pie-chart" width="100%" viewBox="0 0 200 140" aria-label="Category pie chart"></svg>
+            <div class="cat-breakdown" id="cat-breakdown"></div>
+          </div>
+          <div class="chart-card">
+            <span class="chart-title">Score histogram</span>
+            <svg id="hist-chart" width="100%" viewBox="0 0 280 120" aria-label="Score distribution histogram"></svg>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <span class="chart-title">Top domains</span>
+          <div class="domain-bars" id="domain-bars"></div>
+        </div>
+
+        <div>
+          <button class="btn-send-export" id="btn-send-export">Export Cleaned CSV</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Typos tab -->
+    <div class="tab-panel" id="tab-typos" role="tabpanel" aria-label="Typo suggestions">
+      <div class="typo-header">
+        <span class="typo-header-title">Detected typos &amp; corrections</span>
+        <button class="btn-apply-all" id="btn-apply-all" disabled>Apply all suggestions</button>
+      </div>
+      <div id="typo-list-wrap">
+        <div class="no-typos" id="no-typos">No typos detected. Run an analysis to find issues.</div>
+        <div class="typo-list" id="typo-list" style="display:none"></div>
+      </div>
+    </div>
+
   </section>
 
-  <section class="counter" id="counter" aria-label="Dispatch counter">
-    <p class="counter-text" id="dispatch-text">Nothing is ready to ship yet.</p>
-    <div class="counter-action">
-      <button class="btn btn-ink btn-send-export" id="btn-send-export" type="button" disabled aria-describedby="dispatch-note">Tie the outgoing bundle</button>
-      <p class="counter-sub" id="dispatch-note">Sort a sack first. The bundle is a cleaned CSV, without addresses that fail format or TLD checks.</p>
+  <!-- Recent sessions section -->
+  <section class="doc-section" aria-label="Recent sessions">
+    <h2 class="section-heading">Recent sessions</h2>
+    <div class="sessions-list" id="sessions-list">
+      <span style="font-size:var(--text-sm);color:var(--color-ink-muted)">No saved sessions yet</span>
     </div>
   </section>
 
-  <section class="log" aria-label="Recent sacks">
-    <h2>Recent sacks</h2>
-    <div class="sessions-list" id="sessions-list"></div>
-  </section>
-
+  <!-- Footer -->
   <footer class="doc-footer">
-    <span>Checks run through the Abstract Email Validation API</span>
+    <span>Abstract Email Validation API</span>
     <span id="footer-ts"></span>
   </footer>
 
-</main>
+</div>
 
-<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-
+<!-- Toast -->
+<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
 function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
 
 'use strict';
 // ─────────────────────────────────────────────────────────────
+//  MailQuality — Email Address Validator
 //  Client-side checks + Optional Abstract Email Validation API
 // ─────────────────────────────────────────────────────────────
 
@@ -888,14 +1450,15 @@ function analyzeEmail(raw) {
     result.category = 'business';
   }
 
-  // 5. Typo detection - direct map first
+  // 5. Typo detection — direct map first
   const directFix = TYPO_CORRECTIONS[result.domain];
   if (directFix) {
     result.typoDetected = true;
     result.suggestion = directFix;
     result.suggestionEmail = result.local + '@' + directFix;
     result.flags.push('typo');
-  } else if (!MAJOR_DOMAINS.includes(result.domain)) {
+  } else {
+    // Levenshtein ≤ 2 against major domains
     for (const major of MAJOR_DOMAINS) {
       const dist = levenshtein(result.domain, major);
       if (dist > 0 && dist <= 2) {
@@ -946,7 +1509,7 @@ function getApiKey() {
 
 async function validateEmailWithAPI(email, apiKey) {
   const url = `https://emailvalidation.abstractapi.com/v1/?api_key=${encodeURIComponent(apiKey)}&email=${encodeURIComponent(email)}`;
-  const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  const resp = await fetch(url);
   if (!resp.ok) {
     if (resp.status === 401) throw new Error('INVALID_KEY');
     if (resp.status === 429) throw new Error('RATE_LIMIT');
@@ -1006,7 +1569,7 @@ function applyAPIResult(result, apiData) {
   } else if (deliverability === 'DELIVERABLE') {
     result.risk = 'safe';
   }
-  // else UNKNOWN - keep client-side risk
+  // else UNKNOWN — keep client-side risk
 
   // API-derived score
   if (qualityScore > 0) {
@@ -1015,99 +1578,11 @@ function applyAPIResult(result, apiData) {
 }
 
 // ── State ─────────────────────────────────────────────────────
-const $ = (id) => document.getElementById(id);
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let results = [];
 let filteredResults = [];
 let activeFilter = 'all';
 let sortMode = 'score-desc';
 let selectedEmail = null;
-
-const RISK_LABEL = { safe: 'Deliver', risky: 'Hold', invalid: 'Return', disposable: 'Dead letter' };
-const HOLE_PHRASE = { all: 'all mail', safe: 'mail to deliver', risky: 'held mail', invalid: 'returned mail', disposable: 'dead letters' };
-const HOLE_NAME = { safe: 'Deliver', risky: 'Hold', invalid: 'Return to sender', disposable: 'Dead letter' };
-const CAT_LABEL = { business: 'Business', webmail: 'Webmail', education: 'Education', government: 'Government', unknown: 'Unknown', invalid: 'Invalid' };
-const FLAG_LABEL = { shared: 'shared inbox', 'unknown-tld': 'unknown TLD', typo: 'likely typo', 'no-mx': 'no MX record', disposable: 'disposable domain' };
-const EXTRA_FILTERS = ['issues', 'webmail', 'business', 'shared', 'unknown-tld'];
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
-function Listbox(root, onChoose) {
-  const btn = root.querySelector('.lb-btn');
-  const list = root.querySelector('.lb-list');
-  const val = root.querySelector('.lb-val');
-  let idx = 0, typed = '', typedTimer;
-  const opts = () => [...list.querySelectorAll('[role="option"]')];
-
-  opts().forEach((o, i) => { if (!o.id) o.id = `${root.id}-o${i}`; });
-
-  function mark() {
-    opts().forEach((o, i) => {
-      o.classList.toggle('is-active', i === idx);
-      if (i === idx) { list.setAttribute('aria-activedescendant', o.id); o.scrollIntoView({ block: 'nearest' }); }
-    });
-  }
-  function open() {
-    list.hidden = false;
-    btn.setAttribute('aria-expanded', 'true');
-    idx = Math.max(0, opts().findIndex(o => o.getAttribute('aria-selected') === 'true'));
-    mark();
-    list.focus();
-  }
-  function close(refocus) {
-    if (list.hidden) return;
-    list.hidden = true;
-    btn.setAttribute('aria-expanded', 'false');
-    if (refocus) btn.focus();
-  }
-  function set(value) {
-    opts().forEach(o => {
-      const on = o.dataset.value === value;
-      o.setAttribute('aria-selected', String(on));
-      if (on) val.textContent = o.dataset.label;
-    });
-  }
-  function choose(i) {
-    const o = opts()[i];
-    if (!o) return;
-    set(o.dataset.value);
-    close(true);
-    onChoose(o.dataset.value);
-  }
-  function setOptions(items, value) {
-    list.innerHTML = items.map((it, i) =>
-      `<li class="lb-opt" role="option" id="${root.id}-o${i}" data-value="${esc(it.value)}" data-label="${esc(it.label)}" aria-selected="false"><span class="lb-opt-label">${esc(it.label)}</span></li>`).join('');
-    set(value);
-  }
-
-  btn.addEventListener('click', () => (list.hidden ? open() : close(true)));
-  btn.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
-  });
-  list.addEventListener('click', (e) => {
-    const o = e.target.closest('[role="option"]');
-    if (o) choose(opts().indexOf(o));
-  });
-  list.addEventListener('keydown', (e) => {
-    const n = opts().length;
-    if (e.key === 'ArrowDown') { e.preventDefault(); idx = (idx + 1) % n; mark(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); idx = (idx - 1 + n) % n; mark(); }
-    else if (e.key === 'Home') { e.preventDefault(); idx = 0; mark(); }
-    else if (e.key === 'End') { e.preventDefault(); idx = n - 1; mark(); }
-    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(idx); }
-    else if (e.key === 'Escape') { e.preventDefault(); close(true); }
-    else if (e.key === 'Tab') { close(false); }
-    else if (e.key.length === 1) {
-      typed += e.key.toLowerCase();
-      clearTimeout(typedTimer);
-      typedTimer = setTimeout(() => { typed = ''; }, 600);
-      const hit = opts().findIndex(o => o.dataset.label.toLowerCase().startsWith(typed));
-      if (hit >= 0) { idx = hit; mark(); }
-    }
-  });
-  document.addEventListener('click', (e) => { if (!root.contains(e.target)) close(false); });
-
-  return { set, setOptions };
-}
 
 // ── Storage ───────────────────────────────────────────────────
 const STORAGE_KEY = 'mailquality_sessions';
@@ -1123,59 +1598,69 @@ function saveSession(sessionResults) {
     id: uid(),
     date: new Date().toISOString(),
     count: sessionResults.length,
-    results: sessionResults.map(r => ({ ...r })),
+    // Save full result objects for complete restoration
+    results: sessionResults.map(r => ({...r})),
   });
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions.slice(0, 5)));
   } catch {
+    // localStorage quota exceeded — trim older sessions
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions.slice(0, 2))); } catch { /* ignore */ }
   }
   renderSessions();
 }
 
 function renderSessions() {
-  const el = $('sessions-list');
+  const el = document.getElementById('sessions-list');
   const sessions = loadSessions();
   if (!sessions.length) {
-    el.innerHTML = '<p class="empty-line">Sacks you sort are logged here with their postmark date.</p>';
+    el.innerHTML = '<span style="font-size:var(--text-sm);color:var(--color-ink-muted)">No saved sessions yet</span>';
     return;
   }
-  el.innerHTML = sessions.map(s => {
-    const d = new Date(s.date);
-    const short = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    const long = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-    const rs = Array.isArray(s.results) ? s.results : [];
-    const share = rs.length ? Math.round(rs.filter(r => r.risk === 'safe').length / rs.length * 100) : 0;
-    return `
-    <button type="button" class="session-item" data-session-id="${esc(s.id)}" aria-label="Reopen sack from ${esc(long)}, ${plural(s.count, 'address', 'addresses')}">
-      <span class="pm-ring" aria-hidden="true">${esc(short)}</span>
-      <span class="session-text"><strong>${plural(s.count, 'address', 'addresses')}</strong><span>${share}% to deliver${rs[0] && rs[0].apiValidated ? ', metered' : ''}</span></span>
-    </button>`;
-  }).join('');
+  el.innerHTML = sessions.map(s => `
+    <div class="session-item" data-session-id="${esc(s.id)}" tabindex="0" role="button" aria-label="Restore session from ${new Date(s.date).toLocaleDateString()}">
+      <span>
+        <span class="session-date">${new Date(s.date).toLocaleDateString(undefined, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</span>
+        ${s.results && s.results[0] && s.results[0].apiValidated ? '<span style="font-size:var(--text-xs);color:var(--color-accent);margin-left:4px">API</span>' : ''}
+      </span>
+      <span class="session-count">${s.count} emails</span>
+    </div>
+  `).join('');
 
   el.querySelectorAll('.session-item').forEach(item => {
-    item.addEventListener('click', () => {
-      const s = sessions.find(x => x.id === item.dataset.sessionId);
+    const handler = () => {
+      const id = item.dataset.sessionId;
+      const s = sessions.find(x => x.id === id);
       if (s && Array.isArray(s.results) && s.results.length) {
         results = s.results;
         activeFilter = 'all';
+        sortMode = document.getElementById('sort-select').value;
         selectedEmail = null;
-        refreshAll({ animate: true });
+        applyFilterAndSort();
+        updateChipCounts();
+        updateStats();
+        renderResults();
+        renderSummary();
+        renderTypos();
         switchTab('results');
-        toast(`Reopened a sack of ${plural(s.count, 'address', 'addresses')}`, 'success');
+        document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.filter === 'all'));
+        toast(`Session restored — ${s.count} emails`, 'success');
       } else {
-        toast('That sack is no longer stored', 'error');
+        toast('Session data unavailable', 'error');
       }
-    });
+    };
+    item.addEventListener('click', handler);
+    item.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handler(); } });
   });
 }
 
 // ── Parsing helpers ───────────────────────────────────────────
 function parseEmails(text) {
+  // Split by newlines, commas, semicolons
   return text
     .split(/[\n,;]+/)
     .map(e => e.trim())
-    .filter(e => e.length > 0 && !/\s/.test(e));
+    .filter(e => e.length > 0 && e.includes('@'));
 }
 
 function parseCSV(text) {
@@ -1203,64 +1688,63 @@ function detectEmailColumn(headers) {
   if (idx >= 0) return idx;
   const idx2 = headers.findIndex(h => /email/i.test(h));
   if (idx2 >= 0) return idx2;
-  return 0;
+  return 0; // default first column
 }
 
+// ── CSV state ─────────────────────────────────────────────────
 let csvHeaders = [];
 let csvRows = [];
 let csvColIdx = 0;
 
-function updateSackState() {
-  const filled = csvRows.length > 0 || $('email-input').value.trim().length > 0;
-  $('sack').dataset.filled = String(filled);
-}
-
+// ── Run analysis (async — supports Abstract API) ───────────────
 async function runAnalysis() {
-  const ta = $('email-input').value;
-  const colMapper = $('col-mapper');
+  const ta = document.getElementById('email-input').value;
+  const colMapper = document.getElementById('col-mapper');
   let emails = [];
 
   if (csvRows.length && colMapper.classList.contains('visible')) {
-    csvColIdx = parseInt($('col-select').value, 10) || 0;
+    const sel = document.getElementById('col-select');
+    csvColIdx = parseInt(sel.value, 10) || 0;
     emails = csvRows.map(row => (row[csvColIdx] || '').replace(/^"|"$/g, '').trim()).filter(Boolean);
   } else {
     emails = parseEmails(ta);
   }
 
   if (!emails.length) {
-    toast('The sack is empty. Paste at least one address or add a CSV.', 'error');
+    toast('No valid email addresses found. Paste at least one email address.', 'error');
     return;
   }
 
   const apiKey = getApiKey();
-  const btn = $('btn-analyze');
-  const progress = $('validation-progress');
-  const progressBar = $('progress-bar-fill');
-  const progressText = $('progress-text');
+  const btn = document.getElementById('btn-analyze');
+  const progress = document.getElementById('validation-progress');
+  const progressBar = document.getElementById('progress-bar-fill');
+  const progressText = document.getElementById('progress-text');
 
+  // Set loading state
   btn.disabled = true;
-  btn.textContent = 'Sorting…';
+  btn.textContent = 'Analyzing…';
 
+  // Client-side analysis first (instant feedback)
   results = emails.map(analyzeEmail);
   activeFilter = 'all';
+  sortMode = document.getElementById('sort-select').value;
   selectedEmail = null;
 
   if (apiKey) {
     progress.classList.add('visible');
-    progress.setAttribute('aria-valuemax', String(results.length));
-    progressBar.style.transform = 'scaleX(0)';
-    progressText.textContent = `Weighing 0 of ${results.length}`;
+    progressBar.style.width = '0%';
+    progressText.textContent = `Validating 0 / ${emails.length}…`;
 
     let apiErrors = 0;
     let apiKeyInvalid = false;
 
     for (let i = 0; i < results.length; i++) {
       const r = results[i];
-      progressBar.style.transform = 'scaleX(' + (i / results.length) + ')';
-      progressText.textContent = `Weighing ${i + 1} of ${results.length}`;
-      progress.setAttribute('aria-valuenow', String(i + 1));
+      progressBar.style.width = Math.round(i / results.length * 100) + '%';
+      progressText.textContent = `Validating ${i + 1} / ${results.length}…`;
 
-      if (!r.formatOk) { continue; }
+      if (!r.formatOk) { continue; } // Skip invalid formats — no point calling API
 
       try {
         const apiData = await validateEmailWithAPI(r.email, apiKey);
@@ -1271,6 +1755,7 @@ async function runAnalysis() {
           break;
         }
         if (err.message === 'RATE_LIMIT') {
+          // Back off and retry once
           await new Promise(res => setTimeout(res, 1200));
           try {
             const apiData = await validateEmailWithAPI(r.email, apiKey);
@@ -1280,47 +1765,64 @@ async function runAnalysis() {
           apiErrors++;
         }
       }
+      // Throttle: Abstract free tier allows ~1 req/sec
       if (i < results.length - 1) await new Promise(res => setTimeout(res, 250));
     }
 
-    progressBar.style.transform = 'scaleX(1)';
+    progressBar.style.width = '100%';
     progress.classList.remove('visible');
 
     if (apiKeyInvalid) {
-      toast('The meter key was rejected. Showing client-side results only.', 'error');
+      toast('Invalid API key — showing client-side results only. Check your key in the field above.', 'error');
     } else if (apiErrors > 0) {
-      toast(`Sorted ${plural(results.length, 'address', 'addresses')}. ${plural(apiErrors, 'lookup', 'lookups')} failed and used client-side checks.`, 'success');
+      toast(`Analyzed ${results.length} emails (${apiErrors} API errors — using client-side for those)`, 'success');
     } else {
-      toast(`Sorted ${plural(results.length, 'address', 'addresses')} with MX and mailbox checks.`, 'success');
+      toast(`Analyzed ${results.length} email${results.length !== 1 ? 's' : ''} — MX &amp; SMTP checked via API`, 'success');
     }
   } else {
-    toast(`Sorted ${plural(results.length, 'address', 'addresses')} with client-side checks.`, 'success');
+    toast(`Analyzed ${results.length} email${results.length !== 1 ? 's' : ''} (client-side only — add API key for MX/SMTP checks)`, 'success');
   }
 
   btn.disabled = false;
-  btn.textContent = 'Sort the sack';
+  btn.textContent = 'Analyze emails';
 
-  dealNext = true;
-  refreshAll({ animate: true });
+  applyFilterAndSort();
+  updateChipCounts();
+  updateStats();
+  renderResults();
+  renderSummary();
+  renderTypos();
   saveSession(results);
+
   switchTab('results');
-  if (matchMedia('(max-width: 900px)').matches) {
-    $('case').scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' });
-  }
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.filter === 'all'));
 }
 
 // ── Filter & sort ─────────────────────────────────────────────
 function applyFilterAndSort() {
   let filtered = [...results];
 
-  if (activeFilter === 'issues') filtered = filtered.filter(r => r.score < 70 || !r.formatOk);
-  else if (activeFilter === 'webmail') filtered = filtered.filter(r => r.category === 'webmail');
-  else if (activeFilter === 'business') filtered = filtered.filter(r => r.category === 'business');
-  else if (activeFilter === 'shared') filtered = filtered.filter(r => r.isRoleBased);
-  else if (activeFilter === 'unknown-tld') filtered = filtered.filter(r => !r.tldKnown);
-  else if (['safe', 'risky', 'invalid', 'disposable'].includes(activeFilter)) filtered = filtered.filter(r => r.risk === activeFilter);
+  if (activeFilter === 'issues') {
+    filtered = filtered.filter(r => r.score < 70 || !r.formatOk);
+  } else if (activeFilter === 'webmail') {
+    filtered = filtered.filter(r => r.category === 'webmail');
+  } else if (activeFilter === 'business') {
+    filtered = filtered.filter(r => r.category === 'business');
+  } else if (activeFilter === 'shared') {
+    filtered = filtered.filter(r => r.isRoleBased);
+  } else if (activeFilter === 'unknown-tld') {
+    filtered = filtered.filter(r => !r.tldKnown);
+  } else if (activeFilter === 'safe') {
+    filtered = filtered.filter(r => r.risk === 'safe');
+  } else if (activeFilter === 'risky') {
+    filtered = filtered.filter(r => r.risk === 'risky');
+  } else if (activeFilter === 'invalid') {
+    filtered = filtered.filter(r => r.risk === 'invalid');
+  } else if (activeFilter === 'disposable') {
+    filtered = filtered.filter(r => r.risk === 'disposable');
+  }
 
-  const sm = $('sort-select').value;
+  const sm = document.getElementById('sort-select').value;
   if (sm === 'score-desc') filtered.sort((a, b) => b.score - a.score);
   else if (sm === 'score-asc') filtered.sort((a, b) => a.score - b.score);
   else if (sm === 'email-asc') filtered.sort((a, b) => a.email.localeCompare(b.email));
@@ -1329,42 +1831,18 @@ function applyFilterAndSort() {
   filteredResults = filtered;
 }
 
-let tickNext = false;
-let dealNext = false;
-function tickCount(el, to) {
-  const t0 = performance.now(), dur = 520;
-  el.textContent = 0;
-  const step = (now) => {
-    const k = Math.min(1, (now - t0) / dur);
-    el.textContent = Math.round(to * (1 - (1 - k) ** 3));
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-
 function updateChipCounts() {
   if (!results.length) return;
-  const n = (fn) => results.filter(fn).length;
-  const counts = {
-    all: results.length,
-    safe: n(r => r.risk === 'safe'),
-    risky: n(r => r.risk === 'risky'),
-    invalid: n(r => r.risk === 'invalid'),
-    disposable: n(r => r.risk === 'disposable'),
-    issues: n(r => r.score < 70 || !r.formatOk),
-    webmail: n(r => r.category === 'webmail'),
-    business: n(r => r.category === 'business'),
-    shared: n(r => r.isRoleBased),
-    'unknown-tld': n(r => !r.tldKnown),
-  };
-  const tick = tickNext && !reduceMotion.matches;
-  tickNext = false;
-  Object.entries(counts).forEach(([k, v]) => { tick ? tickCount($('chip-' + k), v) : ($('chip-' + k).textContent = v); });
-  document.querySelectorAll('#filter-chips .hole').forEach(h => {
-    const f = h.dataset.filter;
-    h.setAttribute('aria-label', `${HOLE_NAME[f]}, ${plural(counts[f], 'address', 'addresses')}`);
-  });
-  $('filter-chips').querySelector('.plate-all').setAttribute('aria-label', `All mail, ${plural(counts.all, 'address', 'addresses')}`);
+  document.getElementById('chip-all').textContent         = results.length;
+  document.getElementById('chip-safe').textContent        = results.filter(r => r.risk === 'safe').length;
+  document.getElementById('chip-risky').textContent       = results.filter(r => r.risk === 'risky').length;
+  document.getElementById('chip-invalid').textContent     = results.filter(r => r.risk === 'invalid').length;
+  document.getElementById('chip-disposable').textContent  = results.filter(r => r.risk === 'disposable').length;
+  document.getElementById('chip-issues').textContent      = results.filter(r => r.score < 70 || !r.formatOk).length;
+  document.getElementById('chip-webmail').textContent     = results.filter(r => r.category === 'webmail').length;
+  document.getElementById('chip-business').textContent    = results.filter(r => r.category === 'business').length;
+  document.getElementById('chip-shared').textContent      = results.filter(r => r.isRoleBased).length;
+  document.getElementById('chip-unknown-tld').textContent = results.filter(r => !r.tldKnown).length;
 }
 
 function updateStats() {
@@ -1374,275 +1852,302 @@ function updateStats() {
   const med = results.filter(r => r.score >= 40 && r.score < 70).length;
   const low = results.filter(r => r.score < 40).length;
 
-  $('stat-total').textContent = total;
-  $('stat-high').textContent = high;
-  $('stat-med').textContent = med;
-  $('stat-low').textContent = low;
-  $('bar-high').style.transform = 'scaleX(' + (high / total) + ')';
-  $('bar-med').style.transform = 'scaleX(' + (med / total) + ')';
-  $('bar-low').style.transform = 'scaleX(' + (low / total) + ')';
+  document.getElementById('stat-total').textContent = total;
+  document.getElementById('stat-high').textContent = high;
+  document.getElementById('stat-med').textContent = med;
+  document.getElementById('stat-low').textContent = low;
+  document.getElementById('bar-high').style.width = (high / total * 100) + '%';
+  document.getElementById('bar-med').style.width = (med / total * 100) + '%';
+  document.getElementById('bar-low').style.width = (low / total * 100) + '%';
 }
 
-function renderFrame(animate) {
-  const frame = $('case');
-  const sorted = results.length > 0;
-  frame.dataset.state = sorted ? 'sorted' : 'empty';
-
-  const risks = ['safe', 'risky', 'invalid', 'disposable'];
-  let order = 0;
-  risks.forEach((risk, col) => {
-    const count = results.filter(r => r.risk === risk).length;
-    const drawn = Math.min(count, 24);
-    let html = '';
-    for (let i = 0; i < drawn; i++) html += `<i class="env" style="--d:${order++};--col:${col}"></i>`;
-    frame.querySelector(`[data-stack="${risk}"]`).innerHTML = html;
-  });
-
-  frame.classList.remove('sorting');
-  if (animate && sorted && !reduceMotion.matches) {
-    void frame.offsetWidth;
-    frame.classList.add('sorting');
-  }
+// ── Score color ───────────────────────────────────────────────
+function scoreColor(s) {
+  if (s >= 70) return 'green';
+  if (s >= 40) return 'amber';
+  return 'red';
 }
 
-function syncFilterUI() {
-  const chips = [...document.querySelectorAll('#filter-chips .chip')];
-  const sorted = results.length > 0;
-  const checked = chips.find(c => c.dataset.filter === activeFilter);
-  chips.forEach(c => {
-    const on = sorted && c === checked;
-    c.setAttribute('aria-checked', String(on));
-    c.classList.toggle('active', on);
-    c.setAttribute('aria-disabled', String(!sorted));
-    c.tabIndex = sorted && (on || (!checked && c === chips[0])) ? 0 : -1;
-  });
-  filterLb.set(EXTRA_FILTERS.includes(activeFilter) ? activeFilter : 'any');
-  $('showing-hole').textContent = HOLE_PHRASE[activeFilter] || HOLE_PHRASE.all;
-}
-
+// ── Render results table ──────────────────────────────────────
 function renderResults() {
   const empty = __liveOrKept('results-empty');
-  const content = $('results-content');
-  const tbody = $('results-tbody');
-  const holder = $('detail-holder');
-  const panel = $('detail-panel');
+  const content = document.getElementById('results-content');
+  const tbody = document.getElementById('results-tbody');
+  const countEl = document.getElementById('result-count');
 
-  holder.appendChild(panel);
-  panel.classList.remove('visible');
-
-  if (!results.length) {
+  if (!filteredResults.length && !results.length) {
     empty.style.display = '';
     content.style.display = 'none';
-    tbody.innerHTML = '';
     return;
   }
 
   empty.style.display = 'none';
-  content.style.display = 'block';
-  $('result-count').textContent = plural(filteredResults.length, 'address', 'addresses');
-  $('docket-none').hidden = filteredResults.length > 0;
-  $('btn-export').disabled = !filteredResults.length;
+  content.style.display = 'flex';
+  countEl.textContent = filteredResults.length + ' email' + (filteredResults.length !== 1 ? 's' : '');
 
   tbody.innerHTML = '';
-  if (selectedEmail && !filteredResults.some(r => r.email === selectedEmail)) selectedEmail = null;
-
   for (const r of filteredResults) {
     const tr = document.createElement('tr');
     tr.dataset.email = r.email;
-    const open = selectedEmail === r.email;
-    if (open) tr.classList.add('selected');
+    if (selectedEmail === r.email) tr.classList.add('selected');
 
-    const flags = r.flags.map(f => FLAG_LABEL[f]).filter(Boolean).join(', ');
+    const flagsHtml = r.flags.map(f => {
+      if (f === 'shared')      return '<span class="flag shared" title="Shared/role-based inbox">S</span>';
+      if (f === 'unknown-tld') return '<span class="flag unknown-tld" title="Unknown TLD">T</span>';
+      if (f === 'typo')        return '<span class="flag typo" title="Likely typo">~</span>';
+      if (f === 'no-mx')       return '<span class="flag unknown-tld" title="No MX record found">M</span>';
+      if (f === 'disposable')  return '<span class="flag" style="background:var(--color-risk-disposable-bg);color:var(--color-risk-disposable-fg)" title="Disposable domain">D</span>';
+      return '';
+    }).join('');
+
+    const catLabel  = { business:'Business', webmail:'Webmail', education:'Education', government:'Government', unknown:'Unknown', invalid:'Invalid' }[r.category] || r.category;
+    const riskLabel = { safe:'Safe', risky:'Risky', invalid:'Invalid', disposable:'Disposable' }[r.risk] || r.risk;
+
     tr.innerHTML = `
-      <td class="c-addr"><button type="button" class="addr-btn" aria-expanded="${open}" aria-controls="detail-panel">${esc(r.email)}</button></td>
-      <td class="c-score">${r.score}</td>
-      <td class="c-status"><span class="stamp ${esc(r.risk)}">${esc(RISK_LABEL[r.risk] || r.risk)}</span></td>
-      <td class="c-cat">${esc(CAT_LABEL[r.category] || r.category)}</td>
-      <td class="c-fwd">${r.suggestion ? `<span class="fwd-label">${esc(r.local)}@${esc(r.suggestion)}</span>` : ''}</td>
-      <td class="c-flags">${esc(flags)}</td>`;
-    tr.addEventListener('click', () => toggleDetail(r, tr));
+      <td><span class="email-cell" title="${esc(r.email)}">${esc(r.email)}</span></td>
+      <td><span class="score-badge ${scoreColor(r.score)}">${r.score}</span></td>
+      <td><span class="risk-badge ${esc(r.risk)}">${esc(riskLabel)}</span></td>
+      <td><span class="cat-badge ${r.category}">${esc(catLabel)}</span></td>
+      <td>${r.suggestion ? `<span class="suggestion">${esc(r.local)}@${esc(r.suggestion)}</span>` : '<span style="color:var(--color-ink-muted);font-size:var(--text-xs)">—</span>'}</td>
+      <td><div class="flags">${flagsHtml || '<span style="color:var(--color-ink-muted);font-size:var(--text-xs)">—</span>'}</div></td>
+    `;
+
+    tr.addEventListener('click', () => {
+      selectedEmail = r.email;
+      document.querySelectorAll('#results-tbody tr').forEach(row => row.classList.remove('selected'));
+      tr.classList.add('selected');
+      renderDetailPanel(r);
+    });
+
     tbody.appendChild(tr);
-    if (open) placeDetail(r, tr);
   }
-  tbody.classList.remove('dealing');
-  if (dealNext && !reduceMotion.matches) {
-    [...tbody.rows].slice(0, 14).forEach((tr, i) => tr.style.setProperty('--r', i));
-    void tbody.offsetWidth;
-    tbody.classList.add('dealing');
+
+  // Hide detail panel if nothing selected
+  if (!selectedEmail) {
+    document.getElementById('detail-panel').classList.remove('visible');
   }
-  dealNext = false;
-}
-
-function placeDetail(r, tr) {
-  renderDetailPanel(r);
-  const row = document.createElement('tr');
-  row.className = 'detail-row';
-  const td = document.createElement('td');
-  td.colSpan = 6;
-  row.appendChild(td);
-  td.appendChild($('detail-panel'));
-  tr.after(row);
-}
-
-function clearDetail() {
-  $('detail-holder').appendChild($('detail-panel'));
-  $('detail-panel').classList.remove('visible');
-  document.querySelectorAll('#results-tbody .detail-row').forEach(n => n.remove());
-  document.querySelectorAll('#results-tbody tr.selected').forEach(n => {
-    n.classList.remove('selected');
-    n.querySelector('.addr-btn').setAttribute('aria-expanded', 'false');
-  });
-}
-
-function toggleDetail(r, tr) {
-  const wasOpen = selectedEmail === r.email;
-  clearDetail();
-  if (wasOpen) { selectedEmail = null; return; }
-  selectedEmail = r.email;
-  tr.classList.add('selected');
-  tr.querySelector('.addr-btn').setAttribute('aria-expanded', 'true');
-  placeDetail(r, tr);
 }
 
 function renderDetailPanel(r) {
-  const panel = $('detail-panel');
+  const panel = document.getElementById('detail-panel');
   panel.classList.add('visible');
 
-  $('detail-email').textContent = r.email;
-  const fwd = $('detail-forward');
-  fwd.hidden = !r.suggestion;
-  fwd.textContent = r.suggestion ? `Forward to ${r.local}@${r.suggestion}` : '';
-  $('detail-score').textContent = `${r.score} of 100`;
-  $('detail-domain').textContent = r.domain || 'none';
-  $('detail-category').innerHTML =
-    `${esc(CAT_LABEL[r.category] || r.category)}<span class="stamp ${esc(r.risk)}">${esc(RISK_LABEL[r.risk] || r.risk)}</span>`;
+  document.getElementById('detail-email').textContent = r.email;
+  document.getElementById('detail-score').innerHTML = `<span class="score-badge ${scoreColor(r.score)}" style="font-size:var(--text-base)">${r.score}/100</span>`;
+  document.getElementById('detail-domain').textContent = r.domain || '—';
 
-  const items = [
-    { name: 'Syntax', ok: r.formatOk, warn: false, label: r.formatOk ? 'Valid address format' : 'Invalid format, check the syntax' },
-    { name: 'Domain ending', ok: r.tldKnown, warn: !r.tldKnown, label: r.tldKnown ? `Known ending (.${r.tld})` : `Unknown or unusual ending (.${r.tld})` },
-    { name: 'Disposable', ok: !r.isDisposable, warn: r.isDisposable, label: r.isDisposable ? 'Disposable email domain detected' : 'Not a known disposable domain' },
-    { name: 'Shared inbox', ok: !r.isRoleBased, warn: r.isRoleBased, label: r.isRoleBased ? 'Role-based inbox (info@, admin@ and similar)' : 'Personal address, not role-based' },
-    { name: 'Typo', ok: !r.typoDetected, warn: r.typoDetected, label: r.typoDetected ? `Possible typo, did you mean @${r.suggestion}?` : 'No domain typo detected' },
+  const catLabel  = { business:'Business', webmail:'Webmail', education:'Education', government:'Government', unknown:'Unknown', invalid:'Invalid' }[r.category] || r.category;
+  const riskLabel = { safe:'Safe', risky:'Risky', invalid:'Invalid', disposable:'Disposable' }[r.risk] || r.risk;
+  document.getElementById('detail-category').innerHTML =
+    `<span class="cat-badge ${r.category}">${esc(catLabel)}</span>` +
+    `<span class="risk-badge ${esc(r.risk)}" style="margin-left:6px">${esc(riskLabel)}</span>`;
+
+  const checks = document.getElementById('detail-checks');
+  const checkItems = [
+    { ok: r.formatOk, warn: false, label: r.formatOk ? 'Valid email format (RFC 5322)' : 'Invalid format — check syntax' },
+    { ok: r.tldKnown, warn: !r.tldKnown, label: r.tldKnown ? `Known TLD (.${r.tld})` : `Unknown or unusual TLD (.${r.tld})` },
+    { ok: !r.isDisposable, warn: r.isDisposable, label: r.isDisposable ? 'Disposable email domain detected' : 'Not a known disposable domain' },
+    { ok: !r.isRoleBased, warn: r.isRoleBased, label: r.isRoleBased ? 'Shared/role-based inbox (info@, admin@…)' : 'Personal address (not role-based)' },
+    { ok: !r.typoDetected, warn: r.typoDetected, label: r.typoDetected ? `Possible typo — did you mean @${r.suggestion}?` : 'No domain typo detected' },
   ];
 
   if (r.apiValidated) {
-    items.push({
-      name: 'MX records', ok: r.mxFound, warn: r.mxFound === false,
-      label: r.mxFound === null ? 'MX records unknown' : r.mxFound ? 'Domain can receive email' : 'No MX records, domain cannot receive email',
+    checkItems.push({
+      ok: r.mxFound,
+      warn: r.mxFound === false,
+      label: r.mxFound === null ? 'MX records: unknown'
+           : r.mxFound ? 'MX records found — domain can receive email'
+           : 'No MX records — domain cannot receive email',
     });
-    items.push({
-      name: 'Mailbox', ok: r.smtpValid, warn: r.smtpValid === false,
-      label: r.smtpValid === null ? 'Mailbox status unknown' : r.smtpValid ? 'Mailbox likely exists' : 'Mailbox may not exist',
+    checkItems.push({
+      ok: r.smtpValid,
+      warn: r.smtpValid === false,
+      label: r.smtpValid === null ? 'SMTP: unknown'
+           : r.smtpValid ? 'SMTP valid — mailbox likely exists'
+           : 'SMTP invalid — mailbox may not exist',
     });
-    if (r.isCatchAll !== null && r.isCatchAll !== undefined) {
-      items.push({
-        name: 'Catch-all', ok: !r.isCatchAll, warn: r.isCatchAll,
-        label: r.isCatchAll ? 'Catch-all domain, individual mailbox unconfirmed' : 'Not a catch-all domain',
+    if (r.isCatchAll !== null) {
+      checkItems.push({
+        ok: !r.isCatchAll,
+        warn: r.isCatchAll,
+        label: r.isCatchAll ? 'Catch-all domain — cannot confirm individual mailbox' : 'Not a catch-all domain',
       });
     }
   } else {
-    items.push({ name: 'MX and mailbox', info: true, label: 'Not checked. Add a postage meter key for full validation.' });
+    checkItems.push({ ok: null, info: true, label: 'MX records & SMTP not checked — add an API key above for full validation' });
   }
 
-  $('detail-checks').innerHTML = items.map((c, i) => {
-    let cls, sym, word;
-    if (c.info || c.ok === null) { cls = 'info'; sym = '?'; word = 'Not checked'; }
-    else if (c.ok) { cls = 'pass'; sym = '✓'; word = 'Passed'; }
-    else if (c.warn) { cls = 'warn'; sym = '!'; word = 'Flagged'; }
-    else { cls = 'fail'; sym = '✗'; word = 'Failed'; }
-    return `<li class="postmark ${cls}" style="--n:${i}"><span class="ring" aria-hidden="true">${sym}</span><span><span class="pm-name">${esc(c.name)}<span class="sr-only">, ${word}</span></span><span class="pm-label">${esc(c.label)}</span></span></li>`;
+  checks.innerHTML = checkItems.map(c => {
+    let cls, sym;
+    if (c.info)        { cls = 'info'; sym = 'i'; }
+    else if (c.ok === null) { cls = 'info'; sym = '?'; }
+    else if (c.ok)     { cls = 'pass'; sym = '✓'; }
+    else if (c.warn)   { cls = 'warn'; sym = '!'; }
+    else               { cls = 'fail'; sym = '✗'; }
+    return `<div class="check-item"><span class="check-icon ${cls}">${sym}</span><span>${esc(c.label)}</span></div>`;
   }).join('');
 }
 
+// ── Render summary tab ────────────────────────────────────────
 function renderSummary() {
   if (!results.length) return;
 
-  __liveOrKept('summary-empty').style.display = 'none';
-  $('summary-content').style.display = 'flex';
+  const empty = __liveOrKept('summary-empty');
+  const content = document.getElementById('summary-content');
+  empty.style.display = 'none';
+  content.style.display = 'flex';
 
   const total = results.length;
-  const by = (risk) => results.filter(r => r.risk === risk).length;
-  const safe = by('safe'), risky = by('risky'), invalid = by('invalid'), disposable = by('disposable');
   const avg = Math.round(results.reduce((s, r) => s + r.score, 0) / total);
+  const typos = results.filter(r => r.typoDetected).length;
+  const shared = results.filter(r => r.isRoleBased).length;
 
-  $('sum-total').textContent = total;
-  $('sum-safe').textContent = safe;
-  $('sum-risky').textContent = risky;
-  $('sum-invalid').textContent = invalid;
-  $('sum-disposable').textContent = disposable;
-  $('sum-avg').textContent = avg;
-  $('sum-typos').textContent = results.filter(r => r.typoDetected).length;
-  $('sum-shared').textContent = results.filter(r => r.isRoleBased).length;
+  document.getElementById('sum-total').textContent = total;
+  document.getElementById('sum-avg').textContent = avg;
+  document.getElementById('sum-typos').textContent = typos;
+  document.getElementById('sum-shared').textContent = shared;
 
-  const estimatedBounceRate = Math.round((risky + invalid + disposable) / total * 100);
-  $('sum-bounce').textContent = estimatedBounceRate + '%';
-  $('sum-bounce-sub').textContent =
-    `That share is ${plural(invalid, 'returned address', 'returned addresses')}, ${plural(disposable, 'dead letter', 'dead letters')} and ${plural(risky, 'held address', 'held addresses')}.`;
+  // Bounce rate reduction estimate
+  const invalidCount = results.filter(r => r.risk === 'invalid').length;
+  const disposableCount = results.filter(r => r.risk === 'disposable').length;
+  const riskyCount = results.filter(r => r.risk === 'risky').length;
+  const atRisk = invalidCount + disposableCount + riskyCount;
+  const estimatedBounceRate = Math.round(atRisk / total * 100);
+  document.getElementById('sum-bounce').textContent = estimatedBounceRate + '%';
+  document.getElementById('sum-bounce-sub').textContent =
+    `${invalidCount} invalid + ${disposableCount} disposable + ${riskyCount} risky addresses detected. ` +
+    `Removing them could reduce your bounce rate by approximately ${estimatedBounceRate}%.`;
 
-  const cats = { business: 0, webmail: 0, education: 0, government: 0, unknown: 0, invalid: 0 };
-  results.forEach(r => { cats[r.category] = (cats[r.category] || 0) + 1; });
-  const entries = Object.entries(cats).filter(([, v]) => v > 0);
-  const maxCat = Math.max(...entries.map(([, v]) => v));
-  $('cat-breakdown').innerHTML = entries.map(([k, v]) => `
-    <div class="tally-row" role="listitem">
-      <span class="tally-label">${CAT_LABEL[k]}</span>
-      <span class="tally-bar" aria-hidden="true"><i style="width:${Math.round(v / maxCat * 100)}%"></i></span>
-      <span class="tally-n">${v}<small>${Math.round(v / total * 100)}%</small></span>
-    </div>`).join('');
+  // Category counts
+  const cats = {business:0, webmail:0, education:0, government:0, unknown:0, invalid:0};
+  results.forEach(r => { cats[r.category] = (cats[r.category]||0)+1; });
 
+  // Pie chart
+  renderPie(cats, total);
   renderHistogram(results);
   renderDomainBars(results);
+
+  // Cat breakdown list
+  const breakdown = document.getElementById('cat-breakdown');
+  const catColors = {
+    business:'var(--color-cat-business-text)', webmail:'var(--color-cat-webmail-text)',
+    education:'var(--color-success)', government:'var(--color-cat-gov-text)',
+    unknown:'var(--color-ink-muted)', invalid:'var(--color-danger)',
+  };
+  const catLabels = {business:'Business',webmail:'Webmail',education:'Education',government:'Government',unknown:'Unknown',invalid:'Invalid'};
+  breakdown.innerHTML = Object.entries(cats).filter(([,v]) => v > 0).map(([k, v]) => `
+    <div class="cat-row">
+      <span class="cat-row-label" style="color:${catColors[k]}">${catLabels[k]}</span>
+      <span class="cat-row-count">${v}</span>
+      <span class="cat-row-pct">${Math.round(v/total*100)}%</span>
+    </div>
+  `).join('');
 }
 
-function renderHistogram(rs) {
-  const svg = $('hist-chart');
-  const W = 280, H = 130;
+function renderPie(cats, total) {
+  const svg = document.getElementById('pie-chart');
+  if (!total) return;
+
+  const colors = {
+    business:'var(--color-chart-business)', webmail:'var(--color-chart-webmail)',
+    education:'var(--color-chart-edu)', government:'var(--color-chart-gov)',
+    unknown:'var(--color-chart-unknown)', invalid:'var(--color-chart-invalid)',
+  };
+
+  const cx = 70, cy = 70, r = 60;
+  let startAngle = -Math.PI / 2;
+  let paths = '';
+  let legendItems = '';
+  let legendY = 10;
+
+  const entries = Object.entries(cats).filter(([,v]) => v > 0);
+  for (const [cat, count] of entries) {
+    const angle = (count / total) * 2 * Math.PI;
+    const endAngle = startAngle + angle;
+    const x1 = cx + r * Math.cos(startAngle);
+    const y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle);
+    const y2 = cy + r * Math.sin(endAngle);
+    const large = angle > Math.PI ? 1 : 0;
+    const col = colors[cat] || 'var(--color-chart-unknown)';
+
+    if (entries.length === 1) {
+      paths += `<circle cx="${cx}" cy="${cy}" r="${r}" style="fill:${col}" />`;
+    } else {
+      paths += `<path d="M${cx},${cy} L${x1.toFixed(2)},${y1.toFixed(2)} A${r},${r} 0 ${large},1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" style="fill:${col}" />`;
+    }
+
+    const label = {business:'Business',webmail:'Webmail',education:'Education',government:'Government',unknown:'Unknown',invalid:'Invalid'}[cat];
+    legendItems += `
+      <rect x="145" y="${legendY}" width="10" height="10" rx="2" style="fill:${col}" />
+      <text x="160" y="${legendY+9}" font-size="10" style="fill:var(--color-chart-text-muted)" font-family="system-ui,sans-serif">${label} (${Math.round(count/total*100)}%)</text>
+    `;
+    legendY += 18;
+    startAngle = endAngle;
+  }
+
+  svg.innerHTML = paths + legendItems;
+}
+
+function renderHistogram(results) {
+  const svg = document.getElementById('hist-chart');
+  const W = 280, H = 120;
   const buckets = Array(10).fill(0);
-  rs.forEach(r => { buckets[Math.min(9, Math.floor(r.score / 10))]++; });
+  results.forEach(r => {
+    const b = Math.min(9, Math.floor(r.score / 10));
+    buckets[b]++;
+  });
   const max = Math.max(1, ...buckets);
-  const bw = 20, gap = 8, xOff = 4;
-  let bars = '', texts = '';
+  const bw = 22, gap = 6, xOff = 14;
+  const barColors = (i) => {
+    const s = i * 10 + 5;
+    if (s >= 70) return 'var(--color-accent-dim)';
+    if (s >= 40) return 'var(--color-warn)';
+    return 'var(--color-chart-invalid)';
+  };
+
+  let bars = '', labels = '', ticks = '';
   for (let i = 0; i < 10; i++) {
     const x = xOff + i * (bw + gap);
-    const bh = buckets[i] / max * (H - 44);
-    const y = H - 22 - bh;
-    if (buckets[i]) {
-      bars += `<rect x="${x}" y="${y.toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" fill="var(--ink)"/>`;
-      texts += `<text class="v" x="${x + bw / 2}" y="${(y - 4).toFixed(1)}" text-anchor="middle">${buckets[i]}</text>`;
-    }
-    texts += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${i * 10}</text>`;
+    const bh = buckets[i] / max * (H - 28);
+    const y = H - 18 - bh;
+    bars += `<rect x="${x}" y="${y.toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="2" style="fill:${barColors(i)}" opacity=".85"/>`;
+    if (buckets[i]) labels += `<text x="${x + bw/2}" y="${(y - 3).toFixed(1)}" text-anchor="middle" font-size="8" style="fill:var(--color-chart-text-muted)" font-family="system-ui,sans-serif">${buckets[i]}</text>`;
+    ticks += `<text x="${x + bw/2}" y="${H - 3}" text-anchor="middle" font-size="8" style="fill:var(--color-chart-text-muted)" font-family="system-ui,sans-serif">${i*10}</text>`;
   }
-  const base = `<line x1="0" y1="${H - 20}" x2="${W}" y2="${H - 20}" stroke="var(--ink)" stroke-width="2"/>`;
-  svg.innerHTML = base + bars + texts;
-  const spoken = buckets.map((c, i) => c ? `${i * 10} to ${i * 10 + 9}: ${c}` : '').filter(Boolean).join(', ');
-  svg.setAttribute('aria-label', `Score histogram. ${spoken}`);
+
+  svg.innerHTML = bars + labels + ticks;
 }
 
-function renderDomainBars(rs) {
+function renderDomainBars(results) {
   const domainCount = {};
-  rs.forEach(r => { if (r.domain) domainCount[r.domain] = (domainCount[r.domain] || 0) + 1; });
-  const sorted = Object.entries(domainCount).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  results.forEach(r => {
+    if (r.domain) domainCount[r.domain] = (domainCount[r.domain] || 0) + 1;
+  });
+  const sorted = Object.entries(domainCount).sort((a,b) => b[1]-a[1]).slice(0, 10);
   const maxCount = sorted[0]?.[1] || 1;
-  $('domain-bars').innerHTML = sorted.map(([domain, count]) => `
-    <li class="route">
-      <span class="route-name">${esc(domain)}</span>
-      <span class="route-string" aria-hidden="true"><i style="width:${Math.round(count / maxCount * 100)}%"></i></span>
-      <span class="route-n">${count}</span>
-    </li>`).join('');
+
+  const container = document.getElementById('domain-bars');
+  container.innerHTML = sorted.map(([domain, count]) => `
+    <div class="domain-bar-row">
+      <span class="domain-bar-label" title="${esc(domain)}">${esc(domain)}</span>
+      <div class="domain-bar-track"><div class="domain-bar-fill" style="width:${Math.round(count/maxCount*100)}%"></div></div>
+      <span class="domain-bar-val">${count}</span>
+    </div>
+  `).join('');
 }
 
+// ── Render typo suggestions ───────────────────────────────────
 function renderTypos() {
-  const list = $('typo-list');
-  const noTypos = $('no-typos');
-  const btnApplyAll = $('btn-apply-all');
+  const list = document.getElementById('typo-list');
+  const noTypos = document.getElementById('no-typos');
+  const btnApplyAll = document.getElementById('btn-apply-all');
   const typos = results.filter(r => r.typoDetected && r.suggestion);
 
   if (!typos.length) {
     list.style.display = 'none';
     noTypos.style.display = '';
-    noTypos.textContent = results.length
-      ? 'No forwarding labels. Every domain in this sack looks correctly spelled.'
-      : 'Forwarding labels appear when a domain looks mistyped, like gmial.com for gmail.com, so you can re-address before sending.';
+    noTypos.textContent = results.length ? 'No typos detected. All domains look correct.' : 'No typos detected. Run an analysis to find issues.';
     btnApplyAll.disabled = true;
     return;
   }
@@ -1653,22 +2158,20 @@ function renderTypos() {
 
   list.innerHTML = typos.map((r, i) => `
     <div class="typo-item" data-idx="${i}">
-      <span class="fwd-label">
-        <span class="typo-original">${esc(r.email)}</span>
-        <span class="typo-arrow">becomes</span>
-        <span class="typo-fix">${esc(r.suggestionEmail)}</span>
-      </span>
-      <button type="button" class="btn btn-line btn-apply-one" data-email="${esc(r.email)}" data-fix="${esc(r.suggestionEmail)}" aria-label="Re-address ${esc(r.local)} to ${esc(r.suggestionEmail)}">Re-address</button>
+      <span class="typo-original" title="${esc(r.email)}">${esc(r.email)}</span>
+      <span class="typo-arrow">→</span>
+      <span class="typo-fix" title="${esc(r.suggestionEmail)}">${esc(r.suggestionEmail)}</span>
+      <button class="btn-apply-one" data-email="${esc(r.email)}" data-fix="${esc(r.suggestionEmail)}" aria-label="Apply correction for ${esc(r.email)}">Apply</button>
     </div>
   `).join('');
 
   list.querySelectorAll('.btn-apply-one').forEach(btn => {
     btn.addEventListener('click', () => {
-      applyTypoFix(btn.dataset.email, btn.dataset.fix);
-      btn.closest('.typo-item').classList.add('peeled');
-      btn.textContent = 'Re-addressed';
+      const orig = btn.dataset.email;
+      const fix = btn.dataset.fix;
+      applyTypoFix(orig, fix);
+      btn.textContent = 'Applied';
       btn.classList.add('applied');
-      btn.disabled = true;
     });
   });
 }
@@ -1681,9 +2184,14 @@ function applyTypoFix(original, fixed) {
     r.suggestion = null;
     r.suggestionEmail = null;
     r.flags = r.flags.filter(f => f !== 'typo');
+    // Re-score without typo penalty
     r.score = Math.min(100, r.score + 15);
   }
-  refreshAll({ typos: false });
+  applyFilterAndSort();
+  updateChipCounts();
+  updateStats();
+  renderResults();
+  renderSummary();
 }
 
 function applyAllTypos() {
@@ -1691,47 +2199,13 @@ function applyAllTypos() {
   if (!typos.length) return;
   typos.forEach(r => applyTypoFix(r.email, r.suggestionEmail));
   renderTypos();
-  toast(`Re-addressed ${plural(typos.length, 'label', 'labels')}`, 'success');
-}
-
-function renderDispatch() {
-  const text = $('dispatch-text');
-  const btn = $('btn-send-export');
-  const note = $('dispatch-note');
-  if (!results.length) {
-    text.textContent = 'Nothing is ready to ship yet.';
-    btn.disabled = true;
-    note.textContent = 'Sort a sack first. The bundle is a cleaned CSV, without addresses that fail format or TLD checks.';
-    return;
-  }
-  const total = results.length;
-  const keep = results.filter(r => r.formatOk && r.tldKnown).length;
-  const bounce = Math.round(results.filter(r => r.risk !== 'safe').length / total * 100);
-  text.innerHTML = `<span class="lead">${bounce}%</span> would have come back. The bundle ships ${keep} of ${total} and holds back ${total - keep}.`;
-  btn.disabled = keep === 0;
-  note.textContent = keep === 0
-    ? 'Every address failed the format or TLD check, so there is nothing to bundle.'
-    : 'Cleaned CSV, without addresses that fail format or TLD checks.';
-}
-
-function refreshAll({ animate = false, typos = true } = {}) {
-  applyFilterAndSort();
-  tickNext = animate;
-  updateChipCounts();
-  updateStats();
-  renderFrame(animate);
-  renderResults();
-  renderSummary();
-  if (typos) renderTypos();
-  renderDispatch();
-  syncFilterUI();
-  syncSortUI();
+  toast(`Applied ${typos.length} typo correction${typos.length !== 1 ? 's' : ''}`, 'success');
 }
 
 // ── Export CSV ────────────────────────────────────────────────
 function exportCSV(set = filteredResults) {
   if (!set.length) { toast('Nothing to export.', 'error'); return; }
-  const headers = ['email', 'score', 'format', 'category', 'suggestion', 'flags'];
+  const headers = ['email','score','format','category','suggestion','flags'];
   const rows = set.map(r => [
     r.email,
     r.score,
@@ -1739,160 +2213,81 @@ function exportCSV(set = filteredResults) {
     r.category,
     r.suggestion ? (r.local + '@' + r.suggestion) : '',
     r.flags.join('|'),
-  ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+  ].map(v => `"${String(v).replace(/"/g,'""')}"`).join(','));
 
   const csv = [headers.join(','), ...rows].join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `mailroom-export-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `mailquality-export-${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
-  toast(`Exported ${plural(set.length, 'record', 'records')}`, 'success');
+  toast(`Exported ${set.length} records`, 'success');
 }
 
+// ── Tab switching ─────────────────────────────────────────────
 function switchTab(id) {
   document.querySelectorAll('.tab').forEach(t => {
     const active = t.dataset.tab === id;
     t.classList.toggle('active', active);
-    t.setAttribute('aria-selected', String(active));
-    t.tabIndex = active ? 0 : -1;
+    t.setAttribute('aria-selected', active);
   });
   document.querySelectorAll('.tab-panel').forEach(p => {
-    const active = p.id === 'tab-' + id;
-    p.classList.toggle('active', active);
-    p.hidden = !active;
+    p.classList.toggle('active', p.id === 'tab-' + id);
   });
 }
 
 // ── Toast ─────────────────────────────────────────────────────
 let toastTimer;
 function toast(msg, type = '') {
-  const el = $('toast');
-  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
-  el.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+  const el = document.getElementById('toast');
   el.textContent = msg;
   el.className = 'toast show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3600);
-}
-
-const SORT_ARIA = { 'score-desc': ['score', 'descending'], 'score-asc': ['score', 'ascending'], 'email-asc': ['email', 'ascending'], category: ['category', 'ascending'] };
-function syncSortUI() {
-  const mode = $('sort-select').value;
-  sortLb.set(mode);
-  const [col, dir] = SORT_ARIA[mode] || [];
-  document.querySelectorAll('.results-table th[data-col]').forEach(th => {
-    const on = th.dataset.col === col;
-    th.classList.toggle('sorted', on);
-    if (th.querySelector('.th-btn')) th.setAttribute('aria-sort', on ? dir : 'none');
-  });
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3000);
 }
 
 // ── Event wiring ──────────────────────────────────────────────
-const filterLb = Listbox($('filter-lb'), (v) => {
-  activeFilter = v === 'any' ? 'all' : v;
-  selectedEmail = null;
-  applyFilterAndSort();
-  dealNext = true;
-  renderResults();
-  syncFilterUI();
-});
-
-const sortLb = Listbox($('sort-lb'), (v) => {
-  $('sort-select').value = v;
-  $('sort-select').dispatchEvent(new Event('change'));
-});
-
-const colLb = Listbox($('col-lb'), (v) => { $('col-select').value = v; });
-
-$('sort-select').addEventListener('change', () => {
-  applyFilterAndSort();
-  renderResults();
-  syncSortUI();
-});
-
-const tabs = [...document.querySelectorAll('.tab')];
-tabs.forEach((tab, i) => {
+// Tabs
+document.querySelectorAll('.tab').forEach(tab => {
   tab.addEventListener('click', () => switchTab(tab.dataset.tab));
-  tab.addEventListener('keydown', (e) => {
-    let next = null;
-    if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
-    else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = tabs.length - 1;
-    if (next === null) return;
-    e.preventDefault();
-    switchTab(tabs[next].dataset.tab);
-    tabs[next].focus();
-  });
 });
 
-$('btn-analyze').addEventListener('click', runAnalysis);
+// Analyze button
+document.getElementById('btn-analyze').addEventListener('click', runAnalysis);
 
-const holeChips = () => [...document.querySelectorAll('#filter-chips .chip')];
-function chooseHole(chip) {
-  if (!results.length) return;
-  activeFilter = chip.dataset.filter;
-  selectedEmail = null;
+// Sort
+document.getElementById('sort-select').addEventListener('change', () => {
   applyFilterAndSort();
-  dealNext = true;
   renderResults();
-  syncFilterUI();
-}
-$('filter-chips').addEventListener('click', (e) => {
+});
+
+// Filter chips
+document.getElementById('filter-chips').addEventListener('click', (e) => {
   const chip = e.target.closest('.chip');
-  if (chip) chooseHole(chip);
-});
-$('filter-chips').addEventListener('keydown', (e) => {
-  if (!results.length) return;
-  const chips = holeChips();
-  const cur = chips.indexOf(document.activeElement);
-  if (cur < 0) return;
-  let next = null;
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (cur + 1) % chips.length;
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (cur - 1 + chips.length) % chips.length;
-  else if (e.key === 'Home') next = 0;
-  else if (e.key === 'End') next = chips.length - 1;
-  if (next === null) return;
-  e.preventDefault();
-  chooseHole(chips[next]);
-  chips[next].focus();
+  if (!chip) return;
+  activeFilter = chip.dataset.filter;
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.filter === activeFilter));
+  applyFilterAndSort();
+  renderResults();
 });
 
-$('btn-export').addEventListener('click', () => exportCSV(filteredResults));
-$('btn-send-export').addEventListener('click', (e) => {
-  const b = e.currentTarget;
-  b.classList.remove('tying');
-  if (!reduceMotion.matches) { void b.offsetWidth; b.classList.add('tying'); }
-  exportCSV(results.filter(r => r.formatOk && r.tldKnown));
-});
-$('btn-apply-all').addEventListener('click', applyAllTypos);
+// Export filtered
+document.getElementById('btn-export').addEventListener('click', () => exportCSV(filteredResults));
 
-$('results-tbody').addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || !selectedEmail) return;
-  const tr = [...document.querySelectorAll('#results-tbody tr:not(.detail-row)')].find(t => t.dataset.email === selectedEmail);
-  clearDetail();
-  selectedEmail = null;
-  if (tr) tr.querySelector('.addr-btn').focus();
+// Export cleaned (from summary)
+document.getElementById('btn-send-export').addEventListener('click', () => {
+  const cleaned = results.filter(r => r.formatOk && r.tldKnown);
+  exportCSV(cleaned);
 });
 
-document.querySelectorAll('.results-table th[data-col]').forEach(th => {
-  const b = th.querySelector('.th-btn');
-  if (!b) return;
-  b.addEventListener('click', () => {
-    const col = th.dataset.col;
-    const sel = $('sort-select');
-    if (col === 'score') sel.value = sel.value === 'score-desc' ? 'score-asc' : 'score-desc';
-    else if (col === 'email') sel.value = 'email-asc';
-    else if (col === 'category') sel.value = 'category';
-    sel.dispatchEvent(new Event('change'));
-  });
-});
+// Apply all typos
+document.getElementById('btn-apply-all').addEventListener('click', applyAllTypos);
 
-const fileInput = $('file-input');
-$('btn-upload').addEventListener('click', () => fileInput.click());
+// File upload
+const fileInput = document.getElementById('file-input');
+document.getElementById('btn-upload').addEventListener('click', () => fileInput.click());
 
 fileInput.addEventListener('change', (e) => {
   const file = e.target.files[0];
@@ -1906,48 +2301,32 @@ fileInput.addEventListener('change', (e) => {
       csvRows = rows;
       csvColIdx = detectEmailColumn(headers);
 
-      const sel = $('col-select');
+      // Populate column selector
+      const sel = document.getElementById('col-select');
       sel.innerHTML = '<option value="">Auto-detect</option>' +
         headers.map((h, i) => `<option value="${i}" ${i === csvColIdx ? 'selected' : ''}>${esc(h)}</option>`).join('');
-      colLb.setOptions(
-        [{ value: '', label: 'auto-detect' }, ...headers.map((h, i) => ({ value: String(i), label: h || `column ${i + 1}` }))],
-        String(csvColIdx)
-      );
 
-      $('col-mapper').classList.add('visible');
-      $('upload-hint').textContent = `${file.name} is in the sack: ${plural(rows.length, 'row', 'rows')}.`;
-      $('email-input').value = '';
-      toast(`CSV loaded: ${plural(rows.length, 'row', 'rows')}, ${plural(headers.length, 'column', 'columns')}`, 'success');
+      document.getElementById('col-mapper').classList.add('visible');
+      document.getElementById('upload-hint').textContent = `${file.name} loaded (${rows.length} rows)`;
+      document.getElementById('email-input').value = '';
+      toast(`CSV loaded: ${rows.length} rows, ${headers.length} columns`, 'success');
     } else {
-      $('email-input').value = text;
-      $('col-mapper').classList.remove('visible');
+      // Plain text
+      document.getElementById('email-input').value = text;
+      document.getElementById('col-mapper').classList.remove('visible');
       csvRows = [];
-      $('upload-hint').textContent = `${file.name} is in the sack.`;
+      document.getElementById('upload-hint').textContent = `${file.name} loaded`;
     }
-    updateSackState();
   };
   reader.readAsText(file);
   fileInput.value = '';
 });
 
-$('email-input').addEventListener('input', () => {
-  const n = parseEmails($('email-input').value).length;
-  if (csvRows.length) {
-    csvRows = [];
-    $('col-mapper').classList.remove('visible');
-  }
-  $('upload-hint').textContent = n
-    ? `${plural(n, 'address', 'addresses')} ready to sort.`
-    : 'The sack is empty. Paste addresses on the tag or drop a CSV into the sack mouth.';
-  updateSackState();
-});
-
+// Drag and drop on sidebar
 const sidebar = document.querySelector('.sidebar');
-sidebar.addEventListener('dragover', (e) => { e.preventDefault(); sidebar.classList.add('dragging'); });
-sidebar.addEventListener('dragleave', (e) => { if (!sidebar.contains(e.relatedTarget)) sidebar.classList.remove('dragging'); });
+sidebar.addEventListener('dragover', (e) => { e.preventDefault(); });
 sidebar.addEventListener('drop', (e) => {
   e.preventDefault();
-  sidebar.classList.remove('dragging');
   const file = e.dataTransfer.files[0];
   if (file) {
     const dt = new DataTransfer();
@@ -1957,46 +2336,27 @@ sidebar.addEventListener('drop', (e) => {
   }
 });
 
-const meterToggle = $('meter-toggle');
-meterToggle.addEventListener('click', () => {
-  const open = meterToggle.getAttribute('aria-expanded') !== 'true';
-  meterToggle.setAttribute('aria-expanded', String(open));
-  $('meter-panel').hidden = !open;
-  if (open) $('api-key-input').focus();
-});
-
-function updateMeterStatus() {
-  const on = !!getApiKey();
-  $('api-key-status').textContent = on
-    ? 'Meter on: MX and mailbox checks'
-    : 'Meter off: syntax and domain list checks only';
-  $('api-key-input').placeholder = on ? 'Key saved. Paste a new one to replace it' : 'Paste your Abstract key';
-}
-
-$('btn-save-key').addEventListener('click', () => {
-  const v = $('api-key-input').value.trim();
-  try {
-    if (v) localStorage.setItem(API_KEY_STORAGE, v);
-    else localStorage.removeItem(API_KEY_STORAGE);
-  } catch { /* ignore */ }
-  $('api-key-input').value = '';
-  updateMeterStatus();
-  toast(v ? 'Meter key saved' : 'Meter key removed', 'success');
+// Table header sorting
+document.querySelectorAll('.results-table th[data-col]').forEach(th => {
+  th.addEventListener('click', () => {
+    document.querySelectorAll('.results-table th').forEach(t => t.classList.remove('sorted'));
+    th.classList.add('sorted');
+    const col = th.dataset.col;
+    const sel = document.getElementById('sort-select');
+    if (col === 'score') sel.value = sel.value === 'score-desc' ? 'score-asc' : 'score-desc';
+    else if (col === 'email') sel.value = 'email-asc';
+    else if (col === 'category') sel.value = 'category';
+    applyFilterAndSort();
+    renderResults();
+  });
 });
 
 // ── Init ──────────────────────────────────────────────────────
 renderSessions();
-updateMeterStatus();
-updateSackState();
-renderFrame(false);
-syncFilterUI();
-syncSortUI();
-renderDispatch();
 
-const ts = $('footer-ts');
-if (ts) ts.textContent = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+// Footer timestamp
+const ts = document.getElementById('footer-ts');
+if (ts) ts.textContent = new Date().toLocaleDateString(undefined, {year:'numeric',month:'short',day:'numeric'});
 </script>
-<script src="../_shared/apps.js" defer></script>
-<script src="../_shared/kit.js" defer></script>
 </body>
 </html>

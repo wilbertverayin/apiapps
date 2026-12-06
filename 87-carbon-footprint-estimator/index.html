@@ -1,561 +1,1332 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="depot">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CargoCarbon: carbon footprint estimator</title>
-<script>document.documentElement.classList.add('booting');</script>
+<title>CargoCarbon — Carbon Footprint Estimator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Khand:wght@500;600&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
-<link rel="stylesheet" href="../_shared/kit.css">
 <style>
+/* Hallmark · macrostructure: Split-Screen · nav: N12 */
+/* pre-emit critique: P5 H4 E5 S4 R5 V4 */
+
+/* ── Extended tokens (supplement tokens.css) ── */
+:root {
+  --color-result-bg:    oklch(14% 0.08 155);
+  --color-history-hover: oklch(17% 0.020 256);
+  --color-focus-glow:   oklch(62% 0.16 155 / 0.12);
+  --color-btn-shadow:   oklch(62% 0.16 155 / 0.30);
+  --color-shadow-sm:    oklch(0% 0 0 / 0.08);
+  --color-btn-text:     oklch(97% 0.006 252);
+  --color-spin-dim:     oklch(97% 0.006 252 / 0.4);
+  --color-neg-border:   oklch(65% 0.18 28 / 0.30);
+}
+
+/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { overflow-x: clip; }
+
+html {
+  overflow-x: clip;
+}
+
 body {
   overflow-x: clip;
-  min-height: 100vh;
-  background:
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #264A54, var(--desk) 40%, #1D3A42);
-  color: var(--ballpoint);
-  font: 400 1rem/1.45 var(--font-body);
-  font-variant-numeric: tabular-nums;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
-body[data-mode="freight"] { --print: var(--print-goods); }
-body[data-mode="travel"] { --print: var(--print-pax); }
-button { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--ballpoint); outline-offset: 3px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.native { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
-.booting .set, .booting .copy, .booting .book { visibility: hidden; }
 
-.desk { padding-bottom: 130px; }
-.desk-edge {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  min-height: 48px; padding: 0 24px;
-  background: var(--desk-edge); color: var(--flimsy);
-  box-shadow: 0 2px 0 rgb(0 0 0 / 0.25);
-}
-.desk-edge :focus-visible { outline-color: var(--flimsy); }
-.edge-link, .edge-tool {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px;
-  background: none; border: 0; color: var(--flimsy); font-size: 0.95rem;
-  text-decoration: underline; text-decoration-color: rgb(241 239 231 / 0.4); text-underline-offset: 4px; cursor: pointer;
-}
-.edge-link:hover, .edge-tool:hover { text-decoration-color: var(--flimsy); }
-.edge-tools { display: flex; gap: 20px; }
-.edge-tool .short { display: none; }
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
 
-.stage {
-  display: grid; grid-template-columns: 620px 496px;
-  width: 1116px; max-width: calc(100% - 48px);
-  margin: 40px auto 0; align-items: start;
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
-.set {
-  position: relative; z-index: 2;
-  background: var(--sheet);
-  border-radius: 3px 3px 2px 2px;
-  box-shadow: 6px 6px 0 #EAE7DC, 10px 10px 0 #D9D6C9, 16px 22px 34px rgb(5 15 18 / 0.45);
+/* ── N12: Banner + Retract ── */
+.nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 200;
+  height: 56px;
+  background: var(--color-paper-2);
+  border-bottom: 1px solid var(--color-border);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 var(--space-6);
+  gap: var(--space-4);
+  overflow: hidden;
+  transition: height 0.25s var(--ease-out);
 }
-.gum { background: var(--print); color: var(--sheet); padding: 16px 22px 0; border-radius: 3px 3px 0 0; transition: background-color 0.25s; }
-.gum-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.imprint { font: 600 2rem/1 var(--font-display); letter-spacing: 0.02em; }
-.gum-source { font-size: 0.85rem; }
-.tabs { display: flex; gap: 4px; margin-top: 14px; }
-.tab {
-  min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px 6px 0 0;
-  background: rgb(0 0 0 / 0.22); color: var(--sheet); font-weight: 700; cursor: pointer;
+.nav.is-retracted {
+  height: 40px;
 }
-.tab[aria-selected="true"] { background: var(--sheet); color: var(--ballpoint); }
-.tab:focus-visible { outline-color: var(--sheet); outline-offset: -4px; }
-.tab[aria-selected="true"]:focus-visible { outline-color: var(--ballpoint); }
 
-.sheet { padding: 20px 22px 0; }
-.sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.sheet-title { font: 600 1.6rem/1.1 var(--font-display); color: var(--print); }
-.serial { font-size: 0.85rem; color: var(--print); font-weight: 700; }
-.lede { margin: 4px 0 14px; color: var(--pencil); font-size: 0.9rem; }
-
-.calc-panel { display: none; }
-.calc-panel.visible { display: block; }
-
-.boxes {
-  display: grid; grid-template-columns: repeat(12, 1fr);
-  border-top: 1px solid var(--print); border-left: 1px solid var(--print);
+.nav-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
-.box { grid-column: span 12; padding: 8px 12px 8px; border-right: 1px solid var(--print); border-bottom: 1px solid var(--print); min-width: 0; }
-.box.half { grid-column: span 6; }
-.box-label { display: block; font-size: 0.78rem; line-height: 1.25; font-weight: 700; color: var(--print); margin-bottom: 2px; }
-.box-no { display: inline-block; min-width: 1.5em; font-family: var(--font-display); font-size: 1rem; font-weight: 600; }
-.write {
-  display: block; width: 100%; padding: 2px 0; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--print) 35%, transparent);
-  background: transparent; color: var(--ballpoint);
-  font: 400 1.2rem/1.9rem var(--font-hand); border-radius: 0;
+
+.nav-back {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  transition: color 0.15s var(--ease-out);
 }
-.write::placeholder { color: #A5A29A; opacity: 1; }
-.write:focus-visible { outline: 2px solid var(--ballpoint); outline-offset: 3px; }
-.geo-status { min-height: 1.3rem; margin-top: 4px; font-size: 0.82rem; color: var(--carbon); }
-.geo-status.err { display: inline-block; padding: 1px 8px; background: #fff; color: var(--ballpoint); transform: rotate(-0.5deg); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 1px 1px 3px rgb(0 0 0 / 0.15); }
-.geo-status.loading { color: var(--pencil); }
-.hint { font-size: 0.8rem; color: var(--pencil); }
+.nav-back:hover  { color: var(--color-ink); }
+.nav-back:active { opacity: 0.7; }
 
-.rg { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
-.rg button { background: none; border: 0; cursor: pointer; color: var(--ballpoint); position: relative; }
-.rg-tick { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 4px; }
-.tick-box { position: relative; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--print); background: #fff; }
-.tick-box svg { position: absolute; left: 1px; top: -5px; width: 24px; height: 24px; overflow: visible; fill: none; stroke: var(--ballpoint); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.tick-box path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0.28s var(--ease-paper); }
-.rg-tick[aria-checked="true"] path { stroke-dashoffset: 0; }
-.rg-tick:focus-visible { outline: 2px dashed var(--ballpoint); outline-offset: 1px; }
-.rg-circle { min-height: 40px; padding: 0 14px; margin: 2px 0; }
-.rg-circle .ring { position: absolute; inset: 2px -2px; width: calc(100% + 4px); height: calc(100% - 4px); overflow: visible; opacity: 0; transform: scale(0.88) rotate(-1.5deg); transition: opacity 0.2s, transform 0.3s var(--ease-paper); }
-.rg-circle .ring ellipse { fill: none; stroke: var(--ballpoint); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.rg-circle[aria-checked="true"] .ring { opacity: 1; transform: none; }
-.rg-circle:focus-visible { outline: 2px dashed var(--ballpoint); outline-offset: 2px; border-radius: 50%; }
-.rg-strike { min-height: 40px; padding: 0 6px; font-family: var(--font-hand); font-size: 1.15rem; }
-.rg-strike::after { content: ""; position: absolute; left: 0; right: 0; top: 52%; height: 2px; background: var(--ballpoint); transform: scaleX(0) rotate(-3deg); transform-origin: left; transition: transform 0.25s var(--ease-paper); }
-.rg-strike[aria-checked="false"] { color: var(--pencil); }
-.rg-strike[aria-checked="false"]::after { transform: scaleX(1) rotate(-3deg); }
-.rg-strike:focus-visible { outline: 2px dashed var(--ballpoint); outline-offset: 0; }
-.rg.strike-pair { gap: 0 8px; }
+.nav-sep {
+  color: var(--color-border-2);
+  font-size: var(--text-sm);
+  flex-shrink: 0;
+  user-select: none;
+}
 
-.weight-row { display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
-.weight-row .write { width: 140px; }
-.unit-pair { display: flex; align-items: center; gap: 4px; }
-.unit-pair .sep { color: var(--pencil); }
-.km-row { display: flex; align-items: flex-end; gap: 8px; }
-.km-row .write { max-width: 180px; }
-.km-row .print { padding-bottom: 6px; color: var(--print); font-weight: 700; }
+.nav-appname {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.nav-appname-accent { color: var(--color-accent); }
 
-.tally { display: inline-flex; align-items: center; gap: 2px; }
-.tally button { width: 40px; height: 40px; border: 1.5px solid var(--print); background: #fff; font-size: 1.3rem; line-height: 1; cursor: pointer; border-radius: 2px; }
-.tally .write { width: 56px; text-align: center; font-size: 1.4rem; }
+.nav-center {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  text-align: center;
+  white-space: nowrap;
+}
 
-.sign { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 18px 22px 16px; }
-.sign-x { font: 600 1.5rem var(--font-display); color: var(--print); }
-.copy-id { margin-left: auto; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--print); }
+.nav-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.nav-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+.nav-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  flex-shrink: 0;
+}
+
+/* ── Split-Screen Shell ── */
+.split {
+  display: flex;
+  height: calc(100dvh - 56px);
+  margin-top: 56px;
+}
+
+/* LEFT panel: Configure */
+.split-left {
+  width: 42%;
+  flex-shrink: 0;
+  background: var(--color-paper-2);
+  border-right: 1px solid var(--color-border);
+  overflow-y: auto;
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* RIGHT panel: Results */
+.split-right {
+  flex: 1;
+  min-width: 0;
+  background: var(--color-paper);
+  overflow-y: auto;
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Panel eyebrows */
+.panel-eyebrow {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+}
+
+/* ── Mode tabs ── */
+.mode-tabs {
+  display: flex;
+  gap: 2px;
+  background: var(--color-paper-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 3px;
+  width: fit-content;
+  flex-shrink: 0;
+}
+
+.mode-tab {
+  padding: var(--space-2) var(--space-4);
+  border-radius: calc(var(--radius-md) - 2px);
+  border: none;
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s var(--ease-out), color 0.15s var(--ease-out);
+}
+.mode-tab:hover { color: var(--color-ink); }
+.mode-tab:focus-visible { outline-offset: -2px; }
+.mode-tab:active { opacity: 0.8; }
+.mode-tab.active {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 4px var(--color-shadow-sm);
+}
+
+/* ── Calc panels ── */
+.calc-panel { display: none; flex-direction: column; gap: var(--space-4); }
+.calc-panel.visible { display: flex; }
+
+/* ── Cards ── */
+.card {
+  background: var(--color-paper-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.card-icon { font-size: 16px; flex-shrink: 0; }
+.card-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-left: 2px solid var(--color-accent);
+  padding-left: var(--space-2);
+  color: var(--color-ink-muted);
+}
+
+/* ── Form grid ── */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.form-grid.three-col { grid-template-columns: 1fr 1fr 1fr; }
+.form-group { display: flex; flex-direction: column; gap: var(--space-2); }
+.form-group.span-2 { grid-column: span 2; }
+
+.field-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+.input-sm, .select-sm {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  width: 100%;
+  appearance: none;
+  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+}
+.input-sm:hover, .select-sm:hover {
+  border-color: var(--color-border-2);
+}
+.input-sm:focus, .select-sm:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-focus-glow);
+}
+.input-sm::placeholder { color: var(--color-ink-muted); opacity: 0.5; }
+.input-sm[type="number"] { font-variant-numeric: tabular-nums; }
+
+.select-wrap { position: relative; }
+.select-wrap::after {
+  content: '▾';
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+
+/* Weight row */
+.weight-row { display: flex; gap: var(--space-2); }
+.weight-row .input-sm { flex: 1; }
+.weight-row .select-sm { width: 80px; flex-shrink: 0; }
+
+/* Geocode status */
+.geo-status {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-top: var(--space-1);
+  min-height: 14px;
+  transition: color 0.2s var(--ease-out);
+}
+.geo-status.ok      { color: var(--color-success); }
+.geo-status.err     { color: var(--color-danger);  }
+.geo-status.loading { color: var(--color-warn);    }
+
+/* Toggle */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.toggle-label {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  font-weight: 500;
+}
+.toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  position: absolute;
+  inset: 0;
+  background: var(--color-border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-out);
+}
+.toggle input:checked + .toggle-track { background: var(--color-accent); }
+.toggle-track::before {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  left: 3px;
+  top: 3px;
+  background: var(--color-white);
+  border-radius: 50%;
+  transition: transform 0.2s var(--ease-out);
+}
+.toggle input:checked + .toggle-track::before { transform: translateX(16px); }
+
+/* ── Action bar ── */
+.action-bar {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
 .btn-primary {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 26px;
-  border: 0; border-radius: 2px; background: var(--ballpoint); color: var(--sheet); font-weight: 700; font-size: 1rem; cursor: pointer;
-  box-shadow: 0 2px 0 rgb(0 0 0 / 0.3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-6);
+  background: var(--color-accent);
+  color: var(--color-btn-text);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out), opacity 0.15s var(--ease-out), background 0.15s var(--ease-out);
 }
-.btn-primary:hover { background: #2A3350; }
-.btn-primary:disabled { opacity: 0.6; cursor: progress; }
-.btn-line { min-height: 48px; padding: 0 20px; border: 1.5px solid var(--ballpoint); border-radius: 2px; background: transparent; font-weight: 700; cursor: pointer; }
-.btn-line:hover { background: rgb(28 35 51 / 0.07); }
-.btn-void { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--pencil); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.btn-void:hover { color: var(--ballpoint); }
-.btn-primary span:empty { display: none; }
-.spinner { width: 14px; height: 14px; border: 2px solid rgb(251 249 243 / 0.4); border-top-color: var(--sheet); border-radius: 50%; animation: spin 0.7s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
+.btn-primary:hover {
+  background: var(--color-accent-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px var(--color-btn-shadow);
+}
+.btn-primary:active  { transform: translateY(0); box-shadow: none; }
+.btn-primary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
 
-.copy {
-  position: relative; z-index: 1; width: 520px; margin-left: -24px;
-  background: var(--flimsy);
-  transform: translateX(0) rotate(0.6deg); transform-origin: left top;
-  box-shadow: 8px 12px 28px rgb(5 15 18 / 0.4);
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out), background 0.15s var(--ease-out);
 }
-.copy-head { display: flex; align-items: baseline; gap: 12px; padding: 12px 20px 10px 44px; background: var(--print-carrier); color: var(--flimsy); }
-.copy-title { font: 600 1.5rem/1.1 var(--font-display); }
-.copy-head .copy-id { color: var(--flimsy); }
-.dup { display: grid; grid-template-columns: 1fr 1fr; margin: 16px 20px 0 44px; border-top: 1px solid var(--print-carrier); border-left: 1px solid var(--print-carrier); }
-.dup-box { padding: 6px 10px 8px; min-height: 62px; border-right: 1px solid var(--print-carrier); border-bottom: 1px solid var(--print-carrier); min-width: 0; }
-.dup-box .box-label { color: var(--print-carrier); }
-.twin { display: block; min-height: 1.6rem; color: var(--carbon); font: 400 1.05rem/1.5rem var(--font-hand); text-shadow: 0.5px 0.5px 1px rgb(58 53 112 / 0.45); opacity: 0.9; overflow-wrap: anywhere; }
-.box24 { padding: 16px 20px 22px 44px; }
-.box24 .box-label { color: var(--print-carrier); }
-.result-area { display: none; }
-.result-area.visible { display: block; }
-body[data-mode="freight"] #t-result, body[data-mode="travel"] #f-result { display: none; }
-.working { list-style: none; margin: 6px 0 4px; color: var(--carbon); text-shadow: 0.4px 0.4px 0.8px rgb(58 53 112 / 0.35); }
-.working li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px dotted rgb(58 53 112 / 0.4); }
-.working .v { font-weight: 700; white-space: nowrap; }
-.working-note { font-size: 0.82rem; color: var(--pencil); margin-top: 6px; }
-.declared { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: 16px 0 14px; padding: 12px 16px; border: 2px solid var(--print-carrier); background: var(--sheet); }
-.declared .box-label { margin: 0; }
-.total { font: 400 2.25rem/1.2 var(--font-hand); color: var(--ballpoint); }
-.total .ch { display: inline-block; }
-.remarks { font-size: 0.95rem; }
-.remarks b { color: var(--print-carrier); }
-.copy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 18px; }
-.stale-note { margin: 12px 0 0; padding: 7px 12px; background: #fff; border-left: 3px solid var(--ballpoint); font-size: 0.88rem; box-shadow: 1px 1px 3px rgb(0 0 0 / 0.12); }
-.copy-edge { display: none; position: absolute; right: 0; top: 0; bottom: 0; width: 28px; padding: 12px 0; background: var(--print-carrier); color: var(--flimsy); font-size: 0.8rem; font-weight: 700; writing-mode: vertical-rl; text-align: center; }
+.btn-ghost:hover {
+  color: var(--color-ink);
+  border-color: var(--color-accent-line);
+  background: var(--color-accent-subtle);
+}
+.btn-ghost:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-ghost:active { opacity: 0.75; }
 
-.copy.is-empty { align-self: stretch; overflow: hidden; transform: translateX(calc(-100% + 52px)) rotate(0deg); box-shadow: none; }
-.copy.is-empty .copy-edge { display: block; }
+/* ── History (left panel) ── */
+.history-section {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-5);
+  flex-shrink: 0;
+}
 
-.book {
-  display: grid; grid-template-columns: 1fr 1fr;
-  width: 1116px; max-width: calc(100% - 48px); margin: 56px auto 0;
-  background: var(--flimsy); border: 10px solid var(--desk-edge); border-radius: 4px 10px 10px 4px;
-  box-shadow: 0 24px 40px -12px rgb(0 0 0 / 0.55);
+.history-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
 }
-.page { padding: 24px 28px 26px; min-width: 0; }
-.page-left { background: linear-gradient(90deg, transparent 92%, rgb(24 50 56 / 0.12)); }
-.page-right { border-left: 2px dashed rgb(24 50 56 / 0.35); background: linear-gradient(90deg, rgb(24 50 56 / 0.12), transparent 8%); }
-.book-title { font: 600 1.6rem/1.1 var(--font-display); color: var(--print-carrier); }
-.book-sub { font-size: 0.88rem; color: var(--pencil); margin: 2px 0 12px; }
-.line {
-  display: grid; grid-template-columns: 6px 3.2rem 1fr auto; align-items: center; gap: 12px;
-  width: 100%; min-height: 54px; padding: 6px 4px; text-align: left;
-  border: 0; border-bottom: 1px solid rgb(24 50 56 / 0.22); background: none; cursor: pointer;
-}
-.line:hover { background: rgb(58 53 112 / 0.06); }
-.line.active { background: rgb(58 53 112 / 0.1); }
-.line:focus-visible { outline-offset: -3px; }
-.mark { width: 6px; height: 32px; background: var(--mode); border-radius: 1px; }
-.line-date { font-size: 0.85rem; color: var(--pencil); }
-.line-route { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.line-meta { display: block; font-size: 0.8rem; color: var(--pencil); }
-.line-total { font-weight: 700; white-space: nowrap; }
-.ghost-line { height: 54px; border-bottom: 1px solid rgb(24 50 56 / 0.15); }
-.empty-note { margin-top: 14px; max-width: 34ch; color: var(--pencil); }
-.return-total { font: 600 1.8rem/1.1 var(--font-display); }
-.bars { list-style: none; margin-top: 14px; }
-.bars li { margin: 0 0 14px; }
-.bar-row { display: flex; justify-content: space-between; gap: 12px; font-size: 0.92rem; }
-.bar-row b { font-weight: 700; }
-.bar-track { display: block; height: 10px; margin-top: 4px; background: rgb(24 50 56 / 0.1); }
-.bar-fill { display: block; height: 100%; background: var(--mode); transform: scaleX(var(--p)); transform-origin: left; animation: grow 0.6s var(--ease-paper); }
-@keyframes grow { from { transform: scaleX(0); } }
-.ghost-bars { margin-top: 14px; }
-.ghost-bars span { display: block; height: 10px; margin-bottom: 24px; background: rgb(24 50 56 / 0.08); }
-.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 18px; padding-top: 12px; border-top: 1px solid rgb(24 50 56 / 0.22); font-size: 0.84rem; }
-.legend li { display: inline-flex; align-items: center; gap: 6px; }
-.sw { width: 12px; height: 12px; background: var(--mode); border-radius: 1px; flex: none; }
-.legend span.what { color: var(--pencil); }
-.fineprint { width: 1116px; max-width: calc(100% - 48px); margin: 22px auto 0; color: var(--flimsy); font-size: 0.85rem; opacity: 0.85; }
 
-.modal-overlay {
-  position: fixed; inset: 0; z-index: 2147483100; display: grid; place-items: center; padding: 16px;
-  background: rgb(10 24 28 / 0.72); visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0.2s;
+.history-section-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-left: 2px solid var(--color-accent);
+  padding-left: var(--space-2);
+  color: var(--color-ink-muted);
 }
-.modal-overlay.open { visibility: visible; opacity: 1; }
-.modal-box {
-  position: relative; width: min(460px, 100%); max-height: calc(100dvh - 32px); overflow: auto;
-  padding: 30px 26px 24px; background: var(--sheet); border-radius: 3px; box-shadow: 0 24px 50px rgb(0 0 0 / 0.5);
-  transform: translateY(12px); transition: transform 0.3s var(--ease-paper);
-}
-.modal-overlay.open .modal-box { transform: none; }
-.modal-box.tag { border-radius: 4px 4px 14px 14px; padding-top: 44px; }
-.modal-box.tag::before { content: ""; position: absolute; left: 50%; top: 14px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--desk-edge); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5); }
-.modal-box.manifest { width: min(660px, 100%); border-top: 8px solid var(--print-carrier); }
-.modal-header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.modal-title { font: 600 1.6rem/1.1 var(--font-display); color: var(--print-carrier); }
-.modal-close { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--pencil); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.modal-note { margin: 8px 0; font-size: 0.9rem; color: var(--pencil); }
-.modal-note a { color: var(--carbon); }
-.modal-note code { font-family: inherit; font-weight: 700; color: var(--ballpoint); }
-.key-input { margin: 6px 0 10px; }
-.modal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
-#api-key-msg { min-height: 1.4rem; margin-top: 10px; font-size: 0.88rem; }
-.csv-format-pre { margin: 8px 0; padding: 10px 12px; background: var(--flimsy); border-left: 3px solid var(--carbon); color: var(--carbon); font: inherit; font-size: 0.88rem; overflow-x: auto; }
-.tray {
-  display: block; width: 100%; margin: 12px 0 6px; padding: 28px 16px; border: 2px dashed var(--print-carrier); border-radius: 2px;
-  background: var(--flimsy); text-align: center; cursor: pointer; transition: background-color 0.15s;
-}
-.tray:hover, .tray.drag-over { background: #fff; }
-.tray strong { color: var(--print-carrier); }
-.csv-progress { min-height: 1.4rem; margin: 6px 0; font-size: 0.9rem; color: var(--carbon); }
-#csv-results { overflow-x: auto; }
-.csv-results-table { width: 100%; border-collapse: collapse; color: var(--carbon); font-size: 0.88rem; }
-.csv-results-table th { text-align: left; padding: 6px 8px; font-weight: 700; border-bottom: 2px solid var(--print-carrier); color: var(--print-carrier); }
-.csv-results-table td { padding: 6px 8px; border-bottom: 1px dotted rgb(58 53 112 / 0.4); }
-.csv-col-co2 { font-weight: 700; text-align: right; }
-.csv-col-err { background: #fff; color: var(--ballpoint); }
-.csv-total-row { display: flex; justify-content: space-between; margin-top: 10px; padding: 8px 10px; border: 2px solid var(--print-carrier); font-weight: 700; }
 
+.history-section-hint {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  opacity: 0.55;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.history-empty {
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  line-height: 1.7;
+}
+
+.history-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  border-left: 2px solid transparent;
+  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
+}
+.history-item:hover  { background: var(--color-history-hover); }
+.history-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.history-item.active {
+  background: var(--color-history-hover);
+  border-left-color: var(--color-accent);
+}
+
+.history-mode-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+.history-info { flex: 1; min-width: 0; }
+.history-route {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-meta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-top: 2px;
+}
+.history-co2 {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-success);
+  flex-shrink: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ── Right panel: empty state ── */
+.results-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  text-align: center;
+  color: var(--color-ink-muted);
+  padding: var(--space-12);
+}
+
+.results-empty-icon {
+  width: 44px;
+  height: 44px;
+  opacity: 0.4;
+  flex-shrink: 0;
+}
+
+.results-empty-text {
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  max-width: 26ch;
+}
+
+/* Hide empty state when any result is visible */
+.split-right:has(#f-result.visible) .results-empty,
+.split-right:has(#t-result.visible) .results-empty {
+  display: none;
+}
+
+/* ── Result areas ── */
+.result-area {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-4);
+  animation: fade-up 0.3s var(--ease-out) both;
+}
+.result-area.visible { display: flex; }
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Cards injected into the right panel */
+.split-right .card {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+}
+
+/* Result hero */
+.result-hero {
+  background: var(--color-result-bg);
+  border: 1px solid var(--color-accent-line);
+  border-radius: var(--radius-lg);
+  padding: var(--space-8);
+  text-align: center;
+}
+
+.result-value {
+  font-family: var(--font-display);
+  font-size: var(--text-4xl);
+  font-weight: 500;
+  color: var(--color-accent);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-unit {
+  font-size: var(--text-base);
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+
+.result-meta {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+
+.result-route {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+/* Breakdown bar */
+.breakdown-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-paper-3);
+  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+}
+
+.breakdown-part {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.breakdown-val {
+  font-weight: 600;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown-label {
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+}
+
+.breakdown-op {
+  color: var(--color-ink-muted);
+  font-size: var(--text-base);
+}
+
+/* Equivalencies */
+.equiv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+}
+
+.equiv-card {
+  background: var(--color-paper-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.equiv-icon { font-size: 20px; flex-shrink: 0; }
+
+.equiv-value {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.equiv-desc {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* Result actions */
+.result-actions {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* ── Monthly report (right panel) ── */
+.sidebar-report {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-5);
+}
+
+.report-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-left: 2px solid var(--color-accent);
+  padding-left: var(--space-2);
+  color: var(--color-ink-muted);
+  margin-bottom: var(--space-3);
+}
+
+.report-total {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 500;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-1);
+}
+
+.report-sub {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-bottom: var(--space-3);
+}
+
+.report-bar-row { margin-bottom: var(--space-2); }
+
+.report-bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-bottom: var(--space-1);
+}
+
+.report-bar-track {
+  height: 6px;
+  background: var(--color-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.report-bar-fill {
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: 3px;
+  transition: width 0.6s var(--ease-in-out);
+}
+
+/* ── Toast ── */
 .toast {
-  position: fixed; top: 56px; left: 50%; z-index: 2147483200; max-width: min(520px, calc(100vw - 32px));
-  padding: 10px 18px; background: var(--flimsy); border-left: 4px solid var(--ballpoint); box-shadow: 0 8px 20px rgb(0 0 0 / 0.35);
-  transform: translate(-50%, -150%); opacity: 0; pointer-events: none; transition: transform 0.3s var(--ease-paper), opacity 0.2s;
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: 600;
+  background: var(--color-paper-3);
+  border: 1px solid var(--color-border);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px var(--color-shadow-card);
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
 }
-.toast.show { transform: translate(-50%, 0); opacity: 1; }
-.toast.error { border: 1.5px dashed var(--ballpoint); border-left-width: 4px; background: #fff; }
-.ghost-copy { position: fixed; z-index: 2147483000; background: var(--flimsy); border: 1px solid var(--print-carrier); transform-origin: top left; pointer-events: none; }
+.toast.show    { opacity: 1; transform: translateY(0); }
+.toast.success {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent-line);
+  color: var(--color-accent);
+}
+.toast.error {
+  background: var(--color-neg-bg);
+  border-color: var(--color-neg-border);
+  color: var(--color-danger);
+}
 
-@media (max-width: 1199px) {
-  .stage { grid-template-columns: minmax(0, 620px); width: auto; justify-content: center; margin-left: 16px; margin-right: 16px; max-width: none; }
-  .copy { width: auto; margin-left: 0; margin-top: -10px; transform: translateY(0) rotate(0.6deg); transform-origin: top center; }
-  .copy.is-empty { height: 44px; align-self: auto; transform: none; margin-top: -6px; }
-  .copy-edge { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 30px; padding: 5px 12px; writing-mode: horizontal-tb; }
-  .copy-head, .dup, .box24 { padding-left: 20px; margin-left: 20px; }
-  .copy-head { margin-left: 0; padding-top: 28px; }
-  .box24 { margin-left: 0; }
-  .book { grid-template-columns: 1fr; margin-left: 16px; margin-right: 16px; width: auto; max-width: none; }
-  .page-right { border-left: 0; border-top: 2px dashed rgb(24 50 56 / 0.35); background: linear-gradient(180deg, rgb(24 50 56 / 0.12), transparent 8%); }
-  .page-left { background: none; }
-  .fineprint { width: auto; margin-left: 20px; margin-right: 20px; max-width: none; }
+/* ── Spinner ── */
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
-@media (max-width: 640px) {
-  .desk-edge { padding: 0 12px; }
-  .edge-tool .long { display: none; }
-  .edge-tool .short { display: inline; }
-  .edge-tools { gap: 8px; }
-  .sheet { padding: 16px 14px 0; }
-  .gum { padding: 14px 14px 0; }
-  .box.half { grid-column: span 12; }
-  .tab { padding: 0 12px; }
-  .sign { padding: 16px 14px 14px; }
-  .sign .copy-id { margin-left: 0; width: 100%; }
-  .total { font-size: 2rem; }
-  .dup { grid-template-columns: 1fr; }
-  .page { padding: 20px 16px; }
-  .line { grid-template-columns: 6px 1fr auto; }
-  .line-date { display: none; }
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-spin-dim);
+  border-top-color: var(--color-btn-text);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
 }
+
+/* ── Tablet / small laptop (769–1100 px) ── */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .split-left { width: 50%; }
+}
+
+/* ── Mobile ── */
+@media (max-width: 768px) {
+  .split {
+    flex-direction: column;
+    height: auto;
+    min-height: calc(100dvh - 56px);
+  }
+
+  .split-left {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .split-right {
+    flex: unset;
+    min-height: 50dvh;
+  }
+
+  .form-grid               { grid-template-columns: 1fr; }
+  .form-grid.three-col     { grid-template-columns: 1fr; }
+  .form-group.span-2       { grid-column: span 1; }
+  .equiv-grid              { grid-template-columns: 1fr; }
+
+  .nav-center  { display: none; }
+  .nav-sep     { display: none; }
+  .nav         { padding: 0 var(--space-4); }
+}
+
+@media (max-width: 414px) {
+  .result-value { font-size: var(--text-3xl); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .result-area { animation: none; }
+  .btn-primary:hover { transform: none; box-shadow: none; }
+  .toast { transition: opacity 0.15s var(--ease-out); transform: none; }
+}
+
+/* ── Nav icon buttons ── */
+.nav-btn-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: var(--space-3);
+}
+.nav-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px var(--space-3);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-ink-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out), background 0.15s var(--ease-out);
+}
+.nav-icon-btn:hover {
+  color: var(--color-ink);
+  border-color: var(--color-accent-line);
+  background: var(--color-accent-subtle);
+}
+.nav-icon-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.nav-icon-btn:active { opacity: 0.75; }
+.api-key-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--color-border);
+  flex-shrink: 0;
+  transition: background 0.2s var(--ease-out);
+}
+.api-key-dot.active { background: var(--color-accent); }
+
+/* ── Modal overlay ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: oklch(0% 0 0 / 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease-out);
+}
+.modal-overlay.open { opacity: 1; pointer-events: auto; }
+
+.modal-box {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  width: 100%;
+  max-height: 85dvh;
+  overflow-y: auto;
+  animation: fade-up 0.22s var(--ease-out) both;
+}
+#settings-modal .modal-box { max-width: 460px; }
+#csv-modal .modal-box     { max-width: 700px; }
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: var(--space-5);
+  gap: var(--space-4);
+}
+.modal-title {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  font-style: normal;
+  color: var(--color-ink);
+}
+.modal-close {
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  width: 28px; height: 28px;
+  flex-shrink: 0;
+  cursor: pointer;
+  color: var(--color-ink-muted);
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s var(--ease-out), color 0.15s var(--ease-out);
+}
+.modal-close:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.modal-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.modal-note {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  line-height: 1.65;
+  margin-top: var(--space-2);
+}
+.modal-note a { color: var(--color-accent); text-decoration: underline; }
+.modal-note a:hover { opacity: 0.8; }
+
+/* ── CSV modal specific ── */
+.csv-format-pre {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  background: var(--color-paper-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) 0;
+  overflow-x: auto;
+  white-space: pre;
+  color: var(--color-ink-muted);
+  line-height: 1.6;
+}
+.csv-drop-zone {
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease-out), background 0.15s var(--ease-out);
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  margin-top: var(--space-4);
+}
+.csv-drop-zone:hover, .csv-drop-zone.drag-over {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  color: var(--color-ink);
+}
+#csv-file-input { display: none; }
+.csv-progress {
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  text-align: center;
+  min-height: 18px;
+}
+.csv-results-table {
+  width: 100%;
+  font-size: var(--text-xs);
+  border-collapse: collapse;
+  margin-top: var(--space-4);
+}
+.csv-results-table th {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.csv-results-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-ink);
+  vertical-align: middle;
+}
+.csv-results-table tr:last-child td { border-bottom: none; }
+.csv-col-co2 { color: var(--color-accent) !important; font-weight: 600; font-variant-numeric: tabular-nums; }
+.csv-col-err { color: var(--color-danger) !important; }
+.csv-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--color-border);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+}
+.csv-total-label { color: var(--color-ink-muted); font-weight: 500; }
+.csv-total-val   { color: var(--color-accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 768px) {
+  .nav-btn-row { display: none; }
 }
 </style>
 </head>
-<body data-mode="freight">
+<body>
 
-<div class="desk" id="desk">
-  <header class="desk-edge">
-    <a class="edge-link" href="../00-homepage/">All apps</a>
-    <div class="edge-tools">
-      <button type="button" class="edge-tool" id="csv-opener" onclick="openCsvModal()"><span class="long">Batch of notes</span><span class="short">Batch</span></button>
-      <button type="button" class="edge-tool" id="key-opener" onclick="openSettings()"><span class="long">Carrier key</span><span class="short">Key</span></button>
+<!-- N12 Nav: Banner + Retract -->
+<nav class="nav" id="nav" aria-label="Application navigation">
+  <div class="nav-left">
+    <a class="nav-back" href="../index.html" aria-label="Back to all apps">← All Apps</a>
+    <span class="nav-sep" aria-hidden="true">·</span>
+    <span class="nav-appname">CargoCarbon<span class="nav-appname-accent">.</span></span>
+  </div>
+  <div class="nav-center" aria-label="Current section">CO₂e Estimator</div>
+  <div class="nav-right">
+    <div class="nav-btn-row">
+      <button class="nav-icon-btn" onclick="openCsvModal()" aria-label="Bulk CSV import">CSV Import</button>
+      <button class="nav-icon-btn" onclick="openSettings()" aria-label="API settings">
+        <span class="api-key-dot" id="api-key-dot"></span>Settings
+      </button>
     </div>
-  </header>
+    <div class="nav-status" aria-label="App status: ready">
+      <span class="nav-dot" aria-hidden="true"></span>
+      <span>Ready</span>
+    </div>
+  </div>
+</nav>
 
-  <main class="stage" id="stage">
-    <section class="set" id="set" aria-label="Consignment note set">
-      <div class="gum">
-        <div class="gum-top">
-          <h1 class="imprint">CargoCarbon</h1>
-          <span class="gum-source" id="factor-source">Factors: DEFRA 2023</span>
+<!-- Split-Screen App Shell -->
+<div class="split">
+
+  <!-- LEFT: Configure -->
+  <aside class="split-left" aria-label="Configuration panel">
+
+    <p class="panel-eyebrow">Configure</p>
+
+    <!-- Mode tabs -->
+    <div class="mode-tabs" role="tablist" aria-label="Calculation mode">
+      <button class="mode-tab active" role="tab" id="tab-freight" aria-selected="true" aria-controls="panel-freight" onclick="switchMode('freight', this)">Freight</button>
+      <button class="mode-tab" role="tab" id="tab-travel" aria-selected="false" aria-controls="panel-travel" onclick="switchMode('travel', this)">Personal Travel</button>
+    </div>
+
+    <!-- Freight panel -->
+    <div class="calc-panel visible" id="panel-freight" role="tabpanel" aria-labelledby="tab-freight">
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true">📍</span>
+          <span class="card-title">Route</span>
         </div>
-        <div class="tabs" role="tablist" aria-label="Kind of note" id="tablist">
-          <button type="button" class="tab" role="tab" id="tab-freight" aria-selected="true" aria-controls="panel-freight" onclick="switchMode('freight', this)">Consignment note</button>
-          <button type="button" class="tab" role="tab" id="tab-travel" aria-selected="false" aria-controls="panel-travel" tabindex="-1" onclick="switchMode('travel', this)">Passenger voucher</button>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="field-label" for="f-origin">Origin city</label>
+            <input type="text" class="input-sm" id="f-origin" placeholder="e.g. Rotterdam" autocomplete="off" aria-describedby="f-origin-status">
+            <div class="geo-status" id="f-origin-status" aria-live="polite"></div>
+          </div>
+          <div class="form-group">
+            <label class="field-label" for="f-dest">Destination city</label>
+            <input type="text" class="input-sm" id="f-dest" placeholder="e.g. Berlin" autocomplete="off" aria-describedby="f-dest-status">
+            <div class="geo-status" id="f-dest-status" aria-live="polite"></div>
+          </div>
         </div>
       </div>
 
-      <div class="sheet">
-        <div class="calc-panel visible" id="panel-freight" role="tabpanel" aria-labelledby="tab-freight">
-          <div class="sheet-head">
-            <h2 class="sheet-title">Shipment details</h2>
-            <span class="serial">Note no. <span class="serial-no">0001</span></span>
-          </div>
-          <p class="lede">Write the shipment on this sheet. It carbons through to the carrier's copy.</p>
-          <div class="boxes">
-            <div class="box half">
-              <label class="box-label" for="f-origin"><b class="box-no">1</b> Taking over at</label>
-              <input type="text" class="write" id="f-origin" placeholder="Rotterdam" autocomplete="off" aria-describedby="f-origin-status">
-              <div class="geo-status" id="f-origin-status" aria-live="polite"></div>
-            </div>
-            <div class="box half">
-              <label class="box-label" for="f-dest"><b class="box-no">2</b> Place of delivery</label>
-              <input type="text" class="write" id="f-dest" placeholder="Berlin" autocomplete="off" aria-describedby="f-dest-status">
-              <div class="geo-status" id="f-dest-status" aria-live="polite"></div>
-            </div>
-            <div class="box">
-              <span class="box-label" id="f-mode-label"><b class="box-no">16</b> Carrier mode, tick one</span>
-              <div class="rg" id="f-mode-rg" role="radiogroup" aria-labelledby="f-mode-label" data-source="f-mode" data-kind="tick"></div>
-              <select class="native" id="f-mode" onchange="onFreightModeChange()" aria-label="Carrier mode" aria-hidden="true" tabindex="-1">
-                <option value="truck">Truck</option>
-                <option value="van">Van</option>
-                <option value="air">Air</option>
-                <option value="sea">Sea</option>
-                <option value="rail">Rail</option>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true">📦</span>
+          <span class="card-title">Shipment Details</span>
+        </div>
+
+        <div class="form-grid" style="margin-bottom: var(--space-3);">
+          <div class="form-group">
+            <label class="field-label" for="f-mode">Transport mode</label>
+            <div class="select-wrap">
+              <select class="select-sm" id="f-mode" onchange="onFreightModeChange()" aria-label="Transport mode">
+                <option value="truck">🚛 Truck (HGV)</option>
+                <option value="van">🚐 Van / LCV</option>
+                <option value="air">✈️ Air Freight</option>
+                <option value="sea">🚢 Sea Freight</option>
+                <option value="rail">🚆 Rail</option>
               </select>
             </div>
-            <div class="box" id="f-subtype-group">
-              <span class="box-label" id="f-subtype-label"><b class="box-no">17</b> <span id="f-subtype-text">Truck size, circle one</span></span>
-              <div class="rg" id="f-subtype-rg" role="radiogroup" aria-labelledby="f-subtype-label" data-source="f-subtype" data-kind="circle"></div>
-              <select class="native" id="f-subtype" aria-label="Vehicle class" aria-hidden="true" tabindex="-1"></select>
+          </div>
+          <div class="form-group" id="f-subtype-group">
+            <label class="field-label" for="f-subtype" id="f-subtype-label">Truck size</label>
+            <div class="select-wrap">
+              <select class="select-sm" id="f-subtype" aria-labelledby="f-subtype-label">
+                <!-- populated by JS -->
+              </select>
             </div>
-            <div class="box">
-              <label class="box-label" for="f-weight"><b class="box-no">11</b> Gross weight, delete the unit that does not apply</label>
-              <div class="weight-row">
-                <input type="text" inputmode="decimal" class="write" id="f-weight" placeholder="5.5" autocomplete="off">
-                <div class="unit-pair">
-                  <div class="rg strike-pair" id="f-weight-unit-rg" role="radiogroup" aria-label="Weight unit" data-source="f-weight-unit" data-kind="strike"></div>
-                </div>
-                <select class="native" id="f-weight-unit" aria-label="Weight unit" aria-hidden="true" tabindex="-1">
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="field-label" for="f-weight">Cargo weight</label>
+            <div class="weight-row">
+              <input type="number" class="input-sm" id="f-weight" min="0.001" step="any" placeholder="e.g. 5.5" aria-label="Cargo weight amount">
+              <div class="select-wrap" style="width:80px;">
+                <select class="select-sm" id="f-weight-unit" aria-label="Weight unit">
                   <option value="kg">kg</option>
                   <option value="t" selected>t</option>
                 </select>
               </div>
             </div>
           </div>
-          <div class="sign">
-            <span class="sign-x" aria-hidden="true">×</span>
-            <button type="button" class="btn-primary" id="f-calc-btn" onclick="calcFreight()"><span id="f-calc-icon" aria-hidden="true"></span>Declare emissions</button>
-            <button type="button" class="btn-void" onclick="resetFreight()">Void note</button>
-            <span class="copy-id">Copy 1 · sender</span>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn-primary" id="f-calc-btn" onclick="calcFreight()">
+          <span id="f-calc-icon">⚡</span>
+          Calculate Emissions
+        </button>
+        <button class="btn-ghost" onclick="resetFreight()">Clear</button>
+      </div>
+
+    </div><!-- /panel-freight -->
+
+    <!-- Travel panel -->
+    <div class="calc-panel" id="panel-travel" role="tabpanel" aria-labelledby="tab-travel">
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true">📍</span>
+          <span class="card-title">Route</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="field-label" for="t-origin">Origin</label>
+            <input type="text" class="input-sm" id="t-origin" placeholder="City or place" autocomplete="off" aria-describedby="t-origin-status">
+            <div class="geo-status" id="t-origin-status" aria-live="polite"></div>
+          </div>
+          <div class="form-group">
+            <label class="field-label" for="t-dest">Destination</label>
+            <input type="text" class="input-sm" id="t-dest" placeholder="City or place" autocomplete="off" aria-describedby="t-dest-status">
+            <div class="geo-status" id="t-dest-status" aria-live="polite"></div>
+          </div>
+        </div>
+        <div style="margin-top: var(--space-3); font-size: var(--text-xs); color: var(--color-ink-muted);">
+          Or enter distance directly:
+        </div>
+        <div class="form-grid" style="margin-top: var(--space-2);">
+          <div class="form-group">
+            <label class="field-label" for="t-distance">Distance (km) — overrides cities</label>
+            <input type="number" class="input-sm" id="t-distance" min="1" placeholder="e.g. 450" aria-label="Distance in km, optional override">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-icon" aria-hidden="true">🧳</span>
+          <span class="card-title">Travel Details</span>
+        </div>
+
+        <div class="form-grid" style="margin-bottom: var(--space-3);">
+          <div class="form-group">
+            <label class="field-label" for="t-mode">Travel mode</label>
+            <div class="select-wrap">
+              <select class="select-sm" id="t-mode" onchange="onTravelModeChange()" aria-label="Travel mode">
+                <option value="car">🚗 Car</option>
+                <option value="bus">🚌 Bus</option>
+                <option value="train">🚆 Train</option>
+                <option value="flight">✈️ Flight</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" id="t-subtype-group">
+            <label class="field-label" for="t-subtype" id="t-subtype-label">Fuel type</label>
+            <div class="select-wrap">
+              <select class="select-sm" id="t-subtype" aria-labelledby="t-subtype-label">
+                <!-- injected by JS -->
+              </select>
+            </div>
           </div>
         </div>
 
-        <div class="calc-panel" id="panel-travel" role="tabpanel" aria-labelledby="tab-travel">
-          <div class="sheet-head">
-            <h2 class="sheet-title">Journey details</h2>
-            <span class="serial">Note no. <span class="serial-no">0001</span></span>
+        <div class="form-grid">
+          <div class="form-group" id="t-passengers-group">
+            <label class="field-label" for="t-passengers">Passengers sharing</label>
+            <input type="number" class="input-sm" id="t-passengers" min="1" max="100" value="1" aria-label="Number of passengers sharing vehicle or chartered service">
           </div>
-          <p class="lede">Write the journey on this voucher. It carbons through to the carrier's copy.</p>
-          <div class="boxes">
-            <div class="box half">
-              <label class="box-label" for="t-origin"><b class="box-no">1</b> Leaving from</label>
-              <input type="text" class="write" id="t-origin" placeholder="Lyon" autocomplete="off" aria-describedby="t-origin-status">
-              <div class="geo-status" id="t-origin-status" aria-live="polite"></div>
+          <div class="form-group">
+            <label class="field-label">Trip type</label>
+            <div class="toggle-row" style="padding: var(--space-3) 0;">
+              <span class="toggle-label">One-way</span>
+              <label class="toggle" aria-label="Return trip toggle">
+                <input type="checkbox" id="t-return">
+                <span class="toggle-track"></span>
+              </label>
+              <span class="toggle-label">Return</span>
             </div>
-            <div class="box half">
-              <label class="box-label" for="t-dest"><b class="box-no">2</b> Going to</label>
-              <input type="text" class="write" id="t-dest" placeholder="Paris" autocomplete="off" aria-describedby="t-dest-status">
-              <div class="geo-status" id="t-dest-status" aria-live="polite"></div>
-            </div>
-            <div class="box">
-              <label class="box-label" for="t-distance"><b class="box-no">3</b> Distance if known, overrides the places above</label>
-              <div class="km-row">
-                <input type="text" inputmode="decimal" class="write" id="t-distance" placeholder="450" autocomplete="off">
-                <span class="print">km</span>
-              </div>
-            </div>
-            <div class="box">
-              <span class="box-label" id="t-mode-label"><b class="box-no">16</b> Travelling by, tick one</span>
-              <div class="rg" id="t-mode-rg" role="radiogroup" aria-labelledby="t-mode-label" data-source="t-mode" data-kind="tick"></div>
-              <select class="native" id="t-mode" onchange="onTravelModeChange()" aria-label="Travel mode" aria-hidden="true" tabindex="-1">
-                <option value="car">Car</option>
-                <option value="bus">Bus</option>
-                <option value="train">Train</option>
-                <option value="flight">Flight</option>
-              </select>
-            </div>
-            <div class="box" id="t-subtype-group">
-              <span class="box-label" id="t-subtype-label"><b class="box-no">17</b> <span id="t-subtype-text">Fuel type, circle one</span></span>
-              <div class="rg" id="t-subtype-rg" role="radiogroup" aria-labelledby="t-subtype-label" data-source="t-subtype" data-kind="circle"></div>
-              <select class="native" id="t-subtype" aria-label="Fuel or class" aria-hidden="true" tabindex="-1"></select>
-            </div>
-            <div class="box half" id="t-passengers-group">
-              <label class="box-label" for="t-passengers"><b class="box-no">5</b> Passengers sharing</label>
-              <div class="tally">
-                <button type="button" onclick="setPassengers((parseInt($('t-passengers').value) || 1) - 1)" aria-label="Fewer passengers">−</button>
-                <input type="text" inputmode="numeric" class="write" id="t-passengers" value="1" role="spinbutton" aria-valuemin="1" aria-valuemax="100" aria-valuenow="1" autocomplete="off">
-                <button type="button" onclick="setPassengers((parseInt($('t-passengers').value) || 1) + 1)" aria-label="More passengers">+</button>
-              </div>
-            </div>
-            <div class="box half">
-              <span class="box-label" id="t-return-label"><b class="box-no">6</b> Single or return, delete one</span>
-              <div class="rg strike-pair" id="t-return-rg" role="radiogroup" aria-labelledby="t-return-label" data-source="t-return" data-kind="strike"></div>
-              <input type="checkbox" class="native" id="t-return" aria-label="Return trip" aria-hidden="true" tabindex="-1">
-            </div>
-          </div>
-          <div class="sign">
-            <span class="sign-x" aria-hidden="true">×</span>
-            <button type="button" class="btn-primary" id="t-calc-btn" onclick="calcTravel()"><span id="t-calc-icon" aria-hidden="true"></span>Declare emissions</button>
-            <button type="button" class="btn-void" onclick="resetTravel()">Void note</button>
-            <span class="copy-id">Copy 1 · sender</span>
           </div>
         </div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn-primary" id="t-calc-btn" onclick="calcTravel()">
+          <span id="t-calc-icon">⚡</span>
+          Calculate Emissions
+        </button>
+        <button class="btn-ghost" onclick="resetTravel()">Clear</button>
+      </div>
+
+    </div><!-- /panel-travel -->
+
+    <!-- Estimate history -->
+    <section class="history-section" aria-label="Estimate history">
+      <div class="history-section-head">
+        <span class="history-section-label">Saved Estimates</span>
+        <span class="history-section-hint">click to reload</span>
+      </div>
+      <div class="history-list" id="history-list" role="list" aria-label="Saved carbon estimates">
+        <!-- populated by JS -->
       </div>
     </section>
 
-    <aside class="copy is-empty" id="copy" role="region" aria-labelledby="copy-title">
-      <div id="copy-body">
-        <div class="copy-head">
-          <h2 class="copy-title" id="copy-title">Carrier's copy</h2>
-          <span class="copy-id">Copy 2 · carrier</span>
-        </div>
-        <div class="dup" id="copy-dup" aria-hidden="true"></div>
-        <div class="box24">
-          <div class="result-area" id="f-result" aria-live="polite"></div>
-          <div class="result-area" id="t-result" aria-live="polite"></div>
-          <p class="stale-note" id="stale-note" role="status" hidden>You changed the note after this copy was written. Declare again to refresh it.</p>
-        </div>
-      </div>
-      <div class="copy-edge" aria-hidden="false">Carrier's copy, filled in when you declare</div>
-    </aside>
-  </main>
+  </aside><!-- /split-left -->
 
-  <section class="book" aria-label="Despatch book">
-    <div class="page page-left">
-      <h2 class="book-title">Despatch book</h2>
-      <p class="book-sub">Filed copies, newest first. Select a line to reload it.</p>
-      <div id="history-list" role="list" aria-label="Filed carrier's copies"></div>
-    </div>
-    <div class="page page-right" id="sidebar-report">
-      <h2 class="book-title">Monthly return</h2>
-      <p class="book-sub" id="report-sub">By transport mode, from the notes filed</p>
-      <div class="return-total" id="report-total"></div>
-      <ul class="bars" id="report-bars"></ul>
-      <div id="report-empty"></div>
-      <ul class="legend" aria-label="Mode colours">
-        <li style="--mode: var(--road)"><span class="sw"></span>Road <span class="what">truck, van, car, bus</span></li>
-        <li style="--mode: var(--air)"><span class="sw"></span>Air <span class="what">air freight, flights</span></li>
-        <li style="--mode: var(--sea)"><span class="sw"></span>Sea <span class="what">sea freight</span></li>
-        <li style="--mode: var(--rail)"><span class="sw"></span>Rail <span class="what">rail, train</span></li>
-      </ul>
-    </div>
-  </section>
-  <p class="fineprint">Figures use published conversion factors and a routing uplift on great-circle distance. Check them before you sign a declaration.</p>
-</div>
+  <!-- RIGHT: Results -->
+  <main class="split-right" aria-label="Results panel">
 
+    <p class="panel-eyebrow">Results</p>
+
+    <!-- Empty state -->
+    <div class="results-empty">
+      <svg class="results-empty-icon" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+        <path d="M22 40C22 40 8 30 8 19C8 11.82 14.27 6 22 6C29.73 6 36 11.82 36 19C36 30 22 40 22 40Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="22" y1="40" x2="22" y2="19" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M22 26C20 24 15 22 14 18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M22 32C24 30 29 28 30 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <p class="results-empty-text">Configure a shipment or journey on the left, then calculate to see your CO₂e estimate here.</p>
+    </div>
+
+    <!-- Freight results (injected by JS) -->
+    <div class="result-area" id="f-result" aria-live="polite"></div>
+
+    <!-- Travel results (injected by JS) -->
+    <div class="result-area" id="t-result" aria-live="polite"></div>
+
+    <!-- Monthly summary (shown when ≥3 estimates) -->
+    <div class="sidebar-report" id="sidebar-report" style="display:none;" aria-label="Monthly emissions summary">
+      <div class="report-title">Monthly Summary</div>
+      <div class="report-total" id="report-total">—</div>
+      <div class="report-sub" id="report-sub">total CO₂e from all history</div>
+      <div id="report-bars"><!-- mode bars injected by JS --></div>
+    </div>
+
+  </main><!-- /split-right -->
+
+</div><!-- /split -->
+
+<!-- Settings Modal -->
 <div class="modal-overlay" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-  <div class="modal-box tag">
+  <div class="modal-box">
     <div class="modal-header">
-      <h2 class="modal-title" id="settings-title">Carrier key</h2>
-      <button type="button" class="modal-close" onclick="closeSettings()">Close</button>
+      <span class="modal-title" id="settings-title">API Settings</span>
+      <button class="modal-close" onclick="closeSettings()" aria-label="Close settings">✕</button>
     </div>
-    <label class="box-label" for="ci-api-key" style="color: var(--print-carrier)">Carbon Interface API key</label>
-    <input type="password" class="write key-input" id="ci-api-key" placeholder="Paste your key" autocomplete="off" aria-describedby="ci-key-note">
-    <p class="modal-note" id="ci-key-note">
-      With a key on file, freight is calculated by the
-      <a href="https://www.carboninterface.com" target="_blank" rel="noopener">Carbon Interface API</a>
-      instead of the local DEFRA 2023 factors.
-      <a href="https://docs.carboninterface.com/#/?id=authentication" target="_blank" rel="noopener">Get a free key</a>
-    </p>
-    <div class="modal-actions">
-      <button type="button" class="btn-primary" onclick="saveApiKey()">Save key</button>
-      <button type="button" class="btn-void" onclick="clearApiKey()">Clear key</button>
+    <div class="form-group" style="margin-bottom: var(--space-5);">
+      <label class="field-label" for="ci-api-key">Carbon Interface API Key</label>
+      <input type="password" class="input-sm" id="ci-api-key" placeholder="Enter your key…" autocomplete="off" aria-describedby="ci-key-note">
+      <p class="modal-note" id="ci-key-note">
+        When set, freight emissions are calculated via the
+        <a href="https://www.carboninterface.com" target="_blank" rel="noopener">Carbon Interface API</a>
+        instead of local DEFRA 2023 factors.
+        <a href="https://docs.carboninterface.com/#/?id=authentication" target="_blank" rel="noopener">Get a free API key →</a>
+      </p>
     </div>
-    <div id="api-key-msg" aria-live="polite"></div>
+    <div class="action-bar">
+      <button class="btn-primary" onclick="saveApiKey()">Save Key</button>
+      <button class="btn-ghost" onclick="clearApiKey()">Clear</button>
+    </div>
+    <div id="api-key-msg" style="margin-top: var(--space-3); font-size: var(--text-xs); min-height: 18px;" aria-live="polite"></div>
   </div>
 </div>
 
+<!-- CSV Import Modal -->
 <div class="modal-overlay" id="csv-modal" role="dialog" aria-modal="true" aria-labelledby="csv-title">
-  <div class="modal-box manifest">
+  <div class="modal-box">
     <div class="modal-header">
-      <h2 class="modal-title" id="csv-title">Batch of notes</h2>
-      <button type="button" class="modal-close" onclick="closeCsvModal()">Close</button>
+      <span class="modal-title" id="csv-title">Bulk CSV Import</span>
+      <button class="modal-close" onclick="closeCsvModal()" aria-label="Close CSV import">✕</button>
     </div>
-    <p class="modal-note">Drop a CSV to declare many freight shipments at once. Required columns:</p>
+    <p class="modal-note">Upload a CSV to calculate emissions for multiple freight shipments at once. Required columns:</p>
     <pre class="csv-format-pre">origin,destination,mode,subtype,weight_kg
 Rotterdam,Berlin,truck,large,5000
 London,Dubai,air,long_haul,300
 Shanghai,Hamburg,sea,container,25000</pre>
     <p class="modal-note">
-      Mode: <code>truck</code>, <code>van</code>, <code>air</code>, <code>sea</code>, <code>rail</code>.
-      Subtypes, truck: <code>small</code>, <code>medium</code>, <code>large</code>, <code>average</code>. Air: <code>short_haul</code>, <code>long_haul</code>. Sea: <code>container</code>, <code>bulk</code>. Rail: <code>diesel</code>, <code>electric</code>.
+      Mode: <code>truck</code> / <code>van</code> / <code>air</code> / <code>sea</code> / <code>rail</code><br>
+      Subtypes — truck: <code>small</code> / <code>medium</code> / <code>large</code> / <code>average</code> · air: <code>short_haul</code> / <code>long_haul</code> · sea: <code>container</code> / <code>bulk</code> · rail: <code>diesel</code> / <code>electric</code>
     </p>
-    <button type="button" class="tray" id="csv-drop-zone" onclick="document.getElementById('csv-file-input').click()">
-      Drop a <strong>.csv</strong> file on the tray, or choose one
-    </button>
-    <input type="file" id="csv-file-input" accept=".csv,text/csv" onchange="onCsvFileSelected(this)" hidden>
+    <div class="csv-drop-zone" id="csv-drop-zone" role="button" tabindex="0"
+         aria-label="Drop CSV file here or click to browse"
+         onclick="document.getElementById('csv-file-input').click()"
+         onkeydown="if(event.key==='Enter'||event.key===' ')document.getElementById('csv-file-input').click()">
+      <input type="file" id="csv-file-input" accept=".csv,text/csv" onchange="onCsvFileSelected(this)">
+      Drop a <strong>.csv</strong> file here, or click to browse
+    </div>
     <div class="csv-progress" id="csv-progress" aria-live="polite"></div>
-    <div id="csv-results"></div>
-    <div class="modal-actions" id="csv-export-bar" style="display: none;">
-      <button type="button" class="btn-primary" onclick="exportCsvResults()">Download results CSV</button>
-      <button type="button" class="btn-void" onclick="clearCsvResults()">Clear</button>
+    <div id="csv-results" style="overflow-x: auto;"></div>
+    <div class="action-bar" id="csv-export-bar" style="display:none; margin-top: var(--space-4);">
+      <button class="btn-primary" onclick="exportCsvResults()">Download Results CSV</button>
+      <button class="btn-ghost" onclick="clearCsvResults()">Clear</button>
     </div>
   </div>
 </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<!-- Toast -->
+<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+<!-- N12 retract (window scroll + panel scroll) -->
+<script>
+window.addEventListener('scroll', () => {
+  document.getElementById('nav').classList.toggle('is-retracted', scrollY > 80);
+});
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.split-left, .split-right').forEach(panel => {
+    panel.addEventListener('scroll', () => {
+      document.getElementById('nav').classList.toggle('is-retracted', panel.scrollTop > 80);
+    });
+  });
+});
+</script>
 
 <script>
 'use strict';
 
-const $ = (id) => document.getElementById(id);
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const stacked = matchMedia('(max-width: 1199px)');
-
+// ── DEFRA 2023 Emission Factors ──────────────────────────────────────────────
+// Freight: kg CO2e per tonne-km
 const EF_FREIGHT = {
   truck: {
     small:   { label: 'Small HGV',        ef: 0.197 },
@@ -581,6 +1352,7 @@ const EF_FREIGHT = {
   },
 };
 
+// Personal travel: kg CO2e per passenger-km
 const EF_TRAVEL = {
   car: {
     petrol:   { label: 'Petrol',         ef: 0.170 },
@@ -597,9 +1369,13 @@ const EF_TRAVEL = {
   },
 };
 
-const MODE_FAMILY = { truck: 'road', van: 'road', car: 'road', bus: 'road', air: 'air', flight: 'air', sea: 'sea', rail: 'rail', train: 'rail' };
-const FAMILIES = [['road', 'Road'], ['air', 'Air'], ['sea', 'Sea'], ['rail', 'Rail']];
+// Mode icons
+const MODE_ICONS = {
+  truck: '🚛', van: '🚐', air: '✈️', sea: '🚢', rail: '🚆',
+  car: '🚗', bus: '🚌', train: '🚆', flight: '✈️',
+};
 
+// ── Haversine distance formula ────────────────────────────────────────────────
 function haversineKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
   const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -610,6 +1386,7 @@ function haversineKm(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+// ── Nominatim geocoding (rate-limited: ≤1 req/sec per usage policy) ──────────
 const geoCache = {};
 let lastGeoTime = 0;
 
@@ -617,6 +1394,7 @@ async function geocode(query) {
   const key = query.trim().toLowerCase();
   if (geoCache[key]) return geoCache[key];
 
+  // Nominatim free tier: max 1 req/sec
   const now = Date.now();
   const wait = Math.max(0, 1050 - (now - lastGeoTime));
   if (wait > 0) await new Promise(r => setTimeout(r, wait));
@@ -625,22 +1403,29 @@ async function geocode(query) {
   const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1`;
   let res;
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'Accept-Language': 'en' } });
+    res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
   } catch {
-    throw new Error('Network error. Check your connection and try again.');
+    throw new Error('Network error — check your connection and try again.');
   }
   if (!res.ok) throw new Error(`Geocoding service error (${res.status})`);
   const data = await res.json();
-  if (!data.length) throw new Error(`"${query}" not found, try a different city name`);
+  if (!data.length) throw new Error(`"${query}" not found — try a different city name`);
   const result = { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), name: data[0].display_name.split(',')[0] };
   geoCache[key] = result;
   return result;
 }
 
+// ── Format helpers ────────────────────────────────────────────────────────────
 function fmtCO2(kg) {
   if (kg >= 1000) return (kg / 1000).toFixed(2) + ' t CO₂e';
   if (kg >= 10) return kg.toFixed(1) + ' kg CO₂e';
   return kg.toFixed(2) + ' kg CO₂e';
+}
+
+function fmtNum(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'k';
+  return n.toFixed(n >= 10 ? 0 : 1);
 }
 
 function fmtDate(ts) {
@@ -649,18 +1434,17 @@ function fmtDate(ts) {
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+// ── Toast ─────────────────────────────────────────────────────────────────────
 let toastTimer;
 function showToast(msg, type = '') {
-  const el = $('toast');
-  const isError = type === 'error';
-  el.setAttribute('role', isError ? 'alert' : 'status');
-  el.setAttribute('aria-live', isError ? 'assertive' : 'polite');
+  const el = document.getElementById('toast');
   el.textContent = msg;
   el.className = 'toast show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
 }
 
+// ── Storage ───────────────────────────────────────────────────────────────────
 const STORE_KEY = 'cargocarbon_estimates_v1';
 
 function loadHistory() {
@@ -674,213 +1458,61 @@ function saveHistory(list) {
 
 let history = loadHistory();
 
-let filedCount = Number(localStorage.getItem('cargocarbon_filed')) || history.length;
-let currentMode = 'freight';
-
-const RG_ITEMS = { 't-return': [['one', 'Single'], ['return', 'Return']] };
-const TICK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13 L9 20 L22 3" pathLength="1"/></svg>';
-const RING_SVG = '<svg class="ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="50" cy="20" rx="49" ry="18"/></svg>';
-
-function rgRead(src) { return src.type === 'checkbox' ? (src.checked ? 'return' : 'one') : src.value; }
-function rgWrite(src, v) { if (src.type === 'checkbox') src.checked = v === 'return'; else src.value = v; }
-function rgItems(src) { return RG_ITEMS[src.id] || [...src.options].map(o => [o.value, o.textContent]); }
-
-function rgSync(g) {
-  const v = rgRead($(g.dataset.source));
-  const btns = [...g.children];
-  const found = btns.some(b => b.dataset.value === v);
-  btns.forEach((b, i) => {
-    const on = found ? b.dataset.value === v : i === 0;
-    b.setAttribute('aria-checked', String(on));
-    b.tabIndex = on ? 0 : -1;
-  });
-}
-
-function rgBuild(g) {
-  const kind = g.dataset.kind;
-  g.innerHTML = rgItems($(g.dataset.source)).map(([v, l]) =>
-    `<button type="button" role="radio" class="rg-${kind}" data-value="${esc(v)}">${kind === 'tick' ? `<span class="tick-box">${TICK_SVG}</span>` : ''}<span>${esc(l)}</span>${kind === 'circle' ? RING_SVG : ''}</button>`
-  ).join('');
-  rgSync(g);
-}
-
-function rgChoose(g, btn) {
-  const src = $(g.dataset.source);
-  if (rgRead(src) === btn.dataset.value) return;
-  rgWrite(src, btn.dataset.value);
-  src.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
-document.addEventListener('click', e => {
-  const btn = e.target.closest('[role="radio"]');
-  if (btn) rgChoose(btn.parentElement, btn);
-});
-
-document.addEventListener('keydown', e => {
-  const btn = e.target.closest?.('[role="radio"]');
-  if (!btn) return;
-  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-  if (!step) return;
-  e.preventDefault();
-  const g = btn.parentElement;
-  const btns = [...g.children];
-  const next = btns[(btns.indexOf(btn) + step + btns.length) % btns.length];
-  next.focus();
-  rgChoose(g, next);
-});
-
-document.addEventListener('change', () => {
-  document.querySelectorAll('.rg').forEach(rgSync);
-  renderTwins();
-  markStale();
-});
-
-const selText = (id) => { const s = $(id); return s.selectedOptions[0]?.textContent || ''; };
-
-function twinData() {
-  if (currentMode === 'freight') {
-    const w = $('f-weight').value.trim();
-    return [
-      ['1', 'Taking over at', $('f-origin').value.trim()],
-      ['2', 'Place of delivery', $('f-dest').value.trim()],
-      ['16', 'Carrier mode', [selText('f-mode'), selText('f-subtype')].filter(Boolean).join(', ')],
-      ['11', 'Gross weight', w ? `${w} ${$('f-weight-unit').value}` : ''],
-    ];
-  }
-  const km = $('t-distance').value.trim();
-  const pax = $('t-mode').value === 'flight' ? '' : `${$('t-passengers').value || 1} sharing, `;
-  return [
-    ['1', 'Leaving from', $('t-origin').value.trim()],
-    ['2', 'Going to', $('t-dest').value.trim()],
-    ['16', 'Travelling by', [selText('t-mode'), selText('t-subtype')].filter(Boolean).join(', ')],
-    ['6', 'Party and trip', pax + (rgRead($('t-return')) === 'return' ? 'return' : 'single') + (km ? `, ${km} km` : '')],
-  ];
-}
-
-let twinMode = null;
-function renderTwins() {
-  const rows = twinData();
-  const host = $('copy-dup');
-  if (twinMode !== currentMode) {
-    host.innerHTML = rows.map(([n, l], i) =>
-      `<div class="dup-box"><span class="box-label"><b class="box-no">${n}</b> ${l}</span><span class="twin" data-i="${i}"></span></div>`
-    ).join('');
-    twinMode = currentMode;
-  }
-  rows.forEach(([, , v], i) => {
-    const el = host.querySelector(`[data-i="${i}"]`);
-    if (el.textContent === v) return;
-    el.textContent = v;
-    if (!reduceMotion.matches) el.animate([{ opacity: 0 }, { opacity: 0.9 }], { duration: 140 });
-  });
-}
-
-function markStale() {
-  const area = $(currentMode === 'freight' ? 'f-result' : 't-result');
-  if (!area.classList.contains('visible')) return;
-  $('copy').classList.add('is-stale');
-  $('stale-note').hidden = false;
-}
-
-function syncCopy() {
-  const filled = $(currentMode === 'freight' ? 'f-result' : 't-result').classList.contains('visible');
-  $('copy').classList.toggle('is-empty', !filled);
-  $('copy-body').inert = !filled;
-  if (!filled) {
-    $('copy').classList.remove('is-stale');
-    $('stale-note').hidden = true;
-  }
-}
-
+// ── Mode switching ────────────────────────────────────────────────────────────
 function switchMode(mode, btn) {
-  currentMode = mode;
-  document.body.dataset.mode = mode;
-  document.querySelectorAll('.tab').forEach(t => {
-    const on = t === btn;
-    t.setAttribute('aria-selected', String(on));
-    t.tabIndex = on ? 0 : -1;
+  document.querySelectorAll('.mode-tab').forEach(t => {
+    t.classList.remove('active');
+    t.setAttribute('aria-selected', 'false');
   });
   document.querySelectorAll('.calc-panel').forEach(p => p.classList.remove('visible'));
-  $('panel-' + mode).classList.add('visible');
-  syncCopy();
-  renderTwins();
+  btn.classList.add('active');
+  btn.setAttribute('aria-selected', 'true');
+  document.getElementById('panel-' + mode).classList.add('visible');
 }
 
-$('tablist').addEventListener('keydown', e => {
-  const tabs = [...document.querySelectorAll('.tab')];
-  const i = tabs.indexOf(document.activeElement);
-  if (i < 0) return;
-  const to = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
-  if (to === undefined) return;
-  e.preventDefault();
-  tabs[to].focus();
-  tabs[to].click();
-});
-
-function setPassengers(n) {
-  const el = $('t-passengers');
-  const v = Math.min(100, Math.max(1, Math.trunc(n) || 1));
-  el.value = v;
-  el.setAttribute('aria-valuenow', v);
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-$('t-passengers').addEventListener('keydown', e => {
-  const cur = parseInt(e.target.value) || 1;
-  const to = { ArrowUp: cur + 1, ArrowDown: cur - 1, Home: 1, End: 100 }[e.key];
-  if (to === undefined) return;
-  e.preventDefault();
-  setPassengers(to);
-});
-$('t-passengers').addEventListener('input', e => {
-  const digits = e.target.value.replace(/\D/g, '');
-  if (digits !== e.target.value) e.target.value = digits;
-  e.target.setAttribute('aria-valuenow', parseInt(digits) || 1);
-});
-$('set').addEventListener('input', () => { renderTwins(); markStale(); });
-
+// ── Freight sub-type options ──────────────────────────────────────────────────
 const FREIGHT_SUBTYPES = {
-  truck: { label: 'Truck size, circle one', options: EF_FREIGHT.truck },
-  van:   { label: 'Van size, circle one',   options: EF_FREIGHT.van   },
-  air:   { label: 'Haul type, circle one',  options: EF_FREIGHT.air   },
-  sea:   { label: 'Vessel type, circle one',options: EF_FREIGHT.sea   },
-  rail:  { label: 'Rail type, circle one',  options: EF_FREIGHT.rail  },
+  truck: { label: 'Truck size', options: EF_FREIGHT.truck },
+  van:   { label: 'Van size',   options: EF_FREIGHT.van   },
+  air:   { label: 'Haul type',  options: EF_FREIGHT.air   },
+  sea:   { label: 'Vessel type',options: EF_FREIGHT.sea   },
+  rail:  { label: 'Rail type',  options: EF_FREIGHT.rail  },
 };
 
 function onFreightModeChange() {
-  const mode = $('f-mode').value;
+  const mode = document.getElementById('f-mode').value;
   const cfg  = FREIGHT_SUBTYPES[mode];
-  $('f-subtype-text').textContent = cfg.label;
-  $('f-subtype').innerHTML = Object.entries(cfg.options).map(([k, v]) =>
+  document.getElementById('f-subtype-label').textContent = cfg.label;
+  const sel = document.getElementById('f-subtype');
+  sel.innerHTML = Object.entries(cfg.options).map(([k, v]) =>
     `<option value="${k}">${esc(v.label)}</option>`
   ).join('');
-  rgBuild($('f-subtype-rg'));
-  $('f-result').classList.remove('visible');
-  $('f-result').innerHTML = '';
-  syncCopy();
+  document.getElementById('f-result').classList.remove('visible');
+  document.getElementById('f-result').innerHTML = '';
 }
 
+// ── Travel sub-type options ───────────────────────────────────────────────────
 const TRAVEL_SUBTYPES = {
-  car:    { label: 'Fuel type, circle one',   options: EF_TRAVEL.car,    hasPassengers: true  },
-  bus:    { label: 'Bus type, circle one',    options: EF_TRAVEL.bus,    hasPassengers: true  },
-  train:  { label: 'Train type, circle one',  options: EF_TRAVEL.train,  hasPassengers: true  },
-  flight: { label: 'Haul type, circle one',   options: EF_TRAVEL.flight, hasPassengers: false },
+  car:    { label: 'Fuel type',    options: EF_TRAVEL.car,    hasPassengers: true  },
+  bus:    { label: 'Type',         options: EF_TRAVEL.bus,    hasPassengers: true  },
+  train:  { label: 'Type',         options: EF_TRAVEL.train,  hasPassengers: true  },
+  flight: { label: 'Haul type',    options: EF_TRAVEL.flight, hasPassengers: false },
 };
 
 function onTravelModeChange() {
-  const mode = $('t-mode').value;
+  const mode = document.getElementById('t-mode').value;
   const cfg  = TRAVEL_SUBTYPES[mode];
-  $('t-subtype-text').textContent = cfg.label;
-  $('t-subtype').innerHTML = Object.entries(cfg.options).map(([k, v]) =>
+  document.getElementById('t-subtype-label').textContent = cfg.label;
+  const sel = document.getElementById('t-subtype');
+  sel.innerHTML = Object.entries(cfg.options).map(([k, v]) =>
     `<option value="${k}">${esc(v.label)}</option>`
   ).join('');
-  rgBuild($('t-subtype-rg'));
-  $('t-passengers-group').style.display = cfg.hasPassengers ? '' : 'none';
-  $('t-result').classList.remove('visible');
-  $('t-result').innerHTML = '';
-  syncCopy();
+  document.getElementById('t-passengers-group').style.display = cfg.hasPassengers ? '' : 'none';
+  document.getElementById('t-result').classList.remove('visible');
+  document.getElementById('t-result').innerHTML = '';
 }
 
+// ── Geocode status helper ─────────────────────────────────────────────────────
 function setGeoStatus(id, state, msg) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -888,6 +1520,7 @@ function setGeoStatus(id, state, msg) {
   el.textContent = msg;
 }
 
+// ── Geocode both cities and return distance ───────────────────────────────────
 async function resolveRoute(originInput, destInput, originStatusId, destStatusId) {
   setGeoStatus(originStatusId, 'loading', 'Locating…');
   setGeoStatus(destStatusId,   'loading', 'Locating…');
@@ -904,72 +1537,48 @@ async function resolveRoute(originInput, destInput, originStatusId, destStatusId
   return { originGeo, destGeo, gcDist };
 }
 
-function remarksHTML(co2Kg) {
-  const trees = co2Kg / 21;
-  const carKm = Math.round(co2Kg / 0.170);
-  const treeText = trees < 0.5 ? 'a fraction of a tree' : `${Math.max(1, Math.round(trees)).toLocaleString()} ${Math.round(trees) === 1 ? 'tree' : 'trees'}`;
-  return `<p class="remarks"><b>Remarks:</b> about the same as ${treeText} growing for a year, or ${carKm.toLocaleString()} km in a petrol car.</p>`;
-}
+// ── Equivalencies panel ───────────────────────────────────────────────────────
+function buildEquivHTML(co2Kg) {
+  const trees  = co2Kg / 21;
+  const carKm  = co2Kg / 0.170;
+  const phones = co2Kg / 0.009;
+  const lhrJfk = (co2Kg / 990) * 100;
 
-const chars = (text) => [...text].map(c => `<span class="ch">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
-
-function copyHTML(type, d, lines, note, totalLabel) {
-  const total = d.co2Kg >= 1000 ? `${(d.co2Kg / 1000).toFixed(2)} t CO₂e` : `${d.co2Kg.toFixed(1)} kg CO₂e`;
-  const reset = type === 'freight' ? 'resetFreight()' : 'resetTravel()';
   return `
-    <p class="box-label"><b class="box-no">24</b> Declared emissions, working</p>
-    <ol class="working">${lines.map(([k, v]) => `<li><span>${k}</span><span class="v">${v}</span></li>`).join('')}</ol>
-    <p class="working-note">${note}</p>
-    <div class="declared">
-      <span class="box-label">${totalLabel}</span>
-      <span class="total"><span class="sr-only">${total}</span><span aria-hidden="true">${chars(total)}</span></span>
+    <div class="equiv-grid">
+      <div class="equiv-card">
+        <span class="equiv-icon" aria-hidden="true">🌳</span>
+        <div class="equiv-body">
+          <div class="equiv-value">${fmtNum(trees)} trees</div>
+          <div class="equiv-desc">needed to absorb this CO₂ over one year</div>
+        </div>
+      </div>
+      <div class="equiv-card">
+        <span class="equiv-icon" aria-hidden="true">🚗</span>
+        <div class="equiv-body">
+          <div class="equiv-value">${fmtNum(carKm)} km</div>
+          <div class="equiv-desc">driven by a petrol car</div>
+        </div>
+      </div>
+      <div class="equiv-card">
+        <span class="equiv-icon" aria-hidden="true">📱</span>
+        <div class="equiv-body">
+          <div class="equiv-value">${fmtNum(phones)}</div>
+          <div class="equiv-desc">smartphone charges</div>
+        </div>
+      </div>
+      <div class="equiv-card">
+        <span class="equiv-icon" aria-hidden="true">✈️</span>
+        <div class="equiv-body">
+          <div class="equiv-value">${lhrJfk.toFixed(1)}%</div>
+          <div class="equiv-desc">of a London–New York economy flight</div>
+        </div>
+      </div>
     </div>
-    ${remarksHTML(d.co2Kg)}
-    <div class="copy-actions">
-      <button type="button" class="btn-primary" onclick="saveEstimate('${type}')">File carrier's copy</button>
-      <button type="button" class="btn-line" onclick="downloadCertificate('${type}')">Print certificate</button>
-      <button type="button" class="btn-void" onclick="${reset}">Start a fresh note</button>
-    </div>`;
+  `;
 }
 
-function revealCopy(area) {
-  const copy = $('copy');
-  const wasEmpty = copy.classList.contains('is-empty');
-  area.classList.add('visible');
-  syncCopy();
-  copy.classList.remove('is-stale');
-  $('stale-note').hidden = true;
-  renderTwins();
-  copy.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: stacked.matches ? 'start' : 'nearest' });
-  if (reduceMotion.matches) return;
-  $('set').animate([{ transform: 'scale(1)' }, { transform: 'scale(0.996)' }, { transform: 'scale(1)' }], { duration: 180 });
-  if (wasEmpty) {
-    const from = stacked.matches ? 'translateY(-140px) rotate(0deg)' : 'translateX(calc(-100% + 52px)) rotate(0deg)';
-    const to = stacked.matches ? 'translateY(0) rotate(0.6deg)' : 'translateX(0) rotate(0.6deg)';
-    copy.animate([{ transform: from }, { transform: to }], { duration: 520, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
-  }
-  const lines = [...area.querySelectorAll('.working li')];
-  lines.forEach((li, i) => li.animate([{ opacity: 0, transform: 'translateY(2px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: 120 + i * 60, fill: 'backwards' }));
-  const start = 120 + lines.length * 60 + 160;
-  area.querySelectorAll('.total .ch').forEach((c, i) => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: start + i * 18, fill: 'backwards' }));
-  area.querySelector('.remarks')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: start + 200, fill: 'backwards' });
-}
-
-async function fadeOut(els) {
-  if (reduceMotion.matches) return;
-  const anims = els.map(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }));
-  await Promise.all(anims.map(a => a.finished));
-  anims.forEach(a => a.cancel());
-}
-
-function finishCalc(btn, icon) {
-  const focused = document.activeElement === document.body;
-  btn.disabled = false;
-  btn.removeAttribute('aria-busy');
-  icon.className = '';
-  if (focused) btn.focus({ preventScroll: true });
-}
-
+// ── Freight calculation ───────────────────────────────────────────────────────
 async function calcFreight() {
   const originVal = document.getElementById('f-origin').value.trim();
   const destVal   = document.getElementById('f-dest').value.trim();
@@ -982,12 +1591,12 @@ async function calcFreight() {
   if (!destVal)    { showToast('Please enter a destination city.', 'error'); return; }
   if (!weightRaw || weightRaw <= 0) { showToast('Please enter a valid cargo weight.', 'error'); return; }
 
+  // Weight in tonnes
   const weightT = weightUnit === 'kg' ? weightRaw / 1000 : weightRaw;
 
   const btn  = document.getElementById('f-calc-btn');
   const icon = document.getElementById('f-calc-icon');
   btn.disabled = true;
-  btn.setAttribute('aria-busy', 'true');
   icon.className = 'spinner';
 
   try {
@@ -995,13 +1604,14 @@ async function calcFreight() {
       originVal, destVal, 'f-origin-status', 'f-dest-status'
     );
 
+    // Road distance = great-circle × 1.35 for truck/van
     let distKm;
     if (mode === 'air') {
-      distKm = gcDist;
+      distKm = gcDist; // air = straight line
     } else if (mode === 'sea') {
-      distKm = gcDist * 1.25;
+      distKm = gcDist * 1.25; // sea lanes slightly longer
     } else {
-      distKm = gcDist * 1.35;
+      distKm = gcDist * 1.35; // road factor
     }
 
     const ef = EF_FREIGHT[mode][subtype].ef;
@@ -1013,20 +1623,23 @@ async function calcFreight() {
         const ciResult = await calcWithCIApi(weightT * 1000, distKm, mode);
         if (ciResult !== null) { co2Kg = ciResult; source = 'Carbon Interface API'; }
       } catch (ciErr) {
-        showToast(ciErr.message + '. Falling back to DEFRA factors.', 'error');
+        showToast(ciErr.message + ' — falling back to DEFRA factors.', 'error');
       }
     }
     if (co2Kg === undefined) { co2Kg = distKm * weightT * ef; }
 
     const modeLabel = EF_FREIGHT[mode][subtype].label;
+    const modeIcon  = MODE_ICONS[mode];
 
+    // Auto-select long vs short haul for air if user hasn't specified
+    // (already handled by user select, but let's note the distance)
     const weightDisplay = weightUnit === 'kg'
       ? `${weightRaw} kg (${weightT.toFixed(3)} t)`
       : `${weightRaw} t`;
 
     renderFreightResult({
       co2Kg, distKm, gcDist, weightT, weightDisplay,
-      mode, subtype, modeLabel, ef, source,
+      mode, subtype, modeLabel, modeIcon, ef, source,
       origin: originGeo.name, dest: destGeo.name,
       originInput: originVal, destInput: destVal,
       originGeo, destGeo,
@@ -1034,40 +1647,111 @@ async function calcFreight() {
 
   } catch (err) {
     const isOrigin = err.message && err.message.includes('"' + originVal + '"');
-    setGeoStatus('f-origin-status', isOrigin ? 'err' : '', isOrigin ? 'Not found, try a larger city' : '');
-    setGeoStatus('f-dest-status',   !isOrigin ? 'err' : '', !isOrigin ? 'Not found, try a larger city' : '');
+    setGeoStatus('f-origin-status', isOrigin ? 'err' : '', isOrigin ? 'Not found — try a larger city' : '');
+    setGeoStatus('f-dest-status',   !isOrigin ? 'err' : '', !isOrigin ? 'Not found — try a larger city' : '');
     showToast(err.message || 'Geocoding failed. Try a different city name.', 'error');
   } finally {
-    finishCalc(btn, icon);
+    btn.disabled = false;
+    icon.className = '';
+    icon.textContent = '⚡';
   }
 }
 
 function renderFreightResult(d) {
   lastFreightResult = d;
-  const area = $('f-result');
-  const route = d.mode === 'air' ? '1.00' : d.mode === 'sea' ? '1.25' : '1.35';
-  area.innerHTML = copyHTML('freight', d, [
-    [d.mode === 'air' ? 'Distance, straight line' : d.mode === 'sea' ? 'Distance, by sea lane' : d.mode === 'rail' ? 'Distance, by rail' : 'Distance, by road', `${Math.round(d.distKm).toLocaleString()} km`],
-    ['× cargo weight', `${d.weightT.toFixed(3)} t`],
-    ['× factor, kg CO₂e per t·km', d.ef],
-  ], `Great-circle distance ${Math.round(d.gcDist).toLocaleString()} km, route factor ×${route}. Source: ${esc(d.source || 'DEFRA 2023')}.`, 'Total declared');
-  revealCopy(area);
+  const area = document.getElementById('f-result');
+
+  // Large value display
+  const co2Display = d.co2Kg >= 1000
+    ? `<span class="result-value">${(d.co2Kg / 1000).toFixed(2)}<span class="result-unit"> t CO₂e</span></span>`
+    : `<span class="result-value">${d.co2Kg.toFixed(1)}<span class="result-unit"> kg CO₂e</span></span>`;
+
+  area.innerHTML = `
+    <div class="result-hero">
+      ${co2Display}
+      <div class="result-route">${d.modeIcon} ${esc(d.origin)} → ${esc(d.dest)}</div>
+      <div class="result-meta">${d.modeLabel} · ${Math.round(d.distKm).toLocaleString()} km road distance · ${esc(d.weightDisplay)}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-icon" aria-hidden="true">📐</span>
+        <span class="card-title">Calculation Breakdown</span>
+      </div>
+      <div class="breakdown-bar">
+        <div class="breakdown-part">
+          <div>
+            <div class="breakdown-val">${Math.round(d.distKm).toLocaleString()} km</div>
+            <div class="breakdown-label">route distance</div>
+          </div>
+        </div>
+        <div class="breakdown-op">×</div>
+        <div class="breakdown-part">
+          <div>
+            <div class="breakdown-val">${d.weightT.toFixed(3)} t</div>
+            <div class="breakdown-label">cargo weight</div>
+          </div>
+        </div>
+        <div class="breakdown-op">×</div>
+        <div class="breakdown-part">
+          <div>
+            <div class="breakdown-val">${d.ef} kg</div>
+            <div class="breakdown-label">CO₂e / t-km (DEFRA 2023)</div>
+          </div>
+        </div>
+        <div class="breakdown-op">=</div>
+        <div class="breakdown-part">
+          <div>
+            <div class="breakdown-val" style="color: var(--color-accent);">${fmtCO2(d.co2Kg)}</div>
+            <div class="breakdown-label">total CO₂e</div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top: var(--space-3); font-size: var(--text-xs); color: var(--color-ink-muted);">
+        Great-circle distance: ${Math.round(d.gcDist).toLocaleString()} km · Road factor: ×${d.mode === 'air' ? '1.00' : d.mode === 'sea' ? '1.25' : '1.35'} · Source: ${d.source || 'DEFRA 2023'}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-icon" aria-hidden="true">⚖️</span>
+        <span class="card-title">Equivalencies</span>
+      </div>
+      ${buildEquivHTML(d.co2Kg)}
+    </div>
+
+    <div class="result-actions">
+      <button class="btn-primary" onclick="saveEstimate(${JSON.stringify(JSON.stringify({
+        type: 'freight', mode: d.mode, subtype: d.subtype,
+        modeLabel: d.modeLabel, modeIcon: d.modeIcon,
+        origin: d.originInput, dest: d.destInput,
+        originName: d.origin, destName: d.dest,
+        originGeo: d.originGeo, destGeo: d.destGeo,
+        distKm: Math.round(d.distKm), gcDist: Math.round(d.gcDist),
+        weightT: d.weightT, ef: d.ef,
+        co2Kg: Math.round(d.co2Kg * 100) / 100, ts: Date.now()
+      }))})">Save Estimate</button>
+      <button class="btn-ghost" onclick="downloadCertificate('freight')">Certificate PDF</button>
+      <button class="btn-ghost" onclick="resetFreight()">New Calculation</button>
+    </div>
+  `;
+
+  area.classList.add('visible');
+  area.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-async function resetFreight() {
-  await fadeOut([...document.querySelectorAll('#panel-freight .write')]);
-  $('f-origin').value = '';
-  $('f-dest').value   = '';
-  $('f-weight').value = '';
+function resetFreight() {
+  document.getElementById('f-origin').value = '';
+  document.getElementById('f-dest').value   = '';
+  document.getElementById('f-weight').value = '';
   setGeoStatus('f-origin-status', '', '');
   setGeoStatus('f-dest-status',   '', '');
-  const area = $('f-result');
+  const area = document.getElementById('f-result');
   area.classList.remove('visible');
   area.innerHTML = '';
-  syncCopy();
-  renderTwins();
 }
 
+// ── Travel calculation ────────────────────────────────────────────────────────
 async function calcTravel() {
   const originVal  = document.getElementById('t-origin').value.trim();
   const destVal    = document.getElementById('t-dest').value.trim();
@@ -1077,6 +1761,7 @@ async function calcTravel() {
   const passengers = parseInt(document.getElementById('t-passengers').value) || 1;
   const isReturn   = document.getElementById('t-return').checked;
 
+  // Need either cities or manual distance
   const hasManualDist = manualDist > 0;
   const hasCities = originVal && destVal;
 
@@ -1088,7 +1773,6 @@ async function calcTravel() {
   const btn  = document.getElementById('t-calc-btn');
   const icon = document.getElementById('t-calc-icon');
   btn.disabled = true;
-  btn.setAttribute('aria-busy', 'true');
   icon.className = 'spinner';
 
   try {
@@ -1107,6 +1791,7 @@ async function calcTravel() {
       originName = originGeo.name;
       destName   = destGeo.name;
 
+      // For travel, use gc distance directly for flights, 1.2× for ground
       distKm = (mode === 'flight') ? gcDist : gcDist * 1.20;
     }
 
@@ -1115,14 +1800,17 @@ async function calcTravel() {
     const efEntry = EF_TRAVEL[mode][subtype];
     let ef = efEntry.ef;
 
+    // For car/bus/train with multiple passengers, split total vehicle emissions
     const paxDivisor = (mode === 'car' || mode === 'bus' || mode === 'train')
       ? Math.max(1, passengers) : 1;
     const co2Kg = (distKm * ef) / paxDivisor;
+
+    const modeIcon  = MODE_ICONS[mode];
     const modeLabel = efEntry.label;
 
     renderTravelResult({
       co2Kg, distKm, gcDist: gcDist || distKm, ef,
-      mode, subtype, modeLabel,
+      mode, subtype, modeLabel, modeIcon,
       origin: originName, dest: destName,
       originInput: originVal, destInput: destVal,
       originGeo, destGeo,
@@ -1137,187 +1825,269 @@ async function calcTravel() {
     }
     showToast(err.message || 'Geocoding failed. Try a different city name.', 'error');
   } finally {
-    finishCalc(btn, icon);
+    btn.disabled = false;
+    icon.className = '';
+    icon.textContent = '⚡';
   }
 }
 
 function renderTravelResult(d) {
   lastTravelResult = d;
-  const area = $('t-result');
-  const shared = ['car', 'bus', 'train'].includes(d.mode) && d.passengers > 1;
-  const lines = [
-    [d.isReturn ? 'Distance, return' : 'Distance, one way', `${Math.round(d.distKm).toLocaleString()} km`],
-    ['× factor, kg CO₂e per passenger-km', d.ef],
-  ];
-  if (shared) lines.push(['÷ passengers sharing', d.passengers]);
-  area.innerHTML = copyHTML('travel', d, lines, `${esc(d.modeLabel)}. Source: DEFRA 2023.`, 'Total declared, per person');
-  revealCopy(area);
+  const area = document.getElementById('t-result');
+
+  const co2Display = d.co2Kg >= 1000
+    ? `<span class="result-value">${(d.co2Kg / 1000).toFixed(2)}<span class="result-unit"> t CO₂e</span></span>`
+    : `<span class="result-value">${d.co2Kg.toFixed(1)}<span class="result-unit"> kg CO₂e</span></span>`;
+
+  const tripNote = d.isReturn ? 'return trip' : 'one-way';
+  const paxSharingModes = ['car', 'bus', 'train'];
+  const paxNote = paxSharingModes.includes(d.mode) && d.passengers > 1
+    ? ` · shared by ${d.passengers} passengers` : '';
+
+  area.innerHTML = `
+    <div class="result-hero">
+      ${co2Display}
+      <div class="result-route">${d.modeIcon} ${esc(d.origin)} → ${esc(d.dest)}</div>
+      <div class="result-meta">${esc(d.modeLabel)} · ${Math.round(d.distKm).toLocaleString()} km · ${tripNote}${paxNote}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-icon" aria-hidden="true">📐</span>
+        <span class="card-title">Calculation Breakdown</span>
+      </div>
+      <div class="breakdown-bar">
+        <div class="breakdown-part">
+          <div>
+            <div class="breakdown-val">${Math.round(d.distKm).toLocaleString()} km</div>
+            <div class="breakdown-label">${d.isReturn ? 'total (return)' : 'one-way distance'}</div>
+          </div>
+        </div>
+        <div class="breakdown-op">×</div>
+        <div class="breakdown-part">
+          <div>
+            <div class="breakdown-val">${d.ef} kg</div>
+            <div class="breakdown-label">CO₂e / pax-km (DEFRA 2023)</div>
+          </div>
+        </div>
+        ${(['car','bus','train'].includes(d.mode) && d.passengers > 1) ? `
+        <div class="breakdown-op">÷</div>
+        <div class="breakdown-part">
+          <div>
+            <div class="breakdown-val">${d.passengers}</div>
+            <div class="breakdown-label">passengers</div>
+          </div>
+        </div>` : ''}
+        <div class="breakdown-op">=</div>
+        <div class="breakdown-part">
+          <div>
+            <div class="breakdown-val" style="color: var(--color-accent);">${fmtCO2(d.co2Kg)}</div>
+            <div class="breakdown-label">per person</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-icon" aria-hidden="true">⚖️</span>
+        <span class="card-title">Equivalencies</span>
+      </div>
+      ${buildEquivHTML(d.co2Kg)}
+    </div>
+
+    <div class="result-actions">
+      <button class="btn-primary" onclick="saveEstimate(${JSON.stringify(JSON.stringify({
+        type: 'travel', mode: d.mode, subtype: d.subtype,
+        modeLabel: d.modeLabel, modeIcon: d.modeIcon,
+        origin: d.originInput, dest: d.destInput,
+        originName: d.origin, destName: d.dest,
+        originGeo: d.originGeo, destGeo: d.destGeo,
+        distKm: Math.round(d.distKm), gcDist: Math.round(d.gcDist),
+        passengers: d.passengers, isReturn: d.isReturn, ef: d.ef,
+        co2Kg: Math.round(d.co2Kg * 100) / 100, ts: Date.now()
+      }))})">Save Estimate</button>
+      <button class="btn-ghost" onclick="downloadCertificate('travel')">Certificate PDF</button>
+      <button class="btn-ghost" onclick="resetTravel()">New Calculation</button>
+    </div>
+  `;
+
+  area.classList.add('visible');
+  area.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-async function resetTravel() {
-  await fadeOut([...document.querySelectorAll('#panel-travel .write')]);
-  $('t-origin').value   = '';
-  $('t-dest').value     = '';
-  $('t-distance').value = '';
+function resetTravel() {
+  document.getElementById('t-origin').value   = '';
+  document.getElementById('t-dest').value     = '';
+  document.getElementById('t-distance').value = '';
   setGeoStatus('t-origin-status', '', '');
   setGeoStatus('t-dest-status',   '', '');
-  const area = $('t-result');
+  const area = document.getElementById('t-result');
   area.classList.remove('visible');
   area.innerHTML = '';
-  syncCopy();
-  renderTwins();
 }
 
-function flyToBook(from, line) {
-  line.scrollIntoView({ block: 'nearest', behavior: 'auto' });
-  line.focus({ preventScroll: true });
-  if (reduceMotion.matches) return;
-  const to = line.getBoundingClientRect();
-  const ghost = document.createElement('div');
-  ghost.className = 'ghost-copy';
-  Object.assign(ghost.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' });
-  document.body.appendChild(ghost);
-  const sx = to.width / from.width, sy = Math.max(to.height / from.height, 0.02);
-  ghost.animate(
-    [{ transform: 'none', opacity: 0.95 }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${sx}, ${sy})`, opacity: 0.25 }],
-    { duration: 480, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' }
-  ).onfinish = () => ghost.remove();
-  line.querySelector('.mark').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 380, fill: 'backwards' });
-}
-
-function saveEstimate(type) {
-  const d = type === 'freight' ? lastFreightResult : lastTravelResult;
-  if (!d) return;
-  const base = {
-    type, mode: d.mode, subtype: d.subtype, modeLabel: d.modeLabel,
-    origin: d.originInput, dest: d.destInput, originName: d.origin, destName: d.dest,
-    originGeo: d.originGeo, destGeo: d.destGeo,
-    distKm: Math.round(d.distKm), gcDist: Math.round(d.gcDist), ef: d.ef,
-    co2Kg: Math.round(d.co2Kg * 100) / 100, ts: Date.now(),
-  };
-  const est = type === 'freight'
-    ? { ...base, weightT: d.weightT }
-    : { ...base, passengers: d.passengers, isReturn: d.isReturn };
-  const from = $('copy').getBoundingClientRect();
+// ── Save estimate to history ──────────────────────────────────────────────────
+function saveEstimate(jsonStr) {
+  const est = JSON.parse(jsonStr);
   history.unshift(est);
   if (history.length > 10) history = history.slice(0, 10);
   saveHistory(history);
-  filedCount++;
-  localStorage.setItem('cargocarbon_filed', String(filedCount));
   renderHistory();
-  flyToBook(from, document.querySelector('#history-list .line'));
-  showToast("Carrier's copy filed in the despatch book.", 'success');
+  showToast('Estimate saved!', 'success');
 }
 
+// ── Render sidebar history ────────────────────────────────────────────────────
 function renderHistory() {
-  const list = $('history-list');
-  document.querySelectorAll('.serial-no').forEach(el => { el.textContent = String(filedCount + 1).padStart(4, '0'); });
+  const list = document.getElementById('history-list');
 
   if (!history.length) {
-    list.innerHTML = '<div class="ghost-line" aria-hidden="true"></div>'.repeat(4)
-      + '<p class="empty-note">No notes filed this month. Declare a shipment and file the carrier\'s copy to start the return.</p>';
-  } else {
-    list.innerHTML = history.map((est, i) => {
-      const route = `${esc(est.originName || est.origin || 'Origin')} to ${esc(est.destName || est.dest || 'destination')}`;
-      const co2 = fmtCO2(est.co2Kg);
-      const family = MODE_FAMILY[est.mode] || 'road';
-      return `
-        <div role="listitem">
-          <button type="button" class="line" onclick="reloadEstimate(${i})" aria-label="Reload ${route}, ${esc(est.mode)}, ${co2}">
-            <span class="mark" style="--mode: var(--${family})"></span>
-            <span class="line-date">${fmtDate(est.ts)}</span>
-            <span><span class="line-route">${route}</span><span class="line-meta">${esc(est.modeLabel)}</span></span>
-            <span class="line-total">${co2}</span>
-          </button>
-        </div>`;
-    }).join('');
-  }
-  renderSidebarReport();
-}
-
-function renderSidebarReport() {
-  const bars = $('report-bars');
-  const total = $('report-total');
-  const empty = $('report-empty');
-  if (!history.length) {
-    total.textContent = '';
-    bars.innerHTML = '';
-    $('report-sub').textContent = 'By transport mode, from the notes filed';
-    empty.innerHTML = '<div class="ghost-bars" aria-hidden="true"><span></span><span></span><span></span></div><p class="empty-note">Nothing to return yet. Each filed copy adds a bar for its mode.</p>';
+    list.innerHTML = '<div class="history-empty">No estimates saved yet.<br>Calculate and save to build history.</div>';
+    document.getElementById('sidebar-report').style.display = 'none';
     return;
   }
-  empty.innerHTML = '';
-  const totalKg = history.reduce((s, e) => s + e.co2Kg, 0);
-  total.textContent = fmtCO2(totalKg);
-  $('report-sub').textContent = `From ${history.length} filed ${history.length === 1 ? 'note' : 'notes'}, by transport mode`;
 
-  const byFamily = {};
-  history.forEach(e => {
-    const f = MODE_FAMILY[e.mode] || 'road';
-    byFamily[f] = (byFamily[f] || 0) + e.co2Kg;
-  });
-  const maxKg = Math.max(...Object.values(byFamily));
-  bars.innerHTML = FAMILIES.filter(([k]) => byFamily[k] > 0).map(([k, name]) => `
-    <li style="--mode: var(--${k}); --p: ${(byFamily[k] / maxKg).toFixed(3)}">
-      <span class="bar-row"><b>${name}</b><span>${fmtCO2(byFamily[k])}</span></span>
-      <span class="bar-track"><span class="bar-fill"></span></span>
-    </li>`).join('');
+  list.innerHTML = history.map((est, i) => {
+    const route = `${esc(est.originName || est.origin)} → ${esc(est.destName || est.dest)}`;
+    const meta  = `${esc(est.modeLabel)} · ${fmtDate(est.ts)}`;
+    const co2   = fmtCO2(est.co2Kg);
+    return `
+      <div class="history-item" role="listitem" tabindex="0"
+        onclick="reloadEstimate(${i})" onkeydown="if(event.key==='Enter')reloadEstimate(${i})"
+        aria-label="${route} — ${co2}">
+        <span class="history-mode-icon" aria-hidden="true">${est.modeIcon}</span>
+        <div class="history-info">
+          <div class="history-route">${route}</div>
+          <div class="history-meta">${meta}</div>
+        </div>
+        <div class="history-co2">${co2}</div>
+      </div>
+    `;
+  }).join('');
+
+  // Monthly report (show if ≥3 estimates)
+  if (history.length >= 3) {
+    renderSidebarReport();
+  } else {
+    document.getElementById('sidebar-report').style.display = 'none';
+  }
 }
 
+// ── Sidebar monthly report ────────────────────────────────────────────────────
+function renderSidebarReport() {
+  const reportEl = document.getElementById('sidebar-report');
+  reportEl.style.display = '';
+
+  const totalKg = history.reduce((s, e) => s + e.co2Kg, 0);
+  document.getElementById('report-total').textContent = fmtCO2(totalKg);
+  document.getElementById('report-sub').textContent = `from ${history.length} saved estimates`;
+
+  // Group by mode
+  const byMode = {};
+  history.forEach(e => {
+    byMode[e.mode] = (byMode[e.mode] || 0) + e.co2Kg;
+  });
+
+  const sorted = Object.entries(byMode).sort((a, b) => b[1] - a[1]);
+  const maxKg  = sorted[0]?.[1] || 1;
+
+  document.getElementById('report-bars').innerHTML = sorted.map(([mode, kg]) => {
+    const pct = ((kg / maxKg) * 100).toFixed(1);
+    return `
+      <div class="report-bar-row">
+        <div class="report-bar-label">
+          <span>${MODE_ICONS[mode] || '📦'} ${mode}</span>
+          <span>${fmtCO2(kg)}</span>
+        </div>
+        <div class="report-bar-track">
+          <div class="report-bar-fill" style="width: ${pct}%"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ── Reload estimate from history ──────────────────────────────────────────────
 function reloadEstimate(idx) {
   const est = history[idx];
   if (!est) return;
 
   if (est.type === 'freight') {
-    switchMode('freight', $('tab-freight'));
-    $('f-origin').value = est.origin;
-    $('f-dest').value   = est.dest;
-    $('f-mode').value   = est.mode;
+    switchMode('freight', document.getElementById('tab-freight'));
+    document.getElementById('f-origin').value = est.origin;
+    document.getElementById('f-dest').value   = est.dest;
+    document.getElementById('f-mode').value   = est.mode;
     onFreightModeChange();
-    $('f-subtype').value = est.subtype;
-    $('f-weight').value = est.weightT;
-    $('f-weight-unit').value = 't';
+    document.getElementById('f-subtype').value = est.subtype;
+    // Restore weight
+    document.getElementById('f-weight').value = est.weightT;
+    document.getElementById('f-weight-unit').value = 't';
     setGeoStatus('f-origin-status', 'ok', '✓ ' + (est.originName || est.origin));
     setGeoStatus('f-dest-status',   'ok', '✓ ' + (est.destName   || est.dest));
-    document.querySelectorAll('.rg').forEach(rgSync);
 
+    // Render result directly from stored data
     renderFreightResult({
-      co2Kg: est.co2Kg, distKm: est.distKm, gcDist: est.gcDist, weightT: est.weightT,
-      weightDisplay: `${est.weightT} t`, mode: est.mode, subtype: est.subtype,
-      modeLabel: est.modeLabel, ef: est.ef,
-      origin: est.originName || est.origin, dest: est.destName || est.dest,
-      originInput: est.origin, destInput: est.dest,
-      originGeo: est.originGeo, destGeo: est.destGeo,
+      co2Kg:      est.co2Kg,
+      distKm:     est.distKm,
+      gcDist:     est.gcDist,
+      weightT:    est.weightT,
+      weightDisplay: `${est.weightT} t`,
+      mode:       est.mode,
+      subtype:    est.subtype,
+      modeLabel:  est.modeLabel,
+      modeIcon:   est.modeIcon,
+      ef:         est.ef,
+      origin:     est.originName || est.origin,
+      dest:       est.destName   || est.dest,
+      originInput: est.origin,
+      destInput:   est.dest,
+      originGeo:  est.originGeo,
+      destGeo:    est.destGeo,
     });
+
   } else {
-    switchMode('travel', $('tab-travel'));
-    $('t-origin').value = est.origin;
-    $('t-dest').value   = est.dest;
-    $('t-mode').value   = est.mode;
+    switchMode('travel', document.getElementById('tab-travel'));
+    document.getElementById('t-origin').value = est.origin;
+    document.getElementById('t-dest').value   = est.dest;
+    document.getElementById('t-mode').value   = est.mode;
     onTravelModeChange();
-    $('t-subtype').value     = est.subtype;
-    setPassengers(est.passengers || 1);
-    $('t-return').checked    = est.isReturn || false;
+    document.getElementById('t-subtype').value     = est.subtype;
+    document.getElementById('t-passengers').value  = est.passengers || 1;
+    document.getElementById('t-return').checked    = est.isReturn || false;
     setGeoStatus('t-origin-status', 'ok', '✓ ' + (est.originName || est.origin));
     setGeoStatus('t-dest-status',   'ok', '✓ ' + (est.destName   || est.dest));
-    document.querySelectorAll('.rg').forEach(rgSync);
 
     renderTravelResult({
-      co2Kg: est.co2Kg, distKm: est.distKm, gcDist: est.gcDist, ef: est.ef,
-      mode: est.mode, subtype: est.subtype, modeLabel: est.modeLabel,
-      origin: est.originName || est.origin, dest: est.destName || est.dest,
-      originInput: est.origin, destInput: est.dest,
-      originGeo: est.originGeo, destGeo: est.destGeo,
-      passengers: est.passengers || 1, isReturn: est.isReturn || false,
+      co2Kg:      est.co2Kg,
+      distKm:     est.distKm,
+      gcDist:     est.gcDist,
+      ef:         est.ef,
+      mode:       est.mode,
+      subtype:    est.subtype,
+      modeLabel:  est.modeLabel,
+      modeIcon:   est.modeIcon,
+      origin:     est.originName || est.origin,
+      dest:       est.destName   || est.dest,
+      originInput: est.origin,
+      destInput:   est.dest,
+      originGeo:  est.originGeo,
+      destGeo:    est.destGeo,
+      passengers:  est.passengers || 1,
+      isReturn:    est.isReturn   || false,
     });
   }
 
-  document.querySelectorAll('.line').forEach((el, i) => el.classList.toggle('active', i === idx));
+  // Mark active in sidebar
+  document.querySelectorAll('.history-item').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
 }
 
+// ── Result data store (for cert generation) ───────────────────────────────────
 let lastFreightResult = null;
 let lastTravelResult  = null;
 
+// ── Carbon Interface API ──────────────────────────────────────────────────────
 let ciApiKey = localStorage.getItem('ci_api_key') || '';
 
 const CI_TRANSPORT_MAP = { truck: 'truck', van: 'truck', air: 'plane', sea: 'ship', rail: 'train' };
@@ -1325,7 +2095,8 @@ const CI_TRANSPORT_MAP = { truck: 'truck', van: 'truck', air: 'plane', sea: 'shi
 async function calcWithCIApi(weightKg, distKm, freightMode) {
   const transportMethod = CI_TRANSPORT_MAP[freightMode];
   if (!transportMethod || !ciApiKey) return null;
-  const res = await fetch('https://www.carboninterface.com/api/v1/estimates', { signal: AbortSignal.timeout(8000), method: 'POST',
+  const res = await fetch('https://www.carboninterface.com/api/v1/estimates', {
+    method: 'POST',
     headers: { 'Authorization': `Bearer ${ciApiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       type: 'shipping',
@@ -1337,63 +2108,62 @@ async function calcWithCIApi(weightKg, distKm, freightMode) {
     }),
   });
   if (!res.ok) {
-    if (res.status === 401) throw new Error('Invalid Carbon Interface API key, check the carrier key');
+    if (res.status === 401) throw new Error('Invalid Carbon Interface API key — check Settings');
     throw new Error(`Carbon Interface API error (${res.status})`);
   }
   const data = await res.json();
   return data.data.attributes.carbon_kg;
 }
 
-let lastOpener = null;
-function openModal(id) {
-  lastOpener = document.activeElement;
-  const m = $(id);
-  m.classList.add('open');
-  m.querySelector('input:not([hidden]), button').focus();
-}
-function closeModal(id) {
-  const m = $(id);
-  if (!m.classList.contains('open')) return;
-  m.classList.remove('open');
-  lastOpener?.focus();
-}
-
+// ── Settings modal ────────────────────────────────────────────────────────────
 function openSettings() {
-  const keyEl = $('ci-api-key');
+  const keyEl = document.getElementById('ci-api-key');
   if (keyEl) keyEl.value = ciApiKey;
-  $('api-key-msg').textContent = '';
-  openModal('settings-modal');
+  document.getElementById('api-key-msg').textContent = '';
+  document.getElementById('settings-modal').classList.add('open');
 }
-function closeSettings() { closeModal('settings-modal'); }
+function closeSettings() {
+  document.getElementById('settings-modal').classList.remove('open');
+}
 function saveApiKey() {
-  const val = $('ci-api-key').value.trim();
+  const val = document.getElementById('ci-api-key').value.trim();
   ciApiKey = val;
-  const msgEl = $('api-key-msg');
+  const msgEl = document.getElementById('api-key-msg');
   if (val) {
     localStorage.setItem('ci_api_key', val);
-    msgEl.textContent = 'Key saved. Freight will use the Carbon Interface API.';
+    msgEl.textContent = 'Key saved — freight will use Carbon Interface API.';
+    msgEl.style.color = 'var(--color-success)';
   } else {
     localStorage.removeItem('ci_api_key');
-    msgEl.textContent = 'Key cleared. Using DEFRA 2023 factors.';
+    msgEl.textContent = 'Key cleared — using DEFRA 2023 factors.';
+    msgEl.style.color = 'var(--color-ink-muted)';
   }
-  updateFactorSource();
+  updateApiKeyDot();
   setTimeout(closeSettings, 1400);
 }
 function clearApiKey() {
-  $('ci-api-key').value = '';
+  document.getElementById('ci-api-key').value = '';
   ciApiKey = '';
   localStorage.removeItem('ci_api_key');
-  $('api-key-msg').textContent = 'Key cleared.';
-  updateFactorSource();
+  const msgEl = document.getElementById('api-key-msg');
+  msgEl.textContent = 'Key cleared.';
+  msgEl.style.color = 'var(--color-ink-muted)';
+  updateApiKeyDot();
 }
-function updateFactorSource() {
-  $('factor-source').textContent = ciApiKey ? 'Factors: Carbon Interface, key on file' : 'Factors: DEFRA 2023';
+function updateApiKeyDot() {
+  const dot = document.getElementById('api-key-dot');
+  if (dot) dot.classList.toggle('active', !!ciApiKey);
 }
 
+// ── CSV Import ────────────────────────────────────────────────────────────────
 let csvRows = [];
 
-function openCsvModal() { openModal('csv-modal'); }
-function closeCsvModal() { closeModal('csv-modal'); }
+function openCsvModal() {
+  document.getElementById('csv-modal').classList.add('open');
+}
+function closeCsvModal() {
+  document.getElementById('csv-modal').classList.remove('open');
+}
 
 function onCsvFileSelected(input) {
   if (input.files[0]) processCsvFile(input.files[0]);
@@ -1468,7 +2238,7 @@ async function processCsvFile(file) {
   }
 
   renderCsvResults();
-  progressEl.textContent = `Done. ${successCount} of ${dataRows.length} rows calculated successfully.`;
+  progressEl.textContent = `Done — ${successCount} of ${dataRows.length} rows calculated successfully.`;
 }
 
 function renderCsvResults() {
@@ -1480,7 +2250,7 @@ function renderCsvResults() {
   ).join('');
   document.getElementById('csv-results').innerHTML = `
     <table class="csv-results-table">
-      <thead><tr><th>#</th><th>Origin</th><th>Destination</th><th>Mode and class</th><th>Distance</th><th>CO₂e</th></tr></thead>
+      <thead><tr><th>#</th><th>Origin</th><th>Destination</th><th>Mode / Subtype</th><th>Distance</th><th>CO₂e</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     <div class="csv-total-row">
@@ -1515,9 +2285,10 @@ function clearCsvResults() {
   if (fi) fi.value = '';
 }
 
+// ── PDF Certificate ───────────────────────────────────────────────────────────
 function downloadCertificate(type) {
   const d = type === 'freight' ? lastFreightResult : lastTravelResult;
-  if (!d) { showToast('Nothing to certify yet. Declare emissions first.', 'error'); return; }
+  if (!d) { showToast('No result to certify — calculate first.', 'error'); return; }
 
   const certNo = 'CC-' + Date.now().toString(36).toUpperCase().slice(-8);
   const issuedDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
@@ -1535,17 +2306,17 @@ function downloadCertificate(type) {
       <tr><td>Routed distance</td><td>${Math.round(d.distKm).toLocaleString()} km</td></tr>
       <tr><td>Cargo weight</td><td>${d.weightT.toFixed(3)} t</td></tr>
       <tr><td>Emission factor</td><td>${d.ef} kg CO₂e / t·km</td></tr>
-      <tr><td><strong>Total CO₂e</strong></td><td><strong>${co2Val}</strong></td></tr>`;
+      <tr><td><strong>Total CO₂e</strong></td><td><strong style="color:#2e7d52">${co2Val}</strong></td></tr>`;
   } else {
     const paxNote = d.passengers > 1 ? ` (shared by ${d.passengers})` : '';
     tableRows = `
       <tr><td>Origin</td><td>${esc(d.origin)}</td></tr>
       <tr><td>Destination</td><td>${esc(d.dest)}</td></tr>
       <tr><td>Travel mode</td><td>${esc(d.modeLabel)}</td></tr>
-      <tr><td>Trip type</td><td>${d.isReturn ? 'Return' : 'One way'}</td></tr>
+      <tr><td>Trip type</td><td>${d.isReturn ? 'Return' : 'One-way'}</td></tr>
       <tr><td>Distance</td><td>${Math.round(d.distKm).toLocaleString()} km</td></tr>
       <tr><td>Emission factor</td><td>${d.ef} kg CO₂e / pax·km</td></tr>
-      <tr><td><strong>CO₂e per person${paxNote}</strong></td><td><strong>${co2Val}</strong></td></tr>`;
+      <tr><td><strong>CO₂e per person${paxNote}</strong></td><td><strong style="color:#2e7d52">${co2Val}</strong></td></tr>`;
   }
 
   const methodology = d.source === 'Carbon Interface API'
@@ -1553,97 +2324,92 @@ function downloadCertificate(type) {
     : 'Emissions calculated using DEFRA 2023 Greenhouse Gas Reporting Conversion Factors (UK Government).';
 
   const html = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><title>Carbon certificate ${certNo}</title>
-<link href="https://fonts.googleapis.com/css2?family=Khand:wght@500;600&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<html lang="en"><head><meta charset="UTF-8"><title>Carbon Certificate — ${certNo}</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'PT Sans',system-ui,sans-serif;background:#fff;color:#111;padding:56px 60px;max-width:820px;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.print-btn{display:block;width:fit-content;margin:0 auto 32px;padding:10px 28px;background:#1C2333;color:#fff;border:none;border-radius:2px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
-.print-btn:hover{background:#2A3350}
-.hd{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:20px;border-bottom:2.5px solid #2E6B4F;margin-bottom:32px}
-.brand{font-family:'Khand',sans-serif;font-size:30px;font-weight:600;color:#2E6B4F;letter-spacing:0.02em}
-.cert-no{font-size:12px;font-weight:700;color:#6B6A66;text-align:right;line-height:1.8}
-h1{font-family:'Khand',sans-serif;font-size:40px;font-weight:600;color:#2E6B4F;margin-bottom:8px}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#fff;color:#111;padding:56px 60px;max-width:820px;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.print-btn{display:block;width:fit-content;margin:0 auto 32px;padding:10px 28px;background:#2e7d52;color:#fff;border:none;border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+.print-btn:hover{background:#1a5c3a}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:20px;border-bottom:2.5px solid #1a4530;margin-bottom:32px}
+.brand{font-family:'Fraunces',Georgia,serif;font-size:26px;font-weight:500;color:#1a4530;letter-spacing:-0.03em}
+.brand-a{color:#2e7d52}
+.cert-no{font-size:11px;font-weight:600;letter-spacing:0.09em;text-transform:uppercase;color:#888;text-align:right;line-height:1.9}
+h1{font-family:'Fraunces',Georgia,serif;font-size:36px;font-weight:300;color:#1a4530;margin-bottom:8px;letter-spacing:-0.02em}
 .subtitle{font-size:13px;color:#666;margin-bottom:32px;line-height:1.6}
-.hero{background:#FBF9F3;border:2px solid #2E6B4F;padding:24px 32px;text-align:center;margin-bottom:28px}
-.co2{font-family:'Khand',sans-serif;font-size:44px;font-weight:600;color:#1C2333;line-height:1}
-.co2-route{margin-top:10px;font-size:15px;font-weight:700;color:#2E6B4F}
+.hero{background:#eef8f2;border:1px solid #b8ddc7;border-radius:12px;padding:28px 32px;text-align:center;margin-bottom:28px}
+.co2{font-family:'Fraunces',Georgia,serif;font-size:48px;font-weight:500;color:#2e7d52;letter-spacing:-0.03em;line-height:1}
+.co2-route{margin-top:10px;font-size:15px;font-weight:600;color:#1a4530}
 .co2-mode{margin-top:5px;font-size:12px;color:#666}
 table{width:100%;border-collapse:collapse;margin-bottom:24px}
-th{text-align:left;font-size:12px;font-weight:700;color:#6B6A66;padding:8px 12px;border-bottom:1px solid #d5d2c6}
+th{text-align:left;font-size:10px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#aaa;padding:8px 12px;border-bottom:1px solid #e5e5e5}
 td{padding:9px 12px;font-size:13px;border-bottom:1px solid #f0f0f0;color:#333}
 td:last-child{text-align:right;font-weight:500}
-.note{font-size:12px;color:#6B6A66;line-height:1.65;padding:10px 14px;background:#F1EFE7;margin-bottom:24px}
-.footer{display:flex;justify-content:space-between;padding-top:18px;border-top:1px solid #e0e0e0;font-size:12px;color:#6B6A66}
+.note{font-size:11px;color:#888;line-height:1.65;padding:10px 14px;background:#f8f8f8;border-radius:6px;margin-bottom:24px}
+.footer{display:flex;justify-content:space-between;padding-top:18px;border-top:1px solid #e0e0e0;font-size:11px;color:#bbb}
 @media print{.print-btn{display:none!important}}
-
 </style></head>
 <body>
-<button class="print-btn" onclick="window.print()">Print or save as PDF</button>
+<button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
 <div class="hd">
-  <div class="brand">CargoCarbon</div>
-  <div class="cert-no">Certificate no. ${certNo}<br>Issued ${issuedDate}<br>CargoCarbon emissions declaration</div>
+  <div class="brand">CargoCarbon<span class="brand-a">.</span></div>
+  <div class="cert-no">Certificate No. ${certNo}<br>Issued: ${issuedDate}<br>CargoCarbon CO₂e Estimator</div>
 </div>
-<h1>Carbon emissions certificate</h1>
+<h1>Carbon Emissions Certificate</h1>
 <p class="subtitle">This certificate documents the estimated CO₂ equivalent emissions for the ${type === 'freight' ? 'freight shipment' : 'personal journey'} described below, issued for ESG reporting and regulatory compliance purposes.</p>
 <div class="hero">
   <div class="co2">${co2Val}</div>
   <div class="co2-route">${esc(d.origin)} → ${esc(d.dest)}</div>
-  <div class="co2-mode">${esc(d.modeLabel)}${d.isReturn ? ', return trip' : ''}</div>
+  <div class="co2-mode">${esc(d.modeLabel)}${d.isReturn ? ' · Return trip' : ''}</div>
 </div>
-<table><thead><tr><th>Item</th><th>Value</th></tr></thead><tbody>${tableRows}</tbody></table>
+<table><thead><tr><th>Parameter</th><th>Value</th></tr></thead><tbody>${tableRows}</tbody></table>
 <div class="note">${methodology}</div>
 <div class="footer">
-  <span>Written by CargoCarbon, carbon estimator for logistics</span>
+  <span>Generated by CargoCarbon · carbon estimator for logistics</span>
   <span>${issuedDate}</span>
 </div>
 </body></html>`;
 
   const w = window.open('', '_blank', 'width=900,height=980,scrollbars=yes');
-  if (!w) { showToast('Pop-up blocked. Allow pop-ups for this site to print certificates.', 'error'); return; }
+  if (!w) { showToast('Pop-up blocked — allow pop-ups for this site to download certificates.', 'error'); return; }
   w.document.write(html);
   w.document.close();
 }
 
+// ── Init ──────────────────────────────────────────────────────────────────────
 function init() {
-  document.querySelectorAll('.rg[data-kind="tick"], .rg[data-kind="strike"]').forEach(rgBuild);
+  // Populate freight subtypes
   onFreightModeChange();
+  // Populate travel subtypes
   onTravelModeChange();
+  // Render history
   renderHistory();
-  updateFactorSource();
-  renderTwins();
+  // Reflect saved API key in badge
+  updateApiKeyDot();
 
-  const dropZone = $('csv-drop-zone');
-  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
-  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
-  dropZone.addEventListener('drop', e => {
-    e.preventDefault(); dropZone.classList.remove('drag-over');
-    const file = e.dataTransfer.files[0]; if (file) processCsvFile(file);
-  });
+  // CSV drag-and-drop
+  const dropZone = document.getElementById('csv-drop-zone');
+  if (dropZone) {
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault(); dropZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0]; if (file) processCsvFile(file);
+    });
+  }
 
+  // Close modals on overlay backdrop click
   document.addEventListener('click', e => {
     if (e.target.id === 'settings-modal') closeSettings();
     if (e.target.id === 'csv-modal') closeCsvModal();
   });
+  // Close on Escape key
   document.addEventListener('keydown', e => {
-    const open = document.querySelector('.modal-overlay.open');
-    if (!open) return;
-    if (e.key === 'Escape') { closeSettings(); closeCsvModal(); return; }
-    if (e.key !== 'Tab') return;
-    const items = [...open.querySelectorAll('button, input:not([hidden]), a[href]')].filter(el => !el.disabled && el.offsetParent !== null);
-    const first = items[0], last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    if (e.key === 'Escape') { closeSettings(); closeCsvModal(); }
   });
-
-  const unlock = () => document.documentElement.classList.remove('booting');
-  Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(unlock);
 }
 
 init();
-
 </script>
-<script src="../_shared/apps.js" defer></script>
-<script src="../_shared/kit.js" defer></script>
 </body>
 </html>

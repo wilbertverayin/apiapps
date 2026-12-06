@@ -3,519 +3,1154 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Parity rule: price every country from one list price</title>
+<title>GeoPrice — IP-Based PPP Pricing Suggester</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600&family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/kit.css">
 <style>
+/* Hallmark · macrostructure: Long Document · nav: N13 */
+
+/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
 html { overflow-x: clip; }
+
 body {
   overflow-x: clip;
-  background: var(--alu);
-  color: var(--ground-ink);
-  font: 400 var(--text-base)/1.5 var(--font-body);
-  font-variant-numeric: tabular-nums lining-nums;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
-button, input { font: inherit; color: inherit; }
-button { cursor: pointer; background: none; border: 0; }
-a { color: inherit; }
-[hidden] { display: none !important; }
+
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+
 :focus-visible {
-  outline: 2px solid var(--ground-ink);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--alu);
-}
-.rule :focus-visible, .rulewrap :focus-visible { outline-color: var(--engrave); }
-.sr-only {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
 }
 
-.plate-wrap { position: sticky; top: 0; z-index: 50; }
-.plate {
-  position: relative; z-index: 2;
-  display: flex; align-items: center; gap: var(--space-4);
-  min-height: 44px; padding: var(--space-2) clamp(16px, 3vw, 32px);
-  background: var(--alu-2);
-  border-bottom: 1px solid var(--ground-line);
+/* ── N13 Inline ⌘K-pill nav ── */
+.nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 200;
+  height: 52px;
+  background: var(--color-paper);
+  border-bottom: 1px solid var(--color-border);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 var(--space-6);
+  gap: var(--space-4);
 }
-.plate h1 { display: flex; align-items: baseline; gap: var(--space-2) var(--space-4); flex-wrap: wrap; font-weight: 400; }
-.wordmark { font: 600 1.3125rem/1 var(--font-display); letter-spacing: -0.01em; }
-.instr { font-size: var(--text-sm); color: var(--ground-muted); }
-.plate-no { font-size: var(--text-sm); color: var(--ground-muted); white-space: nowrap; }
-.nav-back { margin-left: auto; font-size: var(--text-sm); color: var(--ground-muted); text-decoration: none; padding: var(--space-2) 0; white-space: nowrap; }
-.nav-back:hover { color: var(--ground-ink); text-decoration: underline; text-underline-offset: 3px; }
 
-.toast {
-  position: absolute; z-index: 1; top: 100%; right: clamp(16px, 3vw, 32px);
-  max-width: min(380px, calc(100vw - 32px));
-  padding: 10px 14px;
-  background: var(--ground-ink); color: var(--alu);
-  font-size: var(--text-sm); font-weight: 500;
-  transform: translateY(-110%); opacity: 0; pointer-events: none;
-  transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+.nav-wordmark {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  white-space: nowrap;
 }
-.toast.show { transform: none; opacity: 1; }
-.toast.error { border-left: 4px solid var(--fault); }
+.nav-wordmark span { color: var(--color-accent); }
 
-.instrument {
-  scroll-margin-top: 56px;
-  display: grid; grid-template-columns: 272px minmax(0, 1fr) 248px;
-  min-height: 308px;
-  border-bottom: 1px solid var(--ground-line);
+.nav-search-pill {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: var(--space-1) var(--space-5);
+  min-width: 220px;
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  background: var(--color-paper);
 }
-.cap {
-  background: var(--alu-2);
-  padding: var(--space-5);
-  display: flex; flex-direction: column; justify-content: center; gap: var(--space-4);
-}
-.cap-left { border-right: 1px solid var(--ground-line); }
-.cap-right { border-left: 1px solid var(--ground-line); }
-.cap-sentence { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); font: 500 1.375rem/1.3 var(--font-display); }
-.cap-sentence .small { font: 400 var(--text-sm)/1.3 var(--font-body); color: var(--ground-muted); flex-basis: 100%; }
-.engraved {
-  background: transparent; border: 0; border-bottom: 2px solid var(--ground-muted); border-radius: 0;
-  font: 500 1.375rem/1.2 var(--font-display); padding: 2px 2px;
-  color: var(--ground-ink);
-}
-.engraved:hover { border-bottom-color: var(--ground-ink); }
-.engraved::placeholder { color: var(--ground-muted); opacity: 1; }
-#product-name { field-sizing: content; min-width: 7ch; max-width: 100%; }
-.stepper { display: inline-flex; align-items: center; gap: var(--space-1); }
-.stepper .cur { font: 500 1.375rem/1 var(--font-display); color: var(--ground-muted); margin-right: 2px; }
-#base-price { width: 4.2ch; text-align: center; -moz-appearance: textfield; appearance: textfield; }
-#base-price::-webkit-outer-spin-button, #base-price::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.step {
-  width: 32px; height: 32px; display: inline-grid; place-items: center;
-  border: 1.5px solid var(--ground-ink); border-radius: 2px;
-  font: 500 1.125rem/1 var(--font-body);
-}
-.step:hover { background: var(--ground-ink); color: var(--alu); }
 
-.cap-title { font-size: var(--text-sm); font-weight: 600; color: var(--ground-muted); }
-.scale-select { display: flex; flex-direction: column; border: 1.5px solid var(--ground-ink); border-radius: 2px; }
-.seg { position: relative; display: block; padding: 7px 12px; cursor: pointer; border-top: 1px solid var(--ground-line); }
-.seg:first-child { border-top: 0; }
-.seg input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.seg-name { display: block; font-weight: 600; font-size: var(--text-sm); }
-.seg-sub { display: block; font-size: var(--text-xs); color: var(--ground-muted); }
-.seg.selected { background: var(--ground-ink); color: var(--alu); }
-.seg.selected .seg-sub { color: var(--alu); opacity: 0.85; }
-.seg:has(input:focus-visible) { outline: 2px solid var(--ground-ink); outline-offset: 2px; box-shadow: 0 0 0 4px var(--alu); z-index: 2; }
-.legend { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-xs); color: var(--ground-muted); }
-.legend li { display: flex; align-items: center; gap: var(--space-2); }
-.lg { flex: none; width: 14px; height: 14px; display: inline-block; position: relative; }
-.lg-hair::before { content: ""; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: var(--hairline); }
-.lg-pin::before { content: ""; position: absolute; left: 2px; top: 0; width: 10px; height: 14px; background: var(--pin); clip-path: polygon(50% 0, 100% 24%, 100% 100%, 0 100%, 0 24%); }
-.lg-tick::before { content: ""; position: absolute; left: 6.5px; top: 0; bottom: 0; width: 1px; background: var(--ground-ink); }
-
-.rulewrap { position: relative; min-width: 0; height: 308px; padding-top: 96px; }
-.rule {
-  position: relative; height: 212px; display: flex; flex-direction: column;
-  color: var(--engrave);
-  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.5), inset 0 -1px 0 oklch(0% 0 0 / 0.3);
+.nav-back {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  text-align: right;
+  justify-self: end;
+  white-space: nowrap;
+  transition: color 0.15s var(--ease-out);
 }
-.stock { position: relative; flex: none; background: var(--rule-yellow); }
-.stock-top { height: 48px; }
-.stock-bot { height: 56px; }
-.slide {
-  position: relative; flex: none; height: 108px; background: var(--rule-yellow-2);
-  box-shadow: inset 0 1px 0 oklch(0% 0 0 / 0.25), inset 0 -1px 0 oklch(0% 0 0 / 0.25);
+.nav-back:hover { color: var(--color-ink); }
+.nav-back:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
-.sm { position: absolute; bottom: 0; width: 1px; background: var(--engrave); }
-.sm.minor { opacity: 0.55; }
-.sl { position: absolute; top: 6px; translate: -50% 0; font-size: 11px; line-height: 14px; font-weight: 500; white-space: nowrap; }
-.sl.list { font-weight: 600; }
-.notch { position: absolute; bottom: 0; width: 0; height: 0; }
-.notch::after { content: ""; position: absolute; left: -4px; bottom: 0; border: 4px solid transparent; border-bottom-color: var(--engrave); border-top: 0; }
 
-.tick, .cursor, .pin { transition: transform var(--dur-base) var(--ease-out); }
-.detents .tick { transition-timing-function: cubic-bezier(0.34, 1.45, 0.64, 1); }
-.has-motion .tick, .has-motion .cursor, .has-motion .pin, .instant .tick, .instant .cursor, .instant .pin { transition: none; }
-.tick { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.tick .stem { position: absolute; left: -0.5px; top: 0; width: 1px; height: var(--len); background: var(--engrave); }
-.tick .lab { position: absolute; left: -10px; width: 20px; top: calc(var(--len) + 1px); text-align: center; font-size: 11px; line-height: 14px; font-weight: 500; }
-.tick.nolab .lab { display: none; }
-.tick.held .stem { background: var(--pin-rule); width: 2px; left: -1px; }
-.tick.visitor .stem { background: var(--hairline-rule); width: 2px; left: -1px; }
-.tick.visitor .lab { font-weight: 600; text-decoration: underline; text-decoration-color: var(--hairline-rule); text-decoration-thickness: 2px; text-underline-offset: 2px; }
-
-.pin { position: absolute; left: -14px; top: 5px; width: 28px; height: 42px; cursor: ew-resize; touch-action: none; }
-.pin::before { content: ""; position: absolute; left: 6px; top: 0; width: 16px; height: 100%; background: var(--pin-rule); clip-path: polygon(50% 0, 100% 20%, 100% 100%, 0 100%, 0 20%); }
-.pin .pl { position: absolute; top: 14px; left: 32px; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 16px; }
-.pin.lab-left .pl { left: auto; right: 32px; }
-
-.cursor { position: absolute; left: 0; top: 0; width: 0; height: 100%; z-index: 20; pointer-events: none; }
-.glass { position: absolute; left: -30px; width: 60px; top: 96px; bottom: 0; background: oklch(100% 0 0 / 0.22); border: 1px solid oklch(100% 0 0 / 0.55); border-top: 0; }
-.hair { position: absolute; left: -1px; width: 2px; top: 8px; bottom: 0; background: var(--hairline-rule); }
-.hit { position: absolute; left: -14px; width: 28px; top: 96px; bottom: 0; pointer-events: auto; cursor: ew-resize; touch-action: none; }
-.winbox {
-  position: absolute; top: 8px; left: 1px; width: 244px; min-height: 84px;
-  background: var(--glass); color: var(--engrave);
-  border: 1px solid var(--engrave); border-left: 0;
-  pointer-events: auto;
+/* ── Long Document layout ── */
+.doc {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(52px + var(--space-10)) var(--space-6) var(--space-12);
 }
-.cursor.flip .winbox { left: auto; right: 1px; border-left: 1px solid var(--engrave); border-right: 0; }
-.win { padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
-.win-where { display: flex; gap: 6px; align-items: baseline; font: 600 0.9375rem/1.2 var(--font-display); }
-.win-price { font: 600 1.75rem/1.05 var(--font-display); letter-spacing: -0.01em; }
-.win-price small { font: 400 var(--text-xs)/1 var(--font-body); color: var(--engrave-muted); margin-left: 4px; letter-spacing: 0; }
-.win-meta { font-size: var(--text-xs); line-height: 1.35; color: var(--engrave-muted); }
-.win-meta.err { color: var(--fault); font-weight: 600; }
-.win-title { font: 600 1.25rem/1.15 var(--font-display); }
-.nudge { display: none; }
 
-.reading {
-  max-width: 1180px; margin: 0 auto;
-  padding: var(--space-12) clamp(16px, 3vw, 32px) var(--space-10);
-  display: grid; grid-template-columns: 7fr 5fr; gap: var(--space-12);
+.doc-title {
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+  font-style: normal;
+  line-height: 1.15;
+  margin-bottom: var(--space-3);
 }
-.reading #visitor-card { min-height: 13rem; }
-.reading > *, .back-in > * { min-width: 0; }
-.reading-flag { display: block; font-size: 1.5rem; line-height: 1; margin-bottom: var(--space-2); }
-.reading-main { font: 500 2rem/1.18 var(--font-display); letter-spacing: -0.015em; text-wrap: balance; }
-.reading-main span[id] { font-weight: 600; }
-.reading-sub { margin-top: var(--space-3); color: var(--ground-muted); }
-.reading-empty .lead { display: block; font: 600 2rem/1.15 var(--font-display); letter-spacing: -0.015em; margin-bottom: var(--space-2); }
-.reading-empty p { font-size: var(--text-md); color: var(--ground-muted); max-width: 46ch; }
-.reading-actions { margin-top: var(--space-4); }
-.aim { margin-top: var(--space-8); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); }
-.aim label { font-weight: 500; }
-.aim .field { font: 400 1.0625rem/1.3 var(--font-body); width: min(100%, 14ch); }
-.or-group { white-space: nowrap; }
-.field-error { flex-basis: 100%; display: none; color: var(--fault); font-size: var(--text-sm); font-weight: 500; }
-.field-error.visible { display: block; }
-.engraved.is-error { border-bottom-color: var(--fault); }
-.status-msg { margin-top: var(--space-3); min-height: 1.5em; font-size: var(--text-sm); color: var(--ground-muted); }
-.status-msg.success { color: var(--ground-ink); }
 
-.quota { margin-top: var(--space-5); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); font-size: var(--text-sm); color: var(--ground-muted); }
-.groove { order: 3; flex-basis: 100%; height: 3px; background: var(--ground-line); }
-.groove div { height: 100%; background: var(--ground-ink); transform-origin: left; transition: transform var(--dur-base) var(--ease-out); }
-.groove div.danger { background: var(--fault); }
-
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
-  min-height: 36px; padding: 0 var(--space-4);
-  border: 1.5px solid var(--ground-ink); border-radius: 2px;
-  font-size: var(--text-sm); font-weight: 600; white-space: nowrap;
-  color: var(--ground-ink);
+.doc-desc {
+  font-size: var(--text-base);
+  color: var(--color-ink-muted);
+  line-height: 1.6;
+  margin-bottom: var(--space-6);
 }
-.btn:hover { background: var(--ground-ink); color: var(--alu); }
-.btn.primary { background: var(--ground-ink); color: var(--alu); }
-.btn.primary:hover { background: transparent; color: var(--ground-ink); }
-.btn.quiet { border-color: var(--ground-line); font-weight: 500; }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.link { text-decoration: underline; text-underline-offset: 3px; font-weight: 500; min-height: 24px; }
-.link:hover { text-decoration-thickness: 2px; }
-.link:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.booklet-tabs { display: flex; gap: 2px; padding-left: var(--space-4); flex-wrap: wrap; }
-.tab {
-  position: relative; padding: 8px 14px; margin-bottom: -1px;
-  border: 1px solid var(--ground-line); border-bottom: 0; border-radius: 2px 2px 0 0;
-  background: var(--alu); color: var(--ground-muted);
-  font-size: var(--text-sm); font-weight: 500;
+.doc-rule {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin-bottom: var(--space-8);
 }
-.tab:hover { color: var(--ground-ink); }
-.tab.active { background: var(--alu-2); color: var(--ground-ink); font-weight: 600; z-index: 1; }
-.booklet-plate { background: var(--alu-2); border: 1px solid var(--ground-line); padding: var(--space-4); }
+
+/* ── Document sections ── */
+.doc-section {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-6);
+  margin-bottom: var(--space-8);
+}
+
+.doc-section-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--color-ink);
+  font-style: normal;
+  margin-bottom: var(--space-5);
+}
+
+/* ── Form fields ── */
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.field-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  display: block;
+}
+
+.input-field {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-3);
+  width: 100%;
+  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+}
+.input-field:hover { border-color: var(--color-accent-line); }
+.input-field:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 0;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-bg);
+}
+.input-field:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-bg); }
+.input-field::placeholder { color: var(--color-ink-muted); }
+.input-field[type="number"] { font-variant-numeric: tabular-nums; }
+
+.input-prefix-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.input-prefix {
+  position: absolute;
+  left: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  pointer-events: none;
+  font-weight: 500;
+}
+.input-prefix-wrap .input-field {
+  padding-left: calc(var(--space-3) + 14px);
+}
+
+.input-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+.input-row .input-field { flex: 1; min-width: 0; }
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+/* ── Strategy options ── */
+.strategy-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.strategy-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+  transition: border-color 0.12s var(--ease-out), background 0.12s var(--ease-out);
+}
+.strategy-option:hover { background: var(--color-accent-subtle); border-color: var(--color-accent-line); }
+.strategy-option:focus-within { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.strategy-option input[type="radio"] { margin-top: 3px; accent-color: var(--color-accent); flex-shrink: 0; }
+.strategy-option.selected { border-color: var(--color-accent); background: var(--color-accent-subtle); }
+
+.strategy-name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink);
+  display: block;
+  font-style: normal;
+}
+.strategy-desc {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+/* ── Buttons ── */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-accent);
+  color: var(--color-paper);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out), opacity 0.15s var(--ease-out);
+  white-space: nowrap;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px var(--color-accent-bg); }
+.btn-primary:active { transform: translateY(0); box-shadow: none; }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-primary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: transparent;
+  color: var(--color-accent);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border: 1px solid var(--color-accent-line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
+  white-space: nowrap;
+}
+.btn-secondary:hover { background: var(--color-accent-subtle); border-color: var(--color-accent); }
+.btn-secondary:active { background: var(--color-accent-subtle); }
+.btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-secondary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.lookup-actions {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.lookup-ip-group {
+  display: flex;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 240px;
+}
+.lookup-ip-group .input-field { flex: 1; }
+
+.calculate-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  margin-top: var(--space-2);
+}
+
+/* ── Visitor card ── */
+.visitor-card {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5) var(--space-6);
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+  min-height: 88px;
+}
+
+.visitor-empty {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  font-style: normal;
+  line-height: 1.5;
+}
+
+.visitor-flag {
+  font-size: 2.5rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.visitor-info { flex: 1; min-width: 140px; }
+
+.visitor-country {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+  font-style: normal;
+}
+
+.visitor-city {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  margin-top: 2px;
+}
+
+.visitor-stats {
+  display: flex;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+}
+
+.visitor-stat { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+
+.visitor-stat-val {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  font-style: normal;
+}
+.visitor-stat-val.accent { color: var(--color-accent); }
+.visitor-stat-val.warn { color: var(--color-warn); }
+
+.visitor-stat-label {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+
+/* ── Sort controls ── */
+.sort-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.sort-label {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
+  white-space: nowrap;
+}
+.sort-btn:hover { color: var(--color-ink); background: var(--color-paper); border-color: var(--color-accent-line); }
+.sort-btn:active { background: var(--color-accent-subtle); }
+.sort-btn.active { color: var(--color-accent); background: var(--color-accent-subtle); border-color: var(--color-accent-line); }
+.sort-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.sort-arrow { font-size: 10px; }
+
+/* ── Pricing table ── */
+.pricing-table-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  overflow-x: auto;
+}
+
+.pricing-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 560px;
+}
+
+.pricing-table thead th {
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-paper-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.pricing-table thead th.right { text-align: right; }
+
+.pricing-table tbody tr {
+  border-bottom: 1px solid var(--color-border);
+  transition: background 0.1s var(--ease-out);
+  cursor: pointer;
+}
+.pricing-table tbody tr:last-child { border-bottom: none; }
+.pricing-table tbody tr:hover { background: var(--color-paper-2); }
+.pricing-table tbody tr.is-visitor { background: var(--color-accent-subtle); }
+.pricing-table tbody tr.is-visitor:hover { background: var(--color-accent-subtle); filter: brightness(0.97); }
+
+.pricing-table tbody td {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  vertical-align: middle;
+}
+.pricing-table tbody td.right { text-align: right; font-variant-numeric: tabular-nums; }
+.pricing-table tbody td.mono { font-variant-numeric: tabular-nums; }
+
+.country-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.country-flag { font-size: 1.15rem; line-height: 1; }
+
+.country-name { font-weight: 500; }
+
+.visitor-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-line);
+  border-radius: 10px;
+  padding: 1px 6px;
+}
+
+.ppp-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ppp-bar {
+  flex: 1;
+  max-width: 72px;
+  height: 6px;
+  background: var(--color-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.ppp-bar-fill {
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: 3px;
+  transition: width 0.3s var(--ease-out);
+}
+
+.ppp-bar-fill.low { background: var(--color-danger); }
+.ppp-bar-fill.mid { background: var(--color-warn); }
+
+.ppp-index {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+}
+
+.price-suggest {
+  font-weight: 700;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.discount-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+.discount-badge.low  { background: var(--color-paper-2); color: var(--color-success); border: 1px solid var(--color-border); }
+.discount-badge.mid  { background: var(--color-paper-2); color: var(--color-warn); border: 1px solid var(--color-border); }
+.discount-badge.high { background: var(--color-paper-2); color: var(--color-danger); border: 1px solid var(--color-border); }
+.discount-badge.none { background: var(--color-paper-2); color: var(--color-ink-muted); border: 1px solid var(--color-border); }
+
+.local-currency {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Row expand — snippet */
+.snippet-row { display: none; background: var(--color-paper-2); }
+.snippet-row.open { display: table-row; }
+
+.snippet-cell {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.snippet-code {
+  font-family: 'SFMono-Regular', 'Consolas', monospace;
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  white-space: pre;
+  overflow-x: auto;
+  display: block;
+}
+
+/* ── Tier chart ── */
+.tier-chart {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.tier-chart-head {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-paper-2);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+.tier-rows { padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+
+.tier-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tier-price {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+  font-style: normal;
+}
+
+.tier-bar-track {
+  flex: 1;
+  height: 28px;
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+.tier-bar-fill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  background: var(--color-accent-subtle);
+  border-right: 2px solid var(--color-accent);
+  display: flex;
+  align-items: center;
+  padding-left: var(--space-2);
+  transition: width 0.4s var(--ease-out);
+}
+
+.tier-bar-flags {
+  font-size: 1rem;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.tier-count {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  min-width: 80px;
+  text-align: right;
+}
+
+/* ── Code generator ── */
+.code-gen-panel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.code-gen-head {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-paper-2);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.code-gen-title {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+  font-style: normal;
+}
+
+.framework-tabs {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.framework-tab {
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
+  white-space: nowrap;
+}
+.framework-tab:hover { color: var(--color-ink); background: var(--color-paper); }
+.framework-tab:active { background: var(--color-accent-subtle); }
+.framework-tab.active { color: var(--color-accent); background: var(--color-accent-subtle); border-color: var(--color-accent-line); }
+.framework-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.code-gen-body { padding: var(--space-4); position: relative; }
+
 .code-output {
-  font: 400 12px/1.65 var(--font-mono); font-variant-numeric: normal;
-  background: var(--alu); border: 1px solid var(--ground-line);
-  padding: var(--space-3) var(--space-4); white-space: pre; overflow: auto; max-height: 340px; tab-size: 2;
-}
-.booklet-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
-
-.index { max-width: 1180px; margin: 0 auto; padding: var(--space-8) clamp(16px, 3vw, 32px) var(--space-12); }
-.index-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: var(--space-4); margin-bottom: var(--space-4); }
-.index h2, .back h2 { font: 600 1.75rem/1.1 var(--font-display); letter-spacing: -0.01em; }
-.index-head p { margin-top: var(--space-2); color: var(--ground-muted); max-width: 52ch; }
-.sort { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.sort-label { font-size: var(--text-sm); color: var(--ground-muted); margin-right: var(--space-1); }
-.sort-btn { padding: 6px 12px; border: 1px solid var(--ground-line); border-radius: 2px; font-size: var(--text-sm); font-weight: 500; }
-.sort-btn:hover { border-color: var(--ground-ink); }
-.sort-btn[aria-pressed="true"] { background: var(--ground-ink); color: var(--alu); border-color: var(--ground-ink); }
-.sort-btn .dir { font-weight: 400; opacity: 0.85; }
-.index-table { width: 100%; border-collapse: collapse; border-top: 2px solid var(--ground-ink); }
-.index-table thead th { text-align: left; font-size: var(--text-sm); font-weight: 600; color: var(--ground-muted); padding: 10px 12px; border-bottom: 1px solid var(--ground-line); }
-.index-table .num { text-align: right; }
-.index-table td { padding: 9px 12px; border-bottom: 1px solid var(--ground-line); vertical-align: middle; }
-.band td { padding: 0; background: var(--alu-2); }
-.band-toggle { display: flex; width: 100%; align-items: center; gap: var(--space-3); padding: 12px; text-align: left; font: 600 1.0625rem/1.2 var(--font-display); }
-.band-toggle::before { content: ""; flex: none; border: 5px solid transparent; border-right: 0; border-left: 7px solid currentColor; transition: transform var(--dur-fast) var(--ease-out); }
-.band-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
-.band-toggle .count { font: 400 var(--text-sm)/1 var(--font-body); color: var(--ground-muted); }
-.band-toggle .here { margin-left: auto; font: 500 var(--text-sm)/1 var(--font-body); }
-.band-toggle .here::before { content: ""; display: inline-block; width: 2px; height: 12px; background: var(--hairline); margin-right: 6px; vertical-align: -1px; }
-.pick { font-weight: 500; text-align: left; display: inline-flex; gap: var(--space-2); align-items: center; min-height: 24px; }
-.pick:hover { text-decoration: underline; text-underline-offset: 3px; }
-.is-visitor td:first-child { box-shadow: inset 3px 0 0 var(--hairline); }
-.is-cursor { background: var(--alu-2); }
-.you { font-size: var(--text-xs); color: var(--ground-muted); }
-.pays { font-weight: 600; }
-.held { display: inline-block; width: 8px; height: 11px; margin-left: 6px; background: var(--pin); clip-path: polygon(50% 0, 100% 24%, 100% 100%, 0 100%, 0 24%); vertical-align: -1px; }
-.snip-btn { font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 3px; min-height: 24px; }
-.snip-btn[aria-expanded="true"] { font-weight: 600; }
-.snippet-code { display: block; font: 400 12px/1.6 var(--font-mono); font-variant-numeric: normal; white-space: pre; overflow-x: auto; padding: 8px 12px; background: var(--alu-2); }
-.snippet-row td { padding: 0; }
-
-.back { background: var(--alu-2); border-top: 1px solid var(--ground-line); padding: var(--space-12) clamp(16px, 3vw, 32px) calc(var(--space-12) + 72px); }
-.back-in { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 7fr 5fr; gap: var(--space-12); }
-.back ol { margin-top: var(--space-4); padding-left: 1.25rem; display: flex; flex-direction: column; gap: var(--space-2); max-width: 56ch; }
-.back p { margin-top: var(--space-4); color: var(--ground-muted); }
-.back .btn { margin-top: var(--space-5); }
-
-@media (max-width: 1100px) {
-  .instrument { grid-template-columns: 232px minmax(0, 1fr) 216px; }
-  .cap { padding: var(--space-4); }
+  font-family: 'SFMono-Regular', 'Consolas', monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--color-ink);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  white-space: pre;
+  overflow-x: auto;
+  max-height: 320px;
+  overflow-y: auto;
+  tab-size: 2;
 }
 
-@media (max-width: 900px) {
-  .reading, .back-in { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+.btn-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-accent);
+  background: transparent;
+  border: 1px solid var(--color-accent-line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
+  white-space: nowrap;
+}
+.btn-copy:hover { background: var(--color-accent-subtle); border-color: var(--color-accent); }
+.btn-copy:active { background: var(--color-accent-subtle); }
+.btn-copy.copied { color: var(--color-success); border-color: var(--color-success); }
+.btn-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* ── Doc footer ── */
+.doc-footer {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
 }
 
-@media (max-width: 720px) {
-  .plate { flex-wrap: wrap; row-gap: 2px; padding-top: var(--space-2); padding-bottom: var(--space-2); }
-  .instrument { display: block; border-bottom: 0; min-height: 0; }
-  .cap { padding: var(--space-4); }
-  .cap-left, .cap-right { border: 0; border-bottom: 1px solid var(--ground-line); }
-  .scale-select { flex-direction: row; }
-  .seg { flex: 1; border-top: 0; border-left: 1px solid var(--ground-line); padding: 8px 8px; text-align: center; }
-  .seg:first-child { border-left: 0; }
-  .seg-sub { display: none; }
-  .legend { flex-direction: row; flex-wrap: wrap; gap: 6px 14px; }
-  .rulewrap { height: 560px; padding: 0; margin: var(--space-4) 16px 0; }
-  .rule { position: absolute; left: 0; top: 0; bottom: 0; width: 120px; height: auto; flex-direction: row; }
-  .stock-top { width: 34px; height: auto; }
-  .slide { width: 58px; height: auto; box-shadow: inset 1px 0 0 oklch(0% 0 0 / 0.25), inset -1px 0 0 oklch(0% 0 0 / 0.25); }
-  .stock-bot { width: 28px; height: auto; }
-  .sm { bottom: auto; left: auto; right: 0; width: var(--h); height: 1px; }
-  .sl { top: auto; left: 3px; translate: 0 -50%; }
-  .notch::after { left: auto; right: 0; bottom: auto; top: -4px; border: 4px solid transparent; border-right-color: var(--engrave); border-left: 0; }
-  .tick .stem { left: 0; top: -0.5px; width: var(--len); height: 1px; }
-  .tick.held .stem, .tick.visitor .stem { width: var(--len); height: 2px; left: 0; top: -1px; }
-  .tick .lab { left: calc(var(--len) + 2px); top: -7px; width: auto; text-align: left; }
-  .pin { left: 0; top: -14px; width: 28px; height: 28px; }
-  .pin::before { left: 2px; top: 5px; width: 20px; height: 18px; clip-path: polygon(0 50%, 24% 0, 100% 0, 100% 100%, 24% 100%); }
-  .pin .pl { top: 6px; left: 34px; }
-  .pin.lab-left .pl { left: 34px; right: auto; }
-  .cursor { width: 100%; height: 0; }
-  .glass { left: 0; width: 120px; top: -16px; bottom: auto; height: 32px; border-top: 1px solid oklch(100% 0 0 / 0.55); border-left: 0; }
-  .hair { left: 0; right: 0; width: auto; top: -1px; height: 2px; bottom: auto; }
-  .hit { left: 0; width: 120px; top: -14px; height: 28px; bottom: auto; cursor: ns-resize; }
-  .winbox { left: 132px; right: 0; width: auto; top: var(--wy, -40px); min-height: 84px; border: 1px solid var(--engrave); border-left: 2px solid var(--hairline-rule); }
-  .cursor.flip .winbox { left: 132px; right: 0; border-left: 2px solid var(--hairline-rule); border-right: 1px solid var(--engrave); }
-  .nudge { display: flex; border-top: 1px solid var(--engrave); }
-  .nudge button { flex: 1; min-height: 40px; font-size: var(--text-sm); font-weight: 600; color: var(--engrave); }
-  .nudge button + button { border-left: 1px solid var(--engrave); }
-  .nudge button:hover { background: var(--engrave); color: var(--glass); }
-  .reading { padding-top: var(--space-8); }
-  .reading-main, .reading-empty .lead { font-size: 1.625rem; }
-  .reading #visitor-card { min-height: 15rem; }
+.btn-export {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: color 0.12s var(--ease-out), border-color 0.12s var(--ease-out), background 0.12s var(--ease-out);
+  white-space: nowrap;
+}
+.btn-export:hover { color: var(--color-ink); border-color: var(--color-accent-line); background: var(--color-accent-subtle); }
+.btn-export:active { background: var(--color-accent-subtle); }
+.btn-export:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-  .index-table, .index-table tbody { display: block; }
-  .index-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .index-table tr.band { display: block; }
-  .index-table tr.row { display: grid; grid-template-columns: auto auto 1fr auto; gap: 2px 14px; padding: 10px 12px; border-bottom: 1px solid var(--ground-line); }
-  .index-table tr.row td { display: block; padding: 0; border: 0; font-size: var(--text-sm); }
-  .index-table tr.row td.c-name { grid-column: 1 / 4; font-size: var(--text-base); }
-  .index-table tr.row td.c-pays { grid-column: 4; text-align: right; font-size: var(--text-md); }
-  .index-table tr.row td.c-local { white-space: nowrap; }
-  .index-table tr.row td.c-off::before { content: "Off list "; color: var(--ground-muted); }
-  .index-table tr.row td.c-local::before { content: "Local "; color: var(--ground-muted); }
-  .index-table tr.row td.c-idx::before { content: "Index "; color: var(--ground-muted); }
-  .index-table tr.row td.c-snip { text-align: right; }
-  .index-table td.num { text-align: left; }
-  .index-table td.c-pays.num { text-align: right; }
-  .is-visitor td:first-child { box-shadow: none; }
-  .index-table tr.is-visitor { box-shadow: inset 3px 0 0 var(--hairline); }
-  .index-table tr.snippet-row { display: block; }
-  .index-table tr.snippet-row td { display: block; }
-  .band-toggle .here { margin-left: 0; }
-  .back { padding-bottom: calc(var(--space-12) + 72px); }
+.status-msg {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.status-msg.success { color: var(--color-success); }
+.status-msg.loading { color: var(--color-ink-muted); }
+
+.footer-api-credit {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-left: auto;
 }
 
+/* ── Toast ── */
+.toast {
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: 600;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px var(--color-shadow);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.success { background: var(--color-success); }
+.toast.error { background: var(--color-danger); }
+
+/* ── Spinner ── */
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Mobile ── */
+@media (max-width: 680px) {
+  .nav-search-pill { min-width: 120px; font-size: 11px; padding: var(--space-1) var(--space-3); }
+
+  .doc { padding-top: calc(52px + var(--space-6)); padding-left: var(--space-4); padding-right: var(--space-4); }
+
+  .doc-title { font-size: 1.75rem; }
+
+  .field-row { grid-template-columns: 1fr; }
+
+  .visitor-stats { gap: var(--space-4); }
+
+  .pricing-table thead th:nth-child(5),
+  .pricing-table tbody td:nth-child(5) { display: none; }
+
+  .footer-api-credit { margin-left: 0; width: 100%; }
+}
+
+@media (max-width: 440px) {
+  .nav-search-pill { display: none; }
+  .nav { grid-template-columns: 1fr 1fr; }
+
+  .visitor-card { flex-direction: column; align-items: flex-start; }
+  .visitor-stats { flex-direction: row; width: 100%; justify-content: space-between; }
+  .visitor-stat { align-items: flex-start; }
+
+  .pricing-table thead th:nth-child(3),
+  .pricing-table tbody td:nth-child(3) { display: none; }
+}
+
+/* ── Quota banner ── */
+.quota-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  margin-top: var(--space-3);
+}
+
+.quota-label {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.quota-track {
+  flex: 1;
+  height: 6px;
+  background: var(--color-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.quota-fill {
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: 3px;
+  transition: width 0.3s var(--ease-out);
+}
+
+.quota-fill.warn  { background: var(--color-warn); }
+.quota-fill.danger { background: var(--color-danger); }
+
+.quota-count {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quota-upgrade {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-accent);
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  white-space: nowrap;
+}
+.quota-upgrade:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
+
+/* ── Input error state ── */
+.input-field.is-error { border-color: var(--color-danger); }
+.field-error {
+  font-size: var(--text-xs);
+  color: var(--color-danger);
+  margin-top: var(--space-1);
+  display: none;
+}
+.field-error.visible { display: block; }
+
+/* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
-  .tick, .cursor, .pin, .groove div, .band-toggle::before { transition: none !important; }
-  .toast { transform: none; transition: opacity var(--dur-fast) linear; }
+  .btn-primary:hover { transform: none; box-shadow: none; }
+  .toast { transition: opacity 0.15s var(--ease-out); transform: translateY(0); }
+  .ppp-bar-fill { transition: none; }
+  .tier-bar-fill { transition: none; }
 }
 </style>
 </head>
 <body>
 
-<header class="plate-wrap">
-  <div class="plate">
-    <h1><span class="wordmark">Parity rule</span><span class="instr">Set a list price, then read what each country pays.</span></h1>
-    <span class="plate-no">No. 08</span>
-    <a href="../00-homepage/" class="nav-back" aria-label="Back to all apps">All apps</a>
-  </div>
-  <div class="toast" id="toast" role="alert" aria-atomic="true"></div>
-</header>
+<!-- N13 Inline ⌘K-pill nav -->
+<nav class="nav" aria-label="Application navigation">
+  <span class="nav-wordmark">GeoPrice<span>.</span></span>
+  <div class="nav-search-pill" aria-hidden="true">Search or press ⌘K…</div>
+  <a href="../index.html" class="nav-back" aria-label="Back to all apps">← All Apps</a>
+</nav>
 
-<main>
-  <section class="instrument" id="instrument" aria-label="Parity rule instrument">
-    <input type="hidden" id="min-floor" value="5">
-    <input type="hidden" id="max-disc" value="80">
-    <div class="cap cap-left">
-      <div class="cap-sentence">
-        <span>Price</span>
-        <input type="text" class="engraved" id="product-name" value="Pro plan" placeholder="Plan name" maxlength="80" aria-label="Plan name" autocomplete="off">
-        <span>at</span>
-        <span class="stepper">
-          <span class="cur" aria-hidden="true">$</span>
-          <button type="button" class="step" id="btn-price-down" aria-label="Lower list price">&minus;</button>
-          <input type="number" class="engraved" id="base-price" value="49" min="1" max="99999" step="1" aria-label="List price in US dollars">
-          <button type="button" class="step" id="btn-price-up" aria-label="Raise list price">+</button>
-        </span>
-        <span class="small">US dollars, the price in your home market.</span>
-      </div>
-    </div>
+<!-- Long Document -->
+<main class="doc" aria-label="IP Geo Pricing Suggester">
 
-    <div class="rulewrap" id="rulewrap">
-      <div class="rule" id="rule">
-        <div class="stock stock-top" id="stock-top" aria-hidden="true"></div>
-        <div class="slide" id="slide" aria-hidden="true"></div>
-        <div class="stock stock-bot" id="stock-bot">
-          <div class="pin" id="pin-floor" role="slider" tabindex="0" aria-label="Price floor" aria-orientation="horizontal"><span class="pl" id="pl-floor"></span></div>
-          <div class="pin" id="pin-cap" role="slider" tabindex="0" aria-label="Discount cap" aria-orientation="horizontal"><span class="pl" id="pl-cap"></span></div>
+  <h1 class="doc-title">IP Geo Pricing Suggester</h1>
+  <p class="doc-desc">Suggest the right price for every visitor based on where they are in the world — automatically, using purchasing power parity.</p>
+  <hr class="doc-rule">
+
+  <!-- Product section -->
+  <section class="doc-section" aria-label="Product configuration">
+    <h2 class="doc-section-title">Product</h2>
+    <div class="field-group">
+      <div class="field-row">
+        <div class="field">
+          <label class="field-label" for="product-name">Product / tier name</label>
+          <input type="text" class="input-field" id="product-name" placeholder="e.g. Pro Plan" maxlength="80" aria-label="Product or tier name">
         </div>
-      </div>
-      <div class="cursor" id="cursor">
-        <div class="glass" aria-hidden="true"></div>
-        <div class="hair" aria-hidden="true"></div>
-        <div class="hit" id="cursor-hit" role="slider" tabindex="0" aria-label="Country cursor" aria-orientation="horizontal"></div>
-        <div class="winbox" id="winbox">
-          <div class="win" id="win" aria-hidden="true"></div>
-          <div class="nudge">
-            <button type="button" id="nudge-down" aria-label="Move cursor to the next cheaper country">Cheaper</button>
-            <button type="button" id="nudge-up" aria-label="Move cursor to the next pricier country">Pricier</button>
+        <div class="field">
+          <label class="field-label" for="base-price">Base price (USD)</label>
+          <div class="input-prefix-wrap">
+            <span class="input-prefix">$</span>
+            <input type="number" class="input-field" id="base-price" value="49" min="1" max="99999" step="1" aria-label="Base price in USD">
           </div>
         </div>
       </div>
     </div>
+  </section>
 
-    <div class="cap cap-right">
-      <div>
-        <p class="cap-title" id="scale-title">Scale</p>
-        <div class="scale-select" role="radiogroup" aria-labelledby="scale-title">
-          <label class="seg selected"><input type="radio" name="strategy" value="ppp" checked><span class="seg-name">Parity</span><span class="seg-sub">Full purchasing power</span></label>
-          <label class="seg"><input type="radio" name="strategy" value="conservative"><span class="seg-name">Gentle (70%)</span><span class="seg-sub">Protects your margin</span></label>
-          <label class="seg"><input type="radio" name="strategy" value="tiers"><span class="seg-name">Detents</span><span class="seg-sub">Snap to $9, $19, $29</span></label>
+  <!-- Pricing strategy section -->
+  <section class="doc-section" aria-label="Pricing strategy">
+    <h2 class="doc-section-title">Pricing Strategy</h2>
+    <div class="strategy-options" role="radiogroup" aria-label="Pricing strategy">
+      <label class="strategy-option selected">
+        <input type="radio" name="strategy" value="ppp" checked>
+        <div>
+          <span class="strategy-name">PPP Parity</span>
+          <span class="strategy-desc">Pure PPP ratio — full purchasing power adjustment</span>
+        </div>
+      </label>
+      <label class="strategy-option">
+        <input type="radio" name="strategy" value="conservative">
+        <div>
+          <span class="strategy-name">Conservative</span>
+          <span class="strategy-desc">70% of PPP ratio — protects margins while offering discount</span>
+        </div>
+      </label>
+      <label class="strategy-option">
+        <input type="radio" name="strategy" value="tiers">
+        <div>
+          <span class="strategy-name">Tier Brackets</span>
+          <span class="strategy-desc">Round to nearest: $9 $19 $29 $49 $79 $99 $149 $199</span>
+        </div>
+      </label>
+    </div>
+  </section>
+
+  <!-- Limits section -->
+  <section class="doc-section" aria-label="Pricing limits">
+    <h2 class="doc-section-title">Limits</h2>
+    <div class="field-row">
+      <div class="field">
+        <label class="field-label" for="min-floor">Minimum price floor (USD)</label>
+        <div class="input-prefix-wrap">
+          <span class="input-prefix">$</span>
+          <input type="number" class="input-field" id="min-floor" value="5" min="0" max="9999" step="1" aria-label="Minimum price floor in USD">
         </div>
       </div>
-      <ul class="legend" aria-label="Legend">
-        <li><span class="lg lg-hair" aria-hidden="true"></span>Red hairline: your visitor</li>
-        <li><span class="lg lg-pin" aria-hidden="true"></span>Blue pin: a limit holds this price</li>
-        <li><span class="lg lg-tick" aria-hidden="true"></span>Black tick: a country</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="reading" aria-label="Reading">
-    <div>
-      <div id="visitor-card" aria-live="polite">
-        <div class="reading-empty" id="visitor-empty"></div>
-        <div id="visitor-data" hidden></div>
-      </div>
-      <div class="reading-actions">
-        <button type="button" class="btn quiet" id="btn-calculate" hidden>Back to visitor</button>
-      </div>
-
-      <div class="aim">
-        <label for="ip-input">Read a visitor at</label>
-        <input type="text" class="engraved field" id="ip-input" placeholder="203.0.113.7" aria-describedby="ip-error" maxlength="45" autocomplete="off" spellcheck="false">
-        <button type="button" class="btn" id="btn-lookup-ip">Read</button>
-        <span class="or-group"><span>or</span> <button type="button" class="link" id="btn-my-location">use my connection</button></span>
-        <span class="field-error" id="ip-error" role="alert">Enter a valid IPv4 or IPv6 address</span>
-      </div>
-      <p class="status-msg" id="status-msg" aria-live="polite"></p>
-
-      <div class="quota">
-        <span id="quota-count-el">500 of 500 free lookups left this month</span>
-        <button type="button" class="link" id="quota-upgrade-btn" aria-label="Pro gives 50,000 lookups per month">Pro gives 50,000</button>
-        <div class="groove" id="quota-track-el" role="progressbar" aria-label="Free lookups used this month" aria-valuemin="0" aria-valuemax="500" aria-valuenow="0"><div id="quota-fill-el" style="transform:scaleX(0)"></div></div>
-      </div>
-    </div>
-
-    <aside aria-label="Embed snippet">
-      <div class="booklet-tabs" role="tablist" aria-label="Snippet language">
-        <button type="button" class="tab framework-tab active" role="tab" id="tab-vanilla" aria-selected="true" aria-controls="code-output" data-fw="vanilla" tabindex="0">Vanilla JS</button>
-        <button type="button" class="tab framework-tab" role="tab" id="tab-react" aria-selected="false" aria-controls="code-output" data-fw="react" tabindex="-1">React</button>
-        <button type="button" class="tab framework-tab" role="tab" id="tab-nextjs" aria-selected="false" aria-controls="code-output" data-fw="nextjs" tabindex="-1">Next.js</button>
-        <button type="button" class="tab framework-tab" role="tab" id="tab-stripe" aria-selected="false" aria-controls="code-output" data-fw="stripe" tabindex="-1">Stripe</button>
-      </div>
-      <div class="booklet-plate">
-        <div class="code-output" id="code-output" role="tabpanel" aria-labelledby="tab-vanilla" tabindex="0"></div>
-        <div class="booklet-actions">
-          <button type="button" class="btn primary" id="btn-copy-code">Copy snippet</button>
-          <button type="button" class="btn" id="btn-export-csv">Download CSV</button>
+      <div class="field">
+        <label class="field-label" for="max-disc">Max discount cap (%)</label>
+        <div class="input-prefix-wrap">
+          <span class="input-prefix">%</span>
+          <input type="number" class="input-field" id="max-disc" value="80" min="10" max="95" step="5" aria-label="Maximum discount cap in percent" style="padding-left: calc(var(--space-3) + 14px);">
         </div>
       </div>
-    </aside>
+    </div>
   </section>
 
-  <section class="index" aria-label="Scale index">
-    <div class="index-head">
-      <div>
-        <h2>Scale index</h2>
-        <p>Every country on the rule, grouped by price. Your visitor's band opens first.</p>
+  <!-- Location lookup section -->
+  <section class="doc-section" aria-label="Location lookup">
+    <h2 class="doc-section-title">Location Lookup</h2>
+    <div class="field-group">
+      <div class="lookup-actions">
+        <button class="btn-secondary" id="btn-my-location" aria-label="Auto-detect my location">
+          ⊙ My Location
+        </button>
+        <div class="lookup-ip-group">
+          <div class="field" style="flex:1; gap: var(--space-1);">
+            <input type="text" class="input-field" id="ip-input" placeholder="e.g. 8.8.8.8 or 2001:db8::1" aria-label="IP address to look up" maxlength="45" autocomplete="off" spellcheck="false">
+            <span class="field-error" id="ip-error" role="alert">Enter a valid IPv4 or IPv6 address</span>
+          </div>
+          <button class="btn-secondary" id="btn-lookup-ip">Look Up</button>
+        </div>
       </div>
-      <div class="sort" role="group" aria-label="Order within each band">
-        <span class="sort-label">Order by</span>
-        <button type="button" class="sort-btn" data-sort="price" aria-pressed="true">Price on the rule<span class="dir"></span></button>
-        <button type="button" class="sort-btn" data-sort="country" aria-pressed="false">Name<span class="dir"></span></button>
-        <button type="button" class="sort-btn" data-sort="ppp" aria-pressed="false">Index<span class="dir"></span></button>
-        <button type="button" class="sort-btn" data-sort="discount" aria-pressed="false">Off list<span class="dir"></span></button>
+      <div class="quota-banner" aria-label="API quota usage">
+        <span class="quota-label">Free quota</span>
+        <div class="quota-track" role="progressbar" aria-label="Quota used" aria-valuemin="0" aria-valuemax="500" id="quota-track-el">
+          <div class="quota-fill" id="quota-fill-el" style="width:0%;"></div>
+        </div>
+        <span class="quota-count" id="quota-count-el">0 / 500</span>
+        <button class="quota-upgrade" id="quota-upgrade-btn" aria-label="Upgrade to Pro for 50,000 lookups per month">Upgrade →</button>
+      </div>
+      <div class="calculate-row">
+        <button class="btn-primary" id="btn-calculate" aria-label="Recalculate pricing table">
+          Calculate Prices
+        </button>
       </div>
     </div>
-    <table class="index-table" role="table" aria-label="What each country pays">
-      <thead>
-        <tr role="row">
-          <th role="columnheader">Country</th>
-          <th role="columnheader" class="num">Pays</th>
-          <th role="columnheader" class="num">Off list</th>
-          <th role="columnheader" class="num">Local price</th>
-          <th role="columnheader" class="num">Index</th>
-          <th role="columnheader">Snippet</th>
-        </tr>
-      </thead>
-      <tbody id="pricing-tbody"></tbody>
-    </table>
   </section>
+
+  <!-- Visitor result section -->
+  <section class="doc-section" aria-label="Looked-up location result">
+    <h2 class="doc-section-title">Looked-up Location</h2>
+    <div class="visitor-card" id="visitor-card" aria-live="polite" aria-label="Visitor location details">
+      <span class="visitor-empty" id="visitor-empty">Use "My Location" or enter an IP address to look up a visitor's location and suggested price.</span>
+      <div id="visitor-data" style="display:none; display:flex; align-items:center; gap: var(--space-4); flex-wrap:wrap; width:100%;">
+        <span class="visitor-flag" id="v-flag" aria-hidden="true">🌍</span>
+        <div class="visitor-info">
+          <div class="visitor-country" id="v-country">—</div>
+          <div class="visitor-city" id="v-city">—</div>
+        </div>
+        <div class="visitor-stats">
+          <div class="visitor-stat">
+            <span class="visitor-stat-val" id="v-ppp-index">—</span>
+            <span class="visitor-stat-label">PPP Index</span>
+          </div>
+          <div class="visitor-stat">
+            <span class="visitor-stat-val accent" id="v-price">—</span>
+            <span class="visitor-stat-label">Suggested Price</span>
+          </div>
+          <div class="visitor-stat">
+            <span class="visitor-stat-val warn" id="v-discount">—</span>
+            <span class="visitor-stat-label">Discount</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Global pricing table section -->
+  <section class="doc-section" aria-label="Global pricing table">
+    <h2 class="doc-section-title">Global Pricing Table</h2>
+    <div class="sort-row" aria-label="Sort options">
+      <span class="sort-label">Sort:</span>
+      <button class="sort-btn active" data-sort="ppp" aria-pressed="true">PPP Index <span class="sort-arrow">↓</span></button>
+      <button class="sort-btn" data-sort="country" aria-pressed="false">Country</button>
+      <button class="sort-btn" data-sort="price" aria-pressed="false">Price</button>
+      <button class="sort-btn" data-sort="discount" aria-pressed="false">Discount</button>
+    </div>
+    <div class="pricing-table-wrap">
+      <table class="pricing-table" aria-label="Global PPP pricing table">
+        <thead>
+          <tr>
+            <th>Country</th>
+            <th>PPP Index</th>
+            <th class="right">Suggested Price</th>
+            <th class="right">Discount</th>
+            <th class="right">Local Equiv.</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="pricing-tbody">
+          <!-- populated by JS -->
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Tier ladder section (only shown when tiers strategy selected) -->
+  <section class="doc-section" id="tier-section" style="display:none;" aria-label="Tier distribution">
+    <h2 class="doc-section-title">Tier Ladder</h2>
+    <div class="tier-chart" aria-label="Tier distribution chart">
+      <div class="tier-chart-head">Countries per pricing tier</div>
+      <div class="tier-rows" id="tier-rows">
+        <!-- populated by JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- Code generator section -->
+  <section class="doc-section" aria-label="Code generator">
+    <h2 class="doc-section-title">Code Generator</h2>
+    <div class="code-gen-panel">
+      <div class="code-gen-head">
+        <span class="code-gen-title">Ready-to-embed snippet</span>
+        <div class="framework-tabs" role="tablist" aria-label="Code framework options">
+          <button class="framework-tab active" role="tab" aria-selected="true" data-fw="vanilla">Vanilla JS</button>
+          <button class="framework-tab" role="tab" aria-selected="false" data-fw="react">React</button>
+          <button class="framework-tab" role="tab" aria-selected="false" data-fw="nextjs">Next.js</button>
+          <button class="framework-tab" role="tab" aria-selected="false" data-fw="stripe">Stripe</button>
+        </div>
+      </div>
+      <div class="code-gen-body">
+        <div class="code-output" id="code-output" aria-label="Generated code snippet" tabindex="0"></div>
+        <button class="btn-copy" id="btn-copy-code" aria-label="Copy code to clipboard">Copy code</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <div class="doc-footer" aria-label="Export actions">
+    <button class="btn-export" id="btn-export-csv" aria-label="Export pricing table as CSV">
+      ↓ Export CSV
+    </button>
+    <span class="status-msg" id="status-msg" aria-live="polite"></span>
+    <span class="footer-api-credit">Geo data via ipwho.is · PPP indices from World Bank GNI ~2023</span>
+  </div>
+
 </main>
 
-<footer class="back">
-  <div class="back-in">
-    <div>
-      <h2>How to read the rule</h2>
-      <ol>
-        <li>Set a list price and a scale. The yellow slide places each country at the price it would pay.</li>
-        <li>Drag the blue pins to set a floor and a discount cap. Ticks that hit a limit stack against the pin.</li>
-        <li>Read a visitor. The red hairline moves to their country and the window gives the price.</li>
-      </ol>
-    </div>
-    <div>
-      <h2>Where the numbers come from</h2>
-      <p>Purchasing power from World Bank GNI per capita, 2023. Location by GeoJS.</p>
-      <button type="button" class="btn js-export">Download CSV</button>
-    </div>
-  </div>
-</footer>
+<!-- Toast -->
+<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
-async function geoFetch(ip) {
-  const path = ip ? `geo/${encodeURIComponent(ip)}.json` : 'geo.json';
-  const r = await fetch(`https://get.geojs.io/v1/ip/${path}`, { signal: AbortSignal.timeout(8000) });
-  const d = r.ok ? await r.json() : {};
-  const ok = !!d.country_code;
-  return new Response(JSON.stringify({ status: ok ? 'success' : 'fail', message: ok ? '' : 'invalid query', country: d.country, countryCode: d.country_code, regionName: d.region, city: d.city, query: d.ip || ip }), { status: r.ok || r.status === 404 ? 200 : r.status, headers: { 'Content-Type': 'application/json' } });
-}
+// ip-api.com free tier is HTTP-only (403 over HTTPS); ipwho.is is free over HTTPS. Normalise to the ip-api shape.
+function geoFetch(ip){return fetch('https://ipwho.is/'+(ip||'')).then(function(r){return r.json().then(function(d){return new Response(JSON.stringify({status:d.success?'success':'fail',country:d.country,countryCode:d.country_code,regionName:d.region,city:d.city,query:d.ip}),{status:r.status,headers:{'Content-Type':'application/json'}})})})}
 
+// ── PPP Data (World Bank GNI per capita PPP, ~2023, US=100) ──────────────────
+// Source is hardcoded as fallback; override by serving ./ppp-data.json from your backend.
 const PPP_FALLBACK = [
   { code:'US', name:'United States',   ppp:100, currency:'USD', fxSymbol:'$',    fxRate:1    },
   { code:'CA', name:'Canada',          ppp:83,  currency:'CAD', fxSymbol:'C$',   fxRate:1.36 },
@@ -576,21 +1211,28 @@ const PPP_FALLBACK = [
   { code:'HR', name:'Croatia',         ppp:43,  currency:'EUR', fxSymbol:'€',    fxRate:0.92 },
 ];
 
+// Live-updateable PPP dataset — replaced by fetchPPPData() if backend JSON is available
 let PPP_DATA = PPP_FALLBACK;
+
+// Tier brackets
 const TIER_BRACKETS = [9, 19, 29, 49, 79, 99, 149, 199];
 
+// ── Fetch PPP data from backend (optional) ────────────────────────────────────
 async function fetchPPPData() {
   try {
-    const res = await fetch('./ppp-data.json', { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return;
+    const res = await fetch('./ppp-data.json');
+    if (!res.ok) return; // silently use fallback
     const data = await res.json();
     if (Array.isArray(data) && data.length > 0) {
       PPP_DATA = data;
       recalcAll();
     }
-  } catch {}
+  } catch {
+    // No backend JSON available — hardcoded fallback is in use
+  }
 }
 
+// ── Quota tracking (free tier: 500 lookups/month) ─────────────────────────────
 const QUOTA_FREE = 500;
 const QUOTA_MONTH_KEY = 'geoprice_month';
 const QUOTA_COUNT_KEY = 'geoprice_lookups';
@@ -624,17 +1266,21 @@ function renderQuota() {
   const fillEl = document.getElementById('quota-fill-el');
   const countEl = document.getElementById('quota-count-el');
   const trackEl = document.getElementById('quota-track-el');
-  fillEl.style.transform = `scaleX(${pct / 100})`;
-  fillEl.className = pct >= 100 ? 'danger' : '';
-  countEl.textContent = `${Math.max(QUOTA_FREE - count, 0)} of ${QUOTA_FREE} free lookups left this month`;
-  trackEl.setAttribute('aria-valuenow', String(count));
+  if (!fillEl || !countEl) return;
+  fillEl.style.width = pct + '%';
+  fillEl.className = 'quota-fill' + (pct >= 100 ? ' danger' : pct >= 80 ? ' warn' : '');
+  countEl.textContent = count + ' / ' + QUOTA_FREE;
+  if (trackEl) trackEl.setAttribute('aria-valuenow', String(count));
 }
 
+// ── IP address validation ─────────────────────────────────────────────────────
 function validateIP(ip) {
-  if (!ip) return true;
+  if (!ip) return true; // empty string = auto-detect, always valid
+  // IPv4
   const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
   const m = ip.match(ipv4);
   if (m) return m.slice(1).every(n => parseInt(n, 10) <= 255);
+  // IPv6 — simplified: contains colons and only hex digits + colons
   const ipv6 = /^[0-9a-fA-F:]+$/;
   return ipv6.test(ip) && ip.split(':').length >= 3;
 }
@@ -642,33 +1288,25 @@ function validateIP(ip) {
 function showIPError(msg) {
   const input = document.getElementById('ip-input');
   const errEl = document.getElementById('ip-error');
-  input.classList.add('is-error');
-  input.setAttribute('aria-invalid', 'true');
-  errEl.textContent = msg;
-  errEl.classList.add('visible');
+  if (input) input.classList.add('is-error');
+  if (errEl) { errEl.textContent = msg; errEl.classList.add('visible'); }
 }
 
 function clearIPError() {
   const input = document.getElementById('ip-input');
-  input.classList.remove('is-error');
-  input.removeAttribute('aria-invalid');
-  document.getElementById('ip-error').classList.remove('visible');
+  const errEl = document.getElementById('ip-error');
+  if (input) input.classList.remove('is-error');
+  if (errEl) errEl.classList.remove('visible');
 }
 
-const $ = s => document.querySelector(s);
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-
+// ── Helpers ───────────────────────────────────────────────────────────────────
 function flagEmoji(code) {
-  return [...code].map(c => String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65)).join('');
+  return [...code].map(c => String.fromCodePoint(0x1F1E0 + c.charCodeAt(0) - 65)).join('');
 }
 
 function fmt$(n, digits = 0) {
-  if (n == null || isNaN(n)) return 'n/a';
+  if (n == null || isNaN(n)) return '—';
   return '$' + n.toFixed(digits);
-}
-
-function fmtList(n) {
-  return fmt$(n, Number.isInteger(n) ? 0 : 2);
 }
 
 function fmtLocal(amount, sym, code) {
@@ -680,56 +1318,58 @@ function fmtLocal(amount, sym, code) {
   }
 }
 
-function fmtLocalShort(amount, sym) {
-  return sym + new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(amount);
-}
-
 function esc(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+// ── PPP calculation ───────────────────────────────────────────────────────────
 function getStrategy() {
   return document.querySelector('input[name="strategy"]:checked').value;
 }
 
-function listPrice() {
-  return parseFloat($('#base-price').value) || 49;
-}
-
-function limits(basePrice) {
-  const floor = parseFloat($('#min-floor').value) || 0;
-  const maxDiscPct = parseFloat($('#max-disc').value) || 80;
-  const capMin = basePrice * (1 - maxDiscPct / 100);
-  return { floor, maxDiscPct, capMin, lower: Math.max(floor, capMin), by: floor >= capMin ? 'floor' : 'discount cap' };
-}
-
 function calcSuggestedPrice(baseUSD, pppIndex) {
   const basePrice = parseFloat(baseUSD) || 49;
-  const { floor, capMin } = limits(basePrice);
+  const floor = parseFloat(document.getElementById('min-floor').value) || 0;
+  const maxDiscPct = parseFloat(document.getElementById('max-disc').value) || 80;
   const strategy = getStrategy();
-  const pppRatio = pppIndex / 100;
+
+  const pppRatio = pppIndex / 100; // normalize to 0..1
 
   let raw;
-  if (strategy === 'conservative') {
-    raw = basePrice * (1 - (1 - pppRatio) * 0.7);
+  if (strategy === 'ppp') {
+    raw = basePrice * pppRatio;
+  } else if (strategy === 'conservative') {
+    const conserv = 1 - (1 - pppRatio) * 0.7;
+    raw = basePrice * conserv;
   } else {
+    // tiers — will be snapped below
     raw = basePrice * pppRatio;
   }
 
-  const held = raw < Math.max(capMin, floor) - 1e-9;
-  raw = Math.max(raw, capMin);
+  // Apply max discount cap
+  const minAllowed = basePrice * (1 - maxDiscPct / 100);
+  raw = Math.max(raw, minAllowed);
+
+  // Apply floor
   raw = Math.max(raw, floor);
 
-  if (strategy === 'tiers') raw = snapToTier(raw, basePrice);
+  // For tiers strategy, snap to nearest bracket
+  if (strategy === 'tiers') {
+    raw = snapToTier(raw, basePrice);
+  }
+
+  // Never exceed base price
   raw = Math.min(raw, basePrice);
 
   const discountPct = basePrice > 0 ? Math.round((1 - raw / basePrice) * 100) : 0;
-  return { price: raw, discountPct, held };
+  return { price: raw, discountPct };
 }
 
 function snapToTier(price, basePrice) {
+  // Only snap down within TIER_BRACKETS, never above base
   const eligible = TIER_BRACKETS.filter(t => t <= basePrice);
   if (!eligible.length) return price;
+  // Find closest tier
   let closest = eligible[0];
   let minDiff = Math.abs(price - eligible[0]);
   for (const t of eligible) {
@@ -739,138 +1379,170 @@ function snapToTier(price, basePrice) {
   return closest;
 }
 
+// ── Build computed rows ───────────────────────────────────────────────────────
 function buildRows() {
-  const basePrice = listPrice();
+  const basePrice = parseFloat(document.getElementById('base-price').value) || 49;
   return PPP_DATA.map(c => {
-    const { price, discountPct, held } = calcSuggestedPrice(basePrice, c.ppp);
-    return { ...c, suggestedUSD: price, discountPct, held, localAmount: price * c.fxRate };
+    const { price, discountPct } = calcSuggestedPrice(basePrice, c.ppp);
+    const localAmount = price * c.fxRate;
+    return { ...c, suggestedUSD: price, discountPct, localAmount };
   });
 }
 
+// ── State ─────────────────────────────────────────────────────────────────────
 let rows = buildRows();
-let order = [];
-let sortKey = 'price';
-let sortDir = 1;
-let visitor = null;
+let sortKey = 'ppp';
+let sortDir = -1; // -1 = desc
 let visitorCode = null;
-let cursorCode = null;
-let lookupError = '';
 let activeFramework = 'vanilla';
-const openBands = new Set();
-const openSnips = new Set();
 
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const mqVertical = matchMedia('(max-width: 720px)');
-let vertical = mqVertical.matches;
-let motionAnimate = null;
-let lastItems = [];
-let lastGeom = { len: 0, pad: 0 };
-const ticks = new Map();
-const placed = new Set();
-
-const slide = $('#slide');
-const stockTop = $('#stock-top');
-const cursorEl = $('#cursor');
-const cursorHit = $('#cursor-hit');
-const winEl = $('#win');
-const pinFloor = $('#pin-floor');
-const pinCap = $('#pin-cap');
-const instrumentEl = $('#instrument');
-
-function rowByCode(code) {
-  return rows.find(r => r.code === code);
-}
-
-function bandWidth(list) {
-  const t = list / 5;
-  const base = Math.pow(10, Math.floor(Math.log10(t)));
-  for (const m of [1, 2, 5, 10]) if (base * m >= t) return Math.max(1, base * m);
-  return 1;
-}
-
-function bandOf(row, list, strat) {
-  const p = Math.round(row.suggestedUSD);
-  if (strat === 'tiers') return { key: 'b' + p, lo: p, label: '$' + p };
-  const w = bandWidth(list);
-  const lo = Math.floor(p / w) * w;
-  const hi = Math.min(lo + w - 1, Math.max(p, Math.round(list)));
-  return { key: 'b' + lo, lo, label: w === 1 || hi <= lo ? '$' + lo : `$${lo} to $${hi}` };
-}
-
+// ── Render table ──────────────────────────────────────────────────────────────
 function renderTable() {
   rows = buildRows();
-  order = [...rows].sort((a, b) => a.suggestedUSD - b.suggestedUSD || a.ppp - b.ppp || a.name.localeCompare(b.name));
-  const list = listPrice();
-  const strat = getStrategy();
-  const cmp = (a, b) => {
+  const sorted = [...rows].sort((a, b) => {
     if (sortKey === 'country') return sortDir * a.name.localeCompare(b.name);
-    if (sortKey === 'ppp') return sortDir * (a.ppp - b.ppp);
-    if (sortKey === 'price') return sortDir * (a.suggestedUSD - b.suggestedUSD || a.ppp - b.ppp);
-    return sortDir * (a.discountPct - b.discountPct);
-  };
+    if (sortKey === 'ppp')     return sortDir * (a.ppp - b.ppp);
+    if (sortKey === 'price')   return sortDir * (a.suggestedUSD - b.suggestedUSD);
+    if (sortKey === 'discount')return sortDir * (a.discountPct - b.discountPct);
+    return 0;
+  });
 
-  const bands = new Map();
-  for (const r of rows) {
-    const b = bandOf(r, list, strat);
-    if (!bands.has(b.key)) bands.set(b.key, { ...b, rows: [] });
-    bands.get(b.key).rows.push(r);
-  }
-  const bandList = [...bands.values()].sort((a, b) => a.lo - b.lo);
-  const visitorRow = visitorCode ? rowByCode(visitorCode) : null;
-  const visitorBand = visitorRow ? bandOf(visitorRow, list, strat).key : null;
-  if (visitorBand) openBands.add(visitorBand);
-  if (![...openBands].some(k => bands.has(k))) openBands.add(bandList[bandList.length - 1].key);
+  const tbody = document.getElementById('pricing-tbody');
+  tbody.innerHTML = '';
 
-  const tbody = $('#pricing-tbody');
-  let html = '';
-  for (const band of bandList) {
-    const isOpen = openBands.has(band.key);
-    const here = band.key === visitorBand ? '<span class="here">your visitor is here</span>' : '';
-    html += `<tr class="band" role="row"><td colspan="6" role="cell"><button type="button" class="band-toggle" data-band="${band.key}" aria-expanded="${isOpen}">${esc(band.label)}<span class="count">${band.rows.length} ${band.rows.length === 1 ? 'country' : 'countries'}</span>${here}</button></td></tr>`;
-    for (const row of band.rows.sort(cmp)) {
-      const isVisitor = row.code === visitorCode;
-      const snipOpen = isOpen && openSnips.has(row.code);
-      const off = row.discountPct > 0 ? row.discountPct + '%' : '0%';
-      const marks = (isVisitor ? '<span class="you">your visitor</span>' : '');
-      html += `<tr class="row${isVisitor ? ' is-visitor' : ''}${row.code === cursorCode ? ' is-cursor' : ''}" role="row" data-code="${row.code}" data-band="${band.key}"${isOpen ? '' : ' hidden'}>
-        <td role="cell" class="c-name"><button type="button" class="pick" data-code="${row.code}" aria-label="Read ${esc(row.name)} on the rule"><span aria-hidden="true">${flagEmoji(row.code)}</span>${esc(row.name)}</button> ${marks}</td>
-        <td role="cell" class="num c-pays pays">${fmt$(row.suggestedUSD, 0)}${row.held ? '<span class="held" aria-hidden="true"></span><span class="sr-only"> held by a limit</span>' : ''}</td>
-        <td role="cell" class="num c-off">${off}</td>
-        <td role="cell" class="num c-local">${esc(fmtLocal(row.localAmount, row.fxSymbol, row.currency))}</td>
-        <td role="cell" class="num c-idx">${row.ppp}</td>
-        <td role="cell" class="c-snip"><button type="button" class="snip-btn" data-code="${row.code}" aria-expanded="${snipOpen}" aria-controls="snip-${row.code}">Snippet</button></td>
-      </tr>
-      <tr class="snippet-row" role="row" id="snip-${row.code}" data-band="${band.key}" data-code="${row.code}"${snipOpen ? '' : ' hidden'}><td role="cell" colspan="6"><code class="snippet-code">${esc(buildRowSnippet(row))}</code></td></tr>`;
-    }
+  for (const row of sorted) {
+    const isVisitor = row.code === visitorCode;
+    const flag = flagEmoji(row.code);
+    const pppFill = row.ppp;
+    const fillClass = pppFill < 30 ? 'low' : pppFill < 60 ? 'mid' : '';
+    const discClass = row.discountPct <= 0 ? 'none' : row.discountPct < 30 ? 'low' : row.discountPct < 55 ? 'mid' : 'high';
+    const discLabel = row.discountPct <= 0 ? 'Full price' : '-' + row.discountPct + '%';
+    const localFmt = fmtLocal(row.localAmount, row.fxSymbol, row.currency);
+    const visitorPill = isVisitor ? '<span class="visitor-pill">you</span>' : '';
+
+    // Data row
+    const tr = document.createElement('tr');
+    tr.className = isVisitor ? 'is-visitor' : '';
+    tr.setAttribute('aria-label', row.name + ' pricing row');
+    tr.setAttribute('title', 'Click to see implementation code');
+    tr.innerHTML = `
+      <td>
+        <div class="country-cell">
+          <span class="country-flag" aria-hidden="true">${flag}</span>
+          <span class="country-name">${esc(row.name)}</span>
+          ${visitorPill}
+        </div>
+      </td>
+      <td>
+        <div class="ppp-bar-wrap">
+          <div class="ppp-bar" aria-hidden="true">
+            <div class="ppp-bar-fill ${fillClass}" style="width:${pppFill}%;"></div>
+          </div>
+          <span class="ppp-index">${row.ppp}</span>
+        </div>
+      </td>
+      <td class="right">
+        <span class="price-suggest">${fmt$(row.suggestedUSD, 0)}</span>
+      </td>
+      <td class="right">
+        <span class="discount-badge ${discClass}">${esc(discLabel)}</span>
+      </td>
+      <td class="right">
+        <span class="local-currency">${esc(localFmt)}</span>
+      </td>
+      <td>
+        <button
+          class="sort-btn"
+          style="font-size:10px; padding: 2px 6px;"
+          aria-expanded="false"
+          aria-label="Show implementation code for ${esc(row.name)}"
+          data-code="${esc(row.code)}"
+        >expand</button>
+      </td>
+    `;
+
+    // Snippet row
+    const snippetTr = document.createElement('tr');
+    snippetTr.className = 'snippet-row';
+    snippetTr.innerHTML = `
+      <td class="snippet-cell" colspan="6">
+        <code class="snippet-code">${esc(buildRowSnippet(row))}</code>
+      </td>
+    `;
+
+    tr.addEventListener('click', (e) => {
+      if (e.target.tagName === 'BUTTON' || e.target.closest('button')) {
+        const btn = tr.querySelector('button[data-code]');
+        const isOpen = snippetTr.classList.contains('open');
+        snippetTr.classList.toggle('open', !isOpen);
+        btn.textContent = isOpen ? 'expand' : 'collapse';
+        btn.setAttribute('aria-expanded', String(!isOpen));
+      }
+    });
+
+    tbody.appendChild(tr);
+    tbody.appendChild(snippetTr);
   }
-  tbody.innerHTML = html;
 }
 
 function buildRowSnippet(row) {
   return `if (userCountry === "${row.code}") price = ${row.suggestedUSD.toFixed(0)}; // ${row.name} (PPP ${row.ppp}, -${row.discountPct}%)`;
 }
 
-function openRow(code) {
-  const row = rowByCode(code);
-  if (!row) return;
-  const tr = $(`#pricing-tbody tr.row[data-code="${code}"]`);
-  if (!tr) return;
-  const key = tr.dataset.band;
-  openBands.add(key);
-  document.querySelectorAll(`#pricing-tbody tr[data-band="${key}"]`).forEach(el => {
-    if (el.classList.contains('row')) el.hidden = false;
-  });
-  const bandBtn = $(`.band-toggle[data-band="${key}"]`);
-  if (bandBtn) bandBtn.setAttribute('aria-expanded', 'true');
-  tr.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-  tr.querySelector('.pick').focus({ preventScroll: true });
+// ── Tier chart ────────────────────────────────────────────────────────────────
+function renderTierChart() {
+  const basePrice = parseFloat(document.getElementById('base-price').value) || 49;
+  const tiersSection = document.getElementById('tier-section');
+  const strategy = getStrategy();
+
+  if (strategy !== 'tiers') {
+    tiersSection.style.display = 'none';
+    return;
+  }
+
+  tiersSection.style.display = 'block';
+
+  // Group countries by their snapped tier price
+  const tierMap = {};
+  for (const row of rows) {
+    const key = row.suggestedUSD.toFixed(0);
+    if (!tierMap[key]) tierMap[key] = [];
+    tierMap[key].push(row);
+  }
+
+  const tierKeys = Object.keys(tierMap).map(Number).sort((a, b) => b - a);
+  const maxCount = Math.max(...tierKeys.map(k => tierMap[k.toFixed(0)].length));
+
+  const tierRowsEl = document.getElementById('tier-rows');
+  tierRowsEl.innerHTML = '';
+
+  for (const tier of tierKeys) {
+    const countries = tierMap[tier.toFixed(0)];
+    const pct = maxCount > 0 ? (countries.length / maxCount) * 100 : 0;
+    const flags = countries.map(c => flagEmoji(c.code)).join('');
+    const names = countries.map(c => c.name).join(', ');
+
+    const div = document.createElement('div');
+    div.className = 'tier-row';
+    div.innerHTML = `
+      <span class="tier-price">${fmt$(tier, 0)}</span>
+      <div class="tier-bar-track" title="${esc(names)}">
+        <div class="tier-bar-fill" style="width:${pct}%;">
+          <span class="tier-bar-flags" aria-hidden="true">${flags}</span>
+        </div>
+      </div>
+      <span class="tier-count">${countries.length} ${countries.length === 1 ? 'country' : 'countries'}</span>
+    `;
+    tierRowsEl.appendChild(div);
+  }
 }
 
+// ── Code generator ────────────────────────────────────────────────────────────
 function buildVanillaCode() {
-  const basePrice = listPrice();
-  const productName = $('#product-name').value.trim() || 'Pro plan';
+  const basePrice = parseFloat(document.getElementById('base-price').value) || 49;
+  const productName = document.getElementById('product-name').value.trim() || 'Pro Plan';
   const map = Object.fromEntries(rows.map(r => [r.code, r.suggestedUSD.toFixed(0)]));
-  return `<!-- Parity rule: vanilla JS PPP pricing for "${productName}" -->
+  return `<!-- GeoPrice — Vanilla JS PPP Pricing for "${productName}" -->
 <script>
 (function() {
   var BASE_PRICE = ${basePrice};
@@ -885,10 +1557,12 @@ function buildVanillaCode() {
       if (d.status === 'fail') throw new Error('Geo lookup failed');
       var cc = d.countryCode || 'US';
       var price = PPP_PRICES[cc] || BASE_PRICE;
+      // Apply price to your element:
       var el = document.getElementById('price-display');
       if (el) el.textContent = '$' + price;
     })
     .catch(function(err) {
+      // Fallback: show base price and log the error for debugging
       var el = document.getElementById('price-display');
       if (el) el.textContent = '$' + BASE_PRICE;
       var errEl = document.getElementById('price-error');
@@ -900,10 +1574,10 @@ function buildVanillaCode() {
 }
 
 function buildReactCode() {
-  const basePrice = listPrice();
-  const productName = $('#product-name').value.trim() || 'Pro plan';
+  const basePrice = parseFloat(document.getElementById('base-price').value) || 49;
+  const productName = document.getElementById('product-name').value.trim() || 'Pro Plan';
   const map = Object.fromEntries(rows.map(r => [r.code, parseInt(r.suggestedUSD)]));
-  return `// Parity rule: React PPP pricing hook for "${productName}"
+  return `// GeoPrice — React PPP Pricing hook for "${productName}"
 import { useState, useEffect } from 'react';
 
 const BASE_PRICE = ${basePrice};
@@ -912,6 +1586,7 @@ const PPP_PRICES = ${JSON.stringify(map, null, 2)};
 export function useGeoPrice() {
   const [price, setPrice] = useState(BASE_PRICE);
   const [country, setCountry] = useState(null);
+
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -930,8 +1605,8 @@ export function useGeoPrice() {
       })
       .catch(err => {
         if (!cancelled) {
-          setPrice(BASE_PRICE);
-          setError('Geo lookup unavailable. Showing base price.');
+          setPrice(BASE_PRICE); // fallback to base price
+          setError('Geo lookup unavailable — showing base price.');
         }
       });
     return () => { cancelled = true; };
@@ -940,27 +1615,28 @@ export function useGeoPrice() {
   return { price, country, error };
 }
 
-// Usage in a component:
+// Usage in component:
 // const { price, error } = useGeoPrice();
 // return (
 //   <>
 //     <span>${'$'}{price}</span>
-//     {error && <p>{error}</p>}
+//     {error && <p style={{color:'red', fontSize:'0.8em'}}>{error}</p>}
 //   </>
 // );`;
 }
 
 function buildNextjsCode() {
-  const basePrice = listPrice();
-  const productName = $('#product-name').value.trim() || 'Pro plan';
+  const basePrice = parseFloat(document.getElementById('base-price').value) || 49;
+  const productName = document.getElementById('product-name').value.trim() || 'Pro Plan';
   const map = Object.fromEntries(rows.map(r => [r.code, parseInt(r.suggestedUSD)]));
-  return `// Parity rule: Next.js route for "${productName}"
+  return `// GeoPrice — Next.js middleware PPP Pricing for "${productName}"
 // pages/api/geo-price.js (or app/api/geo-price/route.js)
 
 const BASE_PRICE = ${basePrice};
 const PPP_PRICES = ${JSON.stringify(map, null, 2)};
 
 export default function handler(req, res) {
+  // Vercel/Cloudflare sets the country header automatically
   const country =
     req.headers['x-vercel-ip-country'] ||
     req.headers['cf-ipcountry'] ||
@@ -978,21 +1654,23 @@ export default function handler(req, res) {
 }
 
 function buildStripeCode() {
-  const basePrice = listPrice();
-  const productName = $('#product-name').value.trim() || 'Pro plan';
+  const basePrice = parseFloat(document.getElementById('base-price').value) || 49;
+  const productName = document.getElementById('product-name').value.trim() || 'Pro Plan';
   const coupons = rows
     .filter(r => r.discountPct > 0 && r.code !== 'US')
     .slice(0, 20)
     .map(r => ({
       id: `PPP_${r.code}_${r.discountPct}`,
       percent_off: r.discountPct,
-      name: `${r.name} PPP: ${r.discountPct}% off`,
+      name: `${r.name} PPP - ${r.discountPct}% off`,
       metadata: { country: r.code, ppp_index: r.ppp }
     }));
-  return `// Parity rule: Stripe coupon config for "${productName}" ($${basePrice} list)
+  return `// GeoPrice — Stripe coupon config for "${productName}" ($${basePrice} base)
+// Paste this into your Stripe setup script or use the Stripe CLI.
 
 const coupons = ${JSON.stringify(coupons, null, 2)};
 
+// Create all coupons:
 // for (const c of coupons) {
 //   await stripe.coupons.create({
 //     id: c.id,
@@ -1005,273 +1683,37 @@ const coupons = ${JSON.stringify(coupons, null, 2)};
 }
 
 function renderCodeGenerator() {
-  const generators = { vanilla: buildVanillaCode, react: buildReactCode, nextjs: buildNextjsCode, stripe: buildStripeCode };
-  $('#code-output').textContent = (generators[activeFramework] || buildVanillaCode)();
+  const generators = {
+    vanilla: buildVanillaCode,
+    react:   buildReactCode,
+    nextjs:  buildNextjsCode,
+    stripe:  buildStripeCode,
+  };
+  const fn = generators[activeFramework] || buildVanillaCode;
+  document.getElementById('code-output').textContent = fn();
 }
 
-function geometry() {
-  vertical = mqVertical.matches;
-  return { len: vertical ? slide.clientHeight : slide.clientWidth, pad: vertical ? 22 : 28 };
-}
-
-function springFor(kind) {
-  if (kind === 'glide') return { type: 'spring', stiffness: 180, damping: 22 };
-  if (getStrategy() === 'tiers') return { type: 'spring', stiffness: 500, damping: 27 };
-  return { type: 'spring', stiffness: 260, damping: 30 };
-}
-
-function place(el, s, g, instant, kind) {
-  const a = vertical ? g.len - s : s;
-  const x = vertical ? 0 : a;
-  const y = vertical ? a : 0;
-  placed.add(el);
-  if (!motionAnimate) {
-    el.style.transform = `translate(${x}px, ${y}px)`;
-    return;
-  }
-  motionAnimate(el, { x, y }, instant || reducedMotion.matches ? { duration: 0 } : springFor(kind));
-}
-
-function niceStep(target) {
-  const base = Math.pow(10, Math.floor(Math.log10(Math.max(target, 1))));
-  for (const m of [1, 2, 5, 10]) if (base * m >= target) return Math.max(1, base * m);
-  return base * 10;
-}
-
-function renderScale(g, list, sOf) {
-  const step = niceStep(list / (vertical ? 8 : 10));
-  const prop = vertical ? 'top' : 'left';
-  const at = v => vertical ? g.len - sOf(v) : sOf(v);
-  const perDollar = (g.len - 2 * g.pad) / list;
-  let html = '';
-  let sub = [step / 5, step / 2].find(x => x * perDollar >= 6);
-  if (sub) {
-    for (let i = 0; i * sub <= list + 1e-9; i++) {
-      if ((i * sub) % step < 1e-9) continue;
-      html += `<span class="sm minor" style="${prop}:${at(i * sub)}px;--h:7px;${vertical ? '' : 'height:7px'}"></span>`;
-    }
-  }
-  const minGap = vertical ? 16 : 30;
-  for (let v = 0; v < list - 1e-9; v += step) {
-    html += `<span class="sm" style="${prop}:${at(v)}px;--h:14px;${vertical ? '' : 'height:14px'}"></span>`;
-    if (Math.abs(at(v) - at(list)) >= minGap) html += `<span class="sl" style="${prop}:${at(v)}px">$${v}</span>`;
-  }
-  html += `<span class="sm" style="${prop}:${at(list)}px;--h:24px;width:${vertical ? '24px' : '2px'};${vertical ? 'height:2px' : 'height:24px'}"></span><span class="sl list" style="${prop}:${at(list)}px">$${Number.isInteger(list) ? list : list.toFixed(2)}</span>`;
-  stockTop.innerHTML = html;
-}
-
-function renderNotches(g, list, sOf, strat) {
-  slide.querySelectorAll('.notch').forEach(n => n.remove());
-  instrumentEl.classList.toggle('detents', strat === 'tiers');
-  if (strat !== 'tiers') return;
-  const prop = vertical ? 'top' : 'left';
-  for (const t of TIER_BRACKETS.filter(t => t <= list)) {
-    const n = document.createElement('span');
-    n.className = 'notch';
-    n.style[prop] = (vertical ? g.len - sOf(t) : sOf(t)) + 'px';
-    slide.appendChild(n);
-  }
-}
-
-function ensureTicks() {
-  const codes = new Set(rows.map(r => r.code));
-  for (const [code, el] of ticks) if (!codes.has(code)) { el.remove(); placed.delete(el); ticks.delete(code); }
-  for (const r of rows) {
-    if (ticks.has(r.code)) continue;
-    const el = document.createElement('div');
-    el.className = 'tick';
-    el.innerHTML = `<i class="stem"></i><span class="lab">${esc(r.code)}</span>`;
-    slide.appendChild(el);
-    ticks.set(r.code, el);
-  }
-}
-
-function layout(instant) {
-  const g = geometry();
-  if (!g.len) return;
-  lastGeom = g;
-  const list = listPrice();
-  const strat = getStrategy();
-  const span = g.len - 2 * g.pad;
-  const sOf = p => g.pad + clamp(p / list, 0, 1) * span;
-  const half = vertical ? 7 : 10;
-  const lens = vertical ? [8, 22, 36] : [22, 42, 62];
-
-  if (instant) instrumentEl.classList.add('instant');
-  ensureTicks();
-  renderScale(g, list, sOf);
-  renderNotches(g, list, sOf, strat);
-
-  const counts = new Map();
-  rows.forEach(r => { const k = Math.round(r.suggestedUSD * 100); counts.set(k, (counts.get(k) || 0) + 1); });
-  const seen = new Map();
-  const items = order.map(r => {
-    const key = Math.round(r.suggestedUSD * 100);
-    const k = seen.get(key) || 0;
-    seen.set(key, k + 1);
-    const sp = counts.get(key) > 24 ? 2 : 2.6;
-    return { r, s: sOf(r.suggestedUSD) + k * sp };
-  }).sort((a, b) => a.s - b.s);
-
-  const state = [0, 1, 2].map(() => ({ right: -1e9, stem: -1e9 }));
-  for (const it of items) {
-    let chosen = -1;
-    for (let r = 0; r < 3 && chosen < 0; r++) {
-      let ok = it.s - half >= state[r].right + 2;
-      for (let q = 0; q < r; q++) ok = ok && state[q].right <= it.s - 1;
-      for (let q = r + 1; q < 3; q++) ok = ok && state[q].stem <= it.s - half - 1;
-      if (ok) chosen = r;
-    }
-    if (chosen >= 0) { state[chosen].right = it.s + half; state[chosen].stem = it.s; }
-    it.row = chosen;
-  }
-  lastItems = items;
-
-  const cursorRow = cursorCode ? rowByCode(cursorCode) : null;
-  for (const it of items) {
-    const el = ticks.get(it.r.code);
-    el.style.setProperty('--len', (it.row >= 0 ? lens[it.row] : vertical ? 6 : 12) + 'px');
-    el.classList.toggle('nolab', it.row < 0);
-    el.classList.toggle('held', it.r.held);
-    el.classList.toggle('visitor', it.r.code === visitorCode);
-    place(el, it.s, g, instant, 'settle');
-  }
-
-  const cur = cursorRow ? items.find(i => i.r.code === cursorCode) : null;
-  const cs = cur ? cur.s : sOf(list);
-  place(cursorEl, cs, g, instant, 'glide');
-  const flip = !vertical && cs + 260 > g.len;
-  cursorEl.classList.toggle('flip', flip);
-  renderWindow(cursorRow, list);
-  if (vertical) {
-    const h = $('#winbox').offsetHeight || 124;
-    const wrapH = $('#rulewrap').clientHeight;
-    const a = g.len - cs;
-    $('#winbox').style.setProperty('--wy', (clamp(a - 44, 4, wrapH - h - 4) - a) + 'px');
-  }
-
-  const idx = cur ? order.findIndex(r => r.code === cursorCode) : order.length - 1;
-  cursorHit.setAttribute('aria-valuemin', '0');
-  cursorHit.setAttribute('aria-valuemax', String(Math.max(order.length - 1, 0)));
-  cursorHit.setAttribute('aria-valuenow', String(Math.max(idx, 0)));
-  cursorHit.setAttribute('aria-orientation', vertical ? 'vertical' : 'horizontal');
-  cursorHit.setAttribute('aria-valuetext', cursorRow ? readingText(cursorRow) : `Full price, ${fmtList(list)}`);
-
-  const lim = limits(list);
-  const floorS = sOf(lim.floor);
-  const capS = sOf(list * (1 - lim.maxDiscPct / 100));
-  place(pinFloor, floorS, g, instant, 'settle');
-  place(pinCap, capS, g, instant, 'settle');
-  $('#pl-floor').textContent = 'Floor ' + fmtList(lim.floor);
-  $('#pl-cap').textContent = `Cap ${lim.maxDiscPct}% off`;
-  pinFloor.classList.toggle('lab-left', !vertical && floorS <= capS);
-  pinCap.classList.toggle('lab-left', !vertical && capS < floorS);
-  const maxFloor = Math.min(9999, Math.floor(list));
-  pinFloor.setAttribute('aria-valuemin', '0');
-  pinFloor.setAttribute('aria-valuemax', String(maxFloor));
-  pinFloor.setAttribute('aria-valuenow', String(lim.floor));
-  pinFloor.setAttribute('aria-valuetext', 'Floor ' + fmtList(lim.floor));
-  pinCap.setAttribute('aria-valuemin', '10');
-  pinCap.setAttribute('aria-valuemax', '95');
-  pinCap.setAttribute('aria-valuenow', String(lim.maxDiscPct));
-  pinCap.setAttribute('aria-valuetext', `At most ${lim.maxDiscPct}% off`);
-  [pinFloor, pinCap].forEach(p => p.setAttribute('aria-orientation', vertical ? 'vertical' : 'horizontal'));
-
-  document.querySelectorAll('#pricing-tbody tr.row').forEach(tr => tr.classList.toggle('is-cursor', tr.dataset.code === cursorCode));
-  $('#btn-calculate').hidden = !(visitorCode && rowByCode(visitorCode) && cursorCode !== visitorCode);
-
-  if (instant) requestAnimationFrame(() => requestAnimationFrame(() => instrumentEl.classList.remove('instant')));
-}
-
-function readingText(row) {
-  const local = row.currency === 'USD' ? '' : `, about ${fmtLocalShort(row.localAmount, row.fxSymbol)}`;
-  return `${row.name}: pays ${fmt$(row.suggestedUSD, 0)}, ${row.discountPct}% off${local}, index ${row.ppp}`;
-}
-
-let lastWinCode = null;
-function nudge(el, dy) {
-  if (!el || reducedMotion.matches || !el.animate) return;
-  el.animate([{ transform: `translateY(${dy}px)`, opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-}
-
-function renderWindow(row, list) {
-  if (!row) {
-    winEl.innerHTML = `<span class="win-title">Full price, ${esc(fmtList(list))}</span><span class="win-meta${lookupError ? ' err' : ''}">${esc(lookupError || 'Aim the cursor at a visitor: enter an IP below or read your own connection.')}</span>`;
-    return;
-  }
-  const local = row.currency === 'USD' ? '' : ` · ${esc(fmtLocal(row.localAmount, row.fxSymbol, row.currency))}`;
-  const off = row.discountPct > 0 ? `${row.discountPct}% off` : 'Full price';
-  const winChanged = row.code !== lastWinCode;
-  lastWinCode = row.code;
-  winEl.innerHTML = `<span class="win-where"><span>${flagEmoji(row.code)}</span><span>${esc(row.name)}</span></span><span class="win-price">${fmt$(row.suggestedUSD, 0)}<small>pays</small></span><span class="win-meta${lookupError ? ' err' : ''}">${lookupError ? esc(lookupError) : `${off} · index ${row.ppp}${local}`}</span>`;
-  if (winChanged) nudge(winEl.querySelector('.win-price'), 8);
-}
-
-let lastReadingCode = null;
-function renderReading() {
-  const list = listPrice();
-  const emptyEl = $('#visitor-empty');
-  const dataEl = $('#visitor-data');
-  const row = visitor ? rowByCode(visitor.code) : null;
-  if (!visitor) {
-    emptyEl.hidden = false;
-    dataEl.hidden = true;
-    emptyEl.innerHTML = `<span class="lead">Full price, ${esc(fmtList(list))}.</span><p>Aim the cursor at a visitor: enter an IP below or read your own connection.</p>`;
-    return;
-  }
-  emptyEl.hidden = true;
-  dataEl.hidden = false;
-  const from = (visitor.city ? `<span id="v-city">${esc(visitor.city)}</span>, ` : '') + `<span id="v-country">${esc(visitor.country)}</span>`;
-  if (!row) {
-    dataEl.innerHTML = `<span class="reading-flag" id="v-flag" aria-hidden="true">${flagEmoji(visitor.code)}</span><p class="reading-main">A visitor from ${from} is outside the ${PPP_DATA.length} countries on the rule, so they pay your <span id="v-price">${esc(fmtList(list))}</span> list price.</p><p class="reading-sub">Index <span id="v-ppp-index">n/a</span></p>`;
-    return;
-  }
-  const price = fmt$(row.suggestedUSD, 0);
-  const verb = row.discountPct > 0
-    ? `pays <span id="v-price">${price}</span>, <span id="v-discount">${row.discountPct}%</span> off your ${esc(fmtList(list))} list price`
-    : `pays <span id="v-price">${price}</span>, the full list price`;
-  const local = row.currency === 'USD' ? '' : ` (about ${esc(fmtLocalShort(row.localAmount, row.fxSymbol))})`;
-  const lim = limits(list);
-  const heldBit = row.held ? ` Your ${lim.by} holds this price.` : '';
-  dataEl.innerHTML = `<span class="reading-flag" id="v-flag" aria-hidden="true">${flagEmoji(row.code)}</span><p class="reading-main">A visitor from ${from} ${verb}${local}.</p><p class="reading-sub">Purchasing power index <span id="v-ppp-index">${row.ppp}</span> out of 100.${heldBit}</p>`;
-  if (row.code !== lastReadingCode) {
-    lastReadingCode = row.code;
-    nudge(dataEl, 10);
-  }
-}
-
-let toastTimer;
-function toast(msg, type = '') {
-  const el = $('#toast');
-  el.textContent = msg;
-  el.className = 'toast show' + (type ? ' ' + type : '');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3000);
-}
-
-function setStatus(msg, type = '') {
-  const el = $('#status-msg');
-  el.textContent = msg;
-  el.className = 'status-msg' + (type ? ' ' + type : '');
-}
-
+// ── Visitor lookup ────────────────────────────────────────────────────────────
 async function lookupIP(ip) {
+  // Validate IP before calling API
   if (ip && !validateIP(ip)) {
-    showIPError('Enter a valid IPv4 (203.0.113.7) or IPv6 address');
+    showIPError('Enter a valid IPv4 (e.g. 8.8.8.8) or IPv6 address');
     return;
   }
   clearIPError();
 
-  if (getQuotaCount() >= QUOTA_FREE) {
-    lookupError = 'Free lookups are used up this month.';
-    layout(false);
+  // Check quota before making request
+  const currentCount = getQuotaCount();
+  if (currentCount >= QUOTA_FREE) {
     toast('Free quota exhausted (500/month). Upgrade to Pro for 50k lookups.', 'error');
     return;
   }
 
+
+
   setStatus('Detecting location…', 'loading');
-  $('#btn-my-location').disabled = true;
-  $('#btn-lookup-ip').disabled = true;
+  document.getElementById('btn-my-location').disabled = true;
+  document.getElementById('btn-lookup-ip').disabled = true;
 
   try {
     const res = await geoFetch(ip);
@@ -1279,359 +1721,224 @@ async function lookupIP(ip) {
     const data = await res.json();
 
     if (data.status !== 'success') {
-      lookupError = 'Lookup failed: ' + (data.message || 'unknown error');
-      layout(false);
       toast('Location lookup failed: ' + (data.message || 'unknown error'), 'error');
       setStatus('');
       return;
     }
 
-    lookupError = '';
     visitorCode = data.countryCode;
-    visitor = { code: data.countryCode, country: data.country || data.countryCode, city: data.city, ip: data.query };
-    cursorCode = PPP_DATA.some(c => c.code === visitorCode) ? visitorCode : null;
+    const country = PPP_DATA.find(c => c.code === visitorCode);
+    const basePrice = parseFloat(document.getElementById('base-price').value) || 49;
+
+    // Show visitor card
+    document.getElementById('visitor-empty').style.display = 'none';
+    const vData = document.getElementById('visitor-data');
+    vData.style.display = 'flex';
+
+    document.getElementById('v-flag').textContent = flagEmoji(data.countryCode);
+    document.getElementById('v-country').textContent = data.country || visitorCode;
+    document.getElementById('v-city').textContent = [data.city, data.regionName].filter(Boolean).join(', ') || '—';
+
+    if (country) {
+      const { price, discountPct } = calcSuggestedPrice(basePrice, country.ppp);
+      document.getElementById('v-ppp-index').textContent = country.ppp + ' / 100';
+      document.getElementById('v-price').textContent = fmt$(price, 0);
+      document.getElementById('v-discount').textContent = discountPct > 0 ? '-' + discountPct + '%' : 'Full price';
+    } else {
+      document.getElementById('v-ppp-index').textContent = '—';
+      document.getElementById('v-price').textContent = fmt$(basePrice, 0);
+      document.getElementById('v-discount').textContent = '0%';
+    }
+
     incrementQuota();
     renderTable();
-    renderReading();
-    layout(false);
     setStatus('Location detected: ' + data.country + ' (' + data.query + ')', 'success');
     toast('Location loaded: ' + data.country, 'success');
+
   } catch (err) {
-    lookupError = 'Lookup failed. Check your connection.';
-    layout(false);
     toast('Lookup failed. Check your connection.', 'error');
     setStatus('Lookup failed', '');
   } finally {
-    $('#btn-my-location').disabled = false;
-    $('#btn-lookup-ip').disabled = false;
+    document.getElementById('btn-my-location').disabled = false;
+    document.getElementById('btn-lookup-ip').disabled = false;
   }
 }
 
+// ── CSV export ────────────────────────────────────────────────────────────────
 function exportCSV() {
-  const basePrice = listPrice();
-  const productName = $('#product-name').value.trim() || 'product';
+  const basePrice = parseFloat(document.getElementById('base-price').value) || 49;
+  const productName = document.getElementById('product-name').value.trim() || 'product';
   const lines = ['Country,Country Code,PPP Index,Suggested USD,Discount %,Local Currency,Local Amount'];
+
   for (const row of rows) {
     const localFmt = fmtLocal(row.localAmount, '', row.currency).trim();
-    lines.push([`"${row.name}"`, row.code, row.ppp, row.suggestedUSD.toFixed(0), row.discountPct, row.currency, `"${localFmt}"`].join(','));
+    lines.push([
+      `"${row.name}"`,
+      row.code,
+      row.ppp,
+      row.suggestedUSD.toFixed(0),
+      row.discountPct,
+      row.currency,
+      `"${localFmt}"`,
+    ].join(','));
   }
+
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `parity-rule-${productName.toLowerCase().replace(/\s+/g, '-')}-$${basePrice}.csv`;
+  a.download = `geoprice-${productName.toLowerCase().replace(/\s+/g,'-')}-$${basePrice}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  toast('CSV downloaded', 'success');
+  toast('CSV exported', 'success');
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3000);
+}
+
+function setStatus(msg, type = '') {
+  const el = document.getElementById('status-msg');
+  el.textContent = msg;
+  el.className = 'status-msg' + (type ? ' ' + type : '');
 }
 
 function recalcAll() {
   renderTable();
+  renderTierChart();
   renderCodeGenerator();
-  renderReading();
-  layout(false);
-}
 
-let recalcQueued = false;
-function queueRecalc() {
-  if (recalcQueued) return;
-  recalcQueued = true;
-  requestAnimationFrame(() => { recalcQueued = false; recalcAll(); });
-}
-
-function aim(code, focus) {
-  if (code === cursorCode) return;
-  cursorCode = code;
-  lookupError = '';
-  layout(false);
-  if (focus) cursorHit.focus({ preventScroll: true });
-}
-
-function stepCursor(delta) {
-  const idx = cursorCode ? order.findIndex(r => r.code === cursorCode) : order.length - 1;
-  const next = clamp(idx + delta, 0, order.length - 1);
-  aim(order[next].code);
-}
-
-function jumpStop(dir) {
-  const idx = cursorCode ? order.findIndex(r => r.code === cursorCode) : order.length - 1;
-  const p = Math.round(order[idx].suggestedUSD);
-  let i = idx;
-  while (i + dir >= 0 && i + dir < order.length && Math.round(order[i].suggestedUSD) === p) i += dir;
-  if (dir < 0) {
-    const q = Math.round(order[i].suggestedUSD);
-    while (i - 1 >= 0 && Math.round(order[i - 1].suggestedUSD) === q) i--;
+  // Refresh visitor card if one is shown
+  if (visitorCode) {
+    const country = PPP_DATA.find(c => c.code === visitorCode);
+    if (country) {
+      const basePrice = parseFloat(document.getElementById('base-price').value) || 49;
+      const { price, discountPct } = calcSuggestedPrice(basePrice, country.ppp);
+      document.getElementById('v-price').textContent = fmt$(price, 0);
+      document.getElementById('v-discount').textContent = discountPct > 0 ? '-' + discountPct + '%' : 'Full price';
+    }
   }
-  aim(order[clamp(i, 0, order.length - 1)].code);
 }
 
-function pointerS(e) {
-  const rect = slide.getBoundingClientRect();
-  return vertical ? lastGeom.len - (e.clientY - rect.top) : e.clientX - rect.left;
-}
+// ── Event wiring ──────────────────────────────────────────────────────────────
 
-function nearestCode(s) {
-  let best = null;
-  let bd = Infinity;
-  for (const it of lastItems) {
-    const d = Math.abs(it.s - s);
-    if (d < bd) { bd = d; best = it.r.code; }
-  }
-  return best;
-}
-
-function priceAt(s) {
-  const span = lastGeom.len - 2 * lastGeom.pad;
-  return clamp((s - lastGeom.pad) / span, 0, 1) * listPrice();
-}
-
-function setFloor(v) {
-  const input = $('#min-floor');
-  input.value = clamp(Math.round(v), 0, Math.min(9999, Math.floor(listPrice())));
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-function setCap(pct) {
-  const input = $('#max-disc');
-  input.value = clamp(Math.round(pct / 5) * 5, 10, 95);
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-function setList(v) {
-  const input = $('#base-price');
-  input.value = clamp(Math.round(v), 1, 99999);
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-const rulewrap = $('#rulewrap');
-let dragging = null;
-let lastPointerType = 'mouse';
-
-rulewrap.addEventListener('pointerdown', e => {
-  lastPointerType = e.pointerType;
-  const pin = e.target.closest('.pin');
-  if (pin) {
-    dragging = pin.id === 'pin-floor' ? 'floor' : 'cap';
-    rulewrap.setPointerCapture(e.pointerId);
-    pin.focus({ preventScroll: true });
-    e.preventDefault();
-    return;
-  }
-  if (e.pointerType === 'touch' || !e.target.closest('.rule, .hit')) return;
-  dragging = 'cursor';
-  rulewrap.setPointerCapture(e.pointerId);
-  aim(nearestCode(pointerS(e)), true);
-});
-
-rulewrap.addEventListener('pointermove', e => {
-  if (!dragging) return;
-  const price = priceAt(pointerS(e));
-  if (dragging === 'cursor') aim(nearestCode(pointerS(e)));
-  else if (dragging === 'floor') setFloor(price);
-  else setCap((1 - price / listPrice()) * 100);
-});
-
-const endDrag = () => { dragging = null; };
-rulewrap.addEventListener('pointerup', endDrag);
-rulewrap.addEventListener('pointercancel', endDrag);
-
-rulewrap.addEventListener('click', e => {
-  if (lastPointerType !== 'touch' || !e.target.closest('.rule, .hit') || e.target.closest('.pin')) return;
-  aim(nearestCode(pointerS(e)), true);
-});
-
-cursorHit.addEventListener('keydown', e => {
-  const k = e.key;
-  if (k === 'ArrowRight' || k === 'ArrowUp') stepCursor(1);
-  else if (k === 'ArrowLeft' || k === 'ArrowDown') stepCursor(-1);
-  else if (k === 'PageUp') jumpStop(1);
-  else if (k === 'PageDown') jumpStop(-1);
-  else if (k === 'Home') aim(order[0].code);
-  else if (k === 'End') aim(order[order.length - 1].code);
-  else if (k === 'Enter') { if (cursorCode) openRow(cursorCode); }
-  else return;
-  e.preventDefault();
-});
-
-$('#nudge-up').addEventListener('click', () => stepCursor(1));
-$('#nudge-down').addEventListener('click', () => stepCursor(-1));
-
-pinFloor.addEventListener('keydown', e => {
-  const cur = limits(listPrice()).floor;
-  const k = e.key;
-  if (k === 'ArrowRight' || k === 'ArrowUp') setFloor(cur + 1);
-  else if (k === 'ArrowLeft' || k === 'ArrowDown') setFloor(cur - 1);
-  else if (k === 'PageUp') setFloor(cur + 10);
-  else if (k === 'PageDown') setFloor(cur - 10);
-  else if (k === 'Home') setFloor(0);
-  else if (k === 'End') setFloor(Infinity);
-  else return;
-  e.preventDefault();
-});
-
-pinCap.addEventListener('keydown', e => {
-  const cur = limits(listPrice()).maxDiscPct;
-  const k = e.key;
-  if (k === 'ArrowRight' || k === 'ArrowUp' || k === 'PageUp') setCap(cur - 5);
-  else if (k === 'ArrowLeft' || k === 'ArrowDown' || k === 'PageDown') setCap(cur + 5);
-  else if (k === 'Home') setCap(95);
-  else if (k === 'End') setCap(10);
-  else return;
-  e.preventDefault();
-});
-
-$('#btn-price-up').addEventListener('click', () => setList(listPrice() + 1));
-$('#btn-price-down').addEventListener('click', () => setList(listPrice() - 1));
-$('#base-price').addEventListener('keydown', e => {
-  if (e.key === 'PageUp') { setList(listPrice() + 10); e.preventDefault(); }
-  else if (e.key === 'PageDown') { setList(listPrice() - 10); e.preventDefault(); }
-});
-
+// Sort buttons
 document.querySelectorAll('.sort-btn[data-sort]').forEach(btn => {
   btn.addEventListener('click', () => {
     const key = btn.dataset.sort;
-    if (sortKey === key) sortDir *= -1;
-    else { sortKey = key; sortDir = key === 'ppp' || key === 'discount' ? -1 : 1; }
+    if (sortKey === key) {
+      sortDir *= -1;
+    } else {
+      sortKey = key;
+      sortDir = key === 'country' ? 1 : -1;
+    }
     document.querySelectorAll('.sort-btn[data-sort]').forEach(b => {
-      const on = b.dataset.sort === sortKey;
-      b.setAttribute('aria-pressed', String(on));
-      const dirEl = b.querySelector('.dir');
-      const asc = sortKey === 'country' ? 'A to Z' : 'lowest first';
-      const desc = sortKey === 'country' ? 'Z to A' : 'highest first';
-      dirEl.textContent = on ? ', ' + (sortDir === 1 ? asc : desc) : '';
+      const isActive = b.dataset.sort === sortKey;
+      b.classList.toggle('active', isActive);
+      b.setAttribute('aria-pressed', String(isActive));
+      const arrow = b.querySelector('.sort-arrow');
+      if (arrow) arrow.textContent = isActive ? (sortDir === -1 ? '↓' : '↑') : '';
     });
     renderTable();
-    layout(true);
   });
 });
-$('.sort-btn[data-sort="price"] .dir').textContent = ', lowest first';
 
-$('#pricing-tbody').addEventListener('click', e => {
-  const bandBtn = e.target.closest('.band-toggle');
-  if (bandBtn) {
-    const key = bandBtn.dataset.band;
-    const open = bandBtn.getAttribute('aria-expanded') !== 'true';
-    bandBtn.setAttribute('aria-expanded', String(open));
-    if (open) openBands.add(key); else openBands.delete(key);
-    document.querySelectorAll(`#pricing-tbody tr[data-band="${key}"]`).forEach(tr => {
-      tr.hidden = tr.classList.contains('snippet-row') ? !(open && openSnips.has(tr.dataset.code)) : !open;
-    });
-    return;
-  }
-  const pick = e.target.closest('.pick');
-  if (pick) {
-    aim(pick.dataset.code);
-    instrumentEl.scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-    return;
-  }
-  const snip = e.target.closest('.snip-btn');
-  if (snip) {
-    const code = snip.dataset.code;
-    const open = snip.getAttribute('aria-expanded') !== 'true';
-    snip.setAttribute('aria-expanded', String(open));
-    if (open) openSnips.add(code); else openSnips.delete(code);
-    document.getElementById('snip-' + code).hidden = !open;
-  }
-});
-
+// Strategy radio
 document.querySelectorAll('input[name="strategy"]').forEach(radio => {
   radio.addEventListener('change', () => {
-    document.querySelectorAll('.seg').forEach(opt => opt.classList.toggle('selected', opt.querySelector('input').checked));
+    document.querySelectorAll('.strategy-option').forEach(opt => {
+      opt.classList.toggle('selected', opt.querySelector('input').checked);
+    });
     recalcAll();
   });
 });
 
-['base-price', 'min-floor', 'max-disc'].forEach(id => $('#' + id).addEventListener('input', queueRecalc));
-$('#product-name').addEventListener('input', queueRecalc);
+// Pricing inputs — live recalc
+['base-price', 'min-floor', 'max-disc'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => recalcAll());
+});
 
-const tabs = [...document.querySelectorAll('.tab')];
-function selectTab(tab, focus) {
-  tabs.forEach(t => {
-    const on = t === tab;
-    t.classList.toggle('active', on);
-    t.setAttribute('aria-selected', String(on));
-    t.tabIndex = on ? 0 : -1;
-  });
-  activeFramework = tab.dataset.fw;
-  $('#code-output').setAttribute('aria-labelledby', tab.id);
-  renderCodeGenerator();
-  nudge($('#code-output'), 6);
-  if (focus) tab.focus();
-}
-tabs.forEach((tab, i) => {
-  tab.addEventListener('click', () => selectTab(tab));
-  tab.addEventListener('keydown', e => {
-    let n = -1;
-    if (e.key === 'ArrowRight') n = (i + 1) % tabs.length;
-    else if (e.key === 'ArrowLeft') n = (i - 1 + tabs.length) % tabs.length;
-    else if (e.key === 'Home') n = 0;
-    else if (e.key === 'End') n = tabs.length - 1;
-    if (n < 0) return;
-    e.preventDefault();
-    selectTab(tabs[n], true);
+// Framework tabs
+document.querySelectorAll('.framework-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.framework-tab').forEach(t => {
+      t.classList.toggle('active', t === tab);
+      t.setAttribute('aria-selected', String(t === tab));
+    });
+    activeFramework = tab.dataset.fw;
+    renderCodeGenerator();
   });
 });
 
-$('#btn-my-location').addEventListener('click', () => lookupIP(null));
+// My location
+document.getElementById('btn-my-location').addEventListener('click', () => {
+  lookupIP(null);
+});
 
-$('#btn-lookup-ip').addEventListener('click', () => {
-  const ip = $('#ip-input').value.trim();
+// Lookup specific IP — validates before calling API
+document.getElementById('btn-lookup-ip').addEventListener('click', () => {
+  const ip = document.getElementById('ip-input').value.trim();
   if (ip && !validateIP(ip)) {
-    showIPError('Enter a valid IPv4 (203.0.113.7) or IPv6 address');
-    $('#ip-input').focus();
+    showIPError('Enter a valid IPv4 (e.g. 8.8.8.8) or IPv6 address');
+    document.getElementById('ip-input').focus();
     return;
   }
   clearIPError();
   lookupIP(ip || null);
 });
 
-$('#ip-input').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btn-lookup-ip').click(); });
-$('#ip-input').addEventListener('input', clearIPError);
-
-$('#btn-calculate').addEventListener('click', () => {
-  if (visitorCode && rowByCode(visitorCode)) aim(visitorCode, true);
+document.getElementById('ip-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('btn-lookup-ip').click();
 });
 
-$('#btn-copy-code').addEventListener('click', () => {
-  const code = $('#code-output').textContent;
-  const btn = $('#btn-copy-code');
+// Clear IP error on input change
+document.getElementById('ip-input').addEventListener('input', () => {
+  clearIPError();
+});
+
+// Calculate button
+document.getElementById('btn-calculate').addEventListener('click', () => {
+  recalcAll();
+  toast('Prices recalculated');
+});
+
+// Copy code
+document.getElementById('btn-copy-code').addEventListener('click', () => {
+  const code = document.getElementById('code-output').textContent;
+  const btn = document.getElementById('btn-copy-code');
   navigator.clipboard.writeText(code).then(() => {
-    btn.textContent = 'Copied';
-    if (!reducedMotion.matches) btn.animate([{ transform: 'scale(0.94)' }, { transform: 'scale(1.04)', offset: 0.6 }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
-    setTimeout(() => { btn.textContent = 'Copy snippet'; }, 2000);
-  }).catch(() => toast('Could not copy. Select the snippet and copy it by hand.', 'error'));
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = 'Copy code';
+      btn.classList.remove('copied');
+    }, 2000);
+  }).catch(() => toast('Could not copy — please select and copy manually.', 'error'));
 });
 
-$('#btn-export-csv').addEventListener('click', exportCSV);
-document.querySelectorAll('.js-export').forEach(b => b.addEventListener('click', exportCSV));
+// Export CSV
+document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
 
-$('#quota-upgrade-btn').addEventListener('click', () => {
+// Quota upgrade info
+document.getElementById('quota-upgrade-btn').addEventListener('click', () => {
   toast('Pro plan: $19/month for 50,000 lookups. Contact us to upgrade.', '');
 });
 
-new ResizeObserver(() => layout(true)).observe(rulewrap);
-mqVertical.addEventListener('change', () => layout(true));
-
-function loadMotion() {
-  if (reducedMotion.matches) return;
-  import('https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm').then(m => {
-    placed.forEach(el => { el.style.transform = ''; });
-    motionAnimate = m.animate;
-    document.body.classList.add('has-motion');
-    layout(true);
-  }).catch(() => {});
-}
-window.addEventListener('load', () => setTimeout(loadMotion, 300));
-
+// ── Init ──────────────────────────────────────────────────────────────────────
 renderQuota();
 recalcAll();
-layout(true);
+// Try to load live PPP data from backend JSON (falls back to hardcoded if unavailable)
 fetchPPPData();
+// Auto-detect visitor location on load
 lookupIP(null);
 </script>
-<script src="../_shared/apps.js" defer></script>
-<script src="../_shared/kit.js" defer></script>
 </body>
 </html>

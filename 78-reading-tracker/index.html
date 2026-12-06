@@ -1,697 +1,2093 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="words">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Reading pile</title>
-<meta name="description" content="A reading log kept as a pile of books against a door frame, with a class wall for teachers.">
-<script>document.documentElement.classList.add('booting');Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]).then(()=>document.documentElement.classList.remove('booting'));</script>
+<title>Reading Tracker — App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Cabin:wght@400;500;600&family=Schoolbell&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../_shared/domains.css">
-<link rel="stylesheet" href="../_shared/kit.css">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <style>
+/* Hallmark · macrostructure: Long Document · nav: N13 */
+/* pre-emit critique: P5 H4 E5 S4 R5 V5 */
+
+/* ── Derived tokens (alpha variants derived from base palette) ── */
+:root {
+  --shadow-focus-ring:    0 0 0 3px oklch(from var(--color-accent) l c h / 0.12);
+  --shadow-card-sm:       0 1px 4px var(--color-shadow-card);
+  --shadow-card-lift:     0 6px 20px var(--color-shadow-card);
+  --shadow-dropdown:      0 8px 24px var(--color-shadow);
+  --shadow-modal:         0 20px 60px var(--color-shadow);
+  --shadow-btn-hover:     0 4px 12px oklch(from var(--color-accent) l c h / 0.28);
+  --shadow-toast:         0 8px 24px var(--color-shadow-card);
+  --color-warn-bg:        oklch(from var(--color-warn) l c h / 0.15);
+  --color-warn-border:    oklch(from var(--color-warn) l c h / 0.30);
+  --color-success-border: oklch(from var(--color-success) l c h / 0.30);
+  --color-danger-border:  oklch(from var(--color-danger) l c h / 0.25);
+  --color-danger-hover:   oklch(from var(--color-danger) l c h / 0.07);
+  --color-danger-active:  oklch(from var(--color-danger) l c h / 0.13);
+  --color-overlay:        oklch(0% 0 0 / 0.58);
+}
+
+/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-[hidden] { display: none !important; }
-.booting .wall, .booting .floor { visibility: hidden; }
 html { overflow-x: clip; }
 body {
   overflow-x: clip;
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-body);
-  font-size: 1rem;
+  font-size: var(--text-base);
   line-height: 1.5;
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-img { display: block; max-width: 100%; }
-a { color: inherit; }
-button, input, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; background: none; border: 0; }
-:focus-visible, .step-input:focus-visible {
-  outline: 2px dashed var(--color-ink);
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-.sr {
-  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap; border: 0; padding: 0;
-}
-.skip {
-  position: absolute; left: 8px; top: -60px; z-index: 300; background: var(--color-paper-2);
-  padding: 8px 14px; border: 1px solid var(--color-border-2);
-}
-.skip:focus { top: 8px; }
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 3px; }
 
-.lintel {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px;
-  min-height: 64px; padding: 8px 32px;
-  background: var(--color-paper-2);
+/* ── N13 Nav — Inline ⌘K-pill ── */
+.nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 200;
+  height: 52px;
+  background: var(--color-paper);
   border-bottom: 1px solid var(--color-border);
-  box-shadow: 0 3px 0 rgb(43 38 34 / 0.08);
-  position: relative; z-index: 20;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-6);
+  gap: var(--space-4);
 }
-.wordmark { font-family: var(--font-display); font-size: 1.5rem; line-height: 1; }
-.lintel-mid { display: flex; align-items: center; gap: 16px; margin-left: auto; flex-wrap: wrap; }
-.back { font-size: 0.9375rem; color: var(--color-ink-muted); text-underline-offset: 3px; }
-.back:hover { color: var(--color-ink); text-decoration: underline; }
+.nav-logo {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  flex-shrink: 0;
+}
+.nav-logo span { color: var(--color-accent); }
+.nav-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+.nav-search-pill {
+  width: 100%;
+  max-width: 320px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  pointer-events: none;
+  user-select: none;
+}
+.nav-back {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  white-space: nowrap;
+  transition: color 0.15s var(--ease-out);
+}
+.nav-back:hover { color: var(--color-ink); }
+.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 
-.switch {
-  display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px;
-  background: var(--color-paper-3); border: 1px solid var(--color-border-2); border-radius: 999px;
+/* ── Long Document layout ── */
+.page-wrap {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 var(--space-6);
+  padding-top: calc(52px + var(--space-10));
+  padding-bottom: var(--space-16);
 }
-.switch button {
-  padding: 6px 16px; border-radius: 999px; font-weight: 500; font-size: 0.9375rem; color: var(--color-ink-muted);
-  transition: background var(--dur-base) var(--ease-out), color var(--dur-base);
-}
-.switch button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper-2); }
 
-.picker { position: relative; display: inline-block; }
-.tape {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 16px;
-  background: var(--color-tape); color: var(--color-ink); font-weight: 600; font-size: 0.9375rem;
-  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 0, 94% 0, 97% 10%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 6% 100%, 3% 90%, 0 100%);
-  box-shadow: inset 0 0 0 1px rgb(43 38 34 / 0.12);
+/* App header */
+.app-header {
+  margin-bottom: 0;
 }
-.tape::after, .sort-btn::after {
-  content: ""; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent;
-  border-top: 6px solid currentColor; margin-left: 2px;
+.app-title {
+  font-family: var(--font-display);
+  font-size: var(--text-4xl);
+  font-weight: 500;
+  color: var(--color-ink);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin-bottom: var(--space-3);
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
-.popup {
-  position: absolute; z-index: 60; top: calc(100% + 6px); left: 0; min-width: 100%;
-  max-height: 280px; overflow: auto; list-style: none;
-  background: var(--color-paper-2); border: 1px solid var(--color-border-2);
-  box-shadow: 3px 4px 0 var(--color-shadow); padding: 4px;
+.app-desc {
+  font-size: var(--text-base);
+  color: var(--color-ink-muted);
+  line-height: 1.6;
+  margin-bottom: var(--space-6);
 }
-.popup.up { top: auto; bottom: calc(100% + 6px); }
-.popup:focus-visible { outline-offset: 0; }
-.popup [role="option"] { padding: 8px 14px; cursor: pointer; white-space: nowrap; font-size: 0.9375rem; }
-.popup [role="option"].active, .popup [role="option"]:hover { background: var(--color-paper-3); }
-.popup [role="option"][aria-selected="true"] { font-weight: 600; }
-.popup [role="option"][aria-selected="true"]::before { content: "\2713\00a0"; }
+.section-rule {
+  border: none;
+  border-top: 1px solid var(--color-border);
+}
 
-.wall {
-  min-height: calc(100vh - 64px - 56px);
-  background-color: var(--color-paper);
-  background-image: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.06) 0 3px, transparent 3px 11px);
-  padding: 56px 32px 0;
+/* Doc sections */
+.doc-section {
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--color-border);
 }
-.wall-grid {
-  max-width: 1280px; margin: 0 auto;
-  display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; align-items: start;
+.section-title {
+  font-family: var(--font-body);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+  margin-bottom: var(--space-5);
 }
-h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.125rem, 4.4vw, 3.25rem); line-height: 1.08; }
-.goal-sentence { margin-top: 12px; font-size: 1.25rem; line-height: 1.7; }
-.goal-sentence strong { font-weight: 600; }
-.goal-sentence .goal-done { font-family: var(--font-hand); color: var(--color-biro); font-size: 1.125rem; }
 
-.stepper { display: inline-flex; align-items: center; vertical-align: baseline; border-bottom: 2px solid var(--color-ink); margin: 0 2px; }
-.step {
-  width: 32px; height: 32px; line-height: 1; font-size: 1.5rem; font-weight: 600; border-radius: 50%;
-  display: inline-grid; place-items: center; color: var(--color-ink);
+/* ── Search ── */
+.search-wrap {
+  position: relative;
+  margin-bottom: var(--space-2);
 }
-.step:hover { background: rgb(43 38 34 / 0.1); color: var(--color-ink); }
-.step-input {
-  width: 3.4ch; text-align: center; background: transparent; border: 0; font-weight: 600; font-size: inherit; padding: 2px 0;
-  font-variant-numeric: tabular-nums;
+.search-icon {
+  position: absolute;
+  left: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  pointer-events: none;
+  z-index: 1;
 }
-.step-input::placeholder { color: var(--color-ink-muted); opacity: 1; }
-.step-input.wide { width: 4.4ch; }
+.input-search {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-8);
+  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+}
+.input-search:hover { border-color: var(--color-ink-muted); }
+.input-search:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-focus-ring);
+}
+.input-search::placeholder { color: var(--color-ink-muted); }
 
-.add-sentence { margin-top: 32px; max-width: 640px; }
-.add-line { display: flex; align-items: baseline; gap: 12px; font-family: var(--font-display); font-size: 1.625rem; }
-.add-lead { white-space: nowrap; }
-.combo { position: relative; flex: 1; min-width: 0; }
-.blank {
-  width: 100%; background: transparent; border: 0; border-bottom: 2px solid var(--color-ink); border-radius: 0;
-  padding: 2px 4px; font-family: var(--font-display); font-size: inherit; min-width: 0;
+/* Search dropdown */
+.search-dropdown {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: none;
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-dropdown);
+  overflow: hidden;
+  max-height: 280px;
+  overflow-y: auto;
 }
-.blank::placeholder { color: var(--color-ink-muted); opacity: 1; }
-.blank:focus-visible { outline-offset: 4px; }
-.slips {
-  position: absolute; z-index: 50; top: calc(100% + 8px); left: 0; right: 0; max-height: 420px; overflow: auto;
-  background: var(--color-paper-2); border: 1px solid var(--color-border-2); box-shadow: 4px 5px 0 var(--color-shadow);
-  font-family: var(--font-body); font-size: 1rem;
+.search-dropdown.open { display: block; }
+.search-result-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  border-bottom: 1px solid var(--color-border);
+  transition: background 0.12s var(--ease-out);
 }
-.slip {
-  display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer;
-  border-bottom: 1px solid var(--color-border); border-left: 4px solid transparent;
-}
-.slip:last-child { border-bottom: 0; }
-.slip.active, .slip:hover { background: var(--color-paper-3); border-left-color: var(--color-ink); }
-.slip[aria-disabled="true"] { cursor: default; color: var(--color-ink-muted); }
-.slip-cover { width: 32px; height: 48px; object-fit: cover; flex: none; background: var(--color-border); }
-.slip-info { flex: 1; min-width: 0; }
-.slip-title { font-family: var(--font-display); font-size: 1.0625rem; line-height: 1.25; }
-.slip-meta { font-size: 0.8125rem; color: var(--color-ink-muted); }
-.slip-add { font-size: 0.875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
-.spinner {
-  display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent;
-  border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: -2px; margin-right: 6px;
-}
-@keyframes spin { to { rotate: 360deg; } }
-
-.link {
-  margin-top: 12px; font-size: 0.9375rem; color: var(--color-ink-muted);
-  text-decoration: underline; text-underline-offset: 3px; text-align: left;
-}
-.link:hover { color: var(--color-ink); }
-.manual-line {
-  margin-top: 12px; padding: 14px 16px; background: var(--color-paper-2); border: 1px solid var(--color-border-2);
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 10px; font-size: 1.0625rem;
-}
-.manual-line .blank { font-family: var(--font-body); width: 11ch; flex: 1 1 11ch; font-size: 1.0625rem; }
-
-.btn-primary {
-  background: var(--color-accent); color: #fff; font-weight: 600; padding: 10px 20px; border-radius: 4px;
-  box-shadow: 0 2px 0 #7e1620; transition: background var(--dur-fast), translate var(--dur-fast);
-}
-.btn-primary:hover { background: var(--color-accent-hover); }
-.btn-primary:active { translate: 0 2px; box-shadow: none; }
-.btn-primary:disabled { opacity: 0.6; cursor: wait; }
-.btn-line {
-  border: 2px solid var(--color-ink); padding: 8px 18px; border-radius: 4px; font-weight: 600;
+.search-result-item:last-child { border-bottom: none; }
+.search-result-item:hover { background: var(--color-accent-subtle); }
+.search-result-cover {
+  width: 32px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
   background: var(--color-paper-2);
+  flex-shrink: 0;
 }
-.btn-line:hover { background: var(--color-ink); color: var(--color-paper-2); }
-.btn-line:disabled { opacity: 0.6; cursor: wait; }
-.btn-text { color: var(--color-ink-muted); text-decoration: underline; text-underline-offset: 3px; font-size: 0.9375rem; }
-.btn-text:hover { color: var(--color-ink); }
+.search-result-placeholder {
+  width: 32px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-base);
+  flex-shrink: 0;
+  color: var(--color-ink-muted);
+}
+.search-result-info { flex: 1; min-width: 0; }
+.search-result-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-result-meta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btn-add-result {
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-accent);
+  color: var(--color-paper);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s var(--ease-out);
+  white-space: nowrap;
+}
+.btn-add-result:hover { opacity: 0.82; }
+.btn-add-result:active { opacity: 0.68; }
+.btn-add-result:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-.captions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 4px 6px; }
-.cap {
-  padding: 6px 14px; font-weight: 500; font-size: 0.9375rem; border-radius: 3px; color: var(--color-ink);
-  box-shadow: inset 0 -2px 0 transparent;
+/* Manual entry */
+.manual-toggle {
+  font-size: var(--text-xs);
+  color: var(--color-accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-body);
+  display: block;
+  margin-top: var(--space-2);
+  transition: color 0.12s var(--ease-out);
 }
-.cap .n { color: var(--color-ink-muted); margin-left: 4px; }
-.cap:hover { background: rgb(246 244 236 / 0.55); }
-.cap[aria-checked="true"] { background: var(--color-paper-2); box-shadow: inset 0 -3px 0 var(--color-ink); font-weight: 600; }
+.manual-toggle:hover { color: var(--color-ink); }
+.manual-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.manual-form {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+.manual-form.open { display: flex; }
 
-.scene { margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 24px; }
-.pile-area { position: relative; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 0 0 0; --jamb: 112px; }
-.pile-area::before {
-  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--jamb);
-  background: var(--color-paper-2); border-right: 3px solid var(--color-border);
-  box-shadow: inset -6px 0 8px -6px rgb(43 38 34 / 0.25);
+/* Field labels */
+.field-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--color-ink-muted);
+  display: block;
+  margin-bottom: var(--space-1);
 }
-.pile-area .cap-line, .pile-area .row, .empty-pile { position: relative; z-index: 1; }
-.cap-line { padding: 14px 0 6px calc(var(--jamb) + 16px); font-weight: 600; font-size: 0.9375rem; color: var(--color-ink-muted); }
-.cap-line .n { font-weight: 500; }
-.row { display: flex; align-items: stretch; }
-.jamb-cell { width: var(--jamb); flex: none; position: relative; }
-.mark {
-  position: absolute; left: 0; right: 0; top: 0; font-family: var(--font-hand); font-size: 0.8125rem; line-height: 1.2;
-  color: var(--color-biro); padding: 3px 6px 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.mark::before {
-  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 0; border-top: 2px solid var(--color-biro);
-  transform-origin: left; opacity: 0.85;
-}
-.mark.fresh::before { animation: draw 600ms 380ms var(--ease-out) both; }
-@keyframes draw { from { transform: scaleX(0); } }
-.slab-cell { flex: 1; min-width: 0; padding-left: 8px; position: relative; }
 
-.fam-fantasy { --spine: var(--spine-fantasy); --spine-ink: #fff; }
-.fam-stories { --spine: var(--spine-stories); --spine-ink: #fff; }
-.fam-mystery { --spine: var(--spine-mystery); --spine-ink: #fff; }
-.fam-facts   { --spine: var(--spine-facts);   --spine-ink: var(--color-ink); }
-.fam-poetry  { --spine: var(--spine-poetry);  --spine-ink: #fff; }
-.fam-none    { --spine: var(--spine-none);    --spine-ink: var(--color-ink); }
+/* Small inputs */
+.input-sm {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+}
+.input-sm:hover { border-color: var(--color-ink-muted); }
+.input-sm:focus { outline: none; border-color: var(--color-accent); box-shadow: var(--shadow-focus-ring); }
+.input-sm::placeholder { color: var(--color-ink-muted); }
 
-.spine {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left;
-  width: min(var(--w), calc(100% - 14px)); margin-left: var(--dx, 0px);
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.14), transparent 30%, rgb(0 0 0 / 0.16)), var(--spine);
-  color: var(--spine-ink); padding: 0 14px; border-radius: 2px 4px 4px 2px;
-  border-top: 2px solid rgb(255 255 255 / 0.28);
-  box-shadow: inset 4px 0 0 rgb(0 0 0 / 0.18), 0 2px 0 rgb(43 38 34 / 0.35);
-  font-family: var(--font-display); font-size: 0.9375rem; line-height: 1.2; position: relative;
-  transition: filter var(--dur-base), opacity var(--dur-base), outline-offset var(--dur-fast);
+/* ── Library toolbar ── */
+.library-toolbar {
+  position: sticky;
+  top: 52px;
+  z-index: 50;
+  background: var(--color-paper);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
-.spine:hover { filter: brightness(1.08); }
-.spine[aria-current="true"] { outline: 3px solid var(--color-ink); outline-offset: 2px; }
-.spine:focus-visible { outline: 2px dashed var(--color-ink); outline-offset: 4px; }
-.spine[aria-current="true"]:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 5px; }
-.spine-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.spine-meta { font-family: var(--font-body); font-weight: 500; font-size: 0.8125rem; white-space: nowrap; }
-.dimmed .spine:not(.on) { opacity: 0.32; }
+.status-tabs {
+  display: flex;
+  gap: var(--space-1);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 3px;
+  width: fit-content;
+}
+.status-tab {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-3);
+  cursor: pointer;
+  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out);
+  white-space: nowrap;
+}
+.status-tab:hover { color: var(--color-ink); }
+.status-tab.active { background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow-card-sm); }
+.status-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-.row.reading { margin-bottom: 6px; }
-.book-wrap { position: relative; width: min(calc(var(--w) + 38px), 100%); margin-left: 8px; }
-.book-wrap .spine { transform: rotate(var(--rot)); transform-origin: 20% 80%; }
-.tab {
-  position: absolute; right: 0; top: 0; bottom: 0; width: 30px; cursor: ns-resize; touch-action: none;
-  transform: rotate(var(--rot)); transform-origin: 20% 80%;
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
-.book-wrap .spine { margin-right: 30px; width: calc(100% - 30px); }
-.tab-card {
-  position: absolute; left: 0; top: 0; width: 30px; height: 16px; background: var(--color-tape);
-  border: 1px solid #b9ab78; border-left: 0; border-radius: 0 3px 3px 0; box-shadow: 1px 1px 0 var(--color-shadow);
-  translate: 0 calc((1 - var(--p)) * (var(--th) - 16px)); transition: translate 320ms var(--ease-out);
-}
-.tab.dragging .tab-card { transition: none; }
-.tab:focus-visible .tab-card, .tab.dragging .tab-card { scale: 1.12 1.25; transform-origin: left center; }
-.tab-card { transition: translate 320ms var(--ease-out), scale 140ms var(--ease-out); }
-@media (hover: hover) {
-  .row:not(.reading) .spine { transition: filter var(--dur-base), opacity var(--dur-base), outline-offset var(--dur-fast), translate 180ms var(--ease-out); }
-  .row:not(.reading) .spine:hover { translate: 7px 0; }
-}
-.goal-line.bump { animation: goal-bump 900ms var(--ease-out); }
-@keyframes goal-bump { 30% { opacity: 0.25; } 60% { opacity: 1; } }
-.tab:focus-visible { outline-offset: 2px; }
 
-.lean-area {
-  display: flex; align-items: flex-end; padding: 0 44px 0 0; max-width: 300px; overflow-x: auto; overflow-y: hidden;
+/* Genre chips */
+.genre-chips {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  align-items: center;
+  flex: 1;
 }
-.lean-wrap { flex: none; width: calc(var(--lw) + 8px); height: calc(var(--lh) + 32px); display: flex; align-items: flex-end; }
-.lean {
-  width: var(--lw); height: var(--lh); flex-direction: column; justify-content: flex-start; padding: 14px 0; align-items: center;
-  transform: rotate(var(--tilt)); transform-origin: bottom left; margin-left: 0; font-size: 0.9375rem;
-  border-radius: 3px 3px 2px 2px; box-shadow: inset 0 4px 0 rgb(0 0 0 / 0.16), 2px 0 0 rgb(43 38 34 / 0.3);
+.genre-chip {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: 100px;
+  padding: 2px var(--space-2);
+  cursor: pointer;
+  transition: color 0.12s var(--ease-out), border-color 0.12s var(--ease-out), background 0.12s var(--ease-out);
+  white-space: nowrap;
 }
-.lean .spine-title { writing-mode: vertical-rl; max-height: 100%; }
-.lean-group .cap-line { padding-left: 0; }
+.genre-chip:hover { color: var(--color-accent); border-color: var(--color-accent-line); }
+.genre-chip.active { color: var(--color-accent); background: var(--color-accent-subtle); border-color: var(--color-accent-line); }
+.genre-chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-.goal-line {
-  position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--color-biro); pointer-events: none;
-  z-index: 0 !important;
+/* Sort select */
+.sort-select {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease-out);
 }
-.goal-label {
-  position: absolute; right: 0; bottom: 4px; font-family: var(--font-hand); font-size: 1rem; color: var(--color-biro);
-  background: rgb(227 201 193 / 0.9); padding: 0 6px;
-}
-.empty-pile { padding: 0 0 22px calc(var(--jamb) + 24px); display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
-.chalk {
-  width: min(240px, 100%); height: 46px; border: 2px dashed rgb(246 244 236 / 0.9); border-radius: 2px 5px 5px 2px;
-  box-shadow: 0 0 0 1px rgb(43 38 34 / 0.06);
-}
-.empty-pile p { font-family: var(--font-display); font-size: 1.375rem; }
-.nothing-here { padding: 12px 0 16px calc(var(--jamb) + 16px); color: var(--color-ink-muted); }
+.sort-select:hover { border-color: var(--color-ink-muted); }
+.sort-select:focus { outline: none; border-color: var(--color-accent); }
 
-.record {
-  position: sticky; top: 16px; min-height: 440px; max-height: calc(100vh - 32px); overflow: auto;
-  background: var(--color-paper-2); border: 1px solid var(--color-border-2);
-  border-top: 10px solid var(--color-ink); box-shadow: 4px 5px 0 var(--color-shadow);
-  padding: 22px 24px 28px;
+/* ── Book grid ── */
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-4);
 }
-.leaf-close { display: none; }
-.leaf-head { display: flex; gap: 14px; align-items: flex-start; padding-left: 14px; border-left: 12px solid var(--spine); }
-.leaf-head:focus-visible { outline-offset: 6px; }
-.leaf-cover { width: 56px; height: 84px; object-fit: cover; flex: none; border: 1px solid var(--color-border-2); background: var(--color-border); }
-.leaf-title { font-family: var(--font-display); font-weight: 400; font-size: 1.625rem; line-height: 1.15; }
-.leaf-by { color: var(--color-ink-muted); font-size: 0.9375rem; margin-top: 2px; }
-.leaf-fam { font-size: 0.875rem; font-weight: 600; margin-top: 6px; }
-.leaf-genres { margin-top: 4px; font-size: 0.8125rem; color: var(--color-ink-muted); }
-.leaf-lbl { display: block; margin: 22px 0 8px; font-weight: 600; font-size: 0.9375rem; }
-.seg { display: flex; flex-wrap: wrap; gap: 6px; }
-.seg button {
-  padding: 7px 14px; border: 2px solid var(--color-ink); border-radius: 4px; font-weight: 500; font-size: 0.9375rem;
-  background: transparent; transition: background var(--dur-fast), color var(--dur-fast);
-}
-.seg button:hover { background: var(--color-paper-3); }
-.seg button[aria-checked="true"] { background: var(--color-ink); color: var(--color-paper-2); font-weight: 600; }
-.page-line { margin-top: 22px; font-size: 1.125rem; }
-.diary {
-  margin-top: 8px;
-  background-image: repeating-linear-gradient(180deg, transparent 0 31px, rgb(31 63 168 / 0.18) 31px 32px);
-}
-.diary-rows { list-style: none; color: var(--color-biro); font-family: var(--font-hand); font-size: 1rem; }
-.diary-rows li { min-height: 32px; line-height: 32px; display: flex; gap: 10px; align-items: baseline; }
-.diary-rows .d-date { min-width: 4.4em; }
-.diary-rows .d-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.diary-rows .btn-text { font-family: var(--font-body); font-size: 0.8125rem; color: var(--color-ink-muted); }
-.diary-empty { color: var(--color-ink-muted); font-size: 0.9375rem; line-height: 32px; }
-.diary-form { margin-top: 18px; }
-.diary-form .sentence { font-size: 1.0625rem; line-height: 2.1; }
-.chips { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
-.chips button {
-  padding: 3px 12px; border: 2px solid var(--color-biro); border-radius: 999px; color: var(--color-biro);
-  font-weight: 500; font-size: 0.9375rem;
-}
-.chips button[aria-checked="true"] { background: var(--color-biro); color: #fff; }
-.ruled {
-  display: block; width: 100%; margin-top: 8px; resize: vertical; min-height: 36px; border: 0; border-radius: 0;
-  background-color: transparent; background-image: repeating-linear-gradient(180deg, transparent 0 31px, var(--color-biro) 31px 32px);
-  background-attachment: local;
-  font-family: var(--font-hand); color: var(--color-biro); font-size: 1rem; line-height: 32px; padding: 0 2px;
-}
-.ruled::placeholder { color: var(--color-ink-muted); opacity: 1; }
-.leaf-actions { margin-top: 18px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-.leaf-empty { font-family: var(--font-display); font-size: 1.375rem; line-height: 1.3; padding-top: 8px; }
-.leaf-empty p + p { margin-top: 10px; font-family: var(--font-body); font-size: 1rem; color: var(--color-ink-muted); }
-.sheet-backdrop { display: none; }
 
-.skirting {
-  background: var(--color-skirting); color: var(--color-paper-2); margin: 40px -32px 0; padding: 14px 32px;
-  border-top: 4px solid #7a6247; box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.25);
-  --color-focus: var(--color-paper-2);
+.book-card {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s var(--ease-out), border-color 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+  animation: card-in 0.25s var(--ease-out) both;
 }
-.skirting:focus-visible, .skirting *:focus-visible { outline-color: var(--color-paper-2); }
-.skirting-in { max-width: 1280px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
-.key { display: flex; flex-wrap: wrap; gap: 8px; }
-.key-btn {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 2px; font-weight: 600; font-size: 0.9375rem;
-  background: var(--spine); color: var(--spine-ink); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
-  clip-path: polygon(0 6%, 2% 0, 4% 8%, 6% 0, 96% 0, 98% 8%, 100% 0, 100% 94%, 98% 100%, 96% 92%, 94% 100%, 4% 100%, 2% 92%, 0 100%);
+.book-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-accent-line);
+  box-shadow: var(--shadow-card-lift);
 }
-.key-btn .n { font-weight: 500; }
-.key-btn[aria-pressed="true"]::before { content: "\2713"; }
-.key-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--color-ink); }
-.key-note { font-size: 0.9375rem; }
-.sort { display: flex; align-items: center; gap: 10px; font-size: 0.9375rem; }
-.sort-btn {
-  display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px; background: var(--color-paper-2);
-  color: var(--color-ink); font-weight: 600; border-radius: 3px;
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-.sort .popup { left: auto; right: 0; }
 
-.floor {
-  background-color: var(--color-floor);
-  background-image: radial-gradient(rgb(43 38 34 / 0.22) 1px, transparent 1.5px), radial-gradient(rgb(246 244 236 / 0.3) 1px, transparent 1.5px);
-  background-size: 23px 19px, 31px 27px; background-position: 0 0, 11px 9px;
-  padding: 36px 32px 112px; color: var(--color-ink);
+/* Cover */
+.book-cover-area {
+  height: 140px;
+  background: var(--color-paper);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
 }
-.floor-in { max-width: 1280px; margin: 0 auto; }
-.floor .link { color: var(--color-ink); margin-top: 0; font-weight: 600; }
-.unpack { margin-top: 14px; max-width: 520px; background: var(--color-paper-2); padding: 16px 18px; border: 1px solid var(--color-border-2); }
-.unpack label { display: block; font-weight: 600; margin-bottom: 8px; }
-.unpack textarea {
-  width: 100%; min-height: 104px; padding: 8px 10px; resize: vertical; background: #fff; border: 1px solid var(--color-border-2);
-  border-radius: 2px; font-variant-numeric: tabular-nums;
+.book-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.unpack .btn-line { margin-top: 12px; }
-.closing { margin-top: 22px; font-family: var(--font-display); font-size: 1.125rem; }
+.book-cover-init {
+  width: 72px;
+  height: 96px;
+  background: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-line);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  color: var(--color-accent);
+  letter-spacing: -0.02em;
+}
 
-.teacher { max-width: 1280px; margin: 0 auto; }
-.class-sentence { margin-top: 12px; font-size: 1.25rem; line-height: 1.7; max-width: 640px; }
-.class-sentence strong { font-weight: 600; }
-.cwall { position: relative; margin-top: 36px; }
-.cwall-row {
-  display: flex; align-items: flex-end; overflow-x: auto; gap: 0; padding: 0 32px 0 0; position: relative;
-  min-height: 300px; margin: 0 -32px; padding-left: 32px; padding-right: 32px;
-  background-image: linear-gradient(transparent calc(100% - 64px), var(--color-skirting) calc(100% - 64px), var(--color-skirting) calc(100% - 60px), #4a3827 calc(100% - 60px));
+/* Status badge */
+.status-badge {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 100px;
 }
-.cpiles { display: flex; align-items: flex-end; gap: 0; }
-.cpile {
-  width: 148px; flex: none; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer; position: relative;
-  padding: 0 14px; z-index: 1;
-}
-.cpile:focus-visible { outline: 2px dashed var(--color-ink); outline-offset: -4px; }
-.cpile:hover .cstack, .cpile:focus-visible .cstack { translate: 0 -3px; }
-.cstack { display: flex; flex-direction: column; justify-content: flex-end; min-height: 4px; transition: translate var(--dur-base) var(--ease-out); }
-.cslab {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.14), transparent 30%, rgb(0 0 0 / 0.16)), var(--spine);
-  box-shadow: inset 4px 0 0 rgb(0 0 0 / 0.18), 0 1px 0 rgb(43 38 34 / 0.4); border-radius: 1px 3px 3px 1px;
-  margin-bottom: 1px;
-}
-.cpile-foot { height: 64px; display: grid; place-items: center; }
-.cpile .tape { min-height: 30px; padding: 2px 12px; font-size: 0.875rem; max-width: 100%; }
-.cpile .tape::after { display: none; }
-.cpile .tape span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 12ch; }
-.cgoal {
-  position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--color-green-pen); z-index: 0; pointer-events: none;
-}
-.cgoal span {
-  position: absolute; right: 32px; bottom: 4px; font-family: var(--font-hand); color: var(--color-green-ink); font-size: 1rem;
-  background: rgb(227 201 193 / 0.92); padding: 0 6px;
-}
-.cadd { flex: none; width: 240px; height: 64px; display: flex; align-items: center; justify-content: center; gap: 8px; padding-left: 16px; position: relative; z-index: 1; }
-.cadd .tape { padding: 3px 10px; min-height: 34px; }
-.cadd .tape::after { display: none; }
-.cadd input { width: 120px; background: transparent; border: 0; border-bottom: 2px solid var(--color-ink); font-weight: 600; min-width: 0; padding: 2px 2px; font-size: 0.9375rem; }
-.cadd input::placeholder { color: var(--color-ink); opacity: 0.75; }
-.cadd .add-name { background: var(--color-paper-2); color: var(--color-ink); padding: 6px 12px; border-radius: 3px; font-weight: 600; font-size: 0.875rem; white-space: nowrap; }
-.cadd .add-name:hover { background: #fff; }
-.cadd *:focus-visible { outline-color: var(--color-paper-2); }
-.register-wrap { margin-top: 40px; overflow-x: auto; background: var(--color-paper-2); border: 1px solid var(--color-border-2); box-shadow: 4px 5px 0 var(--color-shadow); }
-.register { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
-.register caption { text-align: left; padding: 16px 16px 6px; font-family: var(--font-display); font-size: 1.375rem; }
-.register th { text-align: left; padding: 10px 16px; font-weight: 600; border-bottom: 2px solid var(--color-ink); white-space: nowrap; }
-.register td { padding: 10px 16px; border-bottom: 1px solid var(--color-border); color: var(--color-ink); }
-.register td.name { font-weight: 600; }
-.register td.goal-cell { color: var(--color-green-ink); }
-.register tbody tr:last-child td { border-bottom: 0; }
-.register .btn-text { white-space: nowrap; font-size: 0.875rem; }
-.class-empty { text-align: center; padding: 28px; color: var(--color-ink-muted); }
+.status-badge.reading  { background: var(--color-warn-bg); color: var(--color-warn); border: 1px solid var(--color-warn-border); }
+.status-badge.want     { background: var(--color-accent-subtle); color: var(--color-accent); border: 1px solid var(--color-accent-line); }
+.status-badge.finished { background: var(--color-accent-subtle); color: var(--color-success); border: 1px solid var(--color-success-border); }
 
+/* Card body */
+.book-body { padding: var(--space-3) var(--space-4); flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
+.book-title {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.book-author { font-size: var(--text-xs); color: var(--color-ink-muted); }
+.book-genres { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.book-genre-chip {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: 100px;
+  padding: 1px 6px;
+}
+
+/* Stars */
+.star-row { display: flex; align-items: center; gap: 2px; }
+.star {
+  font-size: var(--text-base);
+  cursor: pointer;
+  color: var(--color-border);
+  transition: color 0.1s var(--ease-out), transform 0.1s var(--ease-out);
+  line-height: 1;
+  user-select: none;
+}
+.star:hover { transform: scale(1.15); }
+.star:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
+.star.filled { color: var(--color-warn); }
+
+/* Progress */
+.progress-wrap {
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: 100px;
+  height: 6px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 100px;
+  background: var(--color-accent);
+  transition: width 0.4s var(--ease-out);
+}
+.progress-text { font-size: var(--text-xs); color: var(--color-ink-muted); }
+.page-input-row { display: flex; align-items: center; gap: var(--space-2); }
+.page-input {
+  width: 70px;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  text-align: center;
+  transition: border-color 0.15s var(--ease-out);
+}
+.page-input:focus { outline: none; border-color: var(--color-accent); }
+.page-input-label { font-size: var(--text-xs); color: var(--color-ink-muted); }
+
+/* Status select */
+.status-select {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+  flex: 1;
+  transition: border-color 0.15s var(--ease-out);
+}
+.status-select:hover { border-color: var(--color-ink-muted); }
+.status-select:focus { outline: none; border-color: var(--color-accent); }
+
+/* Sessions */
+.sessions-toggle {
+  font-size: var(--text-xs);
+  color: var(--color-accent);
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-align: left;
+  transition: color 0.12s var(--ease-out);
+}
+.sessions-toggle:hover { color: var(--color-ink); }
+.sessions-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.sessions-log {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+.sessions-log.open { display: flex; }
+.session-entry { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-xs); }
+.session-entry-date { color: var(--color-ink-muted); white-space: nowrap; }
+.session-entry-pages { color: var(--color-success); font-weight: 600; }
+.session-entry-note { color: var(--color-ink-muted); font-style: italic; flex: 1; }
+.btn-remove-session {
+  background: none;
+  border: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  font-size: var(--text-xs);
+  padding: 0;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: color 0.12s var(--ease-out);
+}
+.btn-remove-session:hover { color: var(--color-danger); }
+.btn-remove-session:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Card actions + dates */
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  flex-wrap: wrap;
+}
+.book-dates { font-size: 10px; color: var(--color-ink-muted); }
+
+/* Empty state */
+.empty-state {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-16);
+  text-align: center;
+  gap: var(--space-3);
+}
+.empty-icon { font-size: 3rem; opacity: 0.3; }
+.empty-title {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+}
+.empty-sub { font-size: var(--text-sm); color: var(--color-ink-muted); max-width: 280px; line-height: 1.6; }
+
+/* ── Reading Goal section ── */
+.goal-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.goal-label { font-size: var(--text-sm); color: var(--color-ink-muted); flex-shrink: 0; }
+.goal-input {
+  width: 64px;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-2);
+  text-align: center;
+  transition: border-color 0.15s var(--ease-out);
+}
+.goal-input:hover { border-color: var(--color-ink-muted); }
+.goal-input:focus { outline: none; border-color: var(--color-accent); }
+.goal-progress-wrap {
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: 100px;
+  height: 8px;
+  overflow: hidden;
+  margin-bottom: var(--space-2);
+}
+.goal-progress-fill {
+  height: 100%;
+  border-radius: 100px;
+  background: var(--color-accent);
+  transition: width 0.5s var(--ease-out);
+}
+.goal-progress-text {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-bottom: var(--space-5);
+}
+.goal-progress-text strong { color: var(--color-accent); }
+
+/* Year stats */
+.year-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.year-stat {
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+}
+.year-stat-value {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.year-stat-label {
+  font-size: 10px;
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  margin-top: 3px;
+}
+
+/* ── Genre Breakdown ── */
+.genre-bars { display: flex; flex-direction: column; gap: var(--space-2); }
+.genre-bar-row { display: flex; align-items: center; gap: var(--space-2); }
+.genre-bar-name {
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+  width: 110px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.genre-bar-track {
+  flex: 1;
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: 100px;
+  height: 6px;
+  overflow: hidden;
+}
+.genre-bar-fill {
+  height: 100%;
+  border-radius: 100px;
+  background: var(--color-accent);
+  transition: width 0.4s var(--ease-out);
+}
+.genre-bar-count {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  width: 20px;
+  text-align: right;
+}
+
+/* ── ISBN Bulk Import ── */
+.textarea-isbn {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+  min-height: 80px;
+  transition: border-color 0.15s var(--ease-out);
+  display: block;
+  margin-top: var(--space-1);
+}
+.textarea-isbn:hover { border-color: var(--color-ink-muted); }
+.textarea-isbn:focus { outline: none; border-color: var(--color-accent); box-shadow: var(--shadow-focus-ring); }
+.textarea-isbn::placeholder { color: var(--color-ink-muted); }
+
+/* ── Buttons ── */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-accent);
+  color: var(--color-paper);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out), opacity 0.15s var(--ease-out);
+  white-space: nowrap;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: var(--shadow-btn-hover); }
+.btn-primary:active { transform: translateY(0); box-shadow: none; opacity: 0.9; }
+.btn-primary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.12s var(--ease-out), border-color 0.12s var(--ease-out), background 0.12s var(--ease-out);
+  white-space: nowrap;
+}
+.btn-ghost:hover { color: var(--color-ink); border-color: var(--color-ink-muted); background: var(--color-paper-2); }
+.btn-ghost:active { background: var(--color-border); }
+.btn-ghost:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  color: var(--color-danger);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
+  white-space: nowrap;
+}
+.btn-danger:hover { background: var(--color-danger-hover); border-color: var(--color-danger); }
+.btn-danger:active { background: var(--color-danger-active); }
+.btn-danger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* ── Modal ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--color-overlay);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 500;
+  padding: var(--space-6);
+  animation: fade-in 0.15s var(--ease-out);
+}
+.modal-overlay.open { display: flex; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.modal {
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 440px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: var(--space-6);
+  position: relative;
+  box-shadow: var(--shadow-modal);
+  animation: modal-in 0.2s var(--ease-out);
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modal-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-4);
+}
+.modal-close {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-ink-muted);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: var(--text-base);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s var(--ease-out), color 0.12s var(--ease-out);
+}
+.modal-close:hover { background: var(--color-border); color: var(--color-ink); }
+.modal-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.modal-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.modal-actions { display: flex; gap: var(--space-3); margin-top: var(--space-2); flex-wrap: wrap; }
+
+/* ── Toast ── */
 .toast {
-  position: fixed; z-index: 400; top: 64px; left: 50%; translate: -50% -140%; max-width: min(92vw, 460px);
-  background: var(--color-ink); color: var(--color-paper-2); padding: 10px 18px; border-radius: 0 0 6px 6px;
-  font-size: 0.9375rem; font-weight: 500; display: flex; gap: 14px; align-items: center;
-  transition: translate 260ms var(--ease-out); pointer-events: none;
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: 600;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-toast);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+  pointer-events: none;
+  max-width: 320px;
 }
-.toast.show { translate: -50% 0; pointer-events: auto; }
-.toast.error { background: var(--color-accent); color: #fff; }
-.toast button { color: var(--color-paper-2); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; white-space: nowrap; }
-.toast:not(.show) { visibility: hidden; transition: translate 260ms var(--ease-out), visibility 0s 260ms; }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.success { background: var(--color-success); }
+.toast.error   { background: var(--color-danger); }
+.toast.info    { background: var(--color-ink-muted); }
 
-@media (max-width: 899px) {
-  .lintel { padding: 10px 16px; gap: 8px 12px; }
-  .lintel .back { order: 2; margin-left: auto; }
-  .lintel-mid { order: 3; width: 100%; margin-left: 0; justify-content: space-between; }
-  .wall { padding: 28px 16px 0; }
-  .wall-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .add-line { font-size: 1.375rem; flex-wrap: wrap; gap: 4px 10px; }
-  .combo { flex: 1 1 100%; }
-  .scene { grid-template-columns: minmax(0, 1fr); gap: 8px 0; }
-  .pile-area { --jamb: 104px; }
-  .lean-area { max-width: none; padding-right: 48px; margin-top: 8px; }
-  .lean-group .cap-line { padding-left: 4px; }
-  .skirting { margin: 32px -16px 0; padding: 14px 16px; }
-  .floor { padding: 28px 16px 120px; }
-  .toast { top: auto; bottom: 74px; translate: -50% 160%; border-radius: 6px; }
-  .toast.show { translate: -50% 0; }
-  .toast:not(.show) { visibility: hidden; }
-  .record {
-    position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 500; max-height: 86vh; min-height: 0;
-    translate: 0 105%; visibility: hidden; transition: translate 280ms var(--ease-out), visibility 0s 280ms;
-    border-top-width: 6px; border-radius: 14px 14px 0 0; padding-bottom: 36px;
-  }
-  .record.open { translate: 0 0; visibility: visible; transition: translate 280ms var(--ease-out); }
-  .sheet-backdrop.open { display: block; position: fixed; inset: 0; z-index: 450; background: rgb(43 38 34 / 0.45); }
-  .leaf-close { display: block; position: absolute; top: 4px; right: 12px; padding: 8px; color: var(--color-ink-muted); text-decoration: underline; text-underline-offset: 3px; font-size: 0.9375rem; }
-  .cwall-row { margin: 0 -16px; padding: 0 16px; }
-  .captions { margin-top: 16px; flex-wrap: nowrap; gap: 0; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
-  .cap { padding: 6px 6px; font-size: 0.875rem; white-space: nowrap; flex: none; }
-  .cgoal span { right: 16px; }
+/* ── Spinner ── */
+.spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  vertical-align: middle;
+  flex-shrink: 0;
 }
+@keyframes spin { to { transform: rotate(360deg); } }
+.search-loading {
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-ink-muted); }
+
+/* ── Responsive ── */
+@media (max-width: 600px) {
+  .page-wrap { padding: 0 var(--space-4); padding-top: calc(52px + var(--space-8)); padding-bottom: var(--space-12); }
+  .app-title { font-size: var(--text-3xl); }
+  .book-grid { grid-template-columns: 1fr; }
+  .year-stats { grid-template-columns: 1fr 1fr; }
+  .status-tabs { flex-wrap: wrap; width: 100%; }
+  .modal-row { grid-template-columns: 1fr; }
+  .toast { right: var(--space-4); left: var(--space-4); max-width: none; }
+  .modal-overlay { padding: var(--space-4); }
+}
+@media (max-width: 400px) {
+  .nav-search-pill { display: none; }
+  .year-stats { grid-template-columns: 1fr; }
+}
+
+/* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
-  .mark.fresh::before { animation: none; }
-  .tab-card, .toast, .record, .spine { transition: none !important; }
-  .goal-line.bump { animation: none; }
-  .row:not(.reading) .spine:hover { translate: none; }
+  .book-card { animation: none; }
+  .modal { animation: none; }
+  .modal-overlay { animation: none; }
+  .btn-primary:hover { transform: none; box-shadow: none; }
+  .goal-progress-fill { transition: none; }
+  .progress-fill { transition: none; }
 }
+
+/* ── Mode toggle (Student / Teacher) ── */
+.mode-toggle {
+  display: flex;
+  gap: 0;
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 3px;
+  flex-shrink: 0;
+}
+.mode-btn {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  padding: 3px var(--space-3);
+  cursor: pointer;
+  transition: color 0.15s var(--ease-out), background 0.15s var(--ease-out);
+  white-space: nowrap;
+  line-height: 1.4;
+}
+.mode-btn:hover { color: var(--color-ink); }
+.mode-btn.active { background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow-card-sm); }
+.mode-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Student selector */
+.student-selector {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+.student-select {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  cursor: pointer;
+  max-width: 140px;
+  transition: border-color 0.15s var(--ease-out);
+}
+.student-select:hover { border-color: var(--color-ink-muted); }
+.student-select:focus { outline: none; border-color: var(--color-accent); }
+
+/* ── Teacher Dashboard ── */
+.teacher-section { display: none; }
+.teacher-section.visible { display: block; }
+
+.class-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+@media (max-width: 600px) {
+  .class-stats-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.class-stat {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+}
+.class-stat-value {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.class-stat-label {
+  font-size: 10px;
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  margin-top: 3px;
+}
+
+/* Roster management */
+.roster-add-row {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+}
+.roster-add-row .input-sm {
+  flex: 1;
+  min-width: 140px;
+}
+
+/* Student table */
+.student-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.student-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+.student-table th {
+  text-align: left;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-ink-muted);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+.student-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-ink);
+  vertical-align: middle;
+}
+.student-table tr:last-child td { border-bottom: none; }
+.student-table tr:hover td { background: var(--color-paper-2); }
+.student-name-cell {
+  font-weight: 600;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.student-progress-pill {
+  display: inline-block;
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent-line);
+  border-radius: 100px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.student-table-empty {
+  text-align: center;
+  padding: var(--space-10) 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+.btn-remove-student {
+  background: none;
+  border: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  font-size: var(--text-xs);
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out);
+  line-height: 1;
+}
+.btn-remove-student:hover { color: var(--color-danger); background: var(--color-danger-hover); }
+.btn-remove-student:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 </style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to the pile</a>
 
-<header class="lintel">
-  <span class="wordmark">Reading pile</span>
-  <div class="lintel-mid">
-    <div class="switch" role="group" aria-label="View">
-      <button type="button" id="mode-student" aria-pressed="true">My pile</button>
-      <button type="button" id="mode-teacher" aria-pressed="false">Our class</button>
-    </div>
-    <div class="picker" id="student-selector-wrap">
-      <button type="button" class="tape" id="student-select" aria-haspopup="listbox" aria-expanded="false" aria-controls="student-list"><span class="sr">Reader: </span><span id="student-name">Me</span></button>
-      <ul class="popup" id="student-list" role="listbox" tabindex="-1" aria-label="Choose a reader" hidden></ul>
+<!-- N13 Nav — Inline ⌘K-pill -->
+<nav class="nav" aria-label="Application navigation">
+  <span class="nav-logo">Shelf<span>.</span></span>
+  <div class="nav-center">
+    <div class="mode-toggle" role="group" aria-label="Switch between student and teacher view">
+      <button class="mode-btn active" id="mode-student" aria-pressed="true">Student</button>
+      <button class="mode-btn" id="mode-teacher" aria-pressed="false">Teacher</button>
     </div>
   </div>
-  <a class="back" href="../00-homepage/">All apps</a>
-</header>
-
-<main class="wall" id="main">
-  <div id="student-view">
-    <div class="wall-grid">
-      <section aria-label="Your pile">
-        <h1 id="page-title">My reading pile</h1>
-        <p class="goal-sentence" id="goal-sentence">
-          <span id="goal-lead" aria-live="polite"><strong id="ys-read">0</strong> of</span>
-          <span class="stepper"><button type="button" class="step" data-step="-1" aria-label="Decrease goal" tabindex="-1">&minus;</button><input id="goal-input" class="step-input" type="text" inputmode="numeric" role="spinbutton" aria-label="Yearly goal in books" aria-valuemin="1" aria-valuemax="500" aria-valuenow="20" value="20" data-min="1" data-max="500" data-big="5" autocomplete="off"><button type="button" class="step" data-step="1" aria-label="Increase goal" tabindex="-1">+</button></span>
-          <span id="goal-books" aria-live="polite">books finished this year.</span>
-          <span id="goal-extra" aria-live="polite"></span>
-        </p>
-
-        <div class="add-sentence">
-          <div class="add-line">
-            <label class="add-lead" for="book-search-input">I&rsquo;m reading</label>
-            <div class="combo">
-              <input type="text" class="blank" id="book-search-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="book-search-dropdown" aria-haspopup="listbox" placeholder="a title or an author" autocomplete="off">
-              <div class="slips" id="book-search-dropdown" role="listbox" aria-label="Book matches from Open Library" hidden></div>
-            </div>
-          </div>
-          <button type="button" class="link" id="manual-toggle" aria-expanded="false" aria-controls="manual-form">Not on Open Library? Write it in yourself</button>
-          <div class="manual-line" id="manual-form" hidden>
-            <label class="sr" for="manual-title">Title</label>
-            <input type="text" class="blank" id="manual-title" placeholder="title" autocomplete="off">
-            <span>by</span>
-            <label class="sr" for="manual-author">Author</label>
-            <input type="text" class="blank" id="manual-author" placeholder="author" autocomplete="off">
-            <span class="stepper"><button type="button" class="step" data-step="-1" aria-label="Decrease pages" tabindex="-1">&minus;</button><input id="manual-pages" class="step-input wide" type="text" inputmode="numeric" role="spinbutton" aria-label="Pages" aria-valuemin="1" aria-valuemax="5000" value="" placeholder="300" data-min="1" data-max="5000" data-big="50" autocomplete="off"><button type="button" class="step" data-step="1" aria-label="Increase pages" tabindex="-1">+</button></span>
-            <span>pages</span>
-            <button type="button" class="btn-primary" id="btn-manual-add">Add to pile</button>
-          </div>
-        </div>
-
-        <div class="captions" role="radiogroup" aria-label="Show" id="captions"></div>
-
-        <div class="scene" id="scene">
-          <div class="pile-area" id="pile-area"></div>
-          <div class="lean-group" id="lean-group" hidden>
-            <p class="cap-line" id="lean-cap"></p>
-            <div class="lean-area" id="lean-area" role="list" aria-label="Books waiting" tabindex="0"></div>
-          </div>
-        </div>
-      </section>
-
-      <aside class="record" id="record" aria-label="Reading record"></aside>
-    </div>
-
-    <div class="skirting">
-      <div class="skirting-in">
-        <div class="key" id="genre-key" role="group" aria-label="Spine colours by kind of book"></div>
-        <div class="sort">
-          <span id="sort-lead">Stack by</span>
-          <div class="picker">
-            <button type="button" class="sort-btn" id="sort-select" aria-haspopup="listbox" aria-expanded="false" aria-controls="sort-list" aria-labelledby="sort-lead sort-select"></button>
-            <ul class="popup up" id="sort-list" role="listbox" tabindex="-1" aria-label="Stack by" hidden></ul>
-          </div>
-        </div>
-      </div>
-    </div>
+  <div class="student-selector" id="student-selector-wrap">
+    <select class="student-select" id="student-select" aria-label="Select current student"></select>
   </div>
+  <a href="../index.html" class="nav-back">&#8592; All Apps</a>
+</nav>
 
-  <section class="teacher" id="teacher-dashboard" aria-label="Our class" hidden>
-    <h1>Our class</h1>
-    <p class="class-sentence" id="class-sentence"></p>
-    <div class="cwall">
-      <div class="cwall-row" id="cwall-row">
-        <div class="cgoal" id="cgoal"></div>
-        <div class="cpiles" id="cpiles" role="listbox" aria-label="Piles, one for each reader"></div>
-        <div class="cadd">
-          <span class="tape"><label class="sr" for="roster-name-input">New reader&rsquo;s name</label><input type="text" id="roster-name-input" placeholder="Add a name" autocomplete="off"></span>
-          <button type="button" class="add-name" id="btn-add-student">Add name</button>
-        </div>
+<!-- Long Document wrapper -->
+<div class="page-wrap">
+
+  <!-- App header -->
+  <header class="app-header">
+    <h1 class="app-title">Reading Tracker</h1>
+    <p class="app-desc">Search Open Library to log books, track your reading progress, and hit your yearly goal.</p>
+    <hr class="section-rule">
+  </header>
+
+  <!-- Section: Add a Book -->
+  <section class="doc-section" aria-label="Add a book to your library">
+    <h2 class="section-title">Add a Book</h2>
+
+    <div class="search-wrap">
+      <span class="search-icon" aria-hidden="true">&#128269;</span>
+      <input
+        type="text"
+        class="input-search"
+        id="book-search-input"
+        placeholder="Search by title or author&#8230;"
+        autocomplete="off"
+        aria-label="Search books on Open Library"
+        aria-controls="book-search-dropdown"
+        aria-expanded="false"
+      >
+      <div class="search-dropdown" id="book-search-dropdown" role="listbox" aria-label="Book search results"></div>
+    </div>
+
+    <button class="manual-toggle" id="manual-toggle" aria-expanded="false" aria-controls="manual-form">
+      + Enter manually
+    </button>
+
+    <div class="manual-form" id="manual-form" aria-hidden="true">
+      <div>
+        <label class="field-label" for="manual-title">Title</label>
+        <input type="text" class="input-sm" id="manual-title" placeholder="Book title" autocomplete="off">
+      </div>
+      <div>
+        <label class="field-label" for="manual-author">Author</label>
+        <input type="text" class="input-sm" id="manual-author" placeholder="Author name" autocomplete="off">
+      </div>
+      <div>
+        <label class="field-label" for="manual-pages">Pages</label>
+        <input type="number" class="input-sm" id="manual-pages" placeholder="e.g. 320" min="1">
+      </div>
+      <button class="btn-primary" id="btn-manual-add" style="width:100%;justify-content:center;">Add to Library</button>
+    </div>
+  </section>
+
+  <!-- Section: Your Library -->
+  <section class="doc-section" aria-label="Your reading list">
+    <h2 class="section-title">Your Library</h2>
+
+    <div class="library-toolbar">
+      <div class="status-tabs" role="tablist" aria-label="Filter by reading status">
+        <button class="status-tab active" data-filter="all" role="tab" aria-selected="true">All</button>
+        <button class="status-tab" data-filter="reading" role="tab" aria-selected="false">Reading</button>
+        <button class="status-tab" data-filter="want" role="tab" aria-selected="false">Want to Read</button>
+        <button class="status-tab" data-filter="finished" role="tab" aria-selected="false">Finished</button>
+      </div>
+      <div class="toolbar-row">
+        <div class="genre-chips" id="genre-chips" aria-label="Filter by genre"></div>
+        <select class="sort-select" id="sort-select" aria-label="Sort books">
+          <option value="dateAdded">Sort: Date Added</option>
+          <option value="title">Sort: Title</option>
+          <option value="author">Sort: Author</option>
+          <option value="progress">Sort: Progress</option>
+        </select>
       </div>
     </div>
-    <div class="register-wrap">
-      <table class="register" id="student-table">
-        <caption>Class register</caption>
+
+    <div class="book-grid" id="book-grid" role="list" aria-label="Your books" aria-live="polite">
+      <!-- populated by JS -->
+    </div>
+  </section>
+
+  <!-- Section: Reading Goal -->
+  <section class="doc-section" aria-label="Reading goal">
+    <h2 class="section-title">Reading Goal</h2>
+
+    <div class="goal-row">
+      <span class="goal-label">My goal:</span>
+      <input type="number" class="goal-input" id="goal-input" min="1" max="500" value="20" aria-label="Yearly reading goal in books">
+      <span class="goal-label">books this year</span>
+    </div>
+    <div class="goal-progress-wrap">
+      <div class="goal-progress-fill" id="goal-progress-fill" style="width: 0%"></div>
+    </div>
+    <div class="goal-progress-text" id="goal-progress-text">0 / 20 books completed</div>
+
+    <div class="year-stats" id="year-stats">
+      <div class="year-stat">
+        <div class="year-stat-value" id="ys-read">0</div>
+        <div class="year-stat-label">Books Read</div>
+      </div>
+      <div class="year-stat">
+        <div class="year-stat-value" id="ys-pages">0</div>
+        <div class="year-stat-label">Pages Read</div>
+      </div>
+      <div class="year-stat">
+        <div class="year-stat-value" id="ys-avgmonth">0</div>
+        <div class="year-stat-label">Avg / Month</div>
+      </div>
+      <div class="year-stat">
+        <div class="year-stat-value" id="ys-genre">&#8212;</div>
+        <div class="year-stat-label">Top Genre</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section: Genre Breakdown -->
+  <section class="doc-section" aria-label="Genre breakdown">
+    <h2 class="section-title">Genre Breakdown</h2>
+    <div class="genre-bars" id="genre-bars">
+      <p style="font-size: var(--text-xs); color: var(--color-ink-muted);">Add books to see genre breakdown.</p>
+    </div>
+  </section>
+
+  <!-- Section: Bulk Import -->
+  <section class="doc-section" aria-label="Bulk import books by ISBN">
+    <h2 class="section-title">Bulk Import by ISBN</h2>
+    <label class="field-label" for="isbn-bulk">ISBNs (one per line)</label>
+    <textarea class="textarea-isbn" id="isbn-bulk" placeholder="9780385490818&#10;9780316769174&#10;9780743273565"></textarea>
+    <button class="btn-primary" id="btn-isbn-import" style="margin-top: var(--space-3); width:100%; justify-content:center;">Import</button>
+  </section>
+
+  <!-- Section: Teacher Dashboard -->
+  <section class="doc-section teacher-section" id="teacher-dashboard" aria-label="Teacher class dashboard">
+    <h2 class="section-title">Class Dashboard</h2>
+
+    <!-- Class-wide aggregate stats -->
+    <div class="class-stats-grid" id="class-stats-grid">
+      <div class="class-stat">
+        <div class="class-stat-value" id="cs-students">0</div>
+        <div class="class-stat-label">Students</div>
+      </div>
+      <div class="class-stat">
+        <div class="class-stat-value" id="cs-books-read">0</div>
+        <div class="class-stat-label">Books Finished</div>
+      </div>
+      <div class="class-stat">
+        <div class="class-stat-value" id="cs-pages">0</div>
+        <div class="class-stat-label">Total Pages</div>
+      </div>
+      <div class="class-stat">
+        <div class="class-stat-value" id="cs-avg-books">&#8212;</div>
+        <div class="class-stat-label">Avg Books / Student</div>
+      </div>
+    </div>
+
+    <!-- Roster management -->
+    <h3 class="section-title" style="font-size: var(--text-base); margin-bottom: var(--space-3);">Class Roster</h3>
+    <div class="roster-add-row">
+      <input type="text" class="input-sm" id="roster-name-input" placeholder="Student name&#8230;" autocomplete="off" aria-label="New student name">
+      <button class="btn-primary" id="btn-add-student">Add Student</button>
+    </div>
+
+    <!-- Per-student summary table -->
+    <div class="student-table-wrap">
+      <table class="student-table" id="student-table" aria-label="Per-student reading summary">
         <thead>
           <tr>
-            <th scope="col">Reader</th>
-            <th scope="col">Books finished</th>
-            <th scope="col">Reading now</th>
-            <th scope="col">Pages</th>
-            <th scope="col">Goal progress</th>
-            <th scope="col">Mostly reads</th>
-            <th scope="col"><span class="sr">Actions</span></th>
+            <th>Student</th>
+            <th>Books Finished</th>
+            <th>Currently Reading</th>
+            <th>Pages Read</th>
+            <th>Goal Progress</th>
+            <th>Top Genre</th>
+            <th aria-label="Actions"></th>
           </tr>
         </thead>
-        <tbody id="student-table-body"></tbody>
+        <tbody id="student-table-body">
+          <tr><td colspan="7" class="student-table-empty">Add students to the class roster to begin tracking.</td></tr>
+        </tbody>
       </table>
     </div>
   </section>
-</main>
 
-<div class="sheet-backdrop" id="sheet-backdrop"></div>
+</div><!-- /page-wrap -->
 
-<footer class="floor">
-  <div class="floor-in">
-    <div id="unpack-wrap">
-      <button type="button" class="link" id="unpack-toggle" aria-expanded="false" aria-controls="unpack-panel">Unpack a class set</button>
-      <div class="unpack" id="unpack-panel" hidden>
-        <label for="isbn-bulk">Delivery note: one ISBN per line</label>
-        <textarea id="isbn-bulk" rows="4" autocomplete="off"></textarea>
-        <button type="button" class="btn-line" id="btn-isbn-import">Add these books</button>
+<!-- Log Session Modal -->
+<div class="modal-overlay" id="session-modal" role="dialog" aria-modal="true" aria-labelledby="session-modal-title">
+  <div class="modal">
+    <button class="modal-close" id="session-modal-close" aria-label="Close">&#215;</button>
+    <div class="modal-title" id="session-modal-title">Log Reading Session</div>
+    <div class="modal-form">
+      <div>
+        <label class="field-label" for="session-book-title">Book</label>
+        <input type="text" class="input-sm" id="session-book-title" disabled style="color: var(--color-ink-muted);">
+        <input type="hidden" id="session-book-id">
+      </div>
+      <div class="modal-row">
+        <div>
+          <label class="field-label" for="session-date">Date</label>
+          <input type="date" class="input-sm" id="session-date" aria-label="Session date">
+        </div>
+        <div>
+          <label class="field-label" for="session-pages">Pages Read</label>
+          <input type="number" class="input-sm" id="session-pages" min="1" placeholder="e.g. 30" aria-label="Pages read">
+        </div>
+      </div>
+      <div>
+        <label class="field-label" for="session-note">Notes (optional)</label>
+        <textarea class="textarea-isbn" id="session-note" placeholder="Thoughts on today&#8217;s reading&#8230;" style="min-height:60px;"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btn-log-session">Log Session</button>
+        <button class="btn-ghost" id="btn-cancel-session">Cancel</button>
       </div>
     </div>
-    <p class="closing">Kept on this device. Book details from Open Library.</p>
   </div>
-</footer>
+</div>
 
-<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<!-- Toast -->
+<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// ─────────────────────────────────────────────
+//  UTILS
+// ─────────────────────────────────────────────
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
-const todayISO = () => new Date().toLocaleDateString('en-CA');
+const todayISO = () => new Date().toISOString().slice(0, 10);
 const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
-const fmt = (n) => Number(n).toLocaleString('en-GB');
-const dateShort = (iso) => iso ? new Date(iso + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
-const dateLong = (iso) => iso ? new Date(iso + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '';
-const mobileQ = matchMedia('(max-width: 899px)');
-const reduceQ = matchMedia('(prefers-reduced-motion: reduce)');
-const isMobile = () => mobileQ.matches;
 
+// ─────────────────────────────────────────────
+//  STORAGE
+// ─────────────────────────────────────────────
 function loadStore(key, fallback) {
-  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  catch { return fallback; }
 }
 function saveStore(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
 }
 
-let books = [];
-let goal = 20;
-let roster = loadStore('shelf_roster', []);
-let currentStudentId = loadStore('shelf_current_student', null);
-let appMode = loadStore('shelf_mode', 'student');
+/** @type {BookEntry[]} */
+let books = loadStore('shelf_books', []);
+let goal = loadStore('shelf_goal', 20);
+
+/**
+ * @typedef {Object} BookEntry
+ * @property {string} id
+ * @property {string} title
+ * @property {string} author
+ * @property {number} pages
+ * @property {string} coverUrl
+ * @property {string[]} genres
+ * @property {number} year
+ * @property {'reading'|'want'|'finished'} status
+ * @property {number} currentPage
+ * @property {number} rating
+ * @property {string} dateAdded
+ * @property {string} dateFinished
+ * @property {Array<{id:string,date:string,pagesRead:number,note:string}>} sessions
+ */
+
+// persist() is defined below in the multi-student section (student-namespaced storage)
+
+// ─────────────────────────────────────────────
+//  TOAST
+// ─────────────────────────────────────────────
+let _toastTimer = null;
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
+}
+
+// ─────────────────────────────────────────────
+//  OPEN LIBRARY SEARCH
+// ─────────────────────────────────────────────
+let _searchTimer = null;
+let _searchResults = [];
+
+const searchInput = document.getElementById('book-search-input');
+const searchDropdown = document.getElementById('book-search-dropdown');
+
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.trim();
+  clearTimeout(_searchTimer);
+  if (!q) { closeSearchDropdown(); return; }
+  _searchTimer = setTimeout(() => doSearch(q), 400);
+});
+
+searchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeSearchDropdown();
+});
+
+document.addEventListener('pointerdown', (e) => {
+  if (!searchDropdown.contains(e.target) && e.target !== searchInput) closeSearchDropdown();
+}, { passive: true });
+
+function closeSearchDropdown() {
+  searchDropdown.classList.remove('open');
+  searchDropdown.innerHTML = '';
+  searchInput.setAttribute('aria-expanded', 'false');
+}
+
+async function doSearch(q) {
+  searchDropdown.innerHTML = '<div class="search-loading"><span class="spinner"></span> Searching Open Library&#8230;</div>';
+  searchDropdown.classList.add('open');
+  searchInput.setAttribute('aria-expanded', 'true');
+
+  try {
+    const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=8&fields=key,title,author_name,number_of_pages_median,subject,first_publish_year,cover_i,isbn`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const docs = data.docs || [];
+
+    _searchResults = docs.map(d => ({
+      key: d.key || '',
+      title: d.title || 'Unknown Title',
+      author: (d.author_name || []).join(', ') || 'Unknown Author',
+      pages: d.number_of_pages_median || 0,
+      year: d.first_publish_year || 0,
+      coverId: d.cover_i || null,
+      coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '',
+      genres: (d.subject || []).slice(0, 6).map(s => s.trim()).filter(Boolean),
+    }));
+
+    if (!_searchResults.length) {
+      searchDropdown.innerHTML = '<div class="search-loading" style="color:var(--color-ink-muted)">No results found. Try different keywords.</div>';
+      return;
+    }
+
+    searchDropdown.innerHTML = _searchResults.map((r, i) => `
+      <div class="search-result-item" role="option" data-idx="${i}" tabindex="0" aria-label="Add ${esc(r.title)} to library">
+        ${r.coverUrl
+          ? `<img src="${esc(r.coverUrl)}" alt="" class="search-result-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+          : ''
+        }
+        <div class="search-result-placeholder" style="${r.coverUrl ? 'display:none' : ''}">&#128214;</div>
+        <div class="search-result-info">
+          <div class="search-result-title">${esc(r.title)}</div>
+          <div class="search-result-meta">${esc(r.author)}${r.year ? ' · ' + r.year : ''}${r.pages ? ' · ' + r.pages + ' pp' : ''}</div>
+        </div>
+        <button class="btn-add-result" data-idx="${i}">+ Add</button>
+      </div>
+    `).join('');
+
+  } catch {
+    searchDropdown.innerHTML = '<div class="search-loading" style="color:var(--color-danger)">Could not reach Open Library. Check your connection.</div>';
+  }
+}
+
+searchDropdown.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-idx]');
+  if (!btn) return;
+  const idx = parseInt(btn.dataset.idx, 10);
+  addBookFromResult(_searchResults[idx]);
+});
+
+searchDropdown.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const item = e.target.closest('[data-idx]');
+    if (item) {
+      const idx = parseInt(item.dataset.idx, 10);
+      addBookFromResult(_searchResults[idx]);
+    }
+  }
+});
+
+function addBookFromResult(r) {
+  if (!r) return;
+  if (books.find(b => b.title === r.title && b.author === r.author)) {
+    toast(`"${r.title}" is already in your library`, 'info');
+    closeSearchDropdown();
+    searchInput.value = '';
+    return;
+  }
+  const book = {
+    id: uid(),
+    title: r.title,
+    author: r.author,
+    pages: r.pages,
+    coverUrl: r.coverUrl,
+    genres: r.genres,
+    year: r.year,
+    status: 'want',
+    currentPage: 0,
+    rating: 0,
+    dateAdded: todayISO(),
+    dateFinished: '',
+    sessions: [],
+  };
+  books.unshift(book);
+  persist();
+  renderAll();
+  closeSearchDropdown();
+  searchInput.value = '';
+  toast(`Added "${r.title}" to library`, 'success');
+}
+
+// ─────────────────────────────────────────────
+//  MANUAL ADD
+// ─────────────────────────────────────────────
+const manualToggle = document.getElementById('manual-toggle');
+const manualForm = document.getElementById('manual-form');
+
+manualToggle.addEventListener('click', () => {
+  const open = manualForm.classList.toggle('open');
+  manualToggle.setAttribute('aria-expanded', open.toString());
+  manualForm.setAttribute('aria-hidden', (!open).toString());
+  if (open) document.getElementById('manual-title').focus();
+});
+
+document.getElementById('btn-manual-add').addEventListener('click', () => {
+  const title  = document.getElementById('manual-title').value.trim();
+  const author = document.getElementById('manual-author').value.trim();
+  const pages  = parseInt(document.getElementById('manual-pages').value) || 0;
+
+  if (!title) { toast('Please enter a title', 'error'); return; }
+
+  const book = {
+    id: uid(),
+    title,
+    author: author || 'Unknown Author',
+    pages,
+    coverUrl: '',
+    genres: [],
+    year: 0,
+    status: 'want',
+    currentPage: 0,
+    rating: 0,
+    dateAdded: todayISO(),
+    dateFinished: '',
+    sessions: [],
+  };
+  books.unshift(book);
+  persist();
+  renderAll();
+
+  document.getElementById('manual-title').value = '';
+  document.getElementById('manual-author').value = '';
+  document.getElementById('manual-pages').value = '';
+  manualForm.classList.remove('open');
+  manualToggle.setAttribute('aria-expanded', 'false');
+  toast(`Added "${title}" to library`, 'success');
+});
+
+// ─────────────────────────────────────────────
+//  ISBN BULK IMPORT
+// ─────────────────────────────────────────────
+document.getElementById('btn-isbn-import').addEventListener('click', async () => {
+  const raw = document.getElementById('isbn-bulk').value.trim();
+  if (!raw) { toast('Paste some ISBNs first', 'error'); return; }
+
+  const isbns = raw.split('\n').map(s => s.trim().replace(/[^0-9X]/gi, '')).filter(s => s.length >= 10);
+  if (!isbns.length) { toast('No valid ISBNs found', 'error'); return; }
+
+  const btn = document.getElementById('btn-isbn-import');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Importing&#8230;';
+
+  let added = 0, skipped = 0;
+
+  for (const isbn of isbns) {
+    try {
+      const res = await fetch(`https://openlibrary.org/search.json?q=isbn:${isbn}&limit=1&fields=key,title,author_name,number_of_pages_median,subject,first_publish_year,cover_i`);
+      const data = await res.json();
+      const d = (data.docs || [])[0];
+      if (!d) { skipped++; continue; }
+
+      if (books.find(b => b.title === d.title)) { skipped++; continue; }
+
+      books.unshift({
+        id: uid(),
+        title: d.title || 'Unknown',
+        author: (d.author_name || []).join(', ') || 'Unknown Author',
+        pages: d.number_of_pages_median || 0,
+        coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '',
+        genres: (d.subject || []).slice(0, 6).map(s => s.trim()).filter(Boolean),
+        year: d.first_publish_year || 0,
+        status: 'want',
+        currentPage: 0,
+        rating: 0,
+        dateAdded: todayISO(),
+        dateFinished: '',
+        sessions: [],
+      });
+      added++;
+    } catch {
+      skipped++;
+    }
+  }
+
+  persist();
+  renderAll();
+  document.getElementById('isbn-bulk').value = '';
+  btn.disabled = false;
+  btn.textContent = 'Import';
+  toast(`Imported ${added} book${added !== 1 ? 's' : ''}${skipped ? `, ${skipped} skipped` : ''}`, added > 0 ? 'success' : 'info');
+});
+
+// ─────────────────────────────────────────────
+//  GOAL
+// ─────────────────────────────────────────────
+document.getElementById('goal-input').addEventListener('change', () => {
+  goal = parseInt(document.getElementById('goal-input').value) || 20;
+  persist();
+  renderSidebar();
+});
+
+// ─────────────────────────────────────────────
+//  FILTER + SORT STATE
+// ─────────────────────────────────────────────
 let currentFilter = 'all';
 let currentGenre = '';
-let currentSort = 'finished';
-let selectedId = null;
-let sheetOpen = false;
-let sheetReturn = null;
-let justFinished = null;
-let justAdded = null;
-let diary = { when: 'today', days: 2, pages: '', note: '' };
+let currentSort = 'dateAdded';
 
-const FAMILIES = {
-  fantasy: 'Fantasy', stories: 'Stories', mystery: 'Mystery', facts: 'Facts', poetry: 'Poetry and classics', none: 'Not sorted'
-};
-const FAMILY_RULES = [
-  ['fantasy', /fantas|magic|wizard|witch|dragon|fairy|myth|folklore|supernatural/],
-  ['mystery', /mystery|thriller|detective|crime|suspense|spy|murder|horror/],
-  ['facts', /nonfiction|non-fiction|science|history|biograph|nature|animal|space|geograph|technolog|cook|math|sports|travel|true stor|reference/],
-  ['poetry', /poet|poem|classic|\bplays?\b|drama|shakespeare|verse|literature/],
-];
-function famOf(b) {
-  const g = (b.genres || []).join(' ').toLowerCase();
-  if (!g) return 'none';
-  for (const [k, re] of FAMILY_RULES) if (re.test(g)) return k;
-  return 'stories';
-}
-const SORTS = [
-  { value: 'finished', label: 'Finish date' },
-  { value: 'dateAdded', label: 'Date added' },
-  { value: 'title', label: 'Title' },
-  { value: 'author', label: 'Author' },
-  { value: 'progress', label: 'Progress' },
-];
-const WHERE = [
-  { value: 'want', label: 'Waiting' },
-  { value: 'reading', label: 'Reading now' },
-  { value: 'finished', label: 'On the pile' },
-];
-const RATINGS = ['Not for me', 'OK', 'Good', 'Great', 'Loved it'];
+// Status tabs
+document.querySelectorAll('.status-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    currentFilter = tab.dataset.filter;
+    document.querySelectorAll('.status-tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.filter === currentFilter);
+      t.setAttribute('aria-selected', t.dataset.filter === currentFilter ? 'true' : 'false');
+    });
+    renderBookGrid();
+  });
+});
 
-const getStudentBooks = (id) => loadStore('shelf_books_' + id, []);
-const getStudentGoal = (id) => loadStore('shelf_goal_' + id, 20);
-const studentName = (id) => (roster.find(s => s.id === id) || {}).name || 'Me';
-function persist() {
-  saveStore('shelf_books_' + currentStudentId, books);
-  saveStore('shelf_goal_' + currentStudentId, goal);
+// Sort select
+document.getElementById('sort-select').addEventListener('change', (e) => {
+  currentSort = e.target.value;
+  renderBookGrid();
+});
+
+// ─────────────────────────────────────────────
+//  SESSION MODAL
+// ─────────────────────────────────────────────
+const sessionModal = document.getElementById('session-modal');
+
+function openSessionModal(bookId) {
+  const book = books.find(b => b.id === bookId);
+  if (!book) return;
+  document.getElementById('session-book-id').value = bookId;
+  document.getElementById('session-book-title').value = book.title;
+  document.getElementById('session-date').value = todayISO();
+  document.getElementById('session-pages').value = '';
+  document.getElementById('session-note').value = '';
+  sessionModal.classList.add('open');
+  document.getElementById('session-pages').focus();
 }
+
+function closeSessionModal() { sessionModal.classList.remove('open'); }
+
+document.getElementById('session-modal-close').addEventListener('click', closeSessionModal);
+document.getElementById('btn-cancel-session').addEventListener('click', closeSessionModal);
+sessionModal.addEventListener('click', (e) => { if (e.target === sessionModal) closeSessionModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSessionModal(); });
+
+document.getElementById('btn-log-session').addEventListener('click', () => {
+  const bookId = document.getElementById('session-book-id').value;
+  const date   = document.getElementById('session-date').value;
+  const pages  = parseInt(document.getElementById('session-pages').value) || 0;
+  const note   = document.getElementById('session-note').value.trim();
+
+  if (!date) { toast('Please pick a date', 'error'); return; }
+  if (!pages || pages < 1) { toast('Please enter pages read', 'error'); return; }
+
+  const book = books.find(b => b.id === bookId);
+  if (!book) return;
+
+  book.sessions.push({ id: uid(), date, pagesRead: pages, note });
+  // Advance current page
+  book.currentPage = Math.min(book.currentPage + pages, book.pages || book.currentPage + pages);
+  // Auto-mark as reading if still on want
+  if (book.status === 'want') book.status = 'reading';
+  // Auto-mark finished if at end
+  if (book.pages > 0 && book.currentPage >= book.pages) {
+    book.status = 'finished';
+    if (!book.dateFinished) book.dateFinished = todayISO();
+  }
+
+  persist();
+  renderAll();
+  closeSessionModal();
+  toast(`Session logged: +${pages} pages`, 'success');
+});
+
+// ─────────────────────────────────────────────
+//  RENDER SIDEBAR
+// ─────────────────────────────────────────────
+function renderSidebar() {
+  const year = new Date().getFullYear();
+  const finished = books.filter(b => b.status === 'finished');
+  const thisYear = finished.filter(b => b.dateFinished && b.dateFinished.startsWith(year));
+  const pagesRead = books.reduce((s, b) => {
+    return s + b.sessions.reduce((p, sess) => p + (sess.pagesRead || 0), 0);
+  }, 0);
+
+  // Goal
+  const goalVal = goal;
+  const pct = goalVal > 0 ? Math.min(100, Math.round((thisYear.length / goalVal) * 100)) : 0;
+  document.getElementById('goal-input').value = goalVal;
+  document.getElementById('goal-progress-fill').style.width = pct + '%';
+  document.getElementById('goal-progress-text').innerHTML = `<strong>${thisYear.length}</strong> / ${goalVal} books completed this year (${pct}%)`;
+
+  // Year stats
+  document.getElementById('ys-read').textContent = thisYear.length;
+  document.getElementById('ys-pages').textContent = pagesRead >= 1000 ? (pagesRead / 1000).toFixed(1) + 'k' : pagesRead;
+
+  // Avg books/month (months elapsed in current year)
+  const monthsElapsed = new Date().getMonth() + 1;
+  const avgPerMonth = monthsElapsed > 0 ? (thisYear.length / monthsElapsed).toFixed(1) : '0';
+  document.getElementById('ys-avgmonth').textContent = avgPerMonth;
+
+  // Top genre
+  const genreCounts = computeGenreCounts(books);
+  const topGenre = Object.entries(genreCounts).sort((a, b) => b[1] - a[1])[0];
+  document.getElementById('ys-genre').textContent = topGenre
+    ? topGenre[0].split(' ').slice(0, 2).join(' ')
+    : '—';
+
+  // Genre breakdown bars
+  const genreEl = document.getElementById('genre-bars');
+  const genres = Object.entries(genreCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const maxCount = genres[0] ? genres[0][1] : 1;
+
+  if (genres.length) {
+    genreEl.innerHTML = genres.map(([g, c]) => `
+      <div class="genre-bar-row">
+        <span class="genre-bar-name" title="${esc(g)}">${esc(g)}</span>
+        <div class="genre-bar-track">
+          <div class="genre-bar-fill" style="width:${Math.round(c / maxCount * 100)}%"></div>
+        </div>
+        <span class="genre-bar-count">${c}</span>
+      </div>
+    `).join('');
+  } else {
+    genreEl.innerHTML = '<p style="font-size: var(--text-xs); color: var(--color-ink-muted);">Add books to see genre breakdown.</p>';
+  }
+}
+
+function computeGenreCounts(bookList) {
+  const counts = {};
+  bookList.forEach(b => {
+    (b.genres || []).slice(0, 3).forEach(g => {
+      // normalize: title case, trim, max 30 chars
+      const genre = g.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ').slice(0, 30);
+      counts[genre] = (counts[genre] || 0) + 1;
+    });
+  });
+  return counts;
+}
+
+// ─────────────────────────────────────────────
+//  RENDER GENRE CHIPS (toolbar)
+// ─────────────────────────────────────────────
+function renderGenreChips() {
+  const el = document.getElementById('genre-chips');
+  const counts = computeGenreCounts(books);
+  const top5 = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([g]) => g);
+
+  el.innerHTML = top5.map(g => `
+    <button class="genre-chip${currentGenre === g ? ' active' : ''}" data-genre="${esc(g)}">${esc(g)}</button>
+  `).join('');
+
+  if (currentGenre && !top5.includes(currentGenre)) currentGenre = '';
+
+  el.querySelectorAll('.genre-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      currentGenre = currentGenre === chip.dataset.genre ? '' : chip.dataset.genre;
+      renderGenreChips();
+      renderBookGrid();
+    });
+  });
+}
+
+// ─────────────────────────────────────────────
+//  RENDER BOOK GRID
+// ─────────────────────────────────────────────
+function renderBookGrid() {
+  const el = document.getElementById('book-grid');
+
+  // Filter
+  let filtered = books;
+  if (currentFilter !== 'all') filtered = filtered.filter(b => b.status === currentFilter);
+  if (currentGenre) filtered = filtered.filter(b => {
+    const normalized = (b.genres || []).map(g =>
+      g.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
+    );
+    return normalized.includes(currentGenre);
+  });
+
+  // Sort
+  const sorted = [...filtered];
+  if (currentSort === 'title') sorted.sort((a, b) => a.title.localeCompare(b.title));
+  else if (currentSort === 'author') sorted.sort((a, b) => a.author.localeCompare(b.author));
+  else if (currentSort === 'progress') sorted.sort((a, b) => {
+    const pa = a.pages > 0 ? a.currentPage / a.pages : 0;
+    const pb = b.pages > 0 ? b.currentPage / b.pages : 0;
+    return pb - pa;
+  });
+  else sorted.sort((a, b) => a.dateAdded < b.dateAdded ? 1 : -1);
+
+  if (!sorted.length) {
+    el.innerHTML = `
+      <div class="empty-state" role="listitem">
+        <div class="empty-icon">&#128218;</div>
+        <div class="empty-title">No books yet</div>
+        <p class="empty-sub">Search for a book above or enter one manually to get started.</p>
+      </div>`;
+    return;
+  }
+
+  el.innerHTML = sorted.map(b => buildBookCard(b)).join('');
+
+  // Wire up interactive elements
+  el.querySelectorAll('[data-action]').forEach(el => {
+    el.addEventListener('click', handleCardAction);
+  });
+  el.querySelectorAll('.star').forEach(star => {
+    star.addEventListener('click', handleStarClick);
+  });
+  el.querySelectorAll('.status-select').forEach(sel => {
+    sel.addEventListener('change', handleStatusChange);
+  });
+  el.querySelectorAll('.page-input').forEach(input => {
+    input.addEventListener('change', handlePageChange);
+  });
+}
+
+function buildBookCard(b) {
+  const pct = b.pages > 0 ? Math.min(100, Math.round((b.currentPage / b.pages) * 100)) : 0;
+  const statusLabels = { reading: 'Reading', want: 'Want to Read', finished: 'Finished' };
+
+  // Cover
+  const initials = b.title.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const coverHTML = b.coverUrl
+    ? `<img src="${esc(b.coverUrl)}" alt="Cover of ${esc(b.title)}" class="book-cover-img" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+    + `<div class="book-cover-init" style="display:none">${esc(initials)}</div>`
+    : `<div class="book-cover-init">${esc(initials)}</div>`;
+
+  // Stars
+  const stars = [1,2,3,4,5].map(n =>
+    `<span class="star${b.rating >= n ? ' filled' : ''}" data-book-id="${b.id}" data-star="${n}" title="${n} star${n!==1?'s':''}" role="button" tabindex="0" aria-label="${n} star${n!==1?'s':''}">&#9733;</span>`
+  ).join('');
+
+  // Genres
+  const genreChips = (b.genres || []).slice(0, 3).map(g =>
+    `<span class="book-genre-chip">${esc(g.slice(0, 20))}</span>`
+  ).join('');
+
+  // Sessions log
+  const sessionsHTML = (b.sessions || []).slice().reverse().slice(0, 5).map(s => `
+    <div class="session-entry">
+      <span class="session-entry-date">${s.date}</span>
+      <span class="session-entry-pages">+${s.pagesRead}p</span>
+      ${s.note ? `<span class="session-entry-note">${esc(s.note.slice(0,60))}</span>` : ''}
+      <button class="btn-remove-session" data-action="remove-session" data-book-id="${b.id}" data-session-id="${s.id}" aria-label="Remove session">&#215;</button>
+    </div>
+  `).join('');
+
+  // Status options
+  const statusOptions = ['want','reading','finished'].map(s =>
+    `<option value="${s}"${b.status === s ? ' selected' : ''}>${statusLabels[s]}</option>`
+  ).join('');
+
+  return `
+  <article class="book-card" role="listitem" aria-label="${esc(b.title)} by ${esc(b.author)}">
+    <div class="book-cover-area">
+      ${coverHTML}
+      <span class="status-badge ${b.status}" role="status">${statusLabels[b.status]}</span>
+    </div>
+    <div class="book-body">
+      <div class="book-title">${esc(b.title)}</div>
+      <div class="book-author">${esc(b.author)}${b.year ? ' · ' + b.year : ''}</div>
+
+      ${genreChips ? `<div class="book-genres">${genreChips}</div>` : ''}
+
+      <div class="star-row" aria-label="Rating: ${b.rating} of 5 stars">${stars}</div>
+
+      ${b.status === 'reading' && b.pages > 0 ? `
+        <div class="progress-wrap"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <div class="page-input-row">
+          <input type="number" class="page-input" value="${b.currentPage}" min="0" max="${b.pages}" data-book-id="${b.id}" aria-label="Current page of ${esc(b.title)}">
+          <span class="page-input-label">/ ${b.pages} pages (${pct}%)</span>
+        </div>
+      ` : b.status === 'finished' && b.pages > 0 ? `
+        <div class="progress-text" style="font-size:var(--text-xs);color:var(--color-success);">&#10003; ${b.pages} pages read</div>
+      ` : b.pages > 0 ? `
+        <div class="progress-text">${b.pages} pages</div>
+      ` : ''}
+
+      <div class="card-actions">
+        <select class="status-select" data-book-id="${b.id}" aria-label="Change reading status of ${esc(b.title)}">${statusOptions}</select>
+        ${b.status === 'reading' ? `<button class="btn-ghost" data-action="log-session" data-book-id="${b.id}" aria-label="Log reading session for ${esc(b.title)}">Log session</button>` : ''}
+        <button class="btn-danger" data-action="remove-book" data-book-id="${b.id}" aria-label="Remove ${esc(b.title)} from library">&#215;</button>
+      </div>
+
+      <div class="book-dates">Added ${b.dateAdded}${b.dateFinished ? ' · Finished ' + b.dateFinished : ''}</div>
+
+      ${b.sessions && b.sessions.length ? `
+        <button class="sessions-toggle" data-action="toggle-sessions" data-book-id="${b.id}">
+          ${b.sessions.length} session${b.sessions.length!==1?'s':''} logged &#9660;
+        </button>
+        <div class="sessions-log" id="sessions-${b.id}">${sessionsHTML}</div>
+      ` : ''}
+    </div>
+  </article>`;
+}
+
+// ─────────────────────────────────────────────
+//  CARD INTERACTIONS
+// ─────────────────────────────────────────────
+function handleCardAction(e) {
+  const btn = e.currentTarget;
+  const action = btn.dataset.action;
+  const bookId = btn.dataset.bookId;
+
+  if (action === 'remove-book') {
+    const book = books.find(b => b.id === bookId);
+    if (!book) return;
+    if (!confirm(`Remove "${book.title}" from your library?`)) return;
+    books = books.filter(b => b.id !== bookId);
+    persist();
+    renderAll();
+    toast(`Removed "${book.title}"`, 'info');
+  }
+
+  if (action === 'log-session') {
+    openSessionModal(bookId);
+  }
+
+  if (action === 'toggle-sessions') {
+    const log = document.getElementById('sessions-' + bookId);
+    if (log) {
+      const open = log.classList.toggle('open');
+      btn.textContent = btn.textContent.replace(open ? '▼' : '▲', open ? '▲' : '▼');
+    }
+  }
+
+  if (action === 'remove-session') {
+    const sessionId = btn.dataset.sessionId;
+    const book = books.find(b => b.id === bookId);
+    if (!book) return;
+    const sess = book.sessions.find(s => s.id === sessionId);
+    if (sess) {
+      // Roll back currentPage
+      book.currentPage = Math.max(0, book.currentPage - sess.pagesRead);
+      book.sessions = book.sessions.filter(s => s.id !== sessionId);
+      persist();
+      renderAll();
+      toast('Session removed', 'info');
+    }
+  }
+}
+
+function handleStarClick(e) {
+  const star = e.currentTarget;
+  const bookId = star.dataset.bookId;
+  const rating = parseInt(star.dataset.star, 10);
+  const book = books.find(b => b.id === bookId);
+  if (!book) return;
+  // Toggle: clicking same rating again clears it
+  book.rating = book.rating === rating ? 0 : rating;
+  persist();
+
+  // Update stars in place without full re-render
+  const starsInRow = star.closest('.star-row').querySelectorAll('.star');
+  starsInRow.forEach((s, i) => {
+    s.classList.toggle('filled', book.rating > i);
+  });
+  star.closest('.star-row').setAttribute('aria-label', `Rating: ${book.rating} of 5 stars`);
+}
+
+function handleStatusChange(e) {
+  const sel = e.currentTarget;
+  const bookId = sel.dataset.bookId;
+  const newStatus = sel.value;
+  const book = books.find(b => b.id === bookId);
+  if (!book) return;
+  book.status = newStatus;
+  if (newStatus === 'finished') {
+    if (!book.dateFinished) book.dateFinished = todayISO();
+    if (book.pages > 0) book.currentPage = book.pages;
+  } else if (newStatus === 'reading') {
+    book.dateFinished = '';
+  }
+  persist();
+  renderAll();
+  toast(`Status updated`, 'info');
+}
+
+function handlePageChange(e) {
+  const input = e.currentTarget;
+  const bookId = input.dataset.bookId;
+  const book = books.find(b => b.id === bookId);
+  if (!book) return;
+  const val = Math.max(0, Math.min(parseInt(input.value) || 0, book.pages));
+  book.currentPage = val;
+  if (book.pages > 0 && val >= book.pages) {
+    book.status = 'finished';
+    if (!book.dateFinished) book.dateFinished = todayISO();
+    persist();
+    renderAll();
+    toast('Book marked as finished!', 'success');
+    return;
+  }
+  persist();
+  // Update progress bar in place
+  const pct = book.pages > 0 ? Math.min(100, Math.round((val / book.pages) * 100)) : 0;
+  const card = input.closest('.book-card');
+  if (card) {
+    const fill = card.querySelector('.progress-fill');
+    const label = card.querySelector('.page-input-label');
+    if (fill) fill.style.width = pct + '%';
+    if (label) label.textContent = `/ ${book.pages} pages (${pct}%)`;
+  }
+}
+
+// ─────────────────────────────────────────────
+//  RENDER ALL
+// ─────────────────────────────────────────────
+function renderAll() {
+  renderSidebar();
+  renderGenreChips();
+  renderBookGrid();
+}
+
+// ─────────────────────────────────────────────
+//  MULTI-STUDENT / ROSTER SYSTEM
+// ─────────────────────────────────────────────
+/**
+ * Each student has their own namespace in localStorage:
+ *   shelf_books_[studentId]  — books array
+ *   shelf_goal_[studentId]   — yearly goal
+ * The roster is stored under 'shelf_roster'.
+ * Current student ID: 'shelf_current_student'
+ * UI mode: 'shelf_mode' ('student' | 'teacher')
+ */
+let roster = loadStore('shelf_roster', []); // [{id, name}]
+let currentStudentId = loadStore('shelf_current_student', null);
+let appMode = loadStore('shelf_mode', 'student');
+
+// Bootstrap: ensure at least a default student exists
 function ensureDefaultStudent() {
   if (!roster.length) {
-    roster.push({ id: uid(), name: 'Me' });
+    const defaultStudent = { id: uid(), name: 'Me' };
+    roster.push(defaultStudent);
     saveStore('shelf_roster', roster);
   }
   if (!currentStudentId || !roster.find(s => s.id === currentStudentId)) {
@@ -699,1018 +2095,214 @@ function ensureDefaultStudent() {
     saveStore('shelf_current_student', currentStudentId);
   }
 }
+
+function getStudentBooks(studentId) {
+  return loadStore('shelf_books_' + studentId, []);
+}
+
+function getStudentGoal(studentId) {
+  return loadStore('shelf_goal_' + studentId, 20);
+}
+
+function saveStudentBooks(studentId, booksArr) {
+  saveStore('shelf_books_' + studentId, booksArr);
+}
+
+function saveStudentGoal(studentId, goalVal) {
+  saveStore('shelf_goal_' + studentId, goalVal);
+}
+
+// Migrate legacy data (books stored without studentId) to the current student
 function migrateLegacyData() {
   const legacyBooks = loadStore('shelf_books', null);
-  const legacyGoal = loadStore('shelf_goal', null);
+  const legacyGoal  = loadStore('shelf_goal', null);
   if (legacyBooks !== null && currentStudentId) {
-    if (!getStudentBooks(currentStudentId).length && legacyBooks.length) saveStore('shelf_books_' + currentStudentId, legacyBooks);
+    const existing = getStudentBooks(currentStudentId);
+    if (!existing.length && legacyBooks.length) {
+      saveStudentBooks(currentStudentId, legacyBooks);
+    }
     try { localStorage.removeItem('shelf_books'); } catch {}
   }
   if (legacyGoal !== null && currentStudentId) {
-    if (getStudentGoal(currentStudentId) === 20 && legacyGoal !== 20) saveStore('shelf_goal_' + currentStudentId, legacyGoal);
+    const existingGoal = getStudentGoal(currentStudentId);
+    if (existingGoal === 20 && legacyGoal !== 20) {
+      saveStudentGoal(currentStudentId, legacyGoal);
+    }
     try { localStorage.removeItem('shelf_goal'); } catch {}
   }
 }
+
+// Load current student's books into working state
 function loadCurrentStudent() {
   books = getStudentBooks(currentStudentId);
-  goal = getStudentGoal(currentStudentId);
-  selectedId = null;
+  goal  = getStudentGoal(currentStudentId);
 }
 
-function summary(list) {
-  const year = String(new Date().getFullYear());
-  const finished = list.filter(b => b.status === 'finished');
-  const thisYear = finished.filter(b => b.dateFinished && b.dateFinished.startsWith(year));
-  const pages = list.reduce((s, b) => s + (b.status === 'finished' ? (b.pages || b.currentPage || 0) : b.status === 'reading' ? (b.currentPage || 0) : 0), 0);
-  const counts = {};
-  list.forEach(b => { const f = famOf(b); if (f !== 'none') counts[f] = (counts[f] || 0) + 1; });
-  const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-  return { finished, thisYear, pages, top: top ? top[0] : '' };
+// Override persist() to use student-namespaced keys
+function persist() {
+  saveStudentBooks(currentStudentId, books);
+  saveStudentGoal(currentStudentId, goal);
 }
 
-let toastTimer = null;
-function toast(msg, type = '', action) {
-  const el = $('#toast');
-  el.textContent = msg;
-  if (action) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = action.label;
-    btn.addEventListener('click', () => { action.fn(); el.className = 'toast'; });
-    el.append(btn);
-  }
-  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
-  el.className = 'toast show' + (type === 'error' ? ' error' : '');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, action ? 6000 : 3200);
+// ── Student selector (nav dropdown) ──
+function renderStudentSelector() {
+  const sel = document.getElementById('student-select');
+  sel.innerHTML = roster.map(s =>
+    `<option value="${esc(s.id)}"${s.id === currentStudentId ? ' selected' : ''}>${esc(s.name)}</option>`
+  ).join('');
 }
 
-let M = null;
-let motionStarted = false;
-function startMotion() {
-  if (motionStarted) return;
-  motionStarted = true;
-  import('https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm').then(m => { M = m; }).catch(() => {});
-}
-['pointerdown', 'keydown'].forEach(t => addEventListener(t, startMotion, { once: true, passive: true }));
-
-function snapshot() {
-  const m = new Map();
-  $$('[data-flip]').forEach(el => { if (el.offsetParent) m.set(el.dataset.flip, el.getBoundingClientRect()); });
-  return m;
-}
-function playMotion(before) {
-  const fin = justFinished, add = justAdded;
-  justFinished = justAdded = null;
-  if (!M || reduceQ.matches) return;
-  $$('[data-flip]').forEach(el => {
-    const id = el.dataset.flip;
-    const a = before.get(id);
-    const b = el.getBoundingClientRect();
-    if (!a) {
-      if (id === add) {
-        M.animate(el, { opacity: [0, 1], transform: ['translateX(48px)', 'translateX(0px)'] }, { type: 'spring', stiffness: 220, damping: 20 });
-        const lean = el.querySelector('.lean');
-        if (lean) lean.animate({ rotate: ['-14deg', '0deg'] }, { duration: 520, easing: 'cubic-bezier(.3,1.5,.5,1)', delay: 120, fill: 'backwards' });
-      }
-      return;
-    }
-    const dx = a.left - b.left, dy = a.top - b.top;
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-    const drop = id === fin;
-    M.animate(el, { transform: [`translate(${dx}px, ${dy}px)`, 'translate(0px, 0px)'] }, { type: 'spring', stiffness: drop ? 420 : 260, damping: drop ? 13 : 26 });
-  });
-}
-
-function radios(name, items, current, extra = '') {
-  const anyChecked = items.some(i => i.value === current);
-  return items.map((it, i) => {
-    const on = it.value === current;
-    return `<button type="button" role="radio" class="${extra}" aria-checked="${on}" tabindex="${on || (!anyChecked && i === 0) ? 0 : -1}" data-radio="${name}" data-value="${esc(it.value)}" data-fk="${name}:${esc(it.value)}">${it.html || esc(it.label)}</button>`;
-  }).join('');
-}
-
-function stepper({ id, label, value, min, max, big }) {
-  return `<span class="stepper"><button type="button" class="step" data-step="-1" aria-label="Decrease ${label}" tabindex="-1">&minus;</button>`
-    + `<input id="${id}" class="step-input" type="text" inputmode="numeric" role="spinbutton" aria-label="${label}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}" value="${value}" placeholder="0" data-min="${min}" data-max="${max}" data-big="${big}" autocomplete="off">`
-    + `<button type="button" class="step" data-step="1" aria-label="Increase ${label}" tabindex="-1">+</button></span>`;
-}
-function setStepper(inp, v, fire) {
-  const min = +inp.dataset.min, max = +inp.dataset.max;
-  v = clamp(v, min, max);
-  inp.value = v;
-  inp.setAttribute('aria-valuenow', v);
-  if (fire) inp.dispatchEvent(new Event('change', { bubbles: true }));
-}
-function stepBy(inp, d) {
-  const cur = parseInt(inp.value, 10);
-  setStepper(inp, Number.isNaN(cur) ? (d > 0 ? +inp.dataset.min : +inp.dataset.min) : cur + d, true);
-}
-document.addEventListener('change', (e) => {
-  const inp = e.target;
-  if (!inp.classList || !inp.classList.contains('step-input') || e.detail === 'sanitized') return;
-  const v = parseInt(inp.value, 10);
-  if (Number.isNaN(v)) { inp.value = ''; inp.removeAttribute('aria-valuenow'); return; }
-  inp.value = clamp(v, +inp.dataset.min, +inp.dataset.max);
-  inp.setAttribute('aria-valuenow', inp.value);
-}, true);
-document.addEventListener('input', (e) => {
-  if (e.target.classList && e.target.classList.contains('step-input')) e.target.value = e.target.value.replace(/\D/g, '');
-});
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('.step');
-  if (b) stepBy(b.parentElement.querySelector('.step-input'), +b.dataset.step);
-});
-document.addEventListener('keydown', (e) => {
-  const inp = e.target;
-  if (!inp.classList || !inp.classList.contains('step-input')) return;
-  const big = +inp.dataset.big || 10;
-  const map = { ArrowUp: 1, ArrowDown: -1, PageUp: big, PageDown: -big };
-  if (e.key in map) { e.preventDefault(); stepBy(inp, map[e.key]); }
-  else if (e.key === 'Home') { e.preventDefault(); setStepper(inp, +inp.dataset.min, true); }
-  else if (e.key === 'End') { e.preventDefault(); setStepper(inp, +inp.dataset.max, true); }
-});
-
-document.addEventListener('keydown', (e) => {
-  const r = e.target.closest && e.target.closest('[role="radio"]');
-  if (!r) return;
-  const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-  if (!dir) return;
-  e.preventDefault();
-  const rs = $$('[role="radio"]', r.closest('[role="radiogroup"]'));
-  const next = rs[(rs.indexOf(r) + dir + rs.length) % rs.length];
-  next.focus();
-  next.click();
-});
-
-function setupPicker(btn, list, getItems, getCurrent, onPick) {
-  let active = 0, typed = '', typedT = null;
-  const opts = () => $$('[role="option"]', list);
-  function mark() {
-    opts().forEach((o, i) => o.classList.toggle('active', i === active));
-    const o = opts()[active];
-    list.setAttribute('aria-activedescendant', o ? o.id : '');
-    if (o) o.scrollIntoView({ block: 'nearest' });
-  }
-  function render() {
-    const cur = getCurrent();
-    list.innerHTML = getItems().map((it, i) =>
-      `<li role="option" id="${list.id}-o${i}" data-value="${esc(it.value)}" aria-selected="${it.value === cur}">${esc(it.label)}</li>`).join('');
-  }
-  function open() {
-    render();
-    list.hidden = false;
-    btn.setAttribute('aria-expanded', 'true');
-    active = Math.max(0, getItems().findIndex(it => it.value === getCurrent()));
-    mark();
-    list.focus();
-  }
-  function close(focusBtn) {
-    if (list.hidden) return;
-    list.hidden = true;
-    btn.setAttribute('aria-expanded', 'false');
-    if (focusBtn) btn.focus();
-  }
-  function pick(i) {
-    const it = getItems()[i];
-    close(true);
-    if (it) onPick(it.value);
-  }
-  btn.addEventListener('click', () => (list.hidden ? open() : close(true)));
-  btn.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) open(); }
-  });
-  list.addEventListener('keydown', (e) => {
-    const n = opts().length;
-    if (e.key === 'ArrowDown') { e.preventDefault(); active = (active + 1) % n; mark(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); active = (active - 1 + n) % n; mark(); }
-    else if (e.key === 'Home') { e.preventDefault(); active = 0; mark(); }
-    else if (e.key === 'End') { e.preventDefault(); active = n - 1; mark(); }
-    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(active); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
-    else if (e.key === 'Tab') close(false);
-    else if (e.key.length === 1) {
-      typed += e.key.toLowerCase();
-      clearTimeout(typedT);
-      typedT = setTimeout(() => { typed = ''; }, 600);
-      const hit = getItems().findIndex(it => it.label.toLowerCase().startsWith(typed));
-      if (hit >= 0) { active = hit; mark(); }
-    }
-  });
-  list.addEventListener('click', (e) => {
-    const o = e.target.closest('[role="option"]');
-    if (o) pick(opts().indexOf(o));
-  });
-  list.addEventListener('blur', () => setTimeout(() => { if (!list.hidden && document.activeElement !== list) close(false); }, 0));
-  document.addEventListener('pointerdown', (e) => { if (!list.contains(e.target) && !btn.contains(e.target)) close(false); }, { passive: true });
-  return { render };
-}
-
-const searchInput = $('#book-search-input');
-const searchDropdown = $('#book-search-dropdown');
-let searchTimer = null;
-let searchResults = [];
-let activeSlip = -1;
-
-function closeSearchDropdown() {
-  searchDropdown.hidden = true;
-  searchDropdown.innerHTML = '';
-  searchInput.setAttribute('aria-expanded', 'false');
-  searchInput.removeAttribute('aria-activedescendant');
-  activeSlip = -1;
-}
-function setActiveSlip(i) {
-  const items = $$('.slip[data-idx]', searchDropdown);
-  if (!items.length) return;
-  activeSlip = (i + items.length) % items.length;
-  items.forEach((el, k) => { el.classList.toggle('active', k === activeSlip); el.setAttribute('aria-selected', k === activeSlip); });
-  searchInput.setAttribute('aria-activedescendant', items[activeSlip].id);
-  items[activeSlip].scrollIntoView({ block: 'nearest' });
-}
-function showSlipMessage(html, color) {
-  searchDropdown.innerHTML = `<div class="slip" role="option" aria-disabled="true" aria-selected="false" style="${color ? 'color:' + color : ''}">${html}</div>`;
-  searchDropdown.hidden = false;
-  searchInput.setAttribute('aria-expanded', 'true');
-}
-async function doSearch(q) {
-  showSlipMessage('<span class="spinner"></span> Looking in Open Library&hellip;');
-  try {
-    const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=8&fields=key,title,author_name,number_of_pages_median,subject,first_publish_year,cover_i,isbn`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    const data = await res.json();
-    if (searchInput.value.trim() !== q) return;
-    searchResults = (data.docs || []).map(d => ({
-      key: d.key || '',
-      title: d.title || 'Unknown title',
-      author: (d.author_name || []).join(', ') || 'Unknown author',
-      pages: d.number_of_pages_median || 0,
-      year: d.first_publish_year || 0,
-      coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-S.jpg` : '',
-      genres: (d.subject || []).slice(0, 6).map(s => s.trim()).filter(Boolean),
-    }));
-    if (!searchResults.length) { showSlipMessage('Nothing found. Try the author&rsquo;s surname, or write it in yourself.'); return; }
-    searchDropdown.innerHTML = searchResults.map((r, i) => `
-      <div class="slip" role="option" id="slip-${i}" data-idx="${i}" aria-selected="false">
-        ${r.coverUrl ? `<img src="${esc(r.coverUrl)}" alt="" width="32" height="48" loading="lazy" class="slip-cover" onerror="this.remove()">` : ''}
-        <div class="slip-info">
-          <div class="slip-title">${esc(r.title)}</div>
-          <div class="slip-meta">${esc(r.author)}${r.year ? ' &middot; ' + r.year : ''}${r.pages ? ' &middot; ' + r.pages + ' pages' : ''}</div>
-        </div>
-        <span class="slip-add" aria-hidden="true">Add to pile</span>
-      </div>`).join('');
-    activeSlip = -1;
-  } catch {
-    showSlipMessage('Could not reach Open Library. Check your connection, or write the book in yourself.', 'var(--color-accent)');
-  }
-}
-searchInput.addEventListener('input', () => {
-  const q = searchInput.value.trim();
-  clearTimeout(searchTimer);
-  if (!q) { closeSearchDropdown(); return; }
-  searchTimer = setTimeout(() => doSearch(q), 400);
-});
-searchInput.addEventListener('keydown', (e) => {
-  const hasItems = $('.slip[data-idx]', searchDropdown);
-  if (e.key === 'ArrowDown' && hasItems) { e.preventDefault(); setActiveSlip(activeSlip + 1); }
-  else if (e.key === 'ArrowUp' && hasItems) { e.preventDefault(); setActiveSlip(activeSlip < 0 ? -1 : activeSlip - 1); }
-  else if (e.key === 'Enter' && activeSlip >= 0) { e.preventDefault(); addBookFromResult(searchResults[activeSlip]); }
-  else if (e.key === 'Escape' && !searchDropdown.hidden) { e.stopPropagation(); closeSearchDropdown(); }
-});
-searchDropdown.addEventListener('click', (e) => {
-  const it = e.target.closest('[data-idx]');
-  if (it) addBookFromResult(searchResults[+it.dataset.idx]);
-});
-searchDropdown.addEventListener('mousemove', (e) => {
-  const it = e.target.closest('[data-idx]');
-  if (it && +it.dataset.idx !== activeSlip) setActiveSlip(+it.dataset.idx);
-});
-document.addEventListener('pointerdown', (e) => {
-  if (!searchDropdown.contains(e.target) && e.target !== searchInput) closeSearchDropdown();
-}, { passive: true });
-
-function newBook(fields) {
-  return Object.assign({
-    id: uid(), title: '', author: 'Unknown author', pages: 0, coverUrl: '', genres: [], year: 0,
-    status: 'want', currentPage: 0, rating: 0, dateAdded: todayISO(), dateFinished: '', finishedAt: 0, sessions: [],
-  }, fields);
-}
-function addBookFromResult(r) {
-  if (!r) return;
-  closeSearchDropdown();
-  searchInput.value = '';
-  if (books.find(b => b.title === r.title && b.author === r.author)) {
-    toast(`${r.title} is already on your shelf`, 'info');
-    return;
-  }
-  const book = newBook({ title: r.title, author: r.author, pages: r.pages, coverUrl: r.coverUrl, genres: r.genres, year: r.year });
-  books.unshift(book);
-  selectedId = book.id;
-  justAdded = book.id;
-  persist();
-  renderAll();
-  toast(`${r.title} is waiting by the wall`, 'success');
-}
-
-const manualToggle = $('#manual-toggle');
-const manualForm = $('#manual-form');
-function setManual(open) {
-  manualForm.hidden = !open;
-  manualToggle.setAttribute('aria-expanded', String(open));
-}
-manualToggle.addEventListener('click', () => {
-  const open = manualForm.hidden;
-  setManual(open);
-  if (open) $('#manual-title').focus();
-});
-$('#btn-manual-add').addEventListener('click', () => {
-  const title = $('#manual-title').value.trim();
-  const author = $('#manual-author').value.trim();
-  const pages = parseInt($('#manual-pages').value, 10) || 0;
-  if (!title) { toast('Give the book a title first', 'error'); $('#manual-title').focus(); return; }
-  const book = newBook({ title, author: author || 'Unknown author', pages });
-  books.unshift(book);
-  selectedId = book.id;
-  justAdded = book.id;
-  persist();
-  renderAll();
-  $('#manual-title').value = '';
-  $('#manual-author').value = '';
-  $('#manual-pages').value = '';
-  $('#manual-pages').removeAttribute('aria-valuenow');
-  setManual(false);
-  toast(`${title} is waiting by the wall`, 'success');
-});
-$('#manual-form').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.target.matches('.blank')) $('#btn-manual-add').click();
-});
-
-$('#unpack-toggle').addEventListener('click', () => {
-  const open = $('#unpack-panel').hidden;
-  $('#unpack-panel').hidden = !open;
-  $('#unpack-toggle').setAttribute('aria-expanded', String(open));
-  if (open) $('#isbn-bulk').focus();
-});
-$('#btn-isbn-import').addEventListener('click', async () => {
-  const raw = $('#isbn-bulk').value.trim();
-  if (!raw) { toast('Paste at least one ISBN first', 'error'); return; }
-  const isbns = raw.split('\n').map(s => s.trim().replace(/[^0-9X]/gi, '')).filter(s => s.length >= 10);
-  if (!isbns.length) { toast('No usable ISBNs in that note', 'error'); return; }
-  const btn = $('#btn-isbn-import');
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span>Adding&hellip;';
-  let added = 0, skipped = 0;
-  for (const isbn of isbns) {
-    try {
-      const res = await fetch(`https://openlibrary.org/search.json?q=isbn:${isbn}&limit=1&fields=key,title,author_name,number_of_pages_median,subject,first_publish_year,cover_i`, { signal: AbortSignal.timeout(8000) });
-      const data = await res.json();
-      const d = (data.docs || [])[0];
-      if (!d || books.find(b => b.title === d.title)) { skipped++; continue; }
-      books.unshift(newBook({
-        title: d.title || 'Unknown',
-        author: (d.author_name || []).join(', ') || 'Unknown author',
-        pages: d.number_of_pages_median || 0,
-        coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-S.jpg` : '',
-        genres: (d.subject || []).slice(0, 6).map(s => s.trim()).filter(Boolean),
-        year: d.first_publish_year || 0,
-      }));
-      added++;
-    } catch { skipped++; }
-  }
-  persist();
-  renderAll();
-  $('#isbn-bulk').value = '';
-  btn.disabled = false;
-  btn.textContent = 'Add these books';
-  toast(`Added ${added} book${added !== 1 ? 's' : ''}${skipped ? `, ${skipped} skipped` : ''}`, added > 0 ? 'success' : 'info');
-});
-
-$('#goal-input').addEventListener('change', () => {
-  goal = parseInt($('#goal-input').value, 10) || 20;
-  persist();
-  renderAll();
-});
-
-const sortPicker = setupPicker($('#sort-select'), $('#sort-list'), () => SORTS, () => currentSort, (v) => { currentSort = v; renderAll(); });
-const studentPicker = setupPicker($('#student-select'), $('#student-list'),
-  () => roster.map(s => ({ value: s.id, label: s.name })), () => currentStudentId, (id) => switchStudent(id));
-
-function switchStudent(id) {
-  currentStudentId = id;
-  saveStore('shelf_current_student', id);
+document.getElementById('student-select').addEventListener('change', (e) => {
+  currentStudentId = e.target.value;
+  saveStore('shelf_current_student', currentStudentId);
   loadCurrentStudent();
   renderAll();
-}
-
-function sortBooks(list) {
-  const idx = new Map(books.map((b, i) => [b.id, i]));
-  const pct = (b) => (b.pages > 0 ? b.currentPage / b.pages : 0);
-  const done = (b) => b.finishedAt || (b.dateFinished ? Date.parse(b.dateFinished) : 0);
-  const cmp = {
-    finished: (a, b) => done(b) - done(a),
-    dateAdded: () => 0,
-    title: (a, b) => a.title.localeCompare(b.title),
-    author: (a, b) => a.author.localeCompare(b.author),
-    progress: (a, b) => pct(b) - pct(a),
-  }[currentSort];
-  return [...list].sort((a, b) => cmp(a, b) || idx.get(a.id) - idx.get(b.id));
-}
-
-function baseHeight(b) { return 22 + Math.min(b.pages || 160, 640) / 15; }
-
-function pileMetrics(fin) {
-  const maxH = isMobile() ? Math.max(300, Math.round(innerHeight * 0.6)) : 460;
-  const bases = fin.map(baseHeight);
-  const sum = bases.reduce((a, b) => a + b, 0);
-  const avg = fin.length ? sum / fin.length : 34;
-  const need = Math.max(sum, goal * avg);
-  const scale = need > maxH ? maxH / need : 1;
-  const hs = bases.map(h => Math.max(22, Math.round(h * scale)));
-  const avgS = fin.length ? hs.reduce((a, b) => a + b, 0) / fin.length : avg * scale;
-  return { hs, goalH: fin.length ? Math.round(goal * avgS) : 250 };
-}
-
-function spineLabel(b) {
-  const bits = [`${b.title} by ${b.author}`];
-  if (b.pages) bits.push(`${b.pages} pages`);
-  if (b.status === 'finished' && b.dateFinished) bits.push(`finished ${dateLong(b.dateFinished)}`);
-  else if (b.status === 'reading') bits.push(b.pages ? `reading, page ${b.currentPage} of ${b.pages}` : `reading, page ${b.currentPage}`);
-  else if (b.status === 'want') bits.push('waiting');
-  return bits.join(', ');
-}
-function spineBtn(b, cls, style) {
-  const on = !currentGenre || famOf(b) === currentGenre;
-  return `<button type="button" class="spine fam-${famOf(b)} ${cls}${on ? ' on' : ''}" data-book-id="${b.id}" data-fk="spine:${b.id}" aria-current="${b.id === selectedId}" aria-label="${esc(spineLabel(b))}" style="${style}">`;
-}
-
-function renderScene() {
-  const sorted = sortBooks(books);
-  const fin = sorted.filter(b => b.status === 'finished');
-  const reading = sorted.filter(b => b.status === 'reading');
-  const want = sorted.filter(b => b.status === 'want');
-  const show = (k) => currentFilter === 'all' || currentFilter === k;
-  const area = $('#pile-area');
-  const { hs, goalH } = pileMetrics(fin);
-  const parts = [];
-  area.className = 'pile-area' + (currentGenre ? ' dimmed' : '');
-  area.style.minHeight = (goalH + 56) + 'px';
-
-  if (!books.length) {
-    parts.push(`<div class="goal-line" style="bottom:${goalH}px" aria-hidden="true"><span class="goal-label">${goal} books, about here</span></div>`);
-    parts.push(`<div class="empty-pile"><div class="chalk" aria-hidden="true"></div><p>Your first book goes here</p><button type="button" class="btn-primary" id="btn-first">Add your first book</button></div>`);
-  } else {
-    parts.push(`<div class="goal-line${justFinished ? ' bump' : ''}" style="bottom:${goalH}px" aria-hidden="true"><span class="goal-label">${goal} books, ${fin.length ? 'about here' : 'to go'}</span></div>`);
-    if (show('reading') && reading.length) {
-      parts.push(`<p class="cap-line">Reading now <span class="n">${reading.length}</span></p><div role="list" aria-label="Books being read">`);
-      reading.forEach(b => {
-        const w = 230 + (hash(b.id) % 60);
-        const rot = (((hash(b.id) >> 3) % 5) - 2) * 0.9;
-        const h = Math.max(52, Math.round(baseHeight(b)));
-        const p = b.pages > 0 ? clamp(b.currentPage / b.pages, 0, 1) : 0;
-        parts.push(`<div class="row reading" role="listitem" data-flip="${b.id}"><div class="jamb-cell" aria-hidden="true"></div>
-          <div class="book-wrap" style="--rot:${rot}deg;--w:${w}px">
-            ${spineBtn(b, 'reading-spine', `--w:${w}px;height:${h}px;`)}<span class="spine-title">${esc(b.title)}</span><span class="spine-meta">${b.pages ? `page ${b.currentPage} of ${b.pages}` : `page ${b.currentPage}`}</span></button>
-            ${b.pages > 0 ? `<div class="tab" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Bookmark in ${esc(b.title)}" aria-valuemin="0" aria-valuemax="${b.pages}" aria-valuenow="${b.currentPage}" aria-valuetext="page ${b.currentPage} of ${b.pages}" data-book-id="${b.id}" data-fk="tab:${b.id}" style="--p:${p};--th:${h}px;height:${h}px"><span class="tab-card"></span></div>` : ''}
-          </div></div>`);
-      });
-      parts.push('</div>');
-    }
-    if (show('finished')) {
-      if (fin.length) {
-        parts.push(`<p class="cap-line">On the pile <span class="n">${fin.length}</span></p><div role="list" aria-label="Finished books, newest on top">`);
-        fin.forEach((b, i) => {
-          const w = 220 + (hash(b.id) % 70);
-          const dx = (hash(b.id) >> 2) % 13 - 4;
-          const label = `${esc(b.title)}${b.dateFinished ? ', ' + dateShort(b.dateFinished) : ''}`;
-          parts.push(`<div class="row" role="listitem" data-flip="${b.id}"><div class="jamb-cell" aria-hidden="true"><span class="mark${b.id === justFinished ? ' fresh' : ''}">${label}</span></div>
-            <div class="slab-cell">${spineBtn(b, '', `--w:${w}px;--dx:${dx}px;height:${hs[i]}px;`)}<span class="spine-title">${esc(b.title)}</span>${b.pages && hs[i] >= 28 ? `<span class="spine-meta">${b.pages}</span>` : ''}</button></div></div>`);
-        });
-        parts.push('</div>');
-      } else if (currentFilter === 'finished') {
-        parts.push(`<p class="nothing-here">Nothing has made it onto the pile yet.</p>`);
-      }
-    }
-    if (currentFilter === 'reading' && !reading.length) parts.push(`<p class="nothing-here">Nothing is open right now.</p>`);
-    if (currentFilter === 'want' && !want.length) parts.push(`<p class="nothing-here">Nothing is waiting.</p>`);
-  }
-  area.innerHTML = parts.join('');
-
-  const lean = $('#lean-group');
-  const showLean = show('want') && want.length > 0;
-  lean.hidden = !showLean;
-  if (showLean) {
-    $('#lean-cap').innerHTML = `Waiting <span class="n">${want.length}</span>`;
-    $('#lean-area').innerHTML = want.map(b => {
-      const t = Math.min(b.pages || 200, 500) / 500;
-      const lw = Math.round(30 + t * 18);
-      const lh = Math.round(140 + t * 50);
-      const tilt = 5 + (hash(b.id) % 6);
-      return `<div class="lean-wrap" role="listitem" data-flip="${b.id}" style="--lw:${lw}px;--lh:${lh}px;--tilt:${tilt}deg">${spineBtn(b, 'lean', '')}<span class="spine-title">${esc(b.title)}</span></button></div>`;
-    }).join('');
-  } else {
-    $('#lean-area').innerHTML = '';
-  }
-}
-
-function renderCaptions() {
-  const c = (k) => books.filter(b => b.status === k).length;
-  const items = [
-    { value: 'all', html: 'Everything' },
-    { value: 'want', html: `Waiting <span class="n">${c('want')}</span>` },
-    { value: 'reading', html: `Reading now <span class="n">${c('reading')}</span>` },
-    { value: 'finished', html: `On the pile <span class="n">${c('finished')}</span>` },
-  ];
-  $('#captions').innerHTML = items.map((it) => radios('filter', [it], currentFilter, 'cap')).join('')
-    .replace(/tabindex="-1"/g, (m, off, str) => m);
-  const rs = $$('#captions [role="radio"]');
-  rs.forEach((r, i) => r.tabIndex = (r.dataset.value === currentFilter) ? 0 : -1);
-}
-
-function renderKey() {
-  const counts = {};
-  books.forEach(b => { const f = famOf(b); counts[f] = (counts[f] || 0) + 1; });
-  const fams = Object.keys(FAMILIES).filter(f => !books.length || counts[f]);
-  $('#genre-key').innerHTML = fams.map(f =>
-    `<button type="button" class="key-btn fam-${f}" data-genre="${f}" data-fk="key:${f}" aria-pressed="${currentGenre === f}">${FAMILIES[f]}${counts[f] ? ` <span class="n">${counts[f]}</span>` : ''}</button>`).join('');
-  $('#sort-select').textContent = SORTS.find(s => s.value === currentSort).label;
-}
-
-function renderGoal() {
-  const s = summary(books);
-  const read = s.thisYear.length;
-  const name = studentName(currentStudentId);
-  $('#page-title').textContent = name === 'Me' ? 'My reading pile' : `${name}’s reading pile`;
-  $('#student-name').textContent = name;
-  $('#ys-read').textContent = read;
-  const gi = $('#goal-input');
-  if (document.activeElement !== gi) setStepper(gi, goal, false);
-  const extra = [];
-  if (s.pages > 0) extra.push(`<span id="ys-pages">${fmt(s.pages)}</span> pages`);
-  if (s.top) extra.push(`mostly <span id="ys-genre">${FAMILIES[s.top].toLowerCase()}</span>`);
-  const done = read >= goal ? ' <span class="goal-done">That&rsquo;s the goal.</span>' : '';
-  $('#goal-extra').innerHTML = (extra.length ? extra.join(', ') + '.' : '') + done;
-}
-
-function selected() {
-  let b = books.find(x => x.id === selectedId);
-  if (!b) {
-    const sorted = sortBooks(books);
-    b = sorted.find(x => x.status === 'reading') || sorted.find(x => x.status === 'finished') || sorted[0] || null;
-    selectedId = b ? b.id : null;
-  }
-  return b;
-}
-
-function renderRecord() {
-  const rec = $('#record');
-  const b = selected();
-  const mobile = isMobile();
-  rec.setAttribute('role', mobile ? 'dialog' : 'complementary');
-  if (mobile) rec.setAttribute('aria-modal', 'true'); else rec.removeAttribute('aria-modal');
-  if (!b) {
-    rec.className = 'record' + (sheetOpen ? ' open' : '');
-    rec.innerHTML = `<button type="button" class="leaf-close" data-action="close-sheet">Close</button><div class="leaf-empty"><p>Your reading record</p><p>Add a book and it opens here. You can log pages, rate it, and move it between waiting, reading now and the pile.</p></div>`;
-    return;
-  }
-  const fam = famOf(b);
-  const pct = b.pages > 0 ? Math.round(clamp(b.currentPage / b.pages, 0, 1) * 100) : 0;
-  const sessions = (b.sessions || []).slice().reverse();
-  const rows = sessions.map(s => `<li><span class="d-date">${dateShort(s.date)}</span><span class="d-pages">+${s.pagesRead} pages</span>${s.note ? `<span class="d-note" title="${esc(s.note)}">${esc(s.note.slice(0, 60))}</span>` : '<span class="d-note"></span>'}<button type="button" class="btn-text" data-action="remove-session" data-session-id="${s.id}" aria-label="Remove ${dateLong(s.date)} entry">Remove</button></li>`).join('');
-  const dayItems = [{ value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' }, { value: 'earlier', label: 'Earlier' }];
-  const diaryForm = b.status === 'reading' ? `
-    <form class="diary-form" id="diary-form" novalidate>
-      <p class="sentence">On <span class="chips" role="radiogroup" aria-label="Which day">${radios('when', dayItems, diary.when)}</span>
-      ${diary.when === 'earlier' ? ` (${stepper({ id: 'session-days', label: 'days ago', value: diary.days, min: 2, max: 365, big: 7 })} days ago)` : ''}
-      I read ${stepper({ id: 'session-pages', label: 'pages read', value: diary.pages === '' ? '' : diary.pages, min: 1, max: 2000, big: 10 })} pages.</p>
-      <label class="sr" for="session-note">Comment, optional</label>
-      <textarea class="ruled" id="session-note" rows="1" placeholder="A line about it, if you like">${esc(diary.note)}</textarea>
-      <input type="hidden" id="session-date" value="${sessionDate()}">
-      <div class="leaf-actions"><button type="submit" class="btn-primary" id="btn-log-session">Log reading</button></div>
-    </form>` : '';
-  rec.className = 'record fam-' + fam + (sheetOpen ? ' open' : '');
-  rec.innerHTML = `
-    <button type="button" class="leaf-close" data-action="close-sheet">Close</button>
-    <div class="leaf-head" id="record-head" tabindex="-1">
-      ${b.coverUrl ? `<img class="leaf-cover" src="${esc(b.coverUrl.replace('-S.jpg', '-M.jpg'))}" alt="" width="56" height="84" onerror="this.remove()">` : ''}
-      <div>
-        <h2 class="leaf-title">${esc(b.title)}</h2>
-        <p class="leaf-by">${esc(b.author)}${b.year ? ' &middot; ' + b.year : ''}${b.pages ? ' &middot; ' + fmt(b.pages) + ' pages' : ''}</p>
-        <p class="leaf-fam">Shelved as ${FAMILIES[fam].toLowerCase()}</p>
-        ${b.genres && b.genres.length ? `<p class="leaf-genres">${esc(b.genres.slice(0, 3).join(', '))}</p>` : ''}
-      </div>
-    </div>
-    <span class="leaf-lbl" id="lbl-where">Where it is</span>
-    <div class="seg" role="radiogroup" aria-labelledby="lbl-where">${radios('where', WHERE, b.status)}</div>
-    ${b.status === 'reading' ? `<p class="page-line">I&rsquo;m on page ${stepper({ id: 'page-input', label: 'current page', value: b.currentPage, min: 0, max: b.pages || 9999, big: 10 })}${b.pages ? ` of ${b.pages}` : ''}${b.pages ? `, ${pct}%` : ''}.</p>` : ''}
-    ${b.status !== 'want' ? `<span class="leaf-lbl" id="lbl-rate">How was it?</span>
-    <div class="seg" role="radiogroup" aria-labelledby="lbl-rate">${radios('rating', RATINGS.map((l, i) => ({ value: String(i + 1), label: l })), b.rating ? String(b.rating) : '')}</div>` : ''}
-    <h3 class="leaf-lbl">Reading diary</h3>
-    <div class="diary">${rows ? `<ul class="diary-rows">${rows}</ul>` : `<p class="diary-empty">${b.status === 'reading' ? 'Nothing logged yet. Pages you log show up here.' : 'Entries appear here once you log pages.'}</p>`}</div>
-    ${diaryForm}
-    <div class="leaf-actions"><button type="button" class="btn-text" data-action="remove-book">Take off the pile</button></div>`;
-}
-
-function sessionDate() {
-  const d = new Date();
-  if (diary.when === 'yesterday') d.setDate(d.getDate() - 1);
-  else if (diary.when === 'earlier') d.setDate(d.getDate() - (diary.days || 2));
-  return d.toLocaleDateString('en-CA');
-}
-
-function selectBook(id, fromUser) {
-  selectedId = id;
-  diary = { when: 'today', days: 2, pages: '', note: '' };
-  $$('#scene .spine').forEach(s => s.setAttribute('aria-current', String(s.dataset.bookId === id)));
-  renderRecord();
-  if (fromUser && isMobile()) openSheet();
-}
-function openSheet() {
-  sheetOpen = true;
-  sheetReturn = document.activeElement;
-  $('#record').classList.add('open');
-  $('#sheet-backdrop').classList.add('open');
-  const head = $('#record-head');
-  if (head) head.focus({ preventScroll: true });
-}
-function closeSheet() {
-  if (!sheetOpen) return;
-  sheetOpen = false;
-  $('#record').classList.remove('open');
-  $('#sheet-backdrop').classList.remove('open');
-  const target = (sheetReturn && document.contains(sheetReturn) && sheetReturn) || $(`.spine[data-book-id="${selectedId}"]`);
-  if (target) target.focus({ preventScroll: true });
-}
-$('#sheet-backdrop').addEventListener('click', closeSheet);
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeSheet();
-  if (e.key === 'Tab' && sheetOpen && isMobile()) {
-    const f = $$('#record button, #record input, #record textarea').filter(el => el.offsetParent && el.tabIndex >= 0);
-    if (!f.length) return;
-    const first = f[0], last = f[f.length - 1];
-    if (!$('#record').contains(document.activeElement)) { e.preventDefault(); first.focus(); }
-    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-  }
 });
 
-function setStatus(book, status) {
-  book.status = status;
-  if (status === 'finished') {
-    if (!book.dateFinished) book.dateFinished = todayISO();
-    book.finishedAt = Date.now();
-    if (book.pages > 0) book.currentPage = book.pages;
-    justFinished = book.id;
-  } else {
-    book.dateFinished = '';
-    book.finishedAt = 0;
-  }
-}
-
-function setPage(book, page) {
-  page = clamp(page, 0, book.pages || page);
-  book.currentPage = page;
-  if (book.pages > 0 && page >= book.pages) {
-    setStatus(book, 'finished');
-    persist();
-    renderAll();
-    toast('On the pile. Nicely done.', 'success');
-    return;
-  }
-  persist();
-  paintPage(book, page);
-  renderGoal();
-}
-function paintPage(book, page) {
-  const tab = $(`.tab[data-book-id="${book.id}"]`);
-  if (tab) {
-    tab.style.setProperty('--p', book.pages > 0 ? clamp(page / book.pages, 0, 1) : 0);
-    tab.setAttribute('aria-valuenow', page);
-    tab.setAttribute('aria-valuetext', `page ${page} of ${book.pages}`);
-  }
-  const spine = $(`.spine[data-book-id="${book.id}"] .spine-meta`);
-  if (spine) spine.textContent = book.pages ? `page ${page} of ${book.pages}` : `page ${page}`;
-  const inp = $('#page-input');
-  if (inp && inp.dataset.bookId !== 'x') setStepper(inp, page, false);
-  const line = $('.page-line');
-  if (line && book.pages) {
-    const pct = Math.round(clamp(page / book.pages, 0, 1) * 100);
-    line.lastChild.textContent = ` of ${book.pages}, ${pct}%.`;
-  }
-}
-
-document.addEventListener('change', (e) => {
-  const b = books.find(x => x.id === selectedId);
-  if (e.target.id === 'page-input' && b) setPage(b, parseInt(e.target.value, 10) || 0);
-  else if (e.target.id === 'session-pages') { diary.pages = parseInt(e.target.value, 10) || ''; }
-  else if (e.target.id === 'session-days') { diary.days = parseInt(e.target.value, 10) || 2; $('#session-date').value = sessionDate(); }
-});
-document.addEventListener('input', (e) => {
-  if (e.target.id === 'session-note') diary.note = e.target.value;
-  else if (e.target.id === 'session-pages') diary.pages = parseInt(e.target.value, 10) || '';
-});
-
-document.addEventListener('submit', (e) => {
-  if (e.target.id !== 'diary-form') return;
-  e.preventDefault();
-  const book = books.find(x => x.id === selectedId);
-  if (!book) return;
-  const pages = parseInt($('#session-pages').value, 10) || 0;
-  const note = $('#session-note').value.trim();
-  const date = $('#session-date').value;
-  if (pages < 1) { toast('How many pages did you read?', 'error'); $('#session-pages').focus(); return; }
-  book.sessions.push({ id: uid(), date, pagesRead: pages, note });
-  book.currentPage = Math.min(book.currentPage + pages, book.pages || book.currentPage + pages);
-  if (book.pages > 0 && book.currentPage >= book.pages) setStatus(book, 'finished');
-  diary = { when: 'today', days: 2, pages: '', note: '' };
-  persist();
-  renderAll();
-  toast(`Logged ${pages} page${pages !== 1 ? 's' : ''}`, 'success');
-});
-
-document.addEventListener('click', (e) => {
-  const t = e.target;
-  const spine = t.closest && t.closest('.spine');
-  if (spine) { selectBook(spine.dataset.bookId, true); return; }
-  const radio = t.closest && t.closest('[data-radio]');
-  if (radio) {
-    const v = radio.dataset.value;
-    const b = books.find(x => x.id === selectedId);
-    const kind = radio.dataset.radio;
-    if (kind === 'filter') { currentFilter = v; renderAll(); }
-    else if (kind === 'when') { diary.when = v; renderRecord(); restoreFocus(`when:${v}`); }
-    else if (b && kind === 'where') {
-      if (b.status !== v) {
-        setStatus(b, v);
-        persist();
-        renderAll();
-        toast(v === 'finished' ? 'On the pile' : v === 'reading' ? 'Open on the pile now' : 'Waiting by the wall', 'info');
-      }
-    } else if (b && kind === 'rating') {
-      b.rating = b.rating === +v ? 0 : +v;
-      persist();
-      renderRecord();
-      restoreFocus(`rating:${v}`);
-    }
-    return;
-  }
-  const key = t.closest && t.closest('.key-btn');
-  if (key) { currentGenre = currentGenre === key.dataset.genre ? '' : key.dataset.genre; renderAll(); return; }
-  if (t.id === 'btn-first') { searchInput.focus(); return; }
-  const act = t.closest && t.closest('[data-action]');
-  if (!act) return;
-  const book = books.find(x => x.id === selectedId);
-  const a = act.dataset.action;
-  if (a === 'close-sheet') closeSheet();
-  else if (a === 'remove-book' && book) {
-    const at = books.indexOf(book);
-    books = books.filter(x => x.id !== book.id);
-    if (sheetOpen) { sheetOpen = false; $('#sheet-backdrop').classList.remove('open'); }
-    persist();
-    renderAll();
-    toast(`${book.title} is off the pile`, 'info', { label: 'Undo', fn: () => { books.splice(at, 0, book); selectedId = book.id; persist(); renderAll(); } });
-  } else if (a === 'remove-session' && book) {
-    const s = book.sessions.find(x => x.id === act.dataset.sessionId);
-    if (s) {
-      book.currentPage = Math.max(0, book.currentPage - s.pagesRead);
-      book.sessions = book.sessions.filter(x => x.id !== s.id);
-      persist();
-      renderAll();
-      toast('Entry removed', 'info');
-    }
-  }
-});
-
-document.addEventListener('keydown', (e) => {
-  const t = e.target;
-  if (t.classList && t.classList.contains('spine')) {
-    const dir = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-    if (!dir) return;
-    e.preventDefault();
-    const all = $$('#scene .spine');
-    const n = all[all.indexOf(t) + dir];
-    if (n) n.focus();
-  } else if (t.classList && t.classList.contains('tab')) {
-    const b = books.find(x => x.id === t.dataset.bookId);
-    if (!b) return;
-    const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
-    if (step) { e.preventDefault(); setPage(b, b.currentPage + step); }
-    else if (e.key === 'Home') { e.preventDefault(); setPage(b, 0); }
-    else if (e.key === 'End') { e.preventDefault(); setPage(b, b.pages); }
-  }
-});
-
-let drag = null;
-document.addEventListener('pointerdown', (e) => {
-  const tab = e.target.closest && e.target.closest('.tab');
-  if (!tab) return;
-  const b = books.find(x => x.id === tab.dataset.bookId);
-  if (!b) return;
-  drag = { tab, b, page: b.currentPage };
-  tab.classList.add('dragging');
-  tab.setPointerCapture(e.pointerId);
-  tab.focus();
-  moveDrag(e);
-});
-function moveDrag(e) {
-  if (!drag) return;
-  const r = drag.tab.getBoundingClientRect();
-  const f = clamp(1 - (e.clientY - r.top) / r.height, 0, 1);
-  drag.page = Math.round(f * drag.b.pages);
-  paintPage(drag.b, drag.page);
-}
-document.addEventListener('pointermove', moveDrag);
-document.addEventListener('pointerup', () => {
-  if (!drag) return;
-  const { b, page } = drag;
-  drag.tab.classList.remove('dragging');
-  drag = null;
-  setPage(b, page);
-});
-
-function restoreFocus(fk) {
-  if (!fk) return;
-  const el = document.querySelector(`[data-fk="${CSS.escape(fk)}"]`);
-  if (el) el.focus({ preventScroll: true });
-}
-
-function renderTeacher() {
-  const summaries = roster.map(student => {
-    const list = getStudentBooks(student.id);
-    const g = getStudentGoal(student.id);
-    const s = summary(list);
-    return {
-      student, list, goal: g, finished: s.finished.length, thisYear: s.thisYear.length, pages: s.pages, top: s.top,
-      reading: list.filter(b => b.status === 'reading'),
-      pct: g > 0 ? Math.min(100, Math.round(s.thisYear.length / g * 100)) : 0,
-    };
-  });
-  const readers = summaries.length;
-  const totalFinished = summaries.reduce((a, s) => a + s.finished, 0);
-  const totalPages = summaries.reduce((a, s) => a + s.pages, 0);
-  const clauses = [`<strong id="cs-students">${readers}</strong> reader${readers === 1 ? '' : 's'}`];
-  if (totalFinished) {
-    clauses.push(`<strong id="cs-books-read">${totalFinished}</strong> book${totalFinished === 1 ? '' : 's'} finished`);
-    if (totalPages) clauses.push(`<strong id="cs-pages">${fmt(totalPages)}</strong> pages`);
-    if (readers > 1) clauses.push(`about <strong id="cs-avg-books">${Math.round(totalFinished / readers * 10) / 10}</strong> each`);
-  } else {
-    clauses.push('no finished books yet');
-  }
-  $('#class-sentence').innerHTML = clauses.join(', ') + '.';
-
-  const maxH = isMobile() ? 220 : 260;
-  const allFin = summaries.flatMap(s => s.finished ? s.list.filter(b => b.status === 'finished') : []);
-  const avg = allFin.length ? allFin.reduce((a, b) => a + baseHeight(b), 0) / allFin.length : 34;
-  const classGoal = readers ? Math.round(summaries.reduce((a, s) => a + s.goal, 0) / readers) : 20;
-  const pileMax = Math.max(0, ...summaries.map(s => s.list.filter(b => b.status === 'finished').reduce((a, b) => a + baseHeight(b), 0)));
-  const scale = pileMax > maxH ? maxH / pileMax : 1;
-  const pileH = Math.round(pileMax * scale);
-  const rawGoalH = Math.round(classGoal * avg * scale);
-  const goalH = Math.min(rawGoalH, Math.max(pileH, 40) + 72);
-  const goalClipped = goalH < rawGoalH;
-  $('#cwall-row').style.minHeight = (Math.max(pileH, 40) + 64 + 56 + (goalClipped ? 16 : 0)) + 'px';
-  $('#cgoal').style.bottom = (64 + goalH) + 'px';
-  $('#cgoal').innerHTML = `<span>Class goal, ${classGoal} books, ${goalClipped ? 'well above here' : 'about here'}</span>`;
-
-  const focusId = (document.activeElement && document.activeElement.dataset.fk || '').replace('cpile:', '');
-  const tabTarget = summaries.find(s => s.student.id === focusId) ? focusId : (summaries[0] && summaries[0].student.id);
-  $('#cpiles').innerHTML = summaries.map(s => {
-    const fin = sortBooks.call(null, []).concat(s.list.filter(b => b.status === 'finished')).sort((a, b) => ((b.finishedAt || 0) - (a.finishedAt || 0)));
-    const slabs = fin.map(b => `<div class="cslab fam-${famOf(b)}" style="height:${Math.max(6, Math.round(baseHeight(b) * scale))}px"></div>`).join('');
-    const name = s.student.name;
-    return `<div class="cpile" role="option" id="cpile-${s.student.id}" aria-selected="${s.student.id === currentStudentId}" tabindex="${s.student.id === tabTarget ? 0 : -1}" data-student-id="${esc(s.student.id)}" data-fk="cpile:${esc(s.student.id)}" aria-label="${esc(name)}, ${s.finished} book${s.finished === 1 ? '' : 's'} finished, ${fmt(s.pages)} pages. Press Enter to open this pile.">
-      <div class="cstack" aria-hidden="true">${slabs}</div>
-      <div class="cpile-foot" aria-hidden="true"><span class="tape"><span>${esc(name)}</span></span></div></div>`;
-  }).join('');
-
-  $('#student-table-body').innerHTML = summaries.length ? summaries.map(s => `
-    <tr>
-      <td class="name">${esc(s.student.name)}</td>
-      <td>${s.finished}</td>
-      <td>${esc(s.reading.map(b => b.title).slice(0, 2).join(', ') || 'Nothing open')}</td>
-      <td>${fmt(s.pages)}</td>
-      <td class="goal-cell">${s.thisYear} of ${s.goal} (${s.pct}%)</td>
-      <td>${s.top ? FAMILIES[s.top].toLowerCase() : 'Not yet clear'}</td>
-      <td><button type="button" class="btn-text" data-remove-student="${esc(s.student.id)}" aria-label="Remove ${esc(s.student.name)} from the class">Remove</button></td>
-    </tr>`).join('') : `<tr><td colspan="7" class="class-empty">Nobody on the wall yet. Write a first name on the blank tape.</td></tr>`;
-}
-
-function openStudent(id) {
-  switchStudent(id);
-  applyMode('student');
-  window.scrollTo({ top: 0 });
-}
-$('#cpiles').addEventListener('click', (e) => {
-  const p = e.target.closest('.cpile');
-  if (p) openStudent(p.dataset.studentId);
-});
-$('#cpiles').addEventListener('keydown', (e) => {
-  const p = e.target.closest('.cpile');
-  if (!p) return;
-  const all = $$('.cpile', $('#cpiles'));
-  const i = all.indexOf(p);
-  const move = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-  if (move) {
-    e.preventDefault();
-    const n = all[clamp(i + move, 0, all.length - 1)];
-    all.forEach(x => x.tabIndex = -1);
-    n.tabIndex = 0;
-    n.focus();
-  } else if (e.key === 'Home' || e.key === 'End') {
-    e.preventDefault();
-    const n = all[e.key === 'Home' ? 0 : all.length - 1];
-    all.forEach(x => x.tabIndex = -1);
-    n.tabIndex = 0;
-    n.focus();
-  } else if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    openStudent(p.dataset.studentId);
-  }
-});
-
-$('#btn-add-student').addEventListener('click', () => {
-  const input = $('#roster-name-input');
-  const name = input.value.trim();
-  if (!name) { toast('Write a name on the tape first', 'error'); input.focus(); return; }
-  if (roster.find(s => s.name.toLowerCase() === name.toLowerCase())) { toast('That name is already on the wall', 'error'); return; }
-  roster.push({ id: uid(), name });
-  saveStore('shelf_roster', roster);
-  input.value = '';
-  renderTeacher();
-  renderGoal();
-  toast(`${name} joined the class`, 'success');
-});
-$('#roster-name-input').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') $('#btn-add-student').click();
-});
-$('#student-table-body').addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-remove-student]');
-  if (btn) removeStudent(btn.dataset.removeStudent);
-});
-function removeStudent(id) {
-  const student = roster.find(s => s.id === id);
-  if (!student) return;
-  if (!confirm(`Take ${student.name} off the class wall? Their reading data will be deleted.`)) return;
-  roster = roster.filter(s => s.id !== id);
-  try { localStorage.removeItem('shelf_books_' + id); } catch {}
-  try { localStorage.removeItem('shelf_goal_' + id); } catch {}
-  saveStore('shelf_roster', roster);
-  if (currentStudentId === id) {
-    ensureDefaultStudent();
-    loadCurrentStudent();
-  }
-  renderAll();
-  toast(`${student.name} is off the class wall`, 'info');
-}
-
+// ── Mode toggle ──
 function applyMode(mode) {
   appMode = mode;
   saveStore('shelf_mode', mode);
-  const teacher = mode === 'teacher';
-  $('#mode-student').setAttribute('aria-pressed', String(!teacher));
-  $('#mode-teacher').setAttribute('aria-pressed', String(teacher));
-  $('#student-selector-wrap').hidden = teacher;
-  $('#student-view').hidden = teacher;
-  $('#unpack-wrap').hidden = teacher;
-  $('#teacher-dashboard').hidden = !teacher;
-  closeSheet();
-  renderAll();
-}
-$('#mode-student').addEventListener('click', () => applyMode('student'));
-$('#mode-teacher').addEventListener('click', () => applyMode('teacher'));
 
-function renderAll() {
-  const active = document.activeElement;
-  const fk = active && active.dataset ? active.dataset.fk : '';
-  const before = snapshot();
-  renderGoal();
-  if (appMode === 'teacher') {
-    renderTeacher();
-  } else {
-    renderCaptions();
-    renderScene();
-    renderKey();
-    renderRecord();
-    sortPicker.render();
+  const studentBtn = document.getElementById('mode-student');
+  const teacherBtn = document.getElementById('mode-teacher');
+  const selectorWrap = document.getElementById('student-selector-wrap');
+  const teacherDash  = document.getElementById('teacher-dashboard');
+
+  const isTeacher = mode === 'teacher';
+  studentBtn.classList.toggle('active', !isTeacher);
+  teacherBtn.classList.toggle('active', isTeacher);
+  studentBtn.setAttribute('aria-pressed', (!isTeacher).toString());
+  teacherBtn.setAttribute('aria-pressed', isTeacher.toString());
+
+  selectorWrap.style.display = isTeacher ? 'none' : '';
+  teacherDash.classList.toggle('visible', isTeacher);
+
+  if (isTeacher) renderTeacherDashboard();
+}
+
+document.getElementById('mode-student').addEventListener('click', () => applyMode('student'));
+document.getElementById('mode-teacher').addEventListener('click', () => applyMode('teacher'));
+
+// ── Add student to roster ──
+document.getElementById('btn-add-student').addEventListener('click', () => {
+  const input = document.getElementById('roster-name-input');
+  const name  = input.value.trim();
+  if (!name) { toast('Enter a student name', 'error'); return; }
+  if (roster.find(s => s.name.toLowerCase() === name.toLowerCase())) {
+    toast('A student with that name already exists', 'error'); return;
   }
-  restoreFocus(fk);
-  playMotion(before);
-}
-
-let lastMobile = isMobile();
-let resizeT = null;
-addEventListener('resize', () => {
-  clearTimeout(resizeT);
-  resizeT = setTimeout(() => {
-    if (isMobile() !== lastMobile) { lastMobile = isMobile(); if (!lastMobile) closeSheet(); }
-    renderAll();
-  }, 150);
+  const newStudent = { id: uid(), name };
+  roster.push(newStudent);
+  saveStore('shelf_roster', roster);
+  input.value = '';
+  renderStudentSelector();
+  renderTeacherDashboard();
+  toast(`Added ${name} to the class`, 'success');
 });
 
+document.getElementById('roster-name-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('btn-add-student').click();
+});
+
+// ── Remove student from roster ──
+function removeStudent(studentId) {
+  const student = roster.find(s => s.id === studentId);
+  if (!student) return;
+  if (!confirm(`Remove ${student.name} from the class roster? Their reading data will be deleted.`)) return;
+  roster = roster.filter(s => s.id !== studentId);
+  try { localStorage.removeItem('shelf_books_' + studentId); } catch {}
+  try { localStorage.removeItem('shelf_goal_' + studentId); } catch {}
+  saveStore('shelf_roster', roster);
+  // If removed student was active, switch to first remaining
+  if (currentStudentId === studentId) {
+    ensureDefaultStudent();
+    loadCurrentStudent();
+    renderStudentSelector();
+    renderAll();
+  }
+  renderTeacherDashboard();
+  toast(`Removed ${student.name} from the class`, 'info');
+}
+
+// ── Teacher dashboard render ──
+function renderTeacherDashboard() {
+  const tbody = document.getElementById('student-table-body');
+
+  if (!roster.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="student-table-empty">Add students to the class roster to begin tracking.</td></tr>';
+    updateClassStats([], []);
+    return;
+  }
+
+  // Build per-student summaries
+  const summaries = roster.map(student => {
+    const sBooks = getStudentBooks(student.id);
+    const sGoal  = getStudentGoal(student.id);
+    const finished   = sBooks.filter(b => b.status === 'finished');
+    const reading    = sBooks.filter(b => b.status === 'reading');
+    const pagesRead  = sBooks.reduce((sum, b) =>
+      sum + b.sessions.reduce((p, sess) => p + (sess.pagesRead || 0), 0), 0);
+    const goalPct = sGoal > 0 ? Math.min(100, Math.round(finished.length / sGoal * 100)) : 0;
+    const genreCounts = computeGenreCounts(sBooks);
+    const topGenre = Object.entries(genreCounts).sort((a, b) => b[1] - a[1])[0];
+
+    return {
+      student,
+      finishedCount: finished.length,
+      readingCount:  reading.length,
+      pagesRead,
+      goalPct,
+      topGenre: topGenre ? topGenre[0].split(' ').slice(0, 2).join(' ') : '—',
+      currentlyReading: reading.map(b => b.title).slice(0, 2).join(', ') || '—',
+    };
+  });
+
+  tbody.innerHTML = summaries.map(s => `
+    <tr>
+      <td class="student-name-cell">${esc(s.student.name)}</td>
+      <td>${s.finishedCount}</td>
+      <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(s.currentlyReading)}">${esc(s.currentlyReading)}</td>
+      <td>${s.pagesRead >= 1000 ? (s.pagesRead / 1000).toFixed(1) + 'k' : s.pagesRead}</td>
+      <td><span class="student-progress-pill">${s.goalPct}%</span></td>
+      <td>${esc(s.topGenre)}</td>
+      <td>
+        <button class="btn-remove-student" data-student-id="${esc(s.student.id)}" aria-label="Remove ${esc(s.student.name)} from class" title="Remove student">&#215;</button>
+      </td>
+    </tr>
+  `).join('');
+
+  // Wire up remove buttons
+  tbody.querySelectorAll('.btn-remove-student').forEach(btn => {
+    btn.addEventListener('click', () => removeStudent(btn.dataset.studentId));
+  });
+
+  updateClassStats(roster, summaries);
+}
+
+function updateClassStats(rosterArr, summaries) {
+  document.getElementById('cs-students').textContent = rosterArr.length;
+  const totalFinished = summaries.reduce((s, x) => s + x.finishedCount, 0);
+  const totalPages    = summaries.reduce((s, x) => s + x.pagesRead, 0);
+  const avgBooks = rosterArr.length > 0
+    ? (totalFinished / rosterArr.length).toFixed(1)
+    : '—';
+
+  document.getElementById('cs-books-read').textContent = totalFinished;
+  document.getElementById('cs-pages').textContent = totalPages >= 1000
+    ? (totalPages / 1000).toFixed(1) + 'k' : totalPages;
+  document.getElementById('cs-avg-books').textContent = rosterArr.length > 0 ? avgBooks : '—';
+}
+
+// ─────────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────────
 ensureDefaultStudent();
 migrateLegacyData();
 loadCurrentStudent();
+renderStudentSelector();
 applyMode(appMode);
+renderAll();
 </script>
-<script src="../_shared/apps.js" defer></script>
-<script src="../_shared/kit.js" defer></script>
 </body>
 </html>

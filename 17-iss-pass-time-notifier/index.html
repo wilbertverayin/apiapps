@@ -3,547 +3,1248 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Overhead: ISS passes over your school</title>
-<meta name="description" content="Type your school's town and see every International Space Station pass you can watch from the playground in the next ten nights.">
+<title>ISS Live Tracker — Pass Time Notifier</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Krona+One&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
-<link rel="stylesheet" href="../_shared/kit.css">
 <style>
+/* Hallmark · macrostructure: Split-Screen · nav: N12 */
+
+/* ── Local tokens (oklch values promoted to vars) ── */
 :root {
-  --pano-ground: 440;
-  --field-h: 320px;
-  --tick-h: 30px;
-  --measure: 1240px;
+  --color-accent-bg-dark: oklch(16% 0.06 280);
+  --color-accent-hover: oklch(46% 0.14 155);
+  --color-map-bg: oklch(14% 0.02 240);
+  --color-map-bg-2: oklch(14% 0.03 240);
+  --shadow-toast: 0 8px 24px oklch(10% 0.006 250 / 0.40);
+  /* SVG map color tokens — all inline oklch promoted to vars */
+  --color-map-ocean:        oklch(14% 0.03 240);
+  --color-map-grid:         oklch(25% 0.02 240);
+  --color-map-equator:      oklch(35% 0.04 240);
+  --color-map-land:         oklch(28% 0.03 155);
+  --color-map-land-stroke:  oklch(36% 0.04 155);
+  --color-map-incl:         oklch(60% 0.12 155);
+  --color-map-track-past:   oklch(52% 0.14 155 / 0.25);
+  --color-map-track-future: oklch(62% 0.14 155 / 0.18);
+  --color-map-user:         oklch(62% 0.15 72);
+  --color-map-user-ring:    oklch(62% 0.15 72 / 0.4);
+  --color-map-vis:          oklch(52% 0.14 155 / 0.3);
+  --color-map-iss-glow:     oklch(52% 0.14 155 / 0.15);
+  --color-map-track-line:   oklch(52% 0.14 155 / 0.6);
+  --color-map-legend:       oklch(55% 0.02 240);
 }
 
+/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { overflow-x: clip; background: var(--sky); color-scheme: dark; scroll-behavior: smooth; }
+html { overflow-x: clip; }
 body {
   overflow-x: clip;
-  background: var(--sky);
-  color: var(--moon);
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-body);
-  font-size: 1.0625rem;
-  line-height: 1.55;
+  font-size: var(--text-base);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* ── N12 Banner nav ── */
+.n12-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  height: 56px;
+  background: var(--color-paper);
+  border-bottom: 1px solid var(--color-border);
+  transition: height 0.25s var(--ease-out);
+}
+.n12-banner.is-retracted {
+  height: 40px;
+}
+.nav-inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-6);
+  gap: var(--space-4);
+}
+.nav-left {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+.nav-wordmark {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.nav-wordmark .accent { color: var(--color-accent); }
+.nav-center {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+.nav-breadcrumb {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.nav-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.nav-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-family: var(--font-body);
+  letter-spacing: 0.06em;
+  color: var(--color-accent);
+  background: var(--color-accent-bg-dark);
+  border: 1px solid var(--color-accent-line);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  white-space: nowrap;
+}
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  animation: live-pulse 1.8s ease-in-out infinite;
+}
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+.nav-back-link {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  transition: color 0.15s var(--ease-out);
+}
+.nav-back-link:hover { color: var(--color-ink); }
+.nav-back-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.nav-back-link:active { color: var(--color-ink); }
+
+/* ── Split Shell ── */
+.split-shell {
+  display: flex;
+  margin-top: 56px;
+  height: calc(100dvh - 56px);
+  transition: margin-top 0.25s var(--ease-out);
+}
+
+/* ── Left Panel: Configure ── */
+.panel--configure {
+  width: 42%;
+  flex-shrink: 0;
+  background: var(--color-paper-2);
+  border-right: 1px solid var(--color-border);
+  overflow-y: auto;
+  overflow-x: clip;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Right Panel: Results ── */
+.panel--results {
+  flex: 1;
+  background: var(--color-paper);
+  overflow-y: auto;
+  overflow-x: clip;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Panel header (eyebrow) ── */
+.panel-header {
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+.panel-eyebrow {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+/* ── Panel body ── */
+.panel-body {
+  flex: 1;
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* ── Section group ── */
+.config-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.group-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-ink-muted);
+  border-left: 2px solid var(--color-accent);
+  padding-left: var(--space-2);
+  line-height: 1;
+}
+.group-divider {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 0;
+}
+
+/* ── Location input ── */
+.location-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.input-city {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  transition: border-color 0.15s var(--ease-out);
+}
+.input-city:focus { outline: none; border-color: var(--color-accent); }
+.input-city:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.input-city::placeholder { color: var(--color-ink-muted); }
+
+/* ── Buttons ── */
+.btn-sm {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  border: 1px solid var(--color-border);
+  background: var(--color-paper);
+  color: var(--color-ink-muted);
+  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), background 0.15s var(--ease-out);
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.btn-sm:hover:not(:disabled) {
+  border-color: var(--color-accent-line);
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
+}
+.btn-sm:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-sm:active:not(:disabled) { opacity: 0.85; }
+.btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-sm.primary {
+  background: var(--color-accent);
+  color: var(--color-paper);
+  border-color: var(--color-accent);
+}
+.btn-sm.primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-paper);
+}
+.btn-full { width: 100%; }
+
+/* ── Location info ── */
+.location-coords {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  line-height: 1.5;
+}
+.location-coords strong { color: var(--color-ink); font-weight: 600; }
+
+.dist-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.dist-value {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 500;
+  font-style: normal;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.dist-unit { font-size: var(--text-sm); color: var(--color-ink-muted); }
+
+.visibility-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid;
+}
+.visibility-badge.visible {
+  background: var(--color-accent-bg-dark);
+  border-color: var(--color-accent-line);
+  color: var(--color-success);
+}
+.visibility-badge.not-visible {
+  background: var(--color-paper);
+  border-color: var(--color-border);
+  color: var(--color-ink-muted);
+}
+
+/* ── Crew ── */
+.crew-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-bg-dark);
+  border: 1px solid var(--color-accent-line);
+  color: var(--color-accent);
+  margin-bottom: var(--space-2);
+}
+.crew-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.crew-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+}
+.crew-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--color-success);
+  flex-shrink: 0;
+}
+
+/* ── ISS Telemetry stats ── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.stat-cell {
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+.stat-label {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-bottom: 2px;
+}
+.stat-value {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  font-style: normal;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-svg { display: block; max-width: 100%; }
-a { color: inherit; }
-button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
-:focus-visible { outline: 2px solid var(--moon); outline-offset: 3px; }
-::selection { background: var(--moon); color: var(--ground); }
-h1, h2 { font-family: var(--font-display); font-weight: 400; font-style: normal; text-transform: none; letter-spacing: 0; }
-.wrap { max-width: var(--measure); margin-inline: auto; padding-inline: var(--gutter); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-.masthead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-top: 28px; }
-.wordmark { font-family: var(--font-display); font-size: 1.125rem; text-decoration: none; }
-.masthead-right { display: flex; align-items: center; gap: 22px; color: var(--moon-dim); font-size: 0.9375rem; }
-.live { display: inline-flex; align-items: center; gap: 8px; }
-.live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--station); animation: breathe 2.4s ease-in-out infinite; }
-.live[data-state="off"] .live-dot { background: none; border: 1.5px solid var(--moon-dim); animation: none; }
-@keyframes breathe { 50% { opacity: 0.35; } }
-.back { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--sky-line); }
-.back:hover { text-decoration-color: var(--moon); }
-
-.where { padding-top: clamp(40px, 7vw, 88px); padding-bottom: clamp(28px, 4vw, 44px); }
-.headline { font-size: clamp(1.7rem, 3.3vw + 0.5rem, 3.4rem); line-height: 1.3; max-width: 19em; }
-.headline label { cursor: text; }
-@media (min-width: 901px) { .headline { min-height: calc(2 * 1.3em); } }
-.field { position: relative; display: inline-block; max-width: 100%; vertical-align: baseline; }
-.field input {
-  font: inherit; color: var(--moon); background: transparent; border: 0; border-radius: 0;
-  border-bottom: 3px solid var(--moon-dim);
-  padding: 0 0.1em; field-sizing: content; min-width: 4.5em; max-width: 100%; outline: none;
-  transition: border-color 160ms;
+.stat-value small {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  font-family: var(--font-body);
+  font-weight: 400;
+  letter-spacing: 0;
 }
-.field input::placeholder { color: var(--moon-dim); opacity: 0.8; }
-.field input:hover { border-color: var(--moon); }
-.field input:focus-visible { border-color: var(--moon); outline: 2px solid var(--moon); outline-offset: 6px; }
-.field::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--moon); transform: scaleX(0); transform-origin: left; }
-.where[data-busy="true"] .field::after { animation: sweep 1s ease-in-out infinite; }
-@keyframes sweep { 0% { transform: scaleX(0); transform-origin: left; } 49% { transform: scaleX(1); transform-origin: left; } 51% { transform: scaleX(1); transform-origin: right; } 100% { transform: scaleX(0); transform-origin: right; } }
-.where-actions { display: flex; align-items: center; gap: 14px; margin-top: 30px; }
-
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 26px; border-radius: 3px; font-weight: 600; font-size: 1rem; line-height: 1; transition: background 160ms, color 160ms, border-color 160ms, transform 120ms; }
-.btn:active:not(:disabled):not([aria-disabled="true"]), .compass-btn:active { transform: scale(0.97); }
-.btn-primary { background: var(--moon); color: var(--ground); }
-.btn-primary:hover:not(:disabled) { background: oklch(96% 0.01 230); }
-.btn-primary:disabled { cursor: progress; opacity: 0.8; }
-.btn-ghost { border: 1.5px solid var(--moon); color: var(--moon); }
-.btn-ghost:hover { background: var(--moon); color: var(--ground); }
-.btn[aria-disabled="true"] { border-style: dashed; border-color: var(--sky-line); color: var(--moon-dim); cursor: not-allowed; }
-.btn[aria-disabled="true"]:hover { background: transparent; color: var(--moon-dim); }
-.btn-link { text-decoration: underline; text-underline-offset: 4px; font-weight: 600; padding: 4px 2px; }
-.btn-link:hover { text-decoration-color: var(--moon); }
-
-.compass-btn { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--moon-dim); display: grid; place-items: center; transition: border-color 160ms, background 160ms, transform 120ms; }
-.compass-btn:hover { border-color: var(--moon); background: var(--ground); }
-.compass-btn svg { width: 26px; height: 26px; transition: rotate 500ms var(--ease-out); }
-.compass-btn:hover svg { rotate: 45deg; }
-.compass-btn[data-busy="true"] svg { animation: spin 1.2s linear infinite; }
-@keyframes spin { to { rotate: 360deg; } }
-.compass-btn::after {
-  content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 10px); translate: 0 4px;
-  background: var(--ground); color: var(--moon); font-size: 0.875rem; font-weight: 600; white-space: nowrap;
-  padding: 6px 10px; border-radius: 3px; opacity: 0; pointer-events: none; transition: opacity 140ms, translate 140ms;
+.stat-updated {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-top: var(--space-2);
+  font-variant-numeric: tabular-nums;
 }
-.compass-btn:hover::after, .compass-btn:focus-visible::after { opacity: 1; translate: 0 0; }
 
-.pano { position: relative; background: var(--sky); }
-.pano-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--sky-line) transparent; }
-.pano-svg { width: 100%; aspect-ratio: 1600 / 500; height: auto; }
-.pano-svg text { font-family: var(--font-display); }
-.ladder { position: absolute; left: 0; top: 0; height: 100%; width: auto; aspect-ratio: 120 / 500; pointer-events: none; }
-.sky-line { stroke: var(--sky-line); stroke-width: 1.5; stroke-dasharray: 2 8; stroke-linecap: round; }
-.ladder-fist { fill: none; stroke: var(--moon-dim); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.ladder-num { fill: var(--moon-dim); font: 600 13px var(--font-body); font-variant-numeric: tabular-nums; }
-.compass-letter { fill: var(--moon-dim); font-size: 22px; text-transform: uppercase; }
-.compass-tick { stroke: var(--sky-line); stroke-width: 2; }
-.compass-tick.major { stroke: var(--moon-dim); }
-.ghost-arc { fill: none; stroke: var(--sky-line); stroke-width: 3; stroke-dasharray: 3 10; stroke-linecap: round; }
-.arc { fill: none; stroke: var(--station); stroke-width: 4.5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.2s var(--ease-out) forwards; }
-@keyframes draw { to { stroke-dashoffset: 0; } }
-.bearing { stroke: var(--torch); stroke-width: 2; stroke-dasharray: 4 6; }
-.you { fill: var(--torch); }
-.you-stroke { stroke: var(--torch); fill: none; stroke-width: 3; stroke-linecap: round; }
-.station-dot { fill: var(--station); }
-.station-halo { fill: var(--station); opacity: 0.22; }
-.pass-dot { offset-rotate: 0deg; outline: none; }
-.pass-dot[role="slider"] { cursor: grab; }
-.pass-dot.dragging { cursor: grabbing; }
-.scrub-hit { fill: transparent; touch-action: none; }
-.scrub-ring { fill: none; stroke: var(--moon); stroke-width: 2; opacity: 0; transition: opacity 140ms; }
-.pass-dot:focus-visible .scrub-ring, .pass-dot.dragging .scrub-ring { opacity: 1; }
-.scrub-label { fill: var(--moon); font-size: 17px; text-anchor: middle; paint-order: stroke; stroke: var(--sky); stroke-width: 5px; stroke-linejoin: round; opacity: 0; transition: opacity 140ms; pointer-events: none; }
-.pass-dot:focus-visible .scrub-label, .pass-dot.dragging .scrub-label, .pass-dot:hover .scrub-label { opacity: 1; }
-.tick-bar { transform-origin: left center; }
-
-.ground-line { background: var(--ground); color: var(--moon-dim); padding: 4px var(--gutter) 22px; font-size: 0.9375rem; }
-.ground-line p { max-width: var(--measure); margin-inline: auto; }
-
-.caption-band { padding-top: 26px; }
-.caption { font-size: 1.1875rem; line-height: 1.5; max-width: 46em; min-height: 3.6em; }
-.caption strong { font-weight: 600; font-variant-numeric: tabular-nums; }
-.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 10px 30px; margin-top: 18px; color: var(--moon-dim); font-size: 0.9375rem; }
-.legend li { display: inline-flex; align-items: center; gap: 10px; }
-.legend svg { width: 30px; height: 16px; flex: none; }
-
-.section { padding-top: clamp(56px, 8vw, 104px); }
-.section h2 { font-size: clamp(1.25rem, 1.2vw + 0.9rem, 1.7rem); line-height: 1.25; }
-.lede { color: var(--moon-dim); max-width: 38em; margin-top: 10px; }
-
-.ribbon { position: relative; margin-top: 30px; padding: 0 0 38px 64px; }
-.ribbon-rules { position: absolute; left: 0; right: 0; top: 0; height: var(--field-h); pointer-events: none; }
-.ribbon-rules i { position: absolute; left: 0; right: 0; top: calc(var(--tick-h) / 2 + var(--p) * (var(--field-h) - var(--tick-h))); border-top: 1px dashed var(--sky-line); font-style: normal; }
-.ribbon-rules span { position: absolute; left: 0; top: -0.8em; width: 56px; font-size: 0.8125rem; color: var(--moon-dim); background: var(--sky); padding-right: 6px; line-height: 1.6; }
-.nights { position: relative; display: grid; grid-template-columns: repeat(var(--nights, 10), minmax(0, 1fr)); height: var(--field-h); border-right: 1px solid var(--sky-line); }
-.night { position: relative; border-left: 1px solid var(--sky-line); }
-.night-date { position: absolute; left: 0; right: 0; top: calc(100% + 12px); text-align: center; font-size: 0.9375rem; color: var(--moon-dim); }
-.night.has .night-date { color: var(--moon); font-weight: 600; }
-.tick {
-  position: absolute; left: 8px; right: 8px; top: calc(var(--t) * (var(--field-h) - var(--tick-h)));
-  height: var(--tick-h); padding: 1px 6px 0; border: 1.5px solid transparent; border-radius: 3px; cursor: pointer;
-  display: flex; flex-direction: column; justify-content: center; gap: 3px; background: transparent;
-  animation: tick-in 420ms var(--ease-out) both; animation-delay: calc(var(--i) * 30ms);
-  transition: background 140ms, border-color 140ms;
+/* ── Results panel inner layout ── */
+.results-body {
+  flex: 1;
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
 }
-.tick:hover { background: oklch(30% 0.03 238); }
-.tick[aria-selected="true"] { border-color: var(--moon); background: oklch(30% 0.03 238); }
-.tick-time { font-size: 0.8125rem; font-weight: 600; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.tick-bar { display: block; height: 5px; border-radius: 3px; border: 1.5px solid var(--moon); }
-.tick.good .tick-bar { background: var(--afterglow); border-color: var(--afterglow); }
-@keyframes tick-in { from { opacity: 0; translate: 0 6px; } }
-.ribbon-note { margin-top: 18px; color: var(--moon-dim); }
 
-.now { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 300px); gap: clamp(28px, 6vw, 96px); align-items: start; }
-.now-copy { min-height: 13em; }
-.now-line { margin-top: 14px; font-size: 1.1875rem; max-width: 30em; }
-.now-line b { font-weight: 600; }
-.now-meta { margin-top: 12px; color: var(--moon-dim); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; min-height: 2.2em; }
-.now-note { margin-top: 12px; color: var(--moon-dim); max-width: 30em; min-height: 1.6em; }
-.crew { margin-top: 12px; max-width: 30em; }
-.crew b { font-weight: 600; }
-.offline-rule { border-top: 1px dashed var(--sky-line); padding-top: 12px; }
-.map-inset { width: 100%; }
-.map-box { background: var(--ground); border-radius: 3px; overflow: hidden; aspect-ratio: 2 / 1; }
-.map-box svg { width: 100%; height: 100%; }
-.map-inset figcaption { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.875rem; color: var(--moon-dim); }
-.map-inset figcaption span { display: inline-flex; align-items: center; gap: 7px; }
-.map-inset figcaption svg { width: 16px; height: 12px; flex: none; }
-.ocean { fill: var(--ground); }
-.grid-line { stroke: var(--sky-line); stroke-width: 0.5; opacity: 0.6; }
-.land { fill: var(--sky-line); stroke: none; }
-.map-track { fill: none; stroke: var(--station); stroke-width: 1.6; stroke-dasharray: 4 4; opacity: 0.55; }
-.map-vis { fill: none; stroke: var(--moon-dim); stroke-width: 1; stroke-dasharray: 3 4; }
-.map-iss { fill: var(--station); stroke: var(--ground); stroke-width: 1.5; transition: cx 0.8s ease, cy 0.8s ease; }
-.map-iss-halo { fill: var(--station); opacity: 0.25; transition: cx 0.8s ease, cy 0.8s ease; }
-.map-you { fill: var(--torch); stroke: var(--ground); stroke-width: 1.5; }
-.map-you, .map-you-ring { transform-box: fill-box; transform-origin: center; }
-.map-you-ring { fill: none; stroke: var(--torch); stroke-width: 1.5; opacity: 0.6; }
+/* ── Map ── */
+.map-section { display: flex; flex-direction: column; gap: var(--space-3); }
+.map-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+.map-title {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+.map-region-tag {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-ink-muted);
+  letter-spacing: 0.04em;
+}
+.map-container {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: clip;
+  background: var(--color-map-bg);
+}
+#world-map {
+  width: 100%;
+  height: auto;
+  display: block;
+}
 
-.remind-form { margin-top: 22px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px 14px; font-size: 1.1875rem; }
-.remind-form .field input { font-family: var(--font-body); font-size: 1.1875rem; min-width: 12em; width: 14em; border-bottom-width: 2px; padding-bottom: 2px; }
-.remind-form .field::after { height: 2px; }
-.remind-form .btn { align-self: center; }
-.note { margin-top: 14px; color: var(--moon-dim); min-height: 1.6em; }
-.note.error { border-top: 1px dashed var(--moon-dim); padding-top: 8px; color: var(--moon); }
+/* ── ISS info strip ── */
+.iss-strip {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--space-2);
+}
+.strip-cell {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+.strip-label {
+  font-size: 10px;
+  font-weight: 600;
+  border-left: 2px solid var(--color-accent);
+  padding-left: var(--space-2);
+  color: var(--color-ink-muted);
+  margin-bottom: 4px;
+}
+.strip-value {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 500;
+  font-style: normal;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.strip-value.accent { color: var(--color-accent); }
 
-.night-section { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 6vw, 96px); align-items: start; }
-.steps { list-style: none; counter-reset: step; border-top: 1px solid var(--sky-line); }
-.steps li { counter-increment: step; display: grid; grid-template-columns: 56px 1fr; gap: 8px; padding: 20px 0; border-bottom: 1px solid var(--sky-line); font-size: 1.125rem; }
-.steps li::before { content: counter(step); font-family: var(--font-display); font-size: 1.5rem; line-height: 1.2; color: var(--moon-dim); }
-.steps strong { font-weight: 600; }
-.steps .face { color: var(--torch); }
+/* ── Quick facts ── */
+.facts-section { display: flex; flex-direction: column; gap: var(--space-3); }
+.facts-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  border-left: 2px solid var(--color-accent);
+  padding-left: var(--space-2);
+  color: var(--color-ink-muted);
+}
+.facts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+}
+.fact-card {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.fact-icon {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.fact-text {
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  line-height: 1.55;
+  font-weight: 500;
+}
+.fact-sub {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  line-height: 1.5;
+}
 
-.footer { margin-top: clamp(56px, 8vw, 96px); }
-.footer-sky { height: clamp(70px, 9vw, 130px); }
-.footer-sky svg { width: 100%; height: 100%; }
-.footer-band { background: var(--ground); padding: 8px var(--gutter) 148px; color: var(--moon-dim); font-size: 0.9375rem; }
-.footer-band p { max-width: var(--measure); margin-inline: auto; }
-.sym { fill: var(--ground); }
-.sym-line { fill: none; stroke: var(--ground); stroke-width: 4; stroke-linecap: round; }
+/* ── Viewing tips collapsible ── */
+.tips-collapsible {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: clip;
+}
+.tips-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-paper-2);
+  border: none;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink);
+  text-align: left;
+  transition: background 0.15s var(--ease-out);
+  line-height: 1.2;
+}
+.tips-trigger:hover { background: var(--color-paper-2); filter: brightness(0.96); }
+.tips-trigger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.tips-trigger:active { opacity: 0.85; }
+.tips-chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  transition: transform 0.2s var(--ease-out);
+  color: var(--color-ink-muted);
+}
+.tips-trigger[aria-expanded="true"] .tips-chevron { transform: rotate(180deg); }
+.tips-body {
+  display: none;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-paper);
+  border-top: 1px solid var(--color-border);
+}
+.tips-body.open { display: block; }
+.tips-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.tips-list li {
+  display: flex;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  line-height: 1.55;
+}
+.tips-list li::before {
+  content: '→';
+  color: var(--color-accent);
+  flex-shrink: 0;
+  font-weight: 700;
+  margin-top: 1px;
+}
 
+/* ── Empty state ── */
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: var(--color-ink-muted);
+  text-align: center;
+  padding: var(--space-10);
+}
+.empty-state svg { opacity: 0.35; }
+.empty-state-text { font-size: var(--text-sm); font-weight: 500; }
+
+/* ── Skeleton ── */
+.skel {
+  display: inline-block;
+  background: linear-gradient(90deg, var(--color-paper-2) 25%, var(--color-border) 50%, var(--color-paper-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+  border-radius: var(--radius-sm);
+  height: 1em;
+  min-width: 60px;
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ── Spinner ── */
+.spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Toast ── */
 .toast {
-  position: fixed; left: 50%; bottom: 76px; translate: -50% 12px; z-index: 2147482000; max-width: min(92vw, 460px);
-  background: var(--ground); color: var(--moon); padding: 10px 16px; border-radius: 3px; font-size: 0.9375rem; font-weight: 600;
-  opacity: 0; pointer-events: none; transition: opacity 180ms, translate 180ms var(--ease-out);
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: 600;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-toast);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+  pointer-events: none;
+  max-width: 320px;
 }
-.toast.show { opacity: 1; translate: -50% 0; }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.success { background: var(--color-success); }
+.toast.error { background: var(--color-danger); }
 
-@media (max-width: 900px) {
-  :root { --tick-h: 34px; }
-  .headline { min-height: calc(4 * 1.3em); }
-  .where-actions { flex-wrap: wrap; }
-  .pano-svg { width: 900px; max-width: none; height: 281.25px; aspect-ratio: auto; }
-  .ladder { height: 281.25px; }
-  .ribbon { padding: 28px 0 0 0; }
-  .ribbon-rules { left: 64px; right: 0; top: 0; bottom: 0; height: auto; }
-  .ribbon-rules i { top: 0; bottom: 0; left: calc(var(--p) * (100% - 96px) + 48px); right: auto; width: 0; border-top: 0; border-left: 1px dashed var(--sky-line); }
-  .ribbon-rules i:nth-child(2) span, .ribbon-rules i:nth-child(4) span { display: none; }
-  .ribbon-rules span { top: -1.8em; left: 0; width: auto; translate: -50% 0; background: none; padding: 0; white-space: nowrap; }
-  .nights { display: block; height: auto; border-right: 0; border-top: 1px solid var(--sky-line); }
-  .night { height: 46px; border-left: 0; border-bottom: 1px solid var(--sky-line); }
-  .night-date { top: 0; bottom: 0; right: auto; width: 64px; text-align: left; display: flex; align-items: center; }
-  .tick { top: 6px; bottom: 6px; height: auto; left: calc(64px + var(--t) * (100% - 64px - 96px)); right: auto; width: 96px; }
-  .now, .night-section { grid-template-columns: minmax(0, 1fr); }
-  .now-copy { min-height: 0; }
-  .map-inset { max-width: 340px; }
-  .remind-form .btn { width: 100%; }
+/* ── Section title shared ── */
+.section-title {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
 }
-@media (max-width: 560px) {
-  .btn-primary { flex: 1; }
-  .masthead-right .live-text { display: none; }
+
+/* ── Upcoming Passes section ── */
+.passes-section { display: flex; flex-direction: column; gap: var(--space-3); }
+.passes-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
+.passes-subtitle {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.passes-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.pass-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1.2fr auto;
+  gap: var(--space-2);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  align-items: center;
+}
+.pass-date {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.pass-time {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 500;
+  font-style: normal;
+  color: var(--color-accent);
+  letter-spacing: -0.01em;
+}
+.pass-meta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.pass-el-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-bg-dark);
+  border: 1px solid var(--color-accent-line);
+  color: var(--color-accent);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.passes-empty {
+  text-align: center;
+  padding: var(--space-8);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  line-height: 1.6;
+}
+
+/* ── Alert / subscribe section ── */
+.alert-card {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.alert-card-header { display: flex; flex-direction: column; gap: var(--space-2); }
+.alert-desc {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  line-height: 1.55;
+}
+.alert-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.alert-form-row { display: flex; gap: var(--space-2); }
+.input-alert-email {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  transition: border-color 0.15s var(--ease-out);
+}
+.input-alert-email:focus { outline: none; border-color: var(--color-accent); }
+.input-alert-email:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.input-alert-email::placeholder { color: var(--color-ink-muted); }
+.input-alert-email:disabled { opacity: 0.5; cursor: not-allowed; }
+.alert-note {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  line-height: 1.5;
+}
+.alert-note.success { color: var(--color-success); }
+.alert-note.error-note { color: var(--color-danger); }
+
+/* ── Mobile ── */
+@media (max-width: 767px) {
+  html, body { overflow-x: clip; }
+
+  .split-shell {
+    flex-direction: column;
+    height: auto;
+    margin-top: 56px;
+  }
+
+  .panel--configure {
+    width: 100%;
+    flex-shrink: 1;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+    overflow: visible;
+  }
+
+  .panel--results {
+    overflow: visible;
+  }
+
+  .iss-strip { grid-template-columns: repeat(3, 1fr); }
+  .facts-grid { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+
+  .nav-breadcrumb { display: none; }
+  .nav-center { flex: 0; }
+
+  .pass-row { grid-template-columns: 1fr 1fr; row-gap: var(--space-2); }
+  .alert-form-row { flex-direction: column; }
+  .alert-form-row .btn-sm { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .iss-strip { grid-template-columns: repeat(2, 1fr); }
+  .nav-back-link { display: none; }
+}
+
+/* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-  .arc { stroke-dashoffset: 0; }
+  .live-dot { animation: none; opacity: 1; }
+  .skel { animation: none; }
+  .spinner { animation: none; }
+  .n12-banner { transition: none; }
 }
 </style>
 </head>
-<body id="top">
+<body>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-  <defs>
-    <symbol id="skyline" viewBox="0 0 1600 130" overflow="hidden">
-      <rect class="sym" x="0" y="70" width="1600" height="60"/>
-      <rect class="sym" x="38" y="52" width="6" height="18"/>
-      <circle class="sym" cx="41" cy="40" r="18"/><circle class="sym" cx="27" cy="50" r="12"/><circle class="sym" cx="56" cy="48" r="13"/>
-      <rect class="sym" x="120" y="36" width="310" height="34"/>
-      <rect class="sym" x="258" y="14" width="34" height="22"/>
-      <polygon class="sym" points="254,14 275,0 296,14"/>
-      <rect class="sym" x="430" y="48" width="44" height="22"/>
-      <path class="sym" d="M490 70 V46 Q490 28 540 28 H620 Q670 28 670 46 V70 Z"/>
-      <rect class="sym" x="748" y="58" width="6" height="12"/>
-      <circle class="sym" cx="751" cy="44" r="20"/><circle class="sym" cx="774" cy="52" r="14"/><circle class="sym" cx="730" cy="54" r="12"/>
-      <path class="sym-line" d="M880 70 V20 M934 70 V20 M880 50 H934 M907 70 V50"/>
-      <rect class="sym" x="1010" y="50" width="70" height="20"/><rect class="sym" x="1090" y="50" width="70" height="20"/>
-      <rect class="sym" x="1190" y="46" width="92" height="5"/><rect class="sym" x="1194" y="50" width="4" height="20"/><rect class="sym" x="1274" y="50" width="4" height="20"/>
-      <rect class="sym" x="1337" y="54" width="6" height="16"/>
-      <circle class="sym" cx="1340" cy="38" r="22"/><circle class="sym" cx="1367" cy="46" r="16"/><circle class="sym" cx="1316" cy="50" r="14"/>
-      <rect class="sym" x="1478" y="56" width="6" height="14"/>
-      <circle class="sym" cx="1481" cy="42" r="20"/><circle class="sym" cx="1500" cy="52" r="14"/>
-      <rect class="sym" x="1540" y="56" width="4" height="14"/><rect class="sym" x="1556" y="56" width="4" height="14"/><rect class="sym" x="1572" y="56" width="4" height="14"/><rect class="sym" x="1536" y="60" width="44" height="3"/>
-    </symbol>
-  </defs>
-</svg>
-
-<header class="masthead wrap">
-  <a class="wordmark" href="#top">Overhead</a>
-  <div class="masthead-right">
-    <span class="live" id="live-badge" role="status" aria-live="polite" data-state="wait"><span class="live-dot" aria-hidden="true"></span><span class="live-text" id="live-text">finding the station</span></span>
-    <a class="back" href="../00-homepage/">All apps</a>
+<!-- N12 Banner nav -->
+<nav class="n12-banner" id="app-nav" aria-label="Application navigation">
+  <div class="nav-inner">
+    <div class="nav-left">
+      <span class="nav-wordmark">ISS<span class="accent">.</span></span>
+    </div>
+    <div class="nav-center">
+      <span class="nav-breadcrumb">Live Tracker</span>
+    </div>
+    <div class="nav-right">
+      <span class="nav-status" id="live-badge" aria-live="polite">
+        <span class="live-dot" aria-hidden="true"></span>
+        LIVE
+      </span>
+      <a href="../index.html" class="nav-back-link" aria-label="Back to all apps">← All Apps</a>
+    </div>
   </div>
-</header>
+</nav>
 
-<form class="where wrap" id="where-form" novalidate>
-  <h1 class="headline"><label for="city-input">Passes over</label> <span class="field"><input type="text" id="city-input" placeholder="your town" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="School town or coordinates"></span> for the next ten nights</h1>
-  <div class="where-actions">
-    <button type="submit" class="btn btn-primary" id="btn-geocode">Find passes</button>
-    <button type="button" class="compass-btn" id="btn-geolocate" aria-label="Use this device's location" data-tip="Use this device's location">
-      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-        <circle cx="16" cy="16" r="12.5"/>
-        <path d="M16 5 L19 16 L16 27 L13 16 Z" fill="currentColor" stroke="none" opacity="0.9"/>
-        <path d="M5 16 L16 13 L27 16 L16 19 Z"/>
-      </svg>
-    </button>
-  </div>
-</form>
+<div class="split-shell">
 
-<section class="pano" aria-label="Sky around your school">
-  <div class="pano-scroll" id="pano-scroll" tabindex="0" role="region" aria-label="Sky panorama, scrolls sideways on small screens">
-    <svg class="pano-svg" id="pano-svg" viewBox="0 0 1600 500" role="img" aria-label="Panorama of the sky all the way around the school, north at both edges and south in the middle, with the selected pass drawn as an arc. The caption below describes it in words.">
-      <g id="pano-lines">
-        <line class="sky-line" x1="0" x2="1600" y1="376" y2="376"/>
-        <line class="sky-line" x1="0" x2="1600" y1="312" y2="312"/>
-        <line class="sky-line" x1="0" x2="1600" y1="248" y2="248"/>
-        <line class="sky-line" x1="0" x2="1600" y1="184" y2="184"/>
-        <line class="sky-line" x1="0" x2="1600" y1="120" y2="120"/>
-      </g>
-      <path class="ghost-arc" id="ghost-arc" d="M540 376 Q800 -8 1060 376"/>
-      <g id="pano-arc"></g>
-      <use href="#skyline" x="0" y="370" width="1600" height="130"/>
-      <g id="pano-ticks">
-        <line class="compass-tick major" x1="0" x2="0" y1="448" y2="466"/>
-        <line class="compass-tick" x1="200" x2="200" y1="448" y2="458"/>
-        <line class="compass-tick major" x1="400" x2="400" y1="448" y2="466"/>
-        <line class="compass-tick" x1="600" x2="600" y1="448" y2="458"/>
-        <line class="compass-tick major" x1="800" x2="800" y1="448" y2="466"/>
-        <line class="compass-tick" x1="1000" x2="1000" y1="448" y2="458"/>
-        <line class="compass-tick major" x1="1200" x2="1200" y1="448" y2="466"/>
-        <line class="compass-tick" x1="1400" x2="1400" y1="448" y2="458"/>
-        <line class="compass-tick major" x1="1600" x2="1600" y1="448" y2="466"/>
-      </g>
-      <g id="pano-you"></g>
-      <g id="pano-dots"></g>
-      <text class="compass-letter" x="124" y="488" text-anchor="start">N</text>
-      <text class="compass-letter" x="400" y="488" text-anchor="middle">E</text>
-      <text class="compass-letter" x="800" y="488" text-anchor="middle">S</text>
-      <text class="compass-letter" x="1200" y="488" text-anchor="middle">W</text>
-      <text class="compass-letter" x="1580" y="488" text-anchor="end">N</text>
-    </svg>
-  </div>
-  <svg class="ladder" viewBox="0 0 120 500" aria-hidden="true" focusable="false">
-    <g class="ladder-fist" id="ladder-fists"></g>
-    <g id="ladder-nums"></g>
-  </svg>
-  <div class="ground-line"><p>It laps Earth every 92 minutes at about 28,000 km/h, and people have lived aboard since November 2000.</p></div>
-</section>
+  <!-- Left panel: Configure -->
+  <aside class="panel--configure" aria-label="Location and crew configuration">
+    <div class="panel-header">
+      <span class="panel-eyebrow">Configure</span>
+    </div>
+    <div class="panel-body">
 
-<div class="caption-band wrap">
-  <p class="caption" id="pano-caption" aria-live="polite">Type your school's town, or use this device's location, and every pass you can see from the playground appears here.</p>
-  <ul class="legend" aria-label="Key">
-    <li><svg viewBox="0 0 30 16" aria-hidden="true"><path d="M2 14 Q15 -6 28 14" fill="none" stroke="var(--station)" stroke-width="3.5" stroke-linecap="round"/></svg>the station's path</li>
-    <li><svg viewBox="0 0 30 16" aria-hidden="true"><circle cx="15" cy="4" r="3" fill="var(--torch)"/><path d="M15 8 V14 M10 10 H20" stroke="var(--torch)" stroke-width="2.4" stroke-linecap="round"/></svg>your school</li>
-    <li><svg viewBox="0 0 30 16" aria-hidden="true"><rect x="2" y="5" width="26" height="6" rx="3" fill="var(--afterglow)"/></svg>a pass worth going out for</li>
-  </ul>
+      <!-- Location group -->
+      <div class="config-group">
+        <div class="group-label">Your Location</div>
+        <div class="location-row">
+          <input
+            type="text"
+            class="input-city"
+            id="city-input"
+            placeholder="City name…"
+            autocomplete="off"
+            aria-label="Enter your city"
+          >
+          <button class="btn-sm primary" id="btn-geocode" aria-label="Search city">Go</button>
+        </div>
+        <button class="btn-sm btn-full" id="btn-geolocate" aria-label="Use my current GPS location">
+          Use my location
+        </button>
+        <div id="location-info" aria-live="polite">
+          <p class="location-coords">Enter a city or use GPS to see distance to the ISS.</p>
+        </div>
+      </div>
+
+      <hr class="group-divider">
+
+      <!-- Crew group -->
+      <div class="config-group">
+        <div class="group-label">Currently Aboard the ISS</div>
+        <div id="crew-badge" class="crew-count-badge">
+          <span class="skel" style="width:80px;"></span>
+        </div>
+        <div class="crew-list" id="crew-list">
+          <div class="skel" style="height:32px;border-radius:8px;"></div>
+          <div class="skel" style="height:32px;border-radius:8px;"></div>
+          <div class="skel" style="height:32px;border-radius:8px;"></div>
+        </div>
+      </div>
+
+      <hr class="group-divider">
+
+      <!-- Telemetry group -->
+      <div class="config-group">
+        <div class="group-label">ISS Telemetry</div>
+        <div class="stats-grid">
+          <div class="stat-cell">
+            <div class="stat-label">Altitude</div>
+            <div class="stat-value" id="sb-altitude"><span class="skel" style="width:50px;"></span></div>
+            <div class="stat-label" style="margin-top:2px;">km</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">Velocity</div>
+            <div class="stat-value" id="sb-velocity"><span class="skel" style="width:56px;"></span></div>
+            <div class="stat-label" style="margin-top:2px;">km/h</div>
+          </div>
+        </div>
+        <div class="stat-updated" id="sb-updated" aria-live="polite">Connecting…</div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- Right panel: Results -->
+  <main class="panel--results" aria-label="ISS live tracker results">
+    <div class="panel-header">
+      <span class="panel-eyebrow">Results</span>
+    </div>
+    <div class="results-body">
+
+      <!-- World map section -->
+      <section class="map-section" aria-label="ISS world position map">
+        <div class="map-header">
+          <h1 class="map-title">Live ISS Position</h1>
+          <span class="map-region-tag" id="map-region" aria-live="polite">—</span>
+        </div>
+
+        <div class="map-container">
+          <svg id="world-map" viewBox="0 0 700 350" xmlns="http://www.w3.org/2000/svg"
+               role="img" aria-label="Equirectangular world map showing the live ISS position and orbital track">
+            <title>ISS Live World Position</title>
+
+            <!-- Ocean background -->
+            <rect width="700" height="350" style="fill: var(--color-map-ocean)"/>
+
+            <!-- Grid lines (15° intervals) -->
+            <g style="stroke: var(--color-map-grid)" stroke-width="0.4" opacity="0.6">
+              <!-- Latitude lines -->
+              <line x1="0" y1="58.3" x2="700" y2="58.3"/>
+              <line x1="0" y1="116.7" x2="700" y2="116.7"/>
+              <line x1="0" y1="175" x2="700" y2="175"/>
+              <line x1="0" y1="233.3" x2="700" y2="233.3"/>
+              <line x1="0" y1="291.7" x2="700" y2="291.7"/>
+              <!-- Longitude lines -->
+              <line x1="58.3" y1="0" x2="58.3" y2="350"/>
+              <line x1="116.7" y1="0" x2="116.7" y2="350"/>
+              <line x1="175" y1="0" x2="175" y2="350"/>
+              <line x1="233.3" y1="0" x2="233.3" y2="350"/>
+              <line x1="291.7" y1="0" x2="291.7" y2="350"/>
+              <line x1="350" y1="0" x2="350" y2="350"/>
+              <line x1="408.3" y1="0" x2="408.3" y2="350"/>
+              <line x1="466.7" y1="0" x2="466.7" y2="350"/>
+              <line x1="525" y1="0" x2="525" y2="350"/>
+              <line x1="583.3" y1="0" x2="583.3" y2="350"/>
+              <line x1="641.7" y1="0" x2="641.7" y2="350"/>
+            </g>
+
+            <!-- Equator -->
+            <line x1="0" y1="175" x2="700" y2="175" style="stroke: var(--color-map-equator)" stroke-width="0.8"/>
+
+            <!-- Continent landmasses -->
+            <g style="fill: var(--color-map-land); stroke: var(--color-map-land-stroke)" stroke-width="0.6">
+
+              <!-- North America -->
+              <path d="
+                M 56,42 L 70,38 L 92,40 L 110,44 L 125,50 L 138,58 L 148,68
+                L 154,80 L 152,92 L 145,102 L 135,112 L 120,122 L 108,132
+                L 96,140 L 86,150 L 80,162 L 76,172 L 68,178 L 60,175
+                L 52,165 L 46,152 L 42,138 L 40,122 L 40,105 L 42,88
+                L 46,72 L 52,56 Z
+              "/>
+              <!-- Alaska peninsula -->
+              <path d="M 28,58 L 42,52 L 56,42 L 52,56 L 46,62 L 34,65 Z"/>
+
+              <!-- Greenland -->
+              <path d="M 145,17 L 165,15 L 178,22 L 183,34 L 178,46 L 165,52 L 150,50 L 140,40 L 138,28 Z"/>
+
+              <!-- Central America -->
+              <path d="M 108,132 L 120,122 L 126,130 L 128,142 L 124,150 L 116,154 L 108,148 Z"/>
+
+              <!-- South America -->
+              <path d="
+                M 128,142 L 138,136 L 150,140 L 162,148 L 168,162 L 172,178
+                L 176,196 L 178,214 L 176,232 L 170,248 L 160,260 L 148,270
+                L 136,274 L 124,268 L 114,255 L 108,238 L 106,220 L 108,202
+                L 112,184 L 118,168 L 124,154 Z
+              "/>
+
+              <!-- Europe (W) + UK -->
+              <path d="
+                M 308,38 L 322,34 L 338,36 L 350,42 L 358,52 L 360,64
+                L 354,74 L 342,82 L 328,86 L 314,84 L 304,76 L 300,64 L 302,50 Z
+              "/>
+              <!-- Scandinavia -->
+              <path d="M 322,22 L 336,18 L 348,24 L 352,36 L 344,44 L 330,46 L 318,38 L 316,28 Z"/>
+              <!-- UK -->
+              <path d="M 298,48 L 308,44 L 316,50 L 314,62 L 304,66 L 296,60 Z"/>
+              <!-- Iberian peninsula -->
+              <path d="M 298,72 L 310,68 L 320,72 L 322,84 L 316,92 L 304,94 L 296,88 L 294,78 Z"/>
+
+              <!-- Africa -->
+              <path d="
+                M 314,92 L 334,86 L 356,88 L 374,96 L 386,110 L 392,126
+                L 394,144 L 390,162 L 382,180 L 370,196 L 356,208 L 340,214
+                L 324,212 L 310,200 L 300,184 L 296,166 L 298,148 L 304,130
+                L 308,112 Z
+              "/>
+              <!-- Madagascar -->
+              <path d="M 398,170 L 406,164 L 412,170 L 412,184 L 406,192 L 398,188 Z"/>
+
+              <!-- Middle East / Arabian Peninsula -->
+              <path d="
+                M 374,88 L 396,82 L 414,84 L 428,92 L 432,106 L 426,118
+                L 412,126 L 396,128 L 380,122 L 370,110 Z
+              "/>
+
+              <!-- Asia (main body) -->
+              <path d="
+                M 358,40 L 390,32 L 430,26 L 470,22 L 508,20 L 540,22
+                L 568,26 L 590,32 L 606,40 L 616,50 L 618,62 L 612,74
+                L 600,84 L 582,92 L 560,98 L 536,102 L 510,104 L 484,104
+                L 460,102 L 438,98 L 416,92 L 398,82 L 380,72 L 366,60 Z
+              "/>
+
+              <!-- India -->
+              <path d="
+                M 428,98 L 448,94 L 464,98 L 474,110 L 476,124 L 472,138
+                L 462,150 L 448,158 L 434,154 L 424,142 L 420,126 L 420,112 Z
+              "/>
+
+              <!-- Southeast Asia / Indochina -->
+              <path d="
+                M 508,98 L 530,92 L 548,96 L 560,106 L 558,120 L 546,130
+                L 528,134 L 512,128 L 504,114 Z
+              "/>
+
+              <!-- Japan -->
+              <path d="M 570,58 L 582,54 L 592,60 L 590,72 L 580,76 L 570,70 Z"/>
+
+              <!-- Indonesia / Borneo approx -->
+              <path d="M 528,134 L 548,128 L 564,132 L 572,144 L 562,152 L 544,152 L 530,144 Z"/>
+              <path d="M 568,136 L 582,130 L 594,136 L 596,148 L 586,154 L 572,148 Z"/>
+
+              <!-- Australia -->
+              <path d="
+                M 504,200 L 532,192 L 562,190 L 588,194 L 608,204 L 618,220
+                L 616,238 L 606,254 L 590,264 L 568,270 L 544,270 L 520,264
+                L 502,250 L 494,234 L 494,218 Z
+              "/>
+              <!-- New Zealand approx -->
+              <path d="M 628,248 L 636,242 L 642,248 L 640,260 L 632,264 L 626,256 Z"/>
+
+              <!-- Russia (simplified broad stroke) -->
+              <path d="
+                M 358,28 L 390,18 L 430,12 L 480,8 L 530,8 L 570,12
+                L 606,18 L 634,26 L 650,36 L 644,46 L 626,40 L 590,32
+                L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
+              "/>
+            </g>
+
+            <!-- ISS orbital inclination reference line (51.6°N and S) -->
+            <g opacity="0.2" style="stroke: var(--color-map-incl)" stroke-width="0.5" fill="none" stroke-dasharray="3 4">
+              <line x1="0" y1="74.9" x2="700" y2="74.9"/>
+              <line x1="0" y1="275.1" x2="700" y2="275.1"/>
+            </g>
+
+            <!-- Orbital ground track - behind (past positions) -->
+            <polyline id="track-behind" points="" style="stroke: var(--color-map-track-past)" stroke-width="1.5" fill="none" stroke-dasharray="4 3"/>
+
+            <!-- Orbital ground track - ahead (future positions) -->
+            <polyline id="track-ahead" points="" style="stroke: var(--color-map-track-future)" stroke-width="1.5" fill="none" stroke-dasharray="3 5"/>
+
+            <!-- User location marker -->
+            <g id="user-marker" display="none">
+              <circle id="user-ring-outer" cx="350" cy="175" r="10" fill="none" style="stroke: var(--color-map-user-ring)" stroke-width="1.5"/>
+              <circle id="user-dot" cx="350" cy="175" r="4" style="fill: var(--color-map-user); stroke: var(--color-paper)" stroke-width="1.5"/>
+            </g>
+
+            <!-- Visibility footprint -->
+            <ellipse id="vis-circle" cx="350" cy="175" rx="0" ry="0" fill="none" style="stroke: var(--color-map-vis)" stroke-width="1" stroke-dasharray="3 3" display="none"/>
+
+            <!-- ISS marker -->
+            <g id="iss-marker">
+              <!-- Outer glow ring (animated) -->
+              <circle id="iss-glow" cx="350" cy="175" r="14" style="fill: var(--color-map-iss-glow)">
+                <animate attributeName="r" values="10;18;10" dur="2.2s" repeatCount="indefinite"/>
+                <animate attributeName="opacity" values="0.3;0.08;0.3" dur="2.2s" repeatCount="indefinite"/>
+              </circle>
+              <!-- ISS dot -->
+              <circle id="iss-dot" cx="350" cy="175" r="5" stroke-width="1.5"
+                style="fill: var(--color-accent); stroke: var(--color-paper); transition: cx 0.8s ease, cy 0.8s ease;"/>
+              <!-- Crosshairs -->
+              <line id="iss-h1" x1="342" y1="175" x2="348" y2="175" stroke-width="1.2" opacity="0.7"
+                style="stroke: var(--color-accent); transition: all 0.8s ease;"/>
+              <line id="iss-h2" x1="352" y1="175" x2="358" y2="175" stroke-width="1.2" opacity="0.7"
+                style="stroke: var(--color-accent); transition: all 0.8s ease;"/>
+              <line id="iss-v1" x1="350" y1="167" x2="350" y2="173" stroke-width="1.2" opacity="0.7"
+                style="stroke: var(--color-accent); transition: all 0.8s ease;"/>
+              <line id="iss-v2" x1="350" y1="177" x2="350" y2="183" stroke-width="1.2" opacity="0.7"
+                style="stroke: var(--color-accent); transition: all 0.8s ease;"/>
+            </g>
+
+            <!-- Legend -->
+            <g transform="translate(8,336)" font-size="8" style="fill: var(--color-map-legend)" font-family="sans-serif">
+              <circle cx="5" cy="-2" r="4" style="fill: var(--color-accent)"/>
+              <text x="12" y="0">ISS</text>
+              <circle cx="46" cy="-2" r="3.5" style="fill: var(--color-map-user)"/>
+              <text x="53" y="0">You</text>
+              <line x1="88" y1="-2" x2="104" y2="-2" style="stroke: var(--color-map-track-line)" stroke-width="1.5" stroke-dasharray="3 2"/>
+              <text x="108" y="0">Ground track</text>
+              <line x1="186" y1="-2" x2="202" y2="-2" style="stroke: var(--color-map-vis)" stroke-width="1" stroke-dasharray="2 3"/>
+              <text x="206" y="0">Orbital limits ±51.6°</text>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <!-- ISS Info Strip -->
+      <section aria-label="ISS position details">
+        <div class="iss-strip">
+          <div class="strip-cell">
+            <div class="strip-label">Latitude</div>
+            <div class="strip-value accent" id="strip-lat">—</div>
+          </div>
+          <div class="strip-cell">
+            <div class="strip-label">Longitude</div>
+            <div class="strip-value accent" id="strip-lon">—</div>
+          </div>
+          <div class="strip-cell">
+            <div class="strip-label">Altitude</div>
+            <div class="strip-value" id="strip-alt">—</div>
+          </div>
+          <div class="strip-cell">
+            <div class="strip-label">Velocity</div>
+            <div class="strip-value" id="strip-vel">—</div>
+          </div>
+          <div class="strip-cell">
+            <div class="strip-label">Over</div>
+            <div class="strip-value" id="strip-over" style="font-size:var(--text-sm);">—</div>
+          </div>
+          <div class="strip-cell">
+            <div class="strip-label">Sunlit</div>
+            <div class="strip-value" id="strip-sunlit">—</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Upcoming ISS Passes -->
+      <section class="passes-section" id="passes-section" aria-label="Upcoming ISS pass times" style="display:none">
+        <div class="passes-header">
+          <h2 class="section-title">Upcoming ISS Passes</h2>
+          <span class="passes-subtitle">Next 10 days for your location</span>
+        </div>
+        <div id="passes-list" class="passes-list" aria-live="polite">
+          <!-- populated by JS after location is set -->
+        </div>
+      </section>
+
+      <!-- Alert & subscribe -->
+      <section aria-label="ISS pass time alerts">
+        <div class="alert-card">
+          <div class="alert-card-header">
+            <h2 class="section-title">Get Pass Alerts</h2>
+            <p class="alert-desc">Receive an email 60 minutes before the ISS passes your school. Each alert includes a viewing guide and classroom discussion prompts.</p>
+          </div>
+          <form class="alert-form" id="alert-form" novalidate>
+            <div class="alert-form-row">
+              <input
+                type="email"
+                class="input-alert-email"
+                id="alert-email"
+                placeholder="teacher@school.edu"
+                autocomplete="email"
+                aria-label="Your email address"
+                required
+              >
+              <button type="submit" class="btn-sm primary" id="btn-subscribe" disabled>Get Alerts</button>
+            </div>
+            <p class="alert-note" id="alert-note">Set your school location above to enable alerts.</p>
+          </form>
+        </div>
+      </section>
+
+      <!-- Classroom resources -->
+      <section class="facts-section" aria-label="ISS classroom resources">
+        <div class="facts-title">Quick Facts</div>
+        <div class="facts-grid">
+          <div class="fact-card">
+            <div class="fact-icon">🕐</div>
+            <div class="fact-text">ISS orbits Earth every 90 minutes</div>
+            <div class="fact-sub">At ~408 km altitude, one orbit takes roughly 92 minutes, meaning about 16 sunrises and sunsets per day.</div>
+          </div>
+          <div class="fact-card">
+            <div class="fact-icon">🚀</div>
+            <div class="fact-text">ISS travels at ~28,000 km/h</div>
+            <div class="fact-sub">That's about 8 km per second — fast enough to cross the United States in under 10 minutes.</div>
+          </div>
+          <div class="fact-card">
+            <div class="fact-icon">🏠</div>
+            <div class="fact-text">Continuously occupied since November 2, 2000</div>
+            <div class="fact-sub">Humans have lived aboard the International Space Station for over 25 years without interruption.</div>
+          </div>
+        </div>
+
+        <!-- Viewing tips collapsible -->
+        <div class="tips-collapsible">
+          <button class="tips-trigger" id="tips-trigger" aria-expanded="false" aria-controls="tips-body">
+            <span>Viewing Tips — How to spot the ISS</span>
+            <svg class="tips-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polyline points="4 6 8 10 12 6"/>
+            </svg>
+          </button>
+          <div class="tips-body" id="tips-body" role="region" aria-label="ISS viewing tips">
+            <ul class="tips-list">
+              <li>Look just after sunset or just before sunrise — the ISS is lit by the sun but the sky is dark enough to see it.</li>
+              <li>It looks like a very bright, fast-moving star — brighter than most stars and with no blinking lights.</li>
+              <li>It moves steadily across the sky over 1–6 minutes, much faster than aircraft but not as fast as a meteor.</li>
+              <li>Use this tracker to know when it will pass your location. Check "distance to ISS" — under ~2,500 km means it may be in your sky.</li>
+              <li>No special equipment needed — naked eye is all you need. But binoculars can reveal its cross-shaped silhouette.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
 </div>
 
-<section class="section wrap" id="passes-section" aria-labelledby="passes-title">
-  <h2 id="passes-title">The next ten nights</h2>
-  <p class="lede">Dusk at the top, dawn at the bottom. Each tick is one pass; longer ticks climb higher and filled ones are worth going out for. Pick one to see its path across the sky.</p>
-  <div class="ribbon" id="ribbon">
-    <div class="ribbon-rules" aria-hidden="true">
-      <i style="--p:0.125"><span>6 pm</span></i>
-      <i style="--p:0.3125"><span>9 pm</span></i>
-      <i style="--p:0.5"><span>midnight</span></i>
-      <i style="--p:0.6875"><span>3 am</span></i>
-      <i style="--p:0.875"><span>6 am</span></i>
-    </div>
-    <div class="nights" id="passes-list" role="group" aria-label="The next ten nights, no passes yet"></div>
-  </div>
-</section>
-
-<section class="section wrap" aria-labelledby="now-title">
-  <div class="now">
-    <div class="now-copy">
-      <h2 id="now-title">Right now</h2>
-      <p class="now-line" id="now-status">Finding the station.</p>
-      <p class="now-line" id="now-sentence" hidden>Right now it is over <b id="strip-over">the Pacific Ocean</b>, <b id="sb-altitude">408 km</b> up, moving at <b id="sb-velocity">27,600 km/h</b>, <span id="strip-sunlit">lit by the sun</span>.</p>
-      <p class="now-meta"><span id="sb-updated"></span><button type="button" class="btn-link" id="btn-retry" hidden>Try again</button></p>
-      <p class="now-note" id="location-info" aria-live="polite"></p>
-      <p class="crew" id="crew-list">Checking who is aboard.</p>
-    </div>
-    <figure class="map-inset">
-      <div class="map-box">
-        <svg id="world-map" viewBox="0 0 700 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="World map showing the station as a gold dot with its ground track, and your school as a red dot once you have set it">
-          <rect class="ocean" width="700" height="350"/>
-          <g class="grid-line">
-            <line x1="0" y1="58.3" x2="700" y2="58.3"/><line x1="0" y1="116.7" x2="700" y2="116.7"/><line x1="0" y1="175" x2="700" y2="175"/><line x1="0" y1="233.3" x2="700" y2="233.3"/><line x1="0" y1="291.7" x2="700" y2="291.7"/>
-            <line x1="116.7" y1="0" x2="116.7" y2="350"/><line x1="233.3" y1="0" x2="233.3" y2="350"/><line x1="350" y1="0" x2="350" y2="350"/><line x1="466.7" y1="0" x2="466.7" y2="350"/><line x1="583.3" y1="0" x2="583.3" y2="350"/>
-          </g>
-<g class="land">
-
-<path d="
-M 56,42 L 70,38 L 92,40 L 110,44 L 125,50 L 138,58 L 148,68
-L 154,80 L 152,92 L 145,102 L 135,112 L 120,122 L 108,132
-L 96,140 L 86,150 L 80,162 L 76,172 L 68,178 L 60,175
-L 52,165 L 46,152 L 42,138 L 40,122 L 40,105 L 42,88
-L 46,72 L 52,56 Z
-"/>
-<path d="M 28,58 L 42,52 L 56,42 L 52,56 L 46,62 L 34,65 Z"/>
-
-<path d="M 145,17 L 165,15 L 178,22 L 183,34 L 178,46 L 165,52 L 150,50 L 140,40 L 138,28 Z"/>
-
-<path d="M 108,132 L 120,122 L 126,130 L 128,142 L 124,150 L 116,154 L 108,148 Z"/>
-
-<path d="
-M 128,142 L 138,136 L 150,140 L 162,148 L 168,162 L 172,178
-L 176,196 L 178,214 L 176,232 L 170,248 L 160,260 L 148,270
-L 136,274 L 124,268 L 114,255 L 108,238 L 106,220 L 108,202
-L 112,184 L 118,168 L 124,154 Z
-"/>
-
-<path d="
-M 308,38 L 322,34 L 338,36 L 350,42 L 358,52 L 360,64
-L 354,74 L 342,82 L 328,86 L 314,84 L 304,76 L 300,64 L 302,50 Z
-"/>
-<path d="M 322,22 L 336,18 L 348,24 L 352,36 L 344,44 L 330,46 L 318,38 L 316,28 Z"/>
-<path d="M 298,48 L 308,44 L 316,50 L 314,62 L 304,66 L 296,60 Z"/>
-<path d="M 298,72 L 310,68 L 320,72 L 322,84 L 316,92 L 304,94 L 296,88 L 294,78 Z"/>
-
-<path d="
-M 314,92 L 334,86 L 356,88 L 374,96 L 386,110 L 392,126
-L 394,144 L 390,162 L 382,180 L 370,196 L 356,208 L 340,214
-L 324,212 L 310,200 L 300,184 L 296,166 L 298,148 L 304,130
-L 308,112 Z
-"/>
-<path d="M 398,170 L 406,164 L 412,170 L 412,184 L 406,192 L 398,188 Z"/>
-
-<path d="
-M 374,88 L 396,82 L 414,84 L 428,92 L 432,106 L 426,118
-L 412,126 L 396,128 L 380,122 L 370,110 Z
-"/>
-
-<path d="
-M 358,40 L 390,32 L 430,26 L 470,22 L 508,20 L 540,22
-L 568,26 L 590,32 L 606,40 L 616,50 L 618,62 L 612,74
-L 600,84 L 582,92 L 560,98 L 536,102 L 510,104 L 484,104
-L 460,102 L 438,98 L 416,92 L 398,82 L 380,72 L 366,60 Z
-"/>
-
-<path d="
-M 428,98 L 448,94 L 464,98 L 474,110 L 476,124 L 472,138
-L 462,150 L 448,158 L 434,154 L 424,142 L 420,126 L 420,112 Z
-"/>
-
-<path d="
-M 508,98 L 530,92 L 548,96 L 560,106 L 558,120 L 546,130
-L 528,134 L 512,128 L 504,114 Z
-"/>
-
-<path d="M 570,58 L 582,54 L 592,60 L 590,72 L 580,76 L 570,70 Z"/>
-
-<path d="M 528,134 L 548,128 L 564,132 L 572,144 L 562,152 L 544,152 L 530,144 Z"/>
-<path d="M 568,136 L 582,130 L 594,136 L 596,148 L 586,154 L 572,148 Z"/>
-
-<path d="
-M 504,200 L 532,192 L 562,190 L 588,194 L 608,204 L 618,220
-L 616,238 L 606,254 L 590,264 L 568,270 L 544,270 L 520,264
-L 502,250 L 494,234 L 494,218 Z
-"/>
-<path d="M 628,248 L 636,242 L 642,248 L 640,260 L 632,264 L 626,256 Z"/>
-
-<path d="
-M 358,28 L 390,18 L 430,12 L 480,8 L 530,8 L 570,12
-L 606,18 L 634,26 L 650,36 L 644,46 L 626,40 L 590,32
-L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
-"/>
-</g>
-          <polyline id="track-behind" class="map-track" points=""/>
-          <polyline id="track-ahead" class="map-track" points=""/>
-          <ellipse id="vis-circle" class="map-vis" cx="350" cy="175" rx="0" ry="0" display="none"/>
-          <g id="user-marker" display="none">
-            <circle id="user-ring-outer" class="map-you-ring" cx="350" cy="175" r="12"/>
-            <circle id="user-dot" class="map-you" cx="350" cy="175" r="5"/>
-          </g>
-          <circle id="iss-glow" class="map-iss-halo" cx="350" cy="175" r="14"/>
-          <circle id="iss-dot" class="map-iss" cx="350" cy="175" r="6"/>
-        </svg>
-      </div>
-      <figcaption>
-        <span><svg viewBox="0 0 16 12" aria-hidden="true"><circle cx="8" cy="6" r="4" fill="var(--station)"/></svg>the station</span>
-        <span><svg viewBox="0 0 16 12" aria-hidden="true"><circle cx="8" cy="6" r="4" fill="var(--torch)"/></svg>your school</span>
-        <span><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 6 H15" stroke="var(--station)" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.7"/></svg>its next orbit</span>
-      </figcaption>
-    </figure>
-  </div>
-</section>
-
-<section class="section wrap" aria-labelledby="remind-title">
-  <h2 id="remind-title">Get a reminder</h2>
-  <form class="remind-form" id="alert-form" novalidate>
-    <label for="alert-email">Email</label>
-    <span class="field"><input type="email" id="alert-email" placeholder="teacher@school.edu" autocomplete="email" aria-describedby="alert-note" aria-label="Your email address"></span>
-    <span>an hour before each pass.</span>
-    <button type="submit" class="btn btn-ghost" id="btn-subscribe" aria-disabled="true">Remind me</button>
-  </form>
-  <p class="note" id="alert-note">Set your school above first.</p>
-</section>
-
-<section class="section wrap night-section" aria-labelledby="tips-trigger">
-  <div>
-    <h2 id="tips-trigger">On the night</h2>
-    <p class="lede" id="tips-lede">Four steps for the playground. They rewrite themselves for whichever pass you pick.</p>
-  </div>
-  <ol class="steps" id="tips-body">
-    <li><span>Check the time on the ribbon and step outside five minutes early.</span></li>
-    <li><span>Face the direction the caption names and let your eyes adjust to the dark.</span></li>
-    <li><span>Hold a fist at arm's length: each one is about ten degrees of sky.</span></li>
-    <li><span>No telescope needed. The station shines steadily and does not blink.</span></li>
-  </ol>
-</section>
-
-<footer class="footer">
-  <div class="footer-sky" aria-hidden="true">
-    <svg viewBox="0 0 1600 130" preserveAspectRatio="xMidYMax slice" focusable="false"><use href="#skyline" x="0" y="0" width="1600" height="130"/></svg>
-  </div>
-  <div class="footer-band">
-    <p>Pass times are worked out in your browser from the station's live position. Position from wheretheiss.at, crew from the ISS people feed, places from OpenStreetMap.</p>
-  </div>
-</footer>
-
-<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<!-- Toast -->
+<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
+/* Hallmark · macrostructure: Workbench · theme: Garden · nav: N9 */
 (function () {
   'use strict';
 
+  // ── Constants ───────────────────────────────────────────────
   const ISS_API    = 'https://api.wheretheiss.at/v1/satellites/25544';
-  const ASTROS_API = 'https://corquaid.github.io/international-space-station-APIs/JSON/people-in-space.json';
+  const ASTROS_API = 'https://api.open-notify.org/astros.json';
   const NOM_API    = 'https://nominatim.openstreetmap.org/search';
-  const EARTH_R    = 6371;
-  const ORBIT_INCL = 51.6;
-  const ORBIT_MIN  = 92.68;
+  const EARTH_R    = 6371;      // km
+  const ORBIT_INCL = 51.6;     // degrees
+  const ORBIT_MIN  = 92.68;    // minutes
   const SVG_W      = 700;
   const SVG_H      = 350;
-  const VIS_KM     = 2500;
-  const PANO_W     = 1600;
-  const PANO_GROUND = 440;
-  const PX_PER_DEG = 6.4;
-  const NIGHT_START_H = 16;
-  const NIGHT_SPAN_H  = 16;
+  const VIS_KM     = 2500;     // visibility radius threshold
 
+  // ── State ───────────────────────────────────────────────────
   let issData    = null;
-  let issFetchedAt = 0;
   let userLat    = null;
   let userLon    = null;
-  let passes     = [];
-  let selected   = -1;
-  let passesReady = false;
-  let toastedOffline = false;
-  let drawToken  = 0;
+  let fetchTimer = null;
 
+  // ── DOM ─────────────────────────────────────────────────────
   const $ = id => document.getElementById(id);
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  // Map elements
   const issDot      = $('iss-dot');
   const issGlow     = $('iss-glow');
+  const issH1       = $('iss-h1');
+  const issH2       = $('iss-h2');
+  const issV1       = $('iss-v1');
+  const issV2       = $('iss-v2');
   const trackBehind = $('track-behind');
   const trackAhead  = $('track-ahead');
   const userMarker  = $('user-marker');
@@ -551,43 +1252,63 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
   const userRingOuter = $('user-ring-outer');
   const visCircle   = $('vis-circle');
 
-  const DIR_WORDS = {
-    N: 'north', NNE: 'north-northeast', NE: 'northeast', ENE: 'east-northeast', E: 'east', ESE: 'east-southeast',
-    SE: 'southeast', SSE: 'south-southeast', S: 'south', SSW: 'south-southwest', SW: 'southwest', WSW: 'west-southwest',
-    W: 'west', WNW: 'west-northwest', NW: 'northwest', NNW: 'north-northwest',
-  };
-  const NUM_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
-
+  // ── Coordinate → SVG ────────────────────────────────────────
   function toSVG(lat, lon) {
-    return { x: ((lon + 180) / 360) * SVG_W, y: ((90 - lat) / 180) * SVG_H };
+    return {
+      x: ((lon + 180) / 360) * SVG_W,
+      y: ((90 - lat) / 180) * SVG_H,
+    };
   }
 
+  // ── Move ISS marker ──────────────────────────────────────────
   function placeISS(lat, lon) {
     const { x, y } = toSVG(lat, lon);
+
     issDot.setAttribute('cx', x);
     issDot.setAttribute('cy', y);
     issGlow.setAttribute('cx', x);
     issGlow.setAttribute('cy', y);
+
+    // Crosshairs
+    issH1.setAttribute('x1', x - 8); issH1.setAttribute('x2', x - 2);
+    issH1.setAttribute('y1', y);     issH1.setAttribute('y2', y);
+    issH2.setAttribute('x1', x + 2); issH2.setAttribute('x2', x + 8);
+    issH2.setAttribute('y1', y);     issH2.setAttribute('y2', y);
+    issV1.setAttribute('x1', x);     issV1.setAttribute('x2', x);
+    issV1.setAttribute('y1', y - 8); issV1.setAttribute('y2', y - 2);
+    issV2.setAttribute('x1', x);     issV2.setAttribute('x2', x);
+    issV2.setAttribute('y1', y + 2); issV2.setAttribute('y2', y + 8);
   }
 
+  // ── Predict ISS position at t minutes ahead ──────────────────
   function predictPos(baseLat, baseLon, minutesAhead) {
-    const degPerMin  = 360 / ORBIT_MIN;
-    const earthDeg   = 360 / (24 * 60);
+    // Simplified orbital mechanics:
+    // Ground track moves westward relative to Earth's rotation
+    const degPerMin  = 360 / ORBIT_MIN;           // ISS angular speed
+    const earthDeg   = 360 / (24 * 60);           // Earth rotation deg/min
     const lonShift   = (degPerMin - earthDeg) * minutesAhead;
     const predLon    = ((baseLon + lonShift + 540) % 360) - 180;
+
+    // Latitude oscillates sinusoidally within ±51.6°
     const phase0     = Math.asin(Math.max(-1, Math.min(1, baseLat / ORBIT_INCL)));
     const predPhase  = phase0 + (minutesAhead / ORBIT_MIN) * 2 * Math.PI;
     const predLat    = ORBIT_INCL * Math.sin(predPhase);
+
     return { lat: predLat, lon: predLon };
   }
 
+  // ── Draw ground track ────────────────────────────────────────
   function drawTrack(lat, lon) {
+    // Past track: 45 minutes behind in 2-min steps
     const behind = [];
     for (let m = 45; m >= 2; m -= 2) {
       const p = predictPos(lat, lon, -m);
       behind.push(toSVG(p.lat, p.lon));
     }
+    // Wrap-safe: split if longitude jump > 180
     trackBehind.setAttribute('points', ptsToStr(behind));
+
+    // Ahead track: 90 minutes ahead in 2-min steps
     const ahead = [];
     for (let m = 2; m <= 90; m += 2) {
       const p = predictPos(lat, lon, m);
@@ -597,6 +1318,7 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
   }
 
   function ptsToStr(pts) {
+    // Split on longitude wraps > 300 SVG units
     const segments = [];
     let seg = [];
     for (let i = 0; i < pts.length; i++) {
@@ -607,9 +1329,10 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
       seg.push(pts[i]);
     }
     if (seg.length > 1) segments.push(seg.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
-    return segments[0] || '';
+    return segments[0] || '';  // SVG polyline only takes one segment; use first
   }
 
+  // ── Place user marker ────────────────────────────────────────
   function placeUser(lat, lon) {
     const { x, y } = toSVG(lat, lon);
     userDot.setAttribute('cx', x);
@@ -617,6 +1340,8 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
     userRingOuter.setAttribute('cx', x);
     userRingOuter.setAttribute('cy', y);
     userMarker.setAttribute('display', 'block');
+
+    // Visibility ellipse: 2500 km radius
     const kmsPerDegLat = 111.32;
     const kmsPerDegLon = Math.cos(lat * Math.PI / 180) * 111.32;
     const rx = (VIS_KM / kmsPerDegLon) * (SVG_W / 360);
@@ -628,6 +1353,7 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
     visCircle.setAttribute('display', 'block');
   }
 
+  // ── Haversine distance ───────────────────────────────────────
   function haversine(lat1, lon1, lat2, lon2) {
     const toR = d => d * Math.PI / 180;
     const dLat = toR(lat2 - lat1);
@@ -637,227 +1363,229 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
     return 2 * EARTH_R * Math.asin(Math.sqrt(a));
   }
 
+  // ── Region name ──────────────────────────────────────────────
   function regionName(lat, lon) {
-    if (lat > 66) return 'the Arctic';
-    if (lat < -66) return 'Antarctica';
-    if (lon >= -125 && lon <= -65 && lat >= 25 && lat <= 60) return 'North America';
-    if (lon >= -82 && lon <= -34 && lat >= -55 && lat < 25) return 'South America';
+    if (lat > 66) return 'Arctic';
+    if (lat < -66) return 'Antarctic';
+    if (lon >= -125 && lon <= -65 && lat >= 25 && lat <= 60) return 'N. America';
+    if (lon >= -82 && lon <= -34 && lat >= -55 && lat < 25) return 'S. America';
     if (lon >= -10 && lon <= 40 && lat >= 35 && lat <= 70) return 'Europe';
     if (lon >= -18 && lon <= 52 && lat >= -35 && lat < 35) return 'Africa';
-    if (lon >= 26 && lon <= 90 && lat >= 10 && lat <= 55) return 'western Asia';
-    if (lon >= 90 && lon <= 150 && lat >= 0 && lat <= 55) return 'eastern Asia';
+    if (lon >= 26 && lon <= 90 && lat >= 10 && lat <= 55) return 'W. Asia';
+    if (lon >= 90 && lon <= 150 && lat >= 0 && lat <= 55) return 'E. Asia';
     if (lon >= 68 && lon <= 97 && lat >= 8 && lat < 35) return 'India';
-    if (lon >= 95 && lon <= 155 && lat >= -10 && lat < 15) return 'Southeast Asia';
+    if (lon >= 95 && lon <= 155 && lat >= -10 && lat < 15) return 'SE Asia';
     if (lon >= 113 && lon <= 155 && lat >= -44 && lat < -10) return 'Australia';
-    if (lat > 10 && lon > 155) return 'the North Pacific';
-    if (lat < 10 && lat > -10) return 'the tropical ocean';
-    if (lon < -30 && lat > 0) return 'the North Atlantic';
-    if (lon < -30 && lat <= 0) return 'the South Atlantic';
-    if (lon > 40 && lon < 90 && lat <= 10) return 'the Indian Ocean';
-    return 'the Pacific Ocean';
+    if (lat > 10 && lon > 155) return 'N. Pacific';
+    if (lat < 10 && lat > -10) return 'Tropical Ocean';
+    if (lon < -30 && lat > 0) return 'N. Atlantic';
+    if (lon < -30 && lat <= 0) return 'S. Atlantic';
+    if (lon > 40 && lon < 90 && lat <= 10) return 'Indian Ocean';
+    return 'Pacific Ocean';
   }
 
-  function isSunlit(lon, now = new Date()) {
+  // ── Sunlit check ─────────────────────────────────────────────
+  function isSunlit(lon) {
+    const now = new Date();
     const utcHour = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
+    // Solar noon longitude
     const solarNoonLon = 180 - (utcHour / 24) * 360;
     const diff = Math.abs(((lon - solarNoonLon + 540) % 360) - 180);
     return diff < 90;
   }
 
+  // ── Update ISS info strip ────────────────────────────────────
   function updateStrip(data) {
-    $('strip-over').textContent = regionName(data.latitude, data.longitude);
-    $('strip-sunlit').textContent = isSunlit(data.longitude) ? 'lit by the sun' : 'in Earth’s shadow';
+    const lat = data.latitude;
+    const lon = data.longitude;
+    const latDir = lat >= 0 ? 'N' : 'S';
+    const lonDir = lon >= 0 ? 'E' : 'W';
+
+    $('strip-lat').textContent = `${Math.abs(lat).toFixed(2)}° ${latDir}`;
+    $('strip-lon').textContent = `${Math.abs(lon).toFixed(2)}° ${lonDir}`;
+    $('strip-alt').textContent = `${data.altitude.toFixed(1)} km`;
+    $('strip-vel').textContent = `${Math.round(data.velocity).toLocaleString()} km/h`;
+    $('strip-over').textContent = regionName(lat, lon);
+    $('strip-sunlit').textContent = isSunlit(lon) ? 'Sunlit' : 'Eclipse';
+
+    $('map-region').textContent = regionName(lat, lon);
   }
 
+  // ── Update sidebar stats ─────────────────────────────────────
   function updateSidebarStats(data) {
-    $('sb-altitude').textContent = `${Math.round(data.altitude).toLocaleString()} km`;
-    $('sb-velocity').textContent = `${Math.round(data.velocity).toLocaleString()} km/h`;
-    issFetchedAt = Date.now();
-    tickUpdated();
+    $('sb-altitude').innerHTML = `${data.altitude.toFixed(1)} <small>km</small>`;
+    $('sb-velocity').innerHTML = `${Math.round(data.velocity).toLocaleString()} <small>km/h</small>`;
+    const now = new Date();
+    $('sb-updated').textContent = `Updated ${now.toLocaleTimeString()}`;
   }
 
-  function tickUpdated() {
-    if (!issFetchedAt || $('live-badge').dataset.state !== 'on') return;
-    const s = Math.max(0, Math.round((Date.now() - issFetchedAt) / 1000));
-    $('sb-updated').textContent = s < 3 ? 'Updated just now.' : `Updated ${s} seconds ago.`;
-  }
-
+  // ── Update distance / visibility ─────────────────────────────
   function updateLocationInfo(issLat, issLon) {
     if (userLat === null || userLon === null) return;
     const dist = Math.round(haversine(userLat, userLon, issLat, issLon));
-    const verdict = dist < VIS_KM ? 'close enough that it may be in your sky.' : 'too far to see right now.';
-    $('location-info').textContent = `Your school is ${dist.toLocaleString()} km from the station, ${verdict}`;
+    const visible = dist < VIS_KM;
+    const infoEl = $('location-info');
+    infoEl.innerHTML = `
+      <div class="location-coords">
+        <strong>${userLat.toFixed(4)}°, ${userLon.toFixed(4)}°</strong>
+      </div>
+      <div class="dist-row">
+        <span class="dist-value">${dist.toLocaleString()}</span>
+        <span class="dist-unit">km from ISS</span>
+      </div>
+      <div class="visibility-badge ${visible ? 'visible' : 'not-visible'}">
+        ${visible ? 'Potentially visible now' : 'ISS out of range'}
+      </div>
+    `;
   }
 
-  async function fetchJSON(url, opts) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
-    try {
-      const res = await fetch(url, Object.assign({ signal: ctrl.signal }, opts));
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    } catch (err) {
-      throw new Error(err.name === 'AbortError' ? 'request timed out' : err.message);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  function setLive(state, text) {
-    const badge = $('live-badge');
-    badge.dataset.state = state;
-    $('live-text').textContent = text;
-  }
-
+  // ── Fetch ISS ────────────────────────────────────────────────
   async function fetchISS() {
     try {
-      const data = await fetchJSON(ISS_API);
+      const res = await fetch(ISS_API);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
       issData = data;
-      toastedOffline = false;
 
-      placeISS(data.latitude, data.longitude);
-      drawTrack(data.latitude, data.longitude);
+      const lat = data.latitude;
+      const lon = data.longitude;
+
+      placeISS(lat, lon);
+      drawTrack(lat, lon);
       updateStrip(data);
       updateSidebarStats(data);
 
-      $('now-status').hidden = true;
-      $('now-sentence').hidden = false;
-      $('btn-retry').hidden = true;
-      setLive('on', 'updated just now');
-
       if (userLat !== null) {
-        updateLocationInfo(data.latitude, data.longitude);
+        updateLocationInfo(lat, lon);
         placeUser(userLat, userLon);
-        if (!passesReady) renderPasses(findUpcomingPasses());
       }
+
+      $('live-badge').innerHTML = '<span class="live-dot" aria-hidden="true"></span> LIVE';
     } catch (err) {
-      setLive('off', 'offline, retrying');
-      $('btn-retry').hidden = false;
-      if (!issData) {
-        const status = $('now-status');
-        status.hidden = false;
-        status.className = 'now-line offline-rule';
-        status.textContent = 'The station’s position feed isn’t answering, so pass times can’t be worked out yet.';
-        $('now-sentence').hidden = true;
-        $('sb-updated').textContent = '';
-        if (userLat !== null) setCaption(offlineCaption());
-      } else {
-        $('sb-updated').textContent = 'The feed isn’t answering. Showing the last position.';
-      }
-      if (!toastedOffline) { toastedOffline = true; showToast('The position feed is offline. Retrying shortly.'); }
+      showToast(`ISS data unavailable: ${err.message}`, 'error');
     }
   }
 
-  function crewSentence(names) {
-    if (names.length <= 4) {
-      const head = names.slice(0, -1).join(', ');
-      return names.length > 1 ? `${head} and ${names[names.length - 1]}` : names[0];
-    }
-    const rest = names.length - 3;
-    return `${names.slice(0, 3).join(', ')} and ${rest} others`;
-  }
-
+  // ── Fetch crew ───────────────────────────────────────────────
   async function fetchCrew() {
-    const list = $('crew-list');
     try {
-      const data = await fetchJSON(ASTROS_API);
-      const issCrew = (data.people || []).filter(p => p.iss);
-      if (!issCrew.length) { list.textContent = 'The crew list is unavailable right now.'; return; }
-      list.innerHTML = `Aboard: ${escHtml(crewSentence(issCrew.map(p => p.name)))}.`;
+      const res = await fetch(ASTROS_API);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const issCrew = (data.people || []).filter(p => p.craft === 'ISS');
+
+      $('crew-badge').textContent = `${issCrew.length} astronaut${issCrew.length !== 1 ? 's' : ''}`;
+
+      const list = $('crew-list');
+      list.innerHTML = '';
+      if (!issCrew.length) {
+        list.innerHTML = '<p style="font-size:var(--text-xs);color:var(--color-ink-muted);">No crew data available.</p>';
+        return;
+      }
+      for (const person of issCrew) {
+        const item = document.createElement('div');
+        item.className = 'crew-item';
+        item.innerHTML = `<span class="crew-dot" aria-hidden="true"></span>${escHtml(person.name)}`;
+        list.appendChild(item);
+      }
     } catch {
-      list.textContent = 'The crew list is unavailable right now.';
+      $('crew-badge').textContent = 'Crew data unavailable';
+      $('crew-list').innerHTML = '';
     }
   }
 
+  // ── Geocode city (Nominatim) ─────────────────────────────────
   async function geocodeCity(city) {
     const url = `${NOM_API}?q=${encodeURIComponent(city)}&format=json&limit=1`;
-    const data = await fetchJSON(url, { headers: { 'Accept-Language': 'en' } });
+    const res = await fetch(url, {
+      headers: { 'Accept-Language': 'en', 'User-Agent': 'ISS-Tracker-App/1.0' }
+    });
+    if (!res.ok) throw new Error(`Geocode HTTP ${res.status}`);
+    const data = await res.json();
     if (!data.length) throw new Error('City not found');
     return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), name: data[0].display_name };
   }
 
-  function offlineCaption() {
-    return 'Your school is saved. Pass times need the station’s position feed, which isn’t answering yet. They will appear here as soon as it does.';
-  }
-
+  // ── Set user location ────────────────────────────────────────
   function setLocation(lat, lon) {
     userLat = lat;
     userLon = lon;
-    passesReady = false;
     placeUser(lat, lon);
-    ping();
     if (issData) updateLocationInfo(issData.latitude, issData.longitude);
-    $('btn-subscribe').removeAttribute('aria-disabled');
+    // Enable alert subscription and compute passes
+    const subBtn = $('btn-subscribe');
+    const alertEmail = $('alert-email');
+    if (subBtn) { subBtn.disabled = false; }
+    if (alertEmail) { alertEmail.disabled = false; }
     const note = $('alert-note');
-    if (!note.classList.contains('success')) {
-      note.className = 'note';
-      note.textContent = 'We email an hour before each pass you can see.';
+    if (note && !note.classList.contains('success')) {
+      note.textContent = 'Enter your email address to receive pass alerts.';
     }
-    if (issData) renderPasses(findUpcomingPasses());
-    else setCaption(offlineCaption());
+    renderPasses(findUpcomingPasses());
   }
 
-  const whereForm = $('where-form');
-  whereForm.addEventListener('submit', async e => {
-    e.preventDefault();
+  // ── Event: Geocode button ────────────────────────────────────
+  $('btn-geocode').addEventListener('click', async () => {
     const city = $('city-input').value.trim();
-    if (!city) { showToast('Enter a town first', 'error'); $('city-input').focus(); return; }
-    if (city.length < 2) { showToast('That town name is too short', 'error'); return; }
-    if (/^[0-9\s]+$/.test(city)) { showToast('Enter a town name, not numbers', 'error'); return; }
+    if (!city) { showToast('Enter a city name first', 'error'); return; }
+    if (city.length < 2) { showToast('City name is too short', 'error'); return; }
+    if (/^[0-9\s]+$/.test(city)) { showToast('Enter a city name, not numbers', 'error'); return; }
 
     const btn = $('btn-geocode');
     btn.disabled = true;
-    btn.textContent = 'Finding passes';
-    whereForm.dataset.busy = 'true';
+    btn.innerHTML = '<span class="spinner"></span>';
 
     try {
       const { lat, lon } = await geocodeCity(city);
       setLocation(lat, lon);
-      showToast(`School set to ${city}`, 'success');
+      showToast(`Location set to ${city}`, 'success');
     } catch (err) {
-      showToast(`Could not find that town: ${err.message}`, 'error');
+      showToast(`Could not find city: ${err.message}`, 'error');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Find passes';
-      whereForm.dataset.busy = 'false';
+      btn.textContent = 'Go';
     }
   });
 
+  $('city-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') $('btn-geocode').click();
+  });
+
+  // ── Event: Geolocation button ────────────────────────────────
   $('btn-geolocate').addEventListener('click', () => {
     if (!navigator.geolocation) {
-      showToast('This browser can’t share a location', 'error');
+      showToast('Geolocation not supported by your browser', 'error');
       return;
     }
     const btn = $('btn-geolocate');
     btn.disabled = true;
-    btn.dataset.busy = 'true';
+    btn.innerHTML = '<span class="spinner"></span> Locating…';
 
     navigator.geolocation.getCurrentPosition(
       pos => {
         btn.disabled = false;
-        btn.dataset.busy = 'false';
+        btn.textContent = 'Use my location';
         const lat = parseFloat(pos.coords.latitude.toFixed(6));
         const lon = parseFloat(pos.coords.longitude.toFixed(6));
         $('city-input').value = '';
         setLocation(lat, lon);
-        showToast('School set from this device', 'success');
+        showToast('Location set from GPS', 'success');
       },
       err => {
         btn.disabled = false;
-        btn.dataset.busy = 'false';
+        btn.textContent = 'Use my location';
         const msgs = {
-          1: 'Location access was blocked. Allow it, or type your town.',
-          2: 'Position unavailable. Try again or type your town.',
-          3: 'The location request timed out.',
+          1: 'Permission denied. Please allow location access.',
+          2: 'Position unavailable. Try again or use city search.',
+          3: 'Location request timed out.',
         };
-        showToast(msgs[err.code] || 'Location failed', 'error');
+        showToast(msgs[err.code] || 'Geolocation failed', 'error');
       },
       { timeout: 12000, maximumAge: 60000 }
     );
   });
 
-  $('btn-retry').addEventListener('click', () => { fetchISS(); });
-
+  // ── Pass time finder ────────────────────────────────────────
   const ISS_ALT_KM  = 408;
   const MIN_EL_DEG  = 10;
   const PASS_DAYS   = 10;
@@ -875,7 +1603,7 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
     const utcH = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
     const solarNoonLon = 180 - (utcH / 24) * 360;
     const diff = Math.abs(((uLon - solarNoonLon + 540) % 360) - 180);
-    return diff > 84;
+    return diff > 84; // civil twilight or darker
   }
 
   function bearingTo(lat1, lon1, lat2, lon2) {
@@ -893,7 +1621,7 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
 
   function findUpcomingPasses() {
     if (!issData || userLat === null) return [];
-    const found     = [];
+    const passes    = [];
     const totalMin  = PASS_DAYS * 24 * 60;
     const baseTs    = issData.timestamp;
     const baseLat   = issData.latitude;
@@ -904,381 +1632,83 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
     let maxElDir    = null;
     let passStartDir = null;
     let lastVisibleT = null;
-    let startAz = 0, apexAz = 0, endAz = 0, endDir = null;
 
     for (let m = 0; m <= totalMin; m++) {
       const t   = new Date((baseTs + m * 60) * 1000);
       const pos = predictPos(baseLat, baseLon, m);
       const el  = elevationAngle(userLat, userLon, pos.lat, pos.lon);
-      const lit = isSunlit(pos.lon, t);
+      const lit = isSunlit(pos.lon);
       const dark = isObserverDark(userLon, t);
       const visible = el >= MIN_EL_DEG && lit && dark;
 
       if (visible && !inPass) {
         inPass      = true;
         passStart   = t;
-        startAz     = bearingTo(userLat, userLon, pos.lat, pos.lon);
-        const dir   = cardinalDir(startAz);
+        const dir   = cardinalDir(bearingTo(userLat, userLon, pos.lat, pos.lon));
         passStartDir = dir;
         maxEl       = el;
         maxElDir    = dir;
-        apexAz      = startAz;
-        endAz       = startAz;
-        endDir      = dir;
         lastVisibleT = t;
       } else if (visible && inPass) {
-        const az = bearingTo(userLat, userLon, pos.lat, pos.lon);
         if (el > maxEl) {
           maxEl    = el;
-          apexAz   = az;
-          maxElDir = cardinalDir(az);
+          maxElDir = cardinalDir(bearingTo(userLat, userLon, pos.lat, pos.lon));
         }
-        endAz   = az;
-        endDir  = cardinalDir(az);
         lastVisibleT = t;
       } else if (!visible && inPass) {
         inPass = false;
-        if (lastVisibleT && found.length < 10) {
+        if (lastVisibleT && passes.length < 10) {
           const dur = Math.round((lastVisibleT - passStart) / 60000);
           if (dur >= 1) {
-            found.push({
+            passes.push({
               start:    passStart,
               duration: dur,
               maxEl:    Math.round(maxEl),
               apexDir:  maxElDir,
               startDir: passStartDir,
-              endDir:   endDir,
-              startAz, apexAz, endAz,
             });
           }
         }
         lastVisibleT = null;
       }
     }
-    return found;
+    return passes;
   }
 
-  function fmtTime(d) {
-    return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-      .replace(/[\s ]*([AP])M/i, (m, a) => ' ' + a.toLowerCase() + 'm');
-  }
-  function fmtDay(d) { return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }); }
-  function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
-  function fistsPhrase(maxEl) {
-    const n = Math.max(1, Math.round(maxEl / 10));
-    return `${n < 10 ? NUM_WORDS[n] : n} ${n === 1 ? 'fist' : 'fists'}`;
-  }
-  const dirWord = abbr => DIR_WORDS[abbr] || abbr.toLowerCase();
-  const isGood = p => p.maxEl >= 40;
+  function renderPasses(passes) {
+    const section = $('passes-section');
+    const list    = $('passes-list');
+    if (!section || !list) return;
+    section.style.display = '';
 
-  function nightStart(d) {
-    const s = new Date(d.getTime() - 12 * 3600 * 1000);
-    return new Date(s.getFullYear(), s.getMonth(), s.getDate());
-  }
-  function nightIndex(d, first) {
-    return Math.round((nightStart(d) - first) / 86400000);
-  }
-  function nightFraction(d) {
-    let h = d.getHours() + d.getMinutes() / 60 - NIGHT_START_H;
-    if (h < 0) h += 24;
-    return Math.min(1, Math.max(0, h / NIGHT_SPAN_H));
-  }
-
-  function renderRibbon() {
-    const list = $('passes-list');
-    const first = nightStart(new Date());
-    let count = 10;
-    passes.forEach(p => { count = Math.max(count, nightIndex(p.start, first) + 1); });
-    list.style.setProperty('--nights', count);
-
-    const byNight = Array.from({ length: count }, () => []);
-    passes.forEach((p, i) => { byNight[Math.max(0, nightIndex(p.start, first))].push(i); });
-
-    list.innerHTML = byNight.map((idxs, n) => {
-      const d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + n);
-      const long = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-      const short = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
-      const ticks = idxs.map(i => {
-        const p = passes[i];
-        const label = `${p.start.toLocaleDateString(undefined, { weekday: 'long' })} ${fmtTime(p.start)}, ${p.maxEl} degrees, ${dirWord(p.startDir)} to ${dirWord(p.endDir)}${isGood(p) ? ', good pass' : ''}`;
-        const w = Math.round(Math.min(100, Math.max(16, (p.maxEl / 60) * 100)));
-        return `<div class="tick${isGood(p) ? ' good' : ''}" role="option" id="pass-${i}" data-i="${i}" aria-selected="false" tabindex="-1" aria-label="${escHtml(label)}" style="--t:${nightFraction(p.start).toFixed(4)};--i:${i}"><span class="tick-time">${escHtml(fmtTime(p.start))}</span><span class="tick-bar" style="width:${w}%"></span></div>`;
-      }).join('');
-      return `<div class="night${idxs.length ? ' has' : ''}" role="group" aria-label="${escHtml(long)}${idxs.length ? '' : ', no passes'}"><span class="night-date" aria-hidden="true">${escHtml(short)}</span>${ticks}</div>`;
-    }).join('');
-
-    if (passes.length) {
-      list.setAttribute('role', 'listbox');
-      list.setAttribute('aria-label', `Visible passes over the next ${count} nights`);
-      list.tabIndex = -1;
-    } else {
-      list.setAttribute('role', 'group');
-      list.setAttribute('aria-label', `The next ${count} nights, no passes ${userLat === null ? 'yet' : 'visible'}`);
-      list.removeAttribute('tabindex');
-    }
-  }
-
-  function setCaption(html) { $('pano-caption').innerHTML = html; }
-
-  function renderPasses(found) {
-    passes = found;
-    passesReady = true;
-    selected = -1;
-    renderRibbon();
     if (!passes.length) {
-      clearArc();
-      setCaption('No pass rises above 10 degrees after dark in the next ten nights. At your latitude the station is crossing in daylight this week; check back in a few days.');
-      renderSteps(null);
+      list.innerHTML = '<div class="passes-empty">No visible passes found in the next 10 days for your location. The ISS may be passing during daylight hours at your latitude.</div>';
       return;
     }
-    selectPass(0, { animate: true });
+
+    const dateFmt = { weekday: 'short', month: 'short', day: 'numeric' };
+    const timeFmt = { hour: '2-digit', minute: '2-digit' };
+
+    list.innerHTML = passes.map(p => `
+      <div class="pass-row">
+        <div>
+          <div class="pass-date">${p.start.toLocaleDateString(undefined, dateFmt)}</div>
+          <div class="pass-meta">${p.duration} min duration</div>
+        </div>
+        <div>
+          <div class="pass-time">${p.start.toLocaleTimeString(undefined, timeFmt)}</div>
+          <div class="pass-meta">local time</div>
+        </div>
+        <div>
+          <div class="pass-meta">Direction</div>
+          <div class="pass-date">${escHtml(p.startDir)} → ${escHtml(p.apexDir)}</div>
+        </div>
+        <div class="pass-el-badge">${p.maxEl}° max</div>
+      </div>
+    `).join('');
   }
 
-  function yFor(el) { return PANO_GROUND - Math.min(el, 66) * PX_PER_DEG; }
-
-  function unwrapAz(p) {
-    const wrap = d => ((d + 540) % 360) - 180;
-    const a0 = p.startAz;
-    const a1 = a0 + wrap(p.apexAz - a0);
-    const a2 = a1 + wrap(p.endAz - a1);
-    const shift = (((a1 % 360) + 360) % 360) - a1;
-    return [a0 + shift, a1 + shift, a2 + shift];
-  }
-
-  function arcPath(p, dx) {
-    const [a0, a1, a2] = unwrapAz(p).map(a => (a / 360) * PANO_W + dx);
-    const y0 = yFor(MIN_EL_DEG);
-    const yApex = yFor(p.maxEl);
-    const cx = 2 * a1 - (a0 + a2) / 2;
-    const cy = 2 * yApex - y0;
-    return { d: `M${a0.toFixed(1)} ${y0} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${a2.toFixed(1)} ${y0}`, x0: a0, x2: a2, apexX: a1, apexY: yApex };
-  }
-
-  let scrub = null;
-
-  function rise(els) {
-    if (reduceMotion.matches) return;
-    els.forEach((el, i) => el.animate(
-      [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
-      { duration: 380, delay: i * 70, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' }
-    ));
-  }
-
-  function ping() {
-    if (reduceMotion.matches) return;
-    const ease = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
-    userRingOuter.animate([{ transform: 'scale(0.3)', opacity: 1 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 1000, easing: ease });
-    userDot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.5)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 500, easing: ease });
-  }
-
-  function clearArc() {
-    scrub = null;
-    drawToken++;
-    $('pano-arc').innerHTML = '';
-    $('pano-you').innerHTML = '';
-    $('pano-dots').innerHTML = '';
-    $('ghost-arc').style.display = '';
-  }
-
-  const SVG_NS = 'http://www.w3.org/2000/svg';
-
-  function drawArc(p, animate) {
-    const token = ++drawToken;
-    $('ghost-arc').style.display = 'none';
-    const arcG = $('pano-arc');
-    const dots = $('pano-dots');
-    arcG.innerHTML = '';
-    dots.innerHTML = '';
-    const shifts = [-PANO_W, 0, PANO_W];
-    const paths = shifts.map(dx => arcPath(p, dx));
-
-    paths.forEach(a => {
-      const path = document.createElementNS(SVG_NS, 'path');
-      path.setAttribute('d', a.d);
-      path.setAttribute('class', 'arc');
-      path.setAttribute('pathLength', '1');
-      if (!animate) path.style.animation = 'none';
-      if (!animate) path.style.strokeDashoffset = '0';
-      arcG.appendChild(path);
-    });
-
-    const base = paths[1];
-    const youX = ((((unwrapAz(p)[0]) % 360) + 360) % 360 / 360) * PANO_W;
-    const you = $('pano-you');
-    you.innerHTML = [-PANO_W, 0, PANO_W].map(dx => {
-      const x = (youX + dx).toFixed(1);
-      return `<line class="bearing" x1="${x}" x2="${x}" y1="${yFor(MIN_EL_DEG)}" y2="${PANO_GROUND - 28}"/>` +
-        `<circle class="you" cx="${x}" cy="${PANO_GROUND - 24}" r="5"/>` +
-        `<path class="you-stroke" d="M${x} ${PANO_GROUND - 18} V${PANO_GROUND - 6} M${(youX + dx - 7).toFixed(1)} ${PANO_GROUND - 14} H${(youX + dx + 7).toFixed(1)}"/>` +
-        `<circle class="you" cx="${x}" cy="${yFor(MIN_EL_DEG)}" r="5"/>`;
-    }).join('');
-
-    const makeDot = (a, offset) => {
-      const g = document.createElementNS(SVG_NS, 'g');
-      g.setAttribute('class', 'pass-dot');
-      g.style.offsetPath = `path("${a.d}")`;
-      g.style.offsetDistance = offset;
-      g.innerHTML = '<circle class="scrub-ring" r="21"/><circle class="station-halo" r="15"/><circle class="station-dot" r="7"/>';
-      dots.appendChild(g);
-      return g;
-    };
-
-    const arm = (gs, anims, frac) => {
-      const mid = gs[1];
-      const pathEl = arcG.children[1];
-      const len = pathEl.getTotalLength();
-      mid.insertAdjacentHTML('beforeend', '<circle class="scrub-hit" r="26"/><text class="scrub-label"></text>');
-      const label = mid.querySelector('.scrub-label');
-      mid.setAttribute('role', 'slider');
-      mid.setAttribute('tabindex', '0');
-      mid.setAttribute('aria-label', 'Scrub along the pass');
-      mid.setAttribute('aria-valuemin', '0');
-      mid.setAttribute('aria-valuemax', '100');
-      scrub = { anims, frac };
-      const set = f => {
-        scrub.frac = f = Math.min(1, Math.max(0, f));
-        gs.forEach(g => { g.style.offsetDistance = `${f * 100}%`; });
-        const pt = pathEl.getPointAtLength(f * len);
-        const el = Math.max(MIN_EL_DEG, Math.round((PANO_GROUND - pt.y) / PX_PER_DEG));
-        const when = fmtTime(new Date(p.start.getTime() + f * p.duration * 60000));
-        const text = `${when}, ${el} degrees up`;
-        label.textContent = text;
-        label.setAttribute('y', pt.y < 70 ? 40 : -24);
-        mid.setAttribute('aria-valuenow', String(Math.round(f * 100)));
-        mid.setAttribute('aria-valuetext', text);
-      };
-      const take = () => {
-        if (!scrub.anims.length) return;
-        const f = scrub.anims[0].effect.getComputedTiming().progress ?? scrub.frac;
-        scrub.anims.forEach(a => a.cancel());
-        scrub.anims = [];
-        scrub.frac = f;
-      };
-      set(frac);
-      const toFrac = e => {
-        const m = $('pano-svg').getScreenCTM().inverse();
-        const x = e.clientX * m.a + e.clientY * m.c + m.e;
-        return (x - paths[1].x0) / (paths[1].x2 - paths[1].x0);
-      };
-      mid.addEventListener('pointerdown', e => {
-        e.preventDefault();
-        take();
-        mid.setPointerCapture(e.pointerId);
-        mid.classList.add('dragging');
-        mid.focus({ preventScroll: true });
-        set(toFrac(e));
-      });
-      mid.addEventListener('pointermove', e => { if (mid.classList.contains('dragging')) set(toFrac(e)); });
-      const end = () => mid.classList.remove('dragging');
-      mid.addEventListener('pointerup', end);
-      mid.addEventListener('pointercancel', end);
-      mid.addEventListener('keydown', e => {
-        const step = e.shiftKey ? 0.25 : 0.05;
-        let f;
-        take();
-        if (e.key === 'ArrowRight' || e.key === 'ArrowUp') f = scrub.frac + step;
-        else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') f = scrub.frac - step;
-        else if (e.key === 'Home') f = 0;
-        else if (e.key === 'End') f = 1;
-        else if (e.key === 'PageUp') f = scrub.frac + 0.25;
-        else if (e.key === 'PageDown') f = scrub.frac - 0.25;
-        else return;
-        e.preventDefault();
-        e.stopPropagation();
-        set(f);
-      });
-    };
-
-    if (!animate || reduceMotion.matches) {
-      arm(paths.map(a => makeDot(a, '50%')), [], 0.5);
-      return;
-    }
-    const seconds = Math.min(5, Math.max(2, p.duration * 0.5));
-    setTimeout(() => {
-      if (token !== drawToken) return;
-      const gs = paths.map(a => makeDot(a, '0%'));
-      const anims = gs.map(g => g.animate([{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: seconds * 1000, easing: 'ease-in-out', fill: 'forwards' }));
-      arm(gs, anims, 0);
-    }, 1100);
-  }
-
-  function scrollPanoTo(apexFrac, smooth) {
-    const sc = $('pano-scroll');
-    if (sc.scrollWidth <= sc.clientWidth + 1) return;
-    const left = apexFrac * sc.scrollWidth - sc.clientWidth / 2;
-    sc.scrollTo({ left, behavior: smooth && !reduceMotion.matches ? 'smooth' : 'auto' });
-  }
-
-  function renderSteps(p) {
-    const body = $('tips-body');
-    if (!p) {
-      body.innerHTML = [
-        'Check the time on the ribbon and step outside five minutes early.',
-        'Face the direction the caption names and let your eyes adjust to the dark.',
-        'Hold a fist at arm’s length: each one is about ten degrees of sky.',
-        'No telescope needed. The station shines steadily and does not blink.',
-      ].map(t => `<li><span>${t}</span></li>`).join('');
-      $('tips-lede').textContent = 'Four steps for the playground. They rewrite themselves for whichever pass you pick.';
-      return;
-    }
-    const early = new Date(p.start.getTime() - 5 * 60000);
-    body.innerHTML = [
-      `Step out at <strong>${fmtTime(early)}</strong>, five minutes before the station rises.`,
-      `Face <strong class="face">${dirWord(p.startDir)}</strong>. At <strong>${fmtTime(p.start)}</strong> a bright, steady point appears low above the horizon.`,
-      `Hold a fist at arm’s length. It climbs <strong>${fistsPhrase(p.maxEl)}</strong> towards the ${dirWord(p.apexDir)}, then sets in the ${dirWord(p.endDir)} after ${plural(p.duration, 'minute', 'minutes')}.`,
-      'No telescope needed. It shines steadily and does not blink, unlike an aircraft.',
-    ].map(t => `<li><span>${t}</span></li>`).join('');
-    $('tips-lede').textContent = `Written for ${fmtDay(p.start)}.`;
-  }
-
-  function selectPass(i, opts = {}) {
-    const p = passes[i];
-    if (!p) return;
-    selected = i;
-    $('passes-list').querySelectorAll('.tick').forEach(t => {
-      const on = Number(t.dataset.i) === i;
-      t.setAttribute('aria-selected', String(on));
-      t.tabIndex = on ? 0 : -1;
-    });
-    if (opts.focus) $(`pass-${i}`).focus();
-    setCaption(`<strong>${escHtml(fmtDay(p.start))}, ${escHtml(fmtTime(p.start))}.</strong> Rises in the ${dirWord(p.startDir)}, climbs ${fistsPhrase(p.maxEl)} (${p.maxEl} degrees) towards the ${dirWord(p.apexDir)}, sets in the ${dirWord(p.endDir)}. Visible for ${plural(p.duration, 'minute', 'minutes')}.`);
-    drawArc(p, opts.animate !== false);
-    if (opts.animate !== false) {
-      rise([$('pano-caption')]);
-      const bar = $(`pass-${i}`).querySelector('.tick-bar');
-      if (!reduceMotion.matches) bar.animate([{ transform: 'scaleX(0.3)' }, { transform: 'scaleX(1.12)', offset: 0.65 }, { transform: 'scaleX(1)' }], { duration: 450, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
-    }
-    scrollPanoTo((((unwrapAz(p)[1] % 360) + 360) % 360) / 360, opts.animate !== false);
-    renderSteps(p);
-    if (opts.animate !== false) rise([...$('tips-body').children]);
-  }
-
-  const passList = $('passes-list');
-  passList.addEventListener('click', e => {
-    const t = e.target.closest('.tick');
-    if (t) selectPass(Number(t.dataset.i), { animate: true });
-  });
-  passList.addEventListener('keydown', e => {
-    if (!passes.length || selected < 0) return;
-    const first = nightStart(new Date());
-    const night = i => nightIndex(passes[i].start, first);
-    let next = selected;
-    if (e.key === 'ArrowRight') next = Math.min(passes.length - 1, selected + 1);
-    else if (e.key === 'ArrowLeft') next = Math.max(0, selected - 1);
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = passes.length - 1;
-    else if (e.key === 'ArrowDown') {
-      const n = passes.findIndex((_, i) => night(i) > night(selected));
-      next = n === -1 ? selected : n;
-    } else if (e.key === 'ArrowUp') {
-      let n = -1;
-      passes.forEach((_, i) => { if (night(i) < night(selected)) n = i; });
-      next = n === -1 ? selected : passes.findIndex((_, i) => night(i) === night(n));
-    } else return;
-    e.preventDefault();
-    if (next !== selected) selectPass(next, { focus: true, animate: true });
-  });
-
+  // ── Alert subscription ───────────────────────────────────────
   $('alert-form').addEventListener('submit', e => {
     e.preventDefault();
     const emailEl = $('alert-email');
@@ -1286,63 +1716,73 @@ L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
     const note    = $('alert-note');
     const btn     = $('btn-subscribe');
 
-    if (userLat === null) {
-      note.className = 'note error';
-      note.textContent = 'Set your school above first.';
-      return;
-    }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      note.className = 'note error';
-      note.textContent = 'Enter a valid email address.';
+      note.textContent = 'Please enter a valid email address.';
+      note.className   = 'alert-note error-note';
       emailEl.focus();
       return;
     }
-    btn.setAttribute('aria-disabled', 'true');
-    btn.textContent = 'Reminder set';
-    emailEl.readOnly = true;
-    note.textContent = `Reminders will go to ${email}, an hour before each pass.`;
-    note.className = 'note success';
+    if (userLat === null) {
+      showToast('Set your school location first', 'error');
+      return;
+    }
+
+    btn.disabled    = true;
+    btn.textContent = 'Subscribed';
+    emailEl.disabled = true;
+    note.textContent = `Pass alerts will be sent to ${escHtml(email)} — 60 minutes before each ISS pass.`;
+    note.className   = 'alert-note success';
   });
 
+  // ── Viewing tips toggle ──────────────────────────────────────
+  $('tips-trigger').addEventListener('click', () => {
+    const trigger = $('tips-trigger');
+    const body    = $('tips-body');
+    const open    = trigger.getAttribute('aria-expanded') === 'true';
+    trigger.setAttribute('aria-expanded', String(!open));
+    body.classList.toggle('open', !open);
+  });
+
+  // ── Toast ────────────────────────────────────────────────────
   let toastTimer;
-  function showToast(msg) {
+  function showToast(msg, type = '') {
     const el = $('toast');
     el.textContent = msg;
-    el.classList.add('show');
+    el.className = 'toast show' + (type ? ' ' + type : '');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+    toastTimer = setTimeout(() => { el.className = 'toast'; }, 3500);
   }
 
+  // ── Helpers ──────────────────────────────────────────────────
   function escHtml(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function buildLadder() {
-    const fists = [];
-    const nums = [];
-    for (let i = 0; i < 5; i++) {
-      const top = PANO_GROUND - (i + 1) * 10 * PX_PER_DEG;
-      const cy = top + 32;
-      fists.push(`<g transform="translate(22 ${(cy - 17).toFixed(1)})"><path d="M3 9 Q3 1 11 1 H27 Q35 1 35 9 V25 Q35 33 27 33 H11 Q3 33 3 25 Z"/><path d="M12 1 V14 M21 1 V14 M30 1 V14"/><path d="M3 18 H20 Q24 18 24 22 Q24 26 20 26 H3"/></g>`);
-      nums.push(`<text class="ladder-num" x="112" y="${(top - 6).toFixed(1)}" text-anchor="end">${(i + 1) * 10}°</text>`);
-    }
-    $('ladder-fists').innerHTML = fists.join('');
-    $('ladder-nums').innerHTML = nums.join('');
-  }
-
-  buildLadder();
-  renderRibbon();
-  scrollPanoTo(0.5, false);
+  // ── Init ─────────────────────────────────────────────────────
   fetchISS();
   fetchCrew();
-  setInterval(fetchISS, 5000);
-  setInterval(tickUpdated, 1000);
+  fetchTimer = setInterval(fetchISS, 5000);
+  // Refresh crew every 5 minutes
   setInterval(fetchCrew, 5 * 60 * 1000);
 
 })();
 </script>
 
-<script src="../_shared/apps.js" defer></script>
-<script src="../_shared/kit.js" defer></script>
+<script>
+/* N12 banner retract on scroll */
+(function () {
+  'use strict';
+  const nav = document.getElementById('app-nav');
+  if (!nav) return;
+  window.addEventListener('scroll', function () {
+    if (window.scrollY > 80) {
+      nav.classList.add('is-retracted');
+    } else {
+      nav.classList.remove('is-retracted');
+    }
+  }, { passive: true });
+})();
+</script>
+
 </body>
 </html>

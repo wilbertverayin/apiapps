@@ -3,563 +3,754 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Label book: wine label scanner</title>
+<title>Vinum — Wine Label Scanner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/kit.css">
 <style>
+/* Local token extension — neg border not in tokens.css */
+:root { --color-neg-line: oklch(32% 0.10 26); }
+
+/* Hallmark · macrostructure: Split-Screen · nav: N12 */
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { overflow-x: clip; scroll-padding-top: 16px; }
+html { height: 100%; overflow-x: clip; }
 body {
-  min-height: 100dvh;
+  height: 100%;
   overflow-x: clip;
-  background-color: var(--color-linen);
-  background-image:
-    repeating-linear-gradient(0deg, transparent 0 2px, oklch(24% 0.015 50 / 0.028) 2px 3px),
-    repeating-linear-gradient(90deg, transparent 0 2px, oklch(24% 0.015 50 / 0.028) 2px 3px);
-  color: var(--color-linen-ink);
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-body);
   font-size: var(--text-base);
-  line-height: 1.55;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 img, svg { display: block; max-width: 100%; }
-a { color: inherit; }
-ul, ol { list-style: none; }
-button, input { font: inherit; color: inherit; }
-button { cursor: pointer; }
-h1, h2, h3 { font-family: var(--font-display); font-weight: 400; font-style: normal; line-height: 1.15; }
-:focus-visible { outline: 2px solid var(--trace, var(--color-linen-ink)); outline-offset: 3px; }
-.leaf, .pocket { --trace: var(--color-pencil); }
-.bottle-label, .error-slip, .toast { --trace: var(--color-label-ink); }
-[tabindex="-1"]:focus { outline: none; }
-.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-.table {
+/* ── N12 Banner ── */
+.nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 200;
+  height: 56px;
+  background: var(--color-paper);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-6);
+  gap: var(--space-4);
+  transition: height 0.2s var(--ease-out);
+}
+.nav.is-retracted { height: 40px; }
+.nav-logo {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  flex-shrink: 0;
+}
+.nav-logo span { color: var(--color-accent); }
+.nav-breadcrumb {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.nav-breadcrumb::before { content: '/ '; opacity: 0.35; }
+.nav-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+}
+.nav-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); flex-shrink: 0; }
+.nav-back {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+  transition: color 0.15s var(--ease-out);
+}
+.nav-back:hover { color: var(--color-ink); }
+
+/* ── Split-Screen shell ── */
+.app-shell {
   display: grid;
-  grid-template-columns: 1fr auto;
-  column-gap: var(--space-8);
-  row-gap: var(--space-6);
-  max-width: 1500px;
-  margin: 0 auto;
-  padding: var(--space-5) var(--space-5) 120px;
-  align-items: start;
+  grid-template-columns: 300px 1fr;
+  margin-top: 56px;
+  height: calc(100dvh - 56px);
+  overflow: hidden;
 }
-.folio { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; }
-.wordmark { display: inline-flex; align-items: center; gap: var(--space-3); font-family: var(--font-display); font-size: var(--text-lg); line-height: 1; }
-.wordmark svg { width: 22px; height: 22px; fill: var(--color-leaf); flex: none; }
-.back { justify-self: end; align-self: center; min-height: 44px; display: inline-flex; align-items: center; padding: 0 var(--space-2); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-.bottle-col, .leaf-col, .pocket { grid-column: 1 / -1; min-width: 0; }
 
-.bottle { width: min(100%, 330px); margin: 0 auto; position: relative; }
-.bottle-top { width: 100%; height: auto; margin-bottom: -1px; }
-.bottle-top .glass { fill: var(--color-glass); }
-.bottle-top .foil { fill: oklch(24% 0.02 40); }
-.bottle-top .foil-lip { fill: oklch(33% 0.02 40); }
-.bottle-top .shine { fill: oklch(100% 0 0 / 0.1); }
-.bottle-body { position: relative; padding: 0 20px 36px; }
-.bottle-body::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, oklch(100% 0 0 / 0.12) 6%, transparent 22%, transparent 76%, oklch(0% 0 0 / 0.28)), var(--color-glass);
-  mask-image: linear-gradient(#000 78%, transparent);
+/* ── Panel eyebrow ── */
+.panel-eyebrow {
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
 }
-.bottle-label {
-  position: relative;
-  padding: 24px 22px 22px;
-  background-color: var(--color-label-stock);
-  background-image: repeating-linear-gradient(0deg, transparent 0 3px, oklch(24% 0.015 50 / 0.035) 3px 4px);
-  color: var(--color-label-ink);
-  border-radius: 2px;
-  box-shadow: 0 1px 0 oklch(0% 0 0 / 0.25), 0 14px 22px -10px oklch(0% 0 0 / 0.55);
-  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
-}
-.bottle-label::before { content: ''; position: absolute; inset: 7px; border: 1px solid oklch(24% 0.015 50 / 0.3); pointer-events: none; }
-.bottle-label.drag-over { transform: translateY(-5px) rotate(-1.2deg); box-shadow: 0 1px 0 oklch(0% 0 0 / 0.25), 0 22px 26px -10px oklch(0% 0 0 / 0.6); }
 
-.slot {
+/* ── Sidebar ── */
+.sidebar {
+  border-right: 2px solid var(--color-border);
+  background: var(--color-paper-2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sidebar-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+.sidebar-tab {
+  flex: 1;
+  padding: var(--space-3) var(--space-2);
+  background: transparent;
+  border: none;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
+}
+.sidebar-tab:hover { color: var(--color-ink); }
+.sidebar-tab.active { color: var(--color-accent); border-bottom-color: var(--color-accent); }
+
+.sidebar-panel { display: none; flex: 1; overflow-y: auto; flex-direction: column; }
+.sidebar-panel.active { display: flex; }
+
+/* Scan panel */
+.scan-block {
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.field-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border-left: 2px solid var(--color-accent);
+  padding-left: var(--space-2);
+  color: var(--color-ink-muted);
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+/* Drop zone */
+.drop-zone {
+  border: 2px dashed var(--color-border-2);
+  border-radius: var(--radius-lg);
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  background: var(--color-paper-3);
+}
+.drop-zone:hover,
+.drop-zone.drag-over { border-color: var(--color-accent); background: var(--color-accent-subtle); }
+.drop-zone-icon {
+  width: 40px; height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-bg);
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 84px;
-  padding: var(--space-3);
-  text-align: center;
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  line-height: 1.2;
-  background: repeating-linear-gradient(135deg, transparent 0 5px, oklch(24% 0.015 50 / 0.06) 5px 6px);
-  border: 1px solid oklch(24% 0.015 50 / 0.4);
-  cursor: pointer;
-  position: relative;
+  margin-bottom: var(--space-1);
 }
-.slot:hover { background-color: oklch(24% 0.015 50 / 0.05); }
-.slot-mark { position: absolute; width: 10px; height: 10px; border-color: var(--color-label-ink); border-style: solid; border-width: 0; }
-.slot-mark.tl { top: -1px; left: -1px; border-top-width: 3px; border-left-width: 3px; }
-.slot-mark.tr { top: -1px; right: -1px; border-top-width: 3px; border-right-width: 3px; }
-.slot-mark.bl { bottom: -1px; left: -1px; border-bottom-width: 3px; border-left-width: 3px; }
-.slot-mark.br { bottom: -1px; right: -1px; border-bottom-width: 3px; border-right-width: 3px; }
+.drop-zone-icon svg { width: 20px; height: 20px; stroke: var(--color-accent); fill: none; stroke-width: 1.5; }
+.drop-zone-title { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+.drop-zone-sub   { font-size: var(--text-xs); color: var(--color-ink-muted); }
+#label-file-input { display: none; }
 
-.label-photo { display: none; flex-direction: column; gap: var(--space-3); }
-.label-photo.visible { display: flex; }
-.photo-wrap { position: relative; overflow: hidden; border: 1px solid oklch(24% 0.015 50 / 0.4); background: oklch(24% 0.015 50 / 0.12); }
-.photo-wrap img { width: 100%; height: 150px; object-fit: cover; }
-.photo-wrap::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, oklch(0% 0 0 / 0.38), transparent 26%, transparent 66%, oklch(0% 0 0 / 0.45)); pointer-events: none; }
-.photo-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-
-.film { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity var(--dur-base); }
-.film::before { content: ''; position: absolute; inset: 0; background: oklch(24% 0.015 50 / 0.12); }
-.film i { position: absolute; inset: 0; background: linear-gradient(var(--color-label-stock) 0 1px, var(--color-label-ink) 1px 7px, var(--color-label-stock) 7px 8px) 0 0 / 100% 8px no-repeat; }
-.burnishing .film i { animation: squeegee 900ms var(--ease-out) infinite; }
-.burnishing .film, .photo-wrap.burnishing .film { opacity: 1; }
-@keyframes squeegee { from { transform: translateY(0); } to { transform: translateY(calc(100% - 8px)); } }
-
-.ocr { display: none; flex-direction: column; gap: var(--space-2); font-size: var(--text-xs); color: var(--color-label-soft); }
-.ocr.visible { display: flex; }
-.ocr-track { height: 3px; background: oklch(24% 0.015 50 / 0.18); overflow: hidden; }
-.ocr-fill { height: 100%; width: 100%; background: var(--color-label-ink); transform: scaleX(0); transform-origin: left; transition: transform var(--dur-base) var(--ease-out); }
-
-.or-rule { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-4) 0 var(--space-3); font-family: var(--font-display); font-size: var(--text-sm); color: var(--color-label-soft); }
-.or-rule::before, .or-rule::after { content: ''; flex: 1; height: 1px; background: oklch(24% 0.015 50 / 0.3); }
-
-.sentence { display: flex; flex-direction: column; gap: var(--space-2); font-family: var(--font-display); font-size: var(--text-lg); line-height: 1.2; }
-.s-row { display: flex; align-items: baseline; gap: var(--space-2); }
-.s-row label, .s-row > span:first-child { flex: none; }
-.sentence input {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  padding: 4px 2px;
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--color-label-ink);
-  border-radius: 0;
+/* Label preview */
+.label-preview { display: none; flex-direction: column; gap: var(--space-3); }
+.label-preview.visible { display: flex; }
+.label-preview-img {
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-paper-3);
 }
-.sentence input::placeholder { color: var(--color-label-soft); opacity: 1; }
-.sentence input:focus-visible { outline-offset: 1px; background: oklch(24% 0.015 50 / 0.06); }
-.sentence input::-webkit-search-cancel-button { display: none; }
-.spin { display: inline-flex; align-items: center; gap: var(--space-1); }
-.spin-val { white-space: nowrap; min-width: 11ch; font-size: var(--text-base); min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--color-label-ink); font-family: var(--font-display); font-size: var(--text-md); padding: 0 var(--space-1); }
-.spin:focus-visible { outline-offset: 2px; }
-.spin button { width: 32px; height: 44px; background: transparent; border: 0; font-size: var(--text-md); line-height: 1; }
-.spin button:hover { background: oklch(24% 0.015 50 / 0.08); }
-#btn-manual-search { margin-top: var(--space-3); align-self: flex-start; }
+.label-preview-actions { display: flex; gap: var(--space-2); }
 
+/* Buttons */
 .btn-primary {
-  min-height: 44px;
-  padding: 0 var(--space-6);
-  background: var(--color-leaf);
-  color: var(--color-label-stock);
-  border: 1px solid var(--color-leaf);
-  border-radius: 2px;
+  flex: 1;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-accent);
+  color: var(--color-paper);
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: 600;
-  transition: background-color var(--dur-fast), opacity var(--dur-fast);
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+  white-space: nowrap;
 }
-.btn-primary:hover:not(:disabled) { background: var(--color-leaf-2); }
-.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
-.leaf .btn-primary { background: var(--color-label-stock); color: var(--color-leaf); border-color: var(--color-label-stock); }
-.leaf .btn-primary:hover:not(:disabled) { background: oklch(98% 0.02 90); }
-.has-photo #btn-manual-search { background: transparent; color: var(--color-label-ink); border-color: var(--color-label-ink); }
-.btn-text { min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; font-size: var(--text-sm); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; color: inherit; }
-.btn-text:hover { text-decoration-thickness: 2px; }
-.btn-muted { color: var(--color-label-soft); font-weight: 400; }
+.btn-primary:hover:not(:disabled) { background: var(--color-accent-hover); }
+.btn-primary:active:not(:disabled) { transform: scale(0.98); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.leaf-col { display: block; }
-.leaf {
-  position: relative;
-  max-width: 860px;
-  min-height: 560px;
-  margin: 0 auto;
-  padding: var(--space-8) var(--space-5) var(--space-10) var(--space-8);
-  background-color: var(--color-leaf);
-  background-image: repeating-linear-gradient(90deg, transparent 0 3px, oklch(100% 0 0 / 0.012) 3px 4px);
-  color: var(--color-pencil);
-  border-radius: 4px 6px 6px 4px;
-  box-shadow: 0 1px 0 oklch(100% 0 0 / 0.06) inset, 0 28px 40px -24px oklch(24% 0.03 50 / 0.6);
-}
-.post { position: absolute; left: 10px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, oklch(78% 0.01 80), oklch(34% 0.01 80)); box-shadow: 0 1px 2px oklch(0% 0 0 / 0.6); }
-.post:nth-child(1) { top: 22%; }
-.post:nth-child(2) { top: 50%; }
-.post:nth-child(3) { top: 78%; }
-.leaf h1, .leaf h2, .leaf h3 { color: var(--color-pencil); }
-.leaf-body { min-height: 480px; display: flex; flex-direction: column; }
-
-.pc { position: absolute; width: 22px; height: 22px; background: var(--color-glassine); border: 1px solid oklch(93% 0.02 85 / 0.7); }
-.pc.tl { top: -5px; left: -5px; clip-path: polygon(0 0, 100% 0, 0 100%); }
-.pc.tr { top: -5px; right: -5px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
-.pc.bl { bottom: -5px; left: -5px; clip-path: polygon(0 0, 0 100%, 100% 100%); }
-.pc.br { bottom: -5px; right: -5px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
-
-.main-empty { flex: 1; display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: var(--space-10); align-items: center; padding: var(--space-4) 0; }
-.empty-slot { position: relative; aspect-ratio: 3 / 4; margin: 5px; display: grid; place-items: center; font-family: var(--font-display); font-size: var(--text-md); color: var(--color-pencil-soft); }
-.empty-slot .pc { background: transparent; border: 0; width: 26px; height: 26px; background: transparent; }
-.empty-slot .pc::before { content: ''; position: absolute; inset: 0; border: 2px solid var(--color-pencil-soft); }
-.empty-slot .pc { clip-path: none; }
-.empty-slot .pc.tl::before { border-width: 2px 0 0 2px; }
-.empty-slot .pc.tr::before { border-width: 2px 2px 0 0; }
-.empty-slot .pc.bl::before { border-width: 0 0 2px 2px; }
-.empty-slot .pc.br::before { border-width: 0 2px 2px 0; }
-.empty-slot .pc.tl { top: 0; left: 0; }
-.empty-slot .pc.tr { top: 0; right: 0; }
-.empty-slot .pc.bl { bottom: 0; left: 0; }
-.empty-slot .pc.br { bottom: 0; right: 0; }
-.empty-title { font-size: var(--text-2xl); line-height: 1.1; margin-bottom: var(--space-6); }
-.margin-steps { display: grid; gap: var(--space-4); }
-.margin-steps li { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: var(--space-3); color: var(--color-pencil); }
-.leader { width: 44px; height: 2px; overflow: visible; }
-.leader path { fill: none; stroke: var(--color-pencil-soft); stroke-width: 1; stroke-linecap: round; }
-
-.main-loading { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-6); padding: var(--space-8) 0; }
-.main-loading.visible { display: flex; }
-.ghost-label { position: relative; width: min(100%, 300px); aspect-ratio: 3 / 4; margin: 5px; border: 1px solid var(--color-pencil-soft); background: oklch(93% 0.02 85 / 0.06); overflow: hidden; }
-.ghost-label i { position: absolute; inset: 0; background: linear-gradient(var(--color-pencil), var(--color-pencil)) 0 0 / 100% 8px no-repeat; animation: squeegee 900ms var(--ease-out) infinite; }
-.ghost-wrap { position: relative; }
-.ghost-wrap .pc { background: transparent; border: 0; clip-path: none; width: 26px; height: 26px; }
-.ghost-wrap .pc::before { content: ''; position: absolute; inset: 0; border: 2px solid var(--color-pencil-soft); }
-.ghost-wrap .pc.tl::before { border-width: 2px 0 0 2px; }
-.ghost-wrap .pc.tr::before { border-width: 2px 2px 0 0; }
-.ghost-wrap .pc.bl::before { border-width: 0 0 2px 2px; }
-.ghost-wrap .pc.br::before { border-width: 0 2px 2px 0; }
-.ghost-wrap .pc.tl { top: 0; left: 0; }
-.ghost-wrap .pc.tr { top: 0; right: 0; }
-.ghost-wrap .pc.bl { bottom: 0; left: 0; }
-.ghost-wrap .pc.br { bottom: 0; right: 0; }
-.loading-label { font-family: var(--font-display); font-size: var(--text-md); color: var(--color-pencil); }
-
-.main-error { display: none; flex: 1; align-items: center; justify-content: center; padding: var(--space-6) 0; }
-.main-error.visible { display: flex; }
-.error-slip {
-  width: min(100%, 420px);
-  padding: var(--space-8) var(--space-6) 52px;
-  background-color: var(--color-label-stock);
-  color: var(--color-label-ink);
-  clip-path: polygon(0 0, 100% 0, 100% 90%, 94% 94%, 88% 89%, 80% 95%, 71% 90%, 62% 96%, 52% 91%, 43% 96%, 33% 90%, 24% 95%, 14% 89%, 7% 94%, 0 90%);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  align-items: flex-start;
-}
-.error-slip .error-title { font-size: var(--text-xl); color: var(--color-label-ink); }
-.error-message { font-size: var(--text-sm); color: var(--color-label-soft); }
-.error-slip .btn-primary { margin-top: var(--space-2); background: var(--color-leaf); color: var(--color-label-stock); border-color: var(--color-leaf); }
-
-.result-panel { display: none; flex: 1; }
-.result-panel.visible { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--space-8) var(--space-10); align-content: start; }
-.leaf-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-6); padding-bottom: var(--space-3); border-bottom: 1px solid oklch(91% 0.012 85 / 0.2); font-size: var(--text-sm); color: var(--color-pencil-soft); }
-.pencil-query { color: var(--color-pencil); }
-.result-panel section { min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
-#rtab-share, .leaf-foot { grid-column: 1 / -1; }
-.result-panel h2 { font-size: var(--text-lg); }
-
-.mounted { position: relative; width: min(100%, 400px); margin: 5px 5px 0; }
-.label-card {
-  position: relative;
-  background-color: var(--color-label-stock);
-  background-image: repeating-linear-gradient(0deg, transparent 0 3px, oklch(24% 0.015 50 / 0.035) 3px 4px);
-  color: var(--color-label-ink);
-  box-shadow: 0 10px 20px -8px oklch(0% 0 0 / 0.7);
-  transform: rotate(-0.4deg);
-}
-.label-card::before { content: ''; position: absolute; inset: 8px; border: 1px solid oklch(24% 0.015 50 / 0.35); pointer-events: none; }
-.band { height: 16px; background: var(--band, transparent); }
-.band.sparkling { background-image: radial-gradient(circle, oklch(100% 0 0 / 0.75) 1.2px, transparent 1.6px); background-size: 9px 8px; background-color: var(--wine-sparkling); }
-.band.unknown { background: repeating-linear-gradient(135deg, oklch(24% 0.015 50 / 0.5) 0 1px, transparent 1px 6px); border-bottom: 1px solid oklch(24% 0.015 50 / 0.3); }
-.label-body { padding: var(--space-8) var(--space-6) var(--space-6); text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
-.l-brand { font-family: var(--font-display); font-size: var(--text-md); color: var(--color-label-soft); }
-.l-name { font-size: var(--text-xl); line-height: 1.1; overflow-wrap: anywhere; color: var(--color-label-ink); }
-.leaf .l-name { color: var(--color-label-ink); }
-.l-vintage { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1; margin-top: var(--space-2); }
-.l-style, .l-origin, .l-qty { font-family: var(--font-display); font-size: var(--text-md); }
-.l-rule { width: 40px; height: 1px; background: var(--color-label-ink); margin: var(--space-2) 0; }
-.l-qty { font-size: var(--text-sm); color: var(--color-label-soft); }
-
-.fresh .mounted .pc { animation: press 220ms var(--ease-out) both; animation-delay: calc(var(--n) * 40ms + 150ms); }
-@keyframes press { from { transform: scale(1.15); opacity: 0; } to { transform: none; opacity: 1; } }
-
-.record-line { font-size: var(--text-sm); color: var(--color-pencil-soft); max-width: 44ch; }
-.pencil-notes { display: grid; gap: var(--space-4); }
-.pencil-note { display: grid; grid-template-columns: 44px 1fr; gap: var(--space-3); align-items: baseline; }
-.pencil-note .leader { align-self: center; }
-.pencil-note h3 { font-size: var(--text-md); display: inline; margin-right: var(--space-2); }
-.pencil-note ul { display: inline; }
-.pencil-note li { display: inline; }
-.pencil-note li:not(:last-child)::after { content: ', '; }
-.note-src { display: block; font-size: var(--text-xs); color: var(--color-pencil-soft); margin-top: 2px; }
-.pencil-note.plain { color: var(--color-pencil-soft); font-size: var(--text-sm); }
-
-.fresh .leader path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 320ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms + 260ms); }
-@keyframes draw { to { stroke-dashoffset: 0; } }
-.fresh .pencil-note > :not(.leader), .fresh .sommelier { animation: clipin 300ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms + 300ms); }
-@keyframes clipin { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-
-.colour h3 { font-size: var(--text-md); margin-bottom: var(--space-3); }
-.swatches { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
-.swatch { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 0; min-height: 44px; padding: var(--space-2) 2px; background: transparent; border: 1px solid transparent; color: var(--color-pencil-soft); font-size: var(--text-xs); text-align: center; }
-.swatch .glass { width: 26px; height: 26px; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; background: var(--sw, transparent); border: 1px solid oklch(91% 0.012 85 / 0.5); }
-.swatch[aria-checked="true"] { border-color: var(--color-pencil); color: var(--color-pencil); }
-.swatch:hover { color: var(--color-pencil); }
-.swatch.sparkling .glass { background: radial-gradient(circle, oklch(100% 0 0 / 0.9) 1px, transparent 1.4px) 0 0 / 6px 6px, var(--wine-sparkling); }
-.swatch.unknown .glass { background: repeating-linear-gradient(135deg, var(--color-pencil-soft) 0 1px, transparent 1px 5px); }
-
-.sommelier { font-family: var(--font-display); font-size: var(--text-md); line-height: 1.35; color: var(--color-pencil); max-width: 46ch; }
-
-.back-label { position: relative; margin: 5px; padding: var(--space-6); background-color: var(--color-label-stock); background-image: repeating-linear-gradient(0deg, transparent 0 3px, oklch(24% 0.015 50 / 0.035) 3px 4px); color: var(--color-label-ink); box-shadow: 0 10px 20px -8px oklch(0% 0 0 / 0.7); transform: rotate(0.3deg); display: flex; flex-direction: column; gap: var(--space-4); }
-.back-label .pc { background: var(--color-glassine); }
-.contain { display: grid; }
-.contain > div { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid oklch(24% 0.015 50 / 0.2); min-height: 44px; }
-.contain dt { font-family: var(--font-display); font-size: var(--text-md); }
-.contain dd { font-size: var(--text-sm); color: var(--color-label-soft); }
-.stamp { display: inline-block; padding: 2px 10px; border: 2px solid var(--color-stamp); border-radius: 3px; color: var(--color-stamp); font-weight: 600; font-size: var(--text-sm); transform: rotate(-3deg); }
-.bl-k { font-weight: 600; font-size: var(--text-sm); }
-.bl-text { font-size: var(--text-sm); color: var(--color-label-soft); line-height: 1.6; }
-.bl-note { font-size: var(--text-xs); color: var(--color-label-soft); border-top: 1px solid oklch(24% 0.015 50 / 0.2); padding-top: var(--space-3); }
-
-.sleeve { position: relative; padding: var(--space-5) var(--space-5) var(--space-5) 40px; background: oklch(93% 0.02 85 / 0.14); border: 1px solid oklch(91% 0.012 85 / 0.45); border-radius: 2px; }
-.sleeve::before { content: ''; position: absolute; top: 10px; bottom: 10px; left: 12px; width: 8px; background: radial-gradient(circle, var(--color-leaf) 2.5px, transparent 3px) 0 0 / 8px 16px repeat-y; }
-.fresh .sleeve .table-card { animation: slide 320ms var(--ease-out) 420ms both; }
-@keyframes slide { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
-.table-card { display: flex; gap: var(--space-6); align-items: flex-start; padding: var(--space-6); background-color: var(--color-label-stock); background-image: repeating-linear-gradient(0deg, transparent 0 3px, oklch(24% 0.015 50 / 0.035) 3px 4px); color: var(--color-label-ink); }
-.tc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.tc-brand { font-family: var(--font-display); color: var(--color-label-soft); }
-.tc-name { font-size: var(--text-xl); color: var(--color-label-ink); overflow-wrap: anywhere; }
-.leaf .tc-name { color: var(--color-label-ink); }
-.tc-sub { font-family: var(--font-display); font-size: var(--text-md); }
-.tc-facts { display: grid; gap: var(--space-1); margin-top: var(--space-2); font-size: var(--text-sm); }
-.tc-facts dt { display: inline; font-weight: 600; }
-.tc-facts dd { display: inline; margin-left: var(--space-1); }
-.tc-allergen { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-2); font-size: var(--text-sm); color: var(--color-label-soft); }
-.tc-qr { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--color-label-soft); text-align: center; max-width: 110px; }
-.tc-qr img { width: 100px; height: 100px; background: #fff; border: 1px solid oklch(24% 0.015 50 / 0.3); }
-.share-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-4); }
-.share-note { font-size: var(--text-xs); color: var(--color-pencil-soft); margin-top: var(--space-3); max-width: 60ch; }
-
-.leaf-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); padding-top: var(--space-5); border-top: 1px solid oklch(91% 0.012 85 / 0.2); color: var(--color-pencil-soft); font-size: var(--text-sm); }
-.leaf-foot .btn-text { color: var(--color-pencil); }
-
-.pocket { padding: var(--space-5); background: var(--color-leaf); color: var(--color-pencil); border-radius: 3px 3px 8px 8px; outline: 1px dashed oklch(72% 0.012 80 / 0.55); outline-offset: -8px; max-width: 330px; width: 100%; margin: 0 auto; }
-.pocket h2 { font-size: var(--text-lg); margin-bottom: var(--space-3); color: var(--color-pencil); }
-.history-empty { font-size: var(--text-sm); color: var(--color-pencil-soft); padding: var(--space-2) 0; }
-.history-list { display: flex; flex-direction: column; gap: var(--space-2); max-height: 280px; overflow-y: auto; padding: 4px; }
-.history-item { padding: var(--space-2) var(--space-3); min-height: 44px; background: var(--color-label-stock); color: var(--color-label-ink); cursor: pointer; border-left: 4px solid transparent; }
-.history-item { transition: translate var(--dur-fast) var(--ease-out); }
-.history-item:hover, .history-item:focus-visible { translate: 0 -2px; }
-.history-item.drop { animation: slipdrop 420ms var(--ease-out) backwards; }
-@keyframes slipdrop { from { translate: 0 -18px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
-.swatch .glass.pour { animation: pour 420ms linear(0, 0.4 14%, 0.9 30%, 1.12 46%, 0.98 64%, 1.02 80%, 1) both; }
-@keyframes pour { from { transform: scale(0.55); opacity: 0.4; } to { transform: none; opacity: 1; } }
-.recolour .pencil-note > :not(.leader), .recolour .sommelier { animation: clipin 300ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms); }
-.history-item:nth-child(odd) { transform: rotate(-0.4deg); }
-.history-item:nth-child(even) { transform: rotate(0.3deg); }
-.history-item[aria-selected="true"] { border-left-color: var(--color-leaf); box-shadow: 0 0 0 2px var(--color-pencil); }
-.history-item:focus-visible { outline-color: var(--color-pencil); }
-.history-item-name { font-family: var(--font-display); font-size: var(--text-md); line-height: 1.2; overflow-wrap: anywhere; }
-.history-item-meta { font-size: var(--text-xs); color: var(--color-label-soft); }
-
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 84px;
-  z-index: 600;
-  max-width: min(90vw, 420px);
-  padding: var(--space-3) var(--space-5) var(--space-3) 28px;
-  background: oklch(93% 0.02 85);
-  color: var(--color-label-ink);
+.btn-ghost {
+  padding: var(--space-3) var(--space-4);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: 500;
-  box-shadow: 0 10px 24px -8px oklch(0% 0 0 / 0.5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+  white-space: nowrap;
+}
+.btn-ghost:hover { color: var(--color-ink); border-color: var(--color-border-2); }
+
+/* Divider */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+}
+.divider::before,
+.divider::after { content: ''; flex: 1; height: 1px; background: var(--color-border); }
+
+/* Search row */
+.input-search {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input-search:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-subtle);
+}
+.input-search::placeholder { color: var(--color-ink-muted); }
+.search-row { display: flex; gap: var(--space-2); }
+.search-row .input-search { flex: 1; min-width: 0; }
+
+/* OCR progress */
+.ocr-progress {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-paper-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.ocr-progress.visible { display: flex; }
+.ocr-bar-track { height: 4px; background: var(--color-paper-2); border-radius: 99px; overflow: hidden; }
+.ocr-bar-fill  { height: 100%; background: var(--color-accent); border-radius: 99px; transition: width 0.2s; width: 0%; }
+
+/* History panel */
+.history-panel-inner { padding: var(--space-2) 0; flex: 1; overflow-y: auto; }
+.history-empty {
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  line-height: 1.7;
+}
+.history-item {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background 0.12s, border-color 0.12s;
+}
+.history-item:last-child { border-bottom: none; }
+.history-item:hover  { background: var(--color-accent-subtle); border-left-color: var(--color-accent-dim); }
+.history-item.active { background: var(--color-accent-subtle); border-left-color: var(--color-accent); }
+.history-item-name { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+.history-item-meta { font-size: var(--text-xs); color: var(--color-ink-muted); margin-top: 2px; }
+
+/* ── Main panel ── */
+.main {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-paper);
+}
+
+/* Empty state */
+.main-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-8);
+  text-align: center;
+}
+.main-empty-icon {
+  width: 72px; height: 72px;
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.main-empty-icon svg { width: 36px; height: 36px; stroke: var(--color-accent); fill: none; stroke-width: 1.5; }
+.main-empty-title {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  font-style: normal;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+}
+.main-empty-sub { font-size: var(--text-sm); color: var(--color-ink-muted); max-width: 340px; line-height: 1.7; }
+
+/* Loading state */
+.main-loading {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+}
+.main-loading.visible { display: flex; }
+.spinner {
+  width: 40px; height: 40px;
+  border: 3px solid var(--color-border-2);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-label { font-size: var(--text-sm); color: var(--color-ink-muted); }
+
+/* Error state */
+.main-error {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-8);
+  text-align: center;
+}
+.main-error.visible { display: flex; }
+.error-icon {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: var(--color-neg-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.error-icon svg { width: 24px; height: 24px; stroke: var(--color-neg); fill: none; stroke-width: 2; }
+.error-title { font-size: var(--text-lg); font-weight: 600; font-style: normal; color: var(--color-ink); }
+.error-message { font-size: var(--text-sm); color: var(--color-ink-muted); max-width: 300px; line-height: 1.6; }
+
+/* ── Result panel ── */
+.result-panel { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+.result-panel.visible { display: flex; }
+
+.result-tabs {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+  padding: 0 var(--space-6);
+  gap: var(--space-1);
+  flex-shrink: 0;
+  height: 44px;
+}
+.result-tab {
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  background: transparent;
+  border: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.15s, border-color 0.15s;
+  white-space: nowrap;
+}
+.result-tab:hover  { color: var(--color-ink); }
+.result-tab.active { color: var(--color-accent); border-bottom-color: var(--color-accent); }
+
+.result-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* Detail */
+.detail-name {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+  line-height: 1.1;
+}
+.detail-brand  { font-size: var(--text-lg); color: var(--color-ink-muted); margin-top: var(--space-1); }
+.detail-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+
+/* Badges */
+.badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.badge-verified  { background: oklch(18% 0.07 155); color: oklch(65% 0.14 155); border: 1px solid oklch(30% 0.10 155); }
+.badge-manual    { background: var(--color-paper-3); color: var(--color-ink-muted); border: 1px solid var(--color-border); }
+.badge-red       { background: oklch(18% 0.08 15);  color: oklch(72% 0.14 15);  border: 1px solid oklch(32% 0.10 15); }
+.badge-white     { background: oklch(18% 0.06 90);  color: oklch(75% 0.10 90);  border: 1px solid oklch(30% 0.08 90); }
+.badge-rosé      { background: oklch(18% 0.08 350); color: oklch(72% 0.12 350); border: 1px solid oklch(30% 0.10 350); }
+.badge-sparkling { background: oklch(18% 0.05 220); color: oklch(68% 0.08 220); border: 1px solid oklch(30% 0.06 220); }
+.badge-dessert   { background: oklch(18% 0.08 70);  color: oklch(72% 0.12 70);  border: 1px solid oklch(30% 0.10 70); }
+.badge-allergen  { background: var(--color-neg-bg); color: var(--color-neg); border: 1px solid var(--color-neg-line); }
+
+/* Meta grid */
+.detail-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+.meta-item { display: flex; flex-direction: column; gap: 3px; }
+.meta-label { font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.04em; color: var(--color-ink-muted); text-transform: uppercase; }
+.meta-value { font-size: var(--text-sm); font-weight: 500; color: var(--color-ink); }
+
+/* Section title */
+.section-title {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-left: 2px solid var(--color-accent);
+  padding-left: var(--space-2);
+  color: var(--color-ink-muted);
+  margin-bottom: var(--space-3);
+  display: block;
+}
+
+/* Flavor chips */
+.flavor-notes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.flavor-chip {
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-line);
+  border-radius: 20px;
+  font-size: var(--text-xs);
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+/* Pairings */
+.pairing-list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pairing-tag {
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+}
+
+/* Ingredients / sommelier */
+.ingredients-text {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  line-height: 1.7;
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+.sommelier-notes {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-6);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  line-height: 1.75;
+  font-style: normal;
+}
+
+/* Allergen flags */
+.allergen-grid { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.allergen-flag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: 20px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.allergen-flag.present { background: var(--color-neg-bg); color: var(--color-neg); border: 1px solid var(--color-neg-line); }
+.allergen-flag.absent  { background: var(--color-paper-2); color: var(--color-ink-muted); border: 1px solid var(--color-border); }
+.allergen-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+/* Share card */
+.share-card {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  display: flex;
+  gap: var(--space-6);
+  align-items: flex-start;
+}
+.share-card-info { flex: 1; min-width: 0; }
+.share-card-name {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  font-style: normal;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-1);
+}
+.share-card-brand  { font-size: var(--text-sm); color: var(--color-ink-muted); margin-bottom: var(--space-3); }
+.share-card-facts  { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); }
+.share-card-fact   { font-size: var(--text-xs); color: var(--color-ink-muted); }
+.share-card-fact strong { color: var(--color-ink); }
+.share-card-allergens { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.share-card-allergen  {
+  font-size: 10px; font-weight: 600;
+  padding: 1px 6px; border-radius: 20px;
+  background: var(--color-neg-bg); color: var(--color-neg); border: 1px solid var(--color-neg-line);
+}
+.share-qr { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.share-qr img { width: 100px; height: 100px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); background: white; }
+.share-qr-label { font-size: var(--text-xs); color: var(--color-ink-muted); text-align: center; }
+.share-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: 600;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px var(--color-shadow);
   opacity: 0;
-  translate: -50% 8px;
+  transform: translateY(6px);
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
   pointer-events: none;
-  transition: opacity var(--dur-base) var(--ease-out), translate var(--dur-base) var(--ease-out);
 }
-.toast::before { content: ''; position: absolute; top: 8px; bottom: 8px; left: 9px; width: 6px; background: radial-gradient(circle, var(--color-leaf) 2px, transparent 2.5px) 0 0 / 6px 12px repeat-y; opacity: 0.6; }
-.toast.show { opacity: 1; translate: -50% 0; }
+.toast.show    { opacity: 1; transform: translateY(0); }
+.toast.success { background: var(--color-success); }
+.toast.error   { background: var(--color-danger); }
 
-::view-transition-group(lift) { animation-duration: 560ms; animation-timing-function: var(--ease-out); }
-::view-transition-old(lift), ::view-transition-new(lift) { height: 100%; object-fit: cover; }
+/* ── Mobile ── */
+@media (max-width: 768px) {
+  html, body { overflow: auto; height: auto; }
+  .app-shell { grid-template-columns: 1fr; height: auto; overflow: visible; }
+  .sidebar { border-right: none; border-bottom: 1px solid var(--color-border); max-height: 55vh; }
+  .main { overflow: visible; min-height: 60vh; }
+  .result-panel { overflow: visible; }
+  .result-panel.visible { overflow: visible; }
+  .result-scroll { overflow: visible; padding: var(--space-4); }
+  .detail-meta-grid { grid-template-columns: 1fr 1fr; }
+  .result-tabs { padding: 0 var(--space-4); }
+  .share-card { flex-direction: column; }
+  .share-actions .btn-primary,
+  .share-actions .btn-ghost { flex: 1 1 100%; text-align: center; }
+}
 
-@media (min-width: 960px) {
-  .table { grid-template-columns: 360px minmax(0, 1fr); padding: var(--space-6) var(--space-8) 120px; column-gap: var(--space-10); }
-  .bottle-col { grid-column: 1; grid-row: 2; position: sticky; top: var(--space-4); }
-  .leaf-col { grid-column: 2; grid-row: 2 / span 2; }
-  .pocket { grid-column: 1; grid-row: 3; }
-  .table { grid-template-rows: auto auto 1fr; }
-  .back { grid-column: 2; grid-row: 1; }
-  .folio { grid-column: 1; grid-row: 1; }
-  .leaf { padding: var(--space-10) var(--space-10) var(--space-12) 64px; }
-  .post { left: 20px; }
+@media (max-width: 414px) {
+  .detail-meta-grid { grid-template-columns: 1fr 1fr; }
+  .result-scroll { padding: var(--space-3); }
 }
-@media (max-width: 959px) {
-  .leaf { padding: var(--space-6) var(--space-4) var(--space-8) var(--space-8); }
-  .main-empty { grid-template-columns: 1fr; gap: var(--space-6); padding-top: 96px; }
-  .empty-slot { max-width: 260px; aspect-ratio: 4 / 3; }
-  .result-panel.visible { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
-  .table-card { flex-direction: column; }
-  .post { left: 8px; }
-}
-@media print {
-  body { background: #fff; }
-  body * { visibility: hidden; }
-  #table-card, #table-card * { visibility: visible; }
-  #table-card { position: fixed; left: 0; top: 0; width: 100%; background: #fff; color: #000; box-shadow: none; }
-  .tc-qr img { border: 0; }
-}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .spinner { animation: none; }
 }
 </style>
 </head>
 <body>
 
-<div class="table">
+<nav class="nav" id="main-nav" aria-label="Application navigation">
+  <span class="nav-logo">VINUM<span>.</span></span>
+  <span class="nav-breadcrumb">Wine Label Scanner</span>
+  <span class="nav-status"><span class="nav-dot" aria-hidden="true"></span>Ready</span>
+  <a href="../index.html" class="nav-back" aria-label="Back to all apps">← All Apps</a>
+</nav>
 
-  <header class="folio">
-    <p class="wordmark">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h16L2 18z"/><path d="M22 22H6l16-16z" opacity="0.45"/></svg>
-      <span>Label book</span>
-    </p>
-  </header>
-  <a href="../00-homepage/" class="back">All apps</a>
+<div class="app-shell">
 
-  <section class="bottle-col" aria-label="Label intake">
-    <div class="bottle">
-      <svg class="bottle-top" viewBox="0 0 330 190" aria-hidden="true">
-        <path class="glass" d="M128 0 H202 V70 C202 122 330 112 330 190 H0 C0 112 128 122 128 70 Z"/>
-        <rect class="foil" x="122" y="0" width="86" height="64" rx="3"/>
-        <rect class="foil-lip" x="119" y="56" width="92" height="9" rx="2"/>
-        <rect class="shine" x="132" y="4" width="8" height="52"/>
-      </svg>
-      <div class="bottle-body">
-        <div class="bottle-label" id="bottle-label">
-          <div class="film" aria-hidden="true"><i></i></div>
+  <!-- Sidebar -->
+  <aside class="sidebar" aria-label="Scanner controls">
+    <div class="panel-eyebrow">Scanner</div>
 
-          <div id="drop-zone" class="slot" role="button" tabindex="0">
-            <span class="slot-mark tl"></span><span class="slot-mark tr"></span><span class="slot-mark bl"></span><span class="slot-mark br"></span>
-            <span id="drop-title">Drop a label photo, or choose one</span>
-          </div>
-          <input type="file" id="label-file-input" class="sr-only" tabindex="-1" accept="image/jpeg,image/png,image/webp,image/gif" aria-labelledby="drop-title">
-
-          <div class="label-photo" id="label-preview">
-            <div class="photo-wrap" id="photo-wrap">
-              <img id="label-preview-img" alt="Photo of the wine label you chose" width="300" height="150">
-              <div class="film" aria-hidden="true"><i></i></div>
-            </div>
-            <div class="photo-actions">
-              <button class="btn-primary" id="btn-scan-ocr" type="button">Read this label</button>
-              <button class="btn-text btn-muted" id="btn-clear-label" type="button">Remove photo</button>
-            </div>
-          </div>
-
-          <div class="ocr" id="ocr-progress" aria-live="polite">
-            <div id="ocr-status-text">Reading label text</div>
-            <div class="ocr-track"><div class="ocr-fill" id="ocr-bar" role="progressbar" aria-label="Reading label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Reading label, 0%"></div></div>
-          </div>
-
-          <p class="or-rule" aria-hidden="true">or write it down</p>
-
-          <div class="sentence" role="group" aria-label="Find a wine by name">
-            <div class="s-row">
-              <label for="manual-search">Find</label>
-              <input type="search" id="manual-search" placeholder="producer and cuvée" autocomplete="off" spellcheck="false">
-            </div>
-            <div class="s-row">
-              <span id="vintage-label">vintage</span>
-              <span class="spin">
-                <button type="button" id="vintage-down" tabindex="-1" aria-hidden="true">&minus;</button>
-                <span class="spin-val" id="vintage-spin" role="spinbutton" tabindex="0" aria-labelledby="vintage-label" aria-valuemin="1900" aria-valuetext="non-vintage">non-vintage</span>
-                <button type="button" id="vintage-up" tabindex="-1" aria-hidden="true">+</button>
-              </span>
-            </div>
-            <button class="btn-primary" id="btn-manual-search" type="button">Find this wine</button>
-          </div>
-        </div>
-      </div>
+    <div class="sidebar-tabs" role="tablist">
+      <button class="sidebar-tab active" role="tab" data-stab="scan" aria-selected="true">Scan Label</button>
+      <button class="sidebar-tab" role="tab" data-stab="history" aria-selected="false">History</button>
     </div>
-  </section>
 
-  <main class="leaf-col" aria-label="Album leaf">
-    <div class="leaf" id="leaf">
-      <span class="post" aria-hidden="true"></span><span class="post" aria-hidden="true"></span><span class="post" aria-hidden="true"></span>
-      <div class="leaf-body">
+    <!-- Scan panel -->
+    <div class="sidebar-panel active" id="stab-scan">
+      <div class="scan-block">
 
-        <div class="main-empty" id="main-empty">
-          <div class="empty-slot" aria-hidden="true">
-            <span class="pc tl"></span><span class="pc tr"></span><span class="pc bl"></span><span class="pc br"></span>
-            <span>front label</span>
+        <div>
+          <span class="field-label">Upload a label photo</span>
+          <div class="drop-zone" id="drop-zone" role="button" tabindex="0" aria-label="Upload wine label image — click or drag an image here">
+            <div class="drop-zone-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </div>
+            <div class="drop-zone-title">Drop label image here</div>
+            <div class="drop-zone-sub">or click to browse — JPG, PNG, WEBP</div>
           </div>
-          <div>
-            <h2 class="empty-title">The first lift goes on this page</h2>
-            <ol class="margin-steps" role="list">
-              <li><svg class="leader" viewBox="0 0 44 2" aria-hidden="true"><path d="M0 1 H44"/></svg><span>Photograph the front label.</span></li>
-              <li><svg class="leader" viewBox="0 0 44 2" aria-hidden="true"><path d="M0 1 H44"/></svg><span>We read producer and vintage.</span></li>
-              <li><svg class="leader" viewBox="0 0 44 2" aria-hidden="true"><path d="M0 1 H44"/></svg><span>The table card prints from this page.</span></li>
-            </ol>
+          <input type="file" id="label-file-input" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Choose label image file">
+        </div>
+
+        <!-- Preview -->
+        <div class="label-preview" id="label-preview">
+          <img class="label-preview-img" id="label-preview-img" alt="Uploaded wine label preview">
+          <div class="label-preview-actions">
+            <button class="btn-primary" id="btn-scan-ocr">Scan Label</button>
+            <button class="btn-ghost" id="btn-clear-label">Clear</button>
           </div>
         </div>
 
-        <div class="main-loading" id="main-loading" aria-live="polite">
-          <div class="ghost-wrap">
-            <span class="pc tl"></span><span class="pc tr"></span><span class="pc bl"></span><span class="pc br"></span>
-            <div class="ghost-label" aria-hidden="true"><i></i></div>
-          </div>
-          <p class="loading-label" id="loading-label">Lifting the label</p>
+        <!-- OCR progress -->
+        <div class="ocr-progress" id="ocr-progress" aria-live="polite" aria-label="OCR scanning progress">
+          <div id="ocr-status-text">Reading label text…</div>
+          <div class="ocr-bar-track"><div class="ocr-bar-fill" id="ocr-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
         </div>
 
-        <div class="main-error" id="main-error" role="alert">
-          <div class="error-slip">
-            <h2 class="error-title" id="error-title">Open Food Facts didn't answer</h2>
-            <p class="error-message" id="error-message">Check your connection and try again.</p>
-            <button class="btn-primary" id="btn-error-retry" type="button">Try again</button>
-          </div>
-        </div>
+        <div class="divider">or search by name</div>
 
-        <div class="result-panel" id="result-panel" role="region" aria-label="Lifted label">
-          <header class="leaf-head" id="leaf-head"></header>
-          <section id="rtab-detail" data-rtab="detail" tabindex="-1" aria-labelledby="h-detail"></section>
-          <section id="rtab-allergens" data-rtab="allergens" tabindex="-1" aria-labelledby="h-allergens"></section>
-          <section id="rtab-share" data-rtab="share" tabindex="-1" aria-labelledby="h-share"></section>
-          <footer class="leaf-foot" id="leaf-foot"></footer>
+        <div>
+          <span class="field-label">Wine name or producer</span>
+          <div class="search-row">
+            <input type="search" id="manual-search" class="input-search" placeholder="e.g. Château Margaux 2015" autocomplete="off" aria-label="Search wine by name, producer, or vintage">
+            <button class="btn-primary" id="btn-manual-search" aria-label="Search wine">Go</button>
+          </div>
         </div>
 
       </div>
     </div>
+
+    <!-- History panel -->
+    <div class="sidebar-panel" id="stab-history">
+      <div class="history-panel-inner" id="history-list" aria-label="Scan history" aria-live="polite">
+        <div class="history-empty" id="history-empty">No scans yet.<br>Scan a label to get started.</div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- Main panel -->
+  <main class="main" aria-label="Wine information">
+
+    <!-- Empty state -->
+    <div class="main-empty" id="main-empty">
+      <div class="main-empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+      </div>
+      <h1 class="main-empty-title">Scan a wine label</h1>
+      <p class="main-empty-sub">Upload a label photo or type a wine name. The scanner extracts producer and vintage via OCR, looks up Open Food Facts, then surfaces tasting notes, allergen flags, and a guest-shareable card.</p>
+    </div>
+
+    <!-- Loading state -->
+    <div class="main-loading" id="main-loading" aria-live="polite" aria-label="Loading">
+      <div class="spinner" aria-hidden="true"></div>
+      <div class="loading-label" id="loading-label">Looking up wine data…</div>
+    </div>
+
+    <!-- Error state -->
+    <div class="main-error" id="main-error" role="alert" aria-live="assertive">
+      <div class="error-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      </div>
+      <div class="error-title" id="error-title">Lookup failed</div>
+      <p class="error-message" id="error-message">Could not find wine data. Try searching by name instead.</p>
+      <button class="btn-ghost" id="btn-error-retry" style="margin-top:var(--space-2)">Try again</button>
+    </div>
+
+    <!-- Result panel -->
+    <div class="result-panel" id="result-panel" role="region" aria-label="Wine scan result">
+      <div class="result-tabs" role="tablist">
+        <button class="result-tab active" role="tab" data-rtab="detail" aria-selected="true">Wine Info</button>
+        <button class="result-tab" role="tab" data-rtab="allergens" aria-selected="false">Allergens</button>
+        <button class="result-tab" role="tab" data-rtab="share" aria-selected="false">Share Card</button>
+      </div>
+      <div class="result-scroll" id="rtab-detail" role="tabpanel" aria-labelledby="tab-detail"></div>
+      <div class="result-scroll" id="rtab-allergens" role="tabpanel" aria-labelledby="tab-allergens" style="display:none;"></div>
+      <div class="result-scroll" id="rtab-share" role="tabpanel" aria-labelledby="tab-share" style="display:none;"></div>
+    </div>
+
   </main>
-
-  <section class="pocket" aria-labelledby="pocket-h">
-    <h2 id="pocket-h">Back pocket</h2>
-    <p class="history-empty" id="history-empty">No lifts yet</p>
-    <div class="history-list" id="history-list" role="listbox" aria-labelledby="pocket-h" hidden></div>
-  </section>
-
 </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
 function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
 
 'use strict';
 
+// ── State ────────────────────────────────────────────────────
 let currentResult = null;
+let currentResultTab = 'detail';
 let pendingFile = null;
 let errorRetryFn = null;
-let vintage = null;
-let dropNewSlip = false;
-let recolourTimer;
 
-const YEAR = new Date().getFullYear();
-const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-
+// ── Scan History (localStorage) ──────────────────────────────
 const scanHistory = (() => {
   const KEY = 'vinum_scan_history_v2';
   const get = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
@@ -572,46 +763,42 @@ const scanHistory = (() => {
       if (list.length > 20) list.length = 20;
       save(list);
     },
-    update(result) {
-      save(get().map(e => (e.id === result.id ? { ...result, scannedAt: e.scannedAt } : e)));
-    },
   };
 })();
 
+// ── Toast ────────────────────────────────────────────────────
 let toastTimer;
 function toast(msg, type) {
-  const el = $('toast');
-  const isError = type === 'error';
-  el.setAttribute('role', isError ? 'alert' : 'status');
-  el.setAttribute('aria-live', isError ? 'assertive' : 'polite');
+  const el = document.getElementById('toast');
   el.textContent = msg;
   el.className = 'toast show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 3500);
 }
 
+// ── UI state ─────────────────────────────────────────────────
 function showState(state) {
-  $('main-empty').style.display = state === 'empty' ? '' : 'none';
-  $('main-loading').classList.toggle('visible', state === 'loading');
-  $('main-error').classList.toggle('visible', state === 'error');
-  $('result-panel').classList.toggle('visible', state === 'result');
+  document.getElementById('main-empty').style.display   = state === 'empty'   ? '' : 'none';
+  document.getElementById('main-loading').classList.toggle('visible', state === 'loading');
+  document.getElementById('main-error').classList.toggle('visible',   state === 'error');
+  document.getElementById('result-panel').classList.toggle('visible', state === 'result');
 }
 
 function setLoadingLabel(text) {
-  $('loading-label').textContent = reduceMotion() ? 'Lifting the label' : text;
+  document.getElementById('loading-label').textContent = text;
 }
 
-function setBurnish(on) {
-  $('bottle-label').classList.toggle('burnishing', on);
-}
+// ── HTML escape ───────────────────────────────────────────────
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
+// ── Allergen definitions ──────────────────────────────────────
 const ALLERGENS = [
   { key:'sulfites',   label:'Sulfites',         keywords:['sulfit','sulfite','sulphite','so2','e220','e221','e222','e223','e224','e225','e226','e227','e228'] },
-  { key:'milk',       label:'Milk and casein',  keywords:['milk','casein','lactose','dairy','lait','caséine'] },
-  { key:'eggs',       label:'Eggs and albumin', keywords:['egg ','albumin','oeuf','albumine'] },
-  { key:'isinglass',  label:'Isinglass (fish)', keywords:['isinglass','colle de poisson'] },
-  { key:'gelatin',    label:'Gelatin',          keywords:['gelatin','gélatine'] },
-  { key:'gluten',     label:'Gluten',           keywords:['gluten','wheat','barley'] },
+  { key:'milk',       label:'Milk / Casein',     keywords:['milk','casein','lactose','dairy','lait','caséine'] },
+  { key:'eggs',       label:'Eggs / Albumin',    keywords:['egg ','albumin','oeuf','albumine'] },
+  { key:'isinglass',  label:'Isinglass (fish)',  keywords:['isinglass','colle de poisson'] },
+  { key:'gelatin',    label:'Gelatin',           keywords:['gelatin','gélatine'] },
+  { key:'gluten',     label:'Gluten',            keywords:['gluten','wheat','barley'] },
 ];
 
 function parseAllergens(product) {
@@ -624,6 +811,7 @@ function parseAllergens(product) {
   return ALLERGENS.map(a => ({ ...a, present: a.keywords.some(k => src.includes(k)) }));
 }
 
+// ── Infer wine style from OFF categories ──────────────────────
 function inferStyle(product) {
   const cat = (product.categories || '').toLowerCase();
   if (/sparkling|champagne|prosecco|cava|crémant|cremant|sekt/.test(cat)) return 'sparkling';
@@ -634,45 +822,46 @@ function inferStyle(product) {
   return null;
 }
 
-const COLOURS = ['red', 'white', 'rosé', 'sparkling', 'dessert', 'default'];
-const COLOUR_WORD = { red: 'Red', white: 'White', 'rosé': 'Rosé', sparkling: 'Sparkling', dessert: 'Dessert', default: 'Not on record' };
-const STYLE_NOUN = { red: 'red', white: 'white', 'rosé': 'rosé', sparkling: 'sparkling wine', dessert: 'dessert wine' };
-const BAND = { red: 'var(--wine-red)', white: 'var(--wine-white)', 'rosé': 'var(--wine-rose)', sparkling: 'var(--wine-sparkling)', dessert: 'var(--wine-dessert)' };
-
+// ── Style-derived tasting notes + pairings ────────────────────
 const NOTES_MAP = {
   red:      ['dark cherry', 'cassis', 'oak', 'spice', 'earthy tannins'],
   white:    ['citrus', 'stone fruit', 'mineral', 'crisp acidity', 'floral'],
   rosé:     ['red berries', 'watermelon', 'floral', 'dry finish'],
   sparkling:['brioche', 'citrus', 'green apple', 'fine bubbles', 'mineral'],
   dessert:  ['honey', 'apricot', 'vanilla', 'botrytis', 'rich sweetness'],
+  default:  ['complex', 'balanced', 'layered', 'elegant'],
 };
 const PAIRINGS_MAP = {
-  red:      ['grilled red meats', 'aged cheese', 'lamb', 'mushroom risotto', 'venison'],
-  white:    ['seafood', 'white fish', 'chicken', 'soft cheeses', 'salads'],
-  rosé:     ['charcuterie', 'light pasta', 'grilled fish', 'summer salads'],
-  sparkling:['oysters', 'caviar', 'light starters', 'sushi', 'aperitivo'],
-  dessert:  ['blue cheese', 'foie gras', 'fruit tarts', 'dark chocolate'],
+  red:      ['Grilled red meats', 'Aged cheese', 'Lamb', 'Mushroom risotto', 'Venison'],
+  white:    ['Seafood', 'White fish', 'Chicken', 'Soft cheeses', 'Salads'],
+  rosé:     ['Charcuterie', 'Light pasta', 'Grilled fish', 'Summer salads'],
+  sparkling:['Oysters', 'Caviar', 'Light starters', 'Sushi', 'Aperitivo'],
+  dessert:  ['Blue cheese', 'Foie gras', 'Fruit tarts', 'Dark chocolate'],
+  default:  ['Versatile food pairing — check producer recommendations'],
 };
-const notesOf = r => NOTES_MAP[r.style] || [];
-const pairingsOf = r => PAIRINGS_MAP[r.style] || [];
-const firstOrigin = s => String(s || '').split(',')[0].trim();
-const knownText = v => (v && v !== '—' ? String(v).trim() : '');
 
+// ── Build result object ───────────────────────────────────────
 function buildResult(product, query) {
-  const inferred = inferStyle(product);
+  const style = inferStyle(product) || 'default';
+  const allergens = parseAllergens(product);
+  const additives = (product.additives_tags || []).map(t => t.replace(/^en:/,'').toUpperCase());
   const vintageMatch = (query + ' ' + (product.product_name || '')).match(/\b(19|20)\d{2}\b/);
+
   return {
     id: product._id || product.id || ('result-' + Date.now()),
     name: product.product_name || query,
-    brand: knownText(product.brands),
-    quantity: knownText(product.quantity),
-    origin: firstOrigin(product.origins || product.countries_tags?.[0]?.replace('en:', '')),
-    style: inferred || 'default',
-    styleSource: inferred ? 'record' : 'none',
-    vintage: vintageMatch ? vintageMatch[0] : '',
-    allergens: parseAllergens(product),
-    additives: (product.additives_tags || []).map(t => t.replace(/^en:/, '').toUpperCase()),
+    brand: product.brands || '—',
+    quantity: product.quantity || '—',
+    categories: product.categories || '—',
+    origins: product.origins || product.countries_tags?.[0]?.replace('en:','') || '—',
+    style,
+    vintage: vintageMatch ? vintageMatch[0] : '—',
+    allergens,
+    additives,
+    notes: NOTES_MAP[style] || NOTES_MAP.default,
+    pairings: PAIRINGS_MAP[style] || PAIRINGS_MAP.default,
     ingredients: product.ingredients_text || '',
+    labels: product.labels || '',
     verified: true,
     query,
   };
@@ -683,100 +872,73 @@ function buildFallbackResult(query) {
   return {
     id: 'manual-' + Date.now(),
     name: query,
-    brand: '',
-    quantity: '',
-    origin: '',
+    brand: '—',
+    quantity: '—',
+    categories: 'Wine',
+    origins: '—',
     style: 'default',
-    styleSource: 'none',
-    vintage: vintageMatch ? vintageMatch[0] : '',
+    vintage: vintageMatch ? vintageMatch[0] : '—',
     allergens: ALLERGENS.map(a => ({ ...a, present: false })),
     additives: [],
+    notes: NOTES_MAP.default,
+    pairings: PAIRINGS_MAP.default,
     ingredients: '',
+    labels: '',
     verified: false,
     query,
   };
 }
 
+// ── Open Food Facts lookup ────────────────────────────────────
 async function searchOFF(query) {
   const params = new URLSearchParams({
-    q: query,
+    search_terms: query,
+    search_simple: '1',
+    action: 'process',
+    json: '1',
     page_size: '5',
-    fields: 'product_name,brands,quantity,categories,allergens,allergens_tags,additives_tags,ingredients_text,labels,origins,countries_tags,code',
+    fields: 'product_name,brands,quantity,categories,allergens,allergens_tags,additives_tags,ingredients_text,labels,origins,countries_tags,_id',
   });
-  const res = await fetch('https://search.openfoodfacts.org/search?' + params, { signal: AbortSignal.timeout(8000) });
+  const res = await fetch('https://world.openfoodfacts.org/cgi/search.pl?' + params);
   if (!res.ok) throw new Error('Open Food Facts returned HTTP ' + res.status);
   const data = await res.json();
-  const text = v => [].concat(v || []).map(x => String(x).replace(/^\w\w:/, '').replace(/-/g, ' ')).join(', ');
-  return (data.hits || []).filter(p => p.product_name).map(p => ({
-    ...p,
-    _id: p.code,
-    brands: text(p.brands),
-    categories: text(p.categories),
-    labels: text(p.labels),
-    origins: text(p.origins),
-    allergens: text(p.allergens),
-  }));
-}
-
-function lift(update) {
-  const from = $('bottle-label');
-  if (!document.startViewTransition || reduceMotion()) { update(); return; }
-  from.style.viewTransitionName = 'lift';
-  const vt = document.startViewTransition(() => {
-    from.style.viewTransitionName = '';
-    update();
-    const to = $('mounted-label');
-    if (to) to.style.viewTransitionName = 'lift';
-  });
-  vt.finished.finally(() => {
-    const to = $('mounted-label');
-    if (to) to.style.viewTransitionName = '';
-  });
-}
-
-let freshTimer;
-function present(result, message, type) {
-  currentResult = result;
-  scanHistory.add(result);
-  dropNewSlip = true;
-  lift(() => {
-    setBurnish(false);
-    renderResult(result);
-    renderHistory();
-    showState('result');
-    const panel = $('result-panel');
-    panel.classList.add('fresh');
-    clearTimeout(freshTimer);
-    freshTimer = setTimeout(() => panel.classList.remove('fresh'), 2000);
-  });
-  toast(message, type);
-  if (matchMedia('(max-width: 959px)').matches) {
-    $('leaf').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
-  }
+  return (data.products || []).filter(p => p.product_name);
 }
 
 async function lookupWine(query) {
   showState('loading');
-  setBurnish(true);
-  setLoadingLabel('Burnishing the film');
+  setLoadingLabel('Searching Open Food Facts…');
   errorRetryFn = () => lookupWine(query);
 
   try {
     const products = await searchOFF(query);
+
     if (!products.length) {
-      present(buildFallbackResult(query), 'Not on Open Food Facts. Showing what you typed.');
+      const result = buildFallbackResult(query);
+      currentResult = result;
+      scanHistory.add(result);
+      renderResult(result);
+      renderHistory();
+      showState('result');
+      toast('No Open Food Facts record found — showing style-based data');
       return;
     }
-    present(buildResult(products[0], query), 'Label lifted', 'success');
+
+    const result = buildResult(products[0], query);
+    currentResult = result;
+    scanHistory.add(result);
+    renderResult(result);
+    renderHistory();
+    showState('result');
+    toast('Wine data loaded', 'success');
   } catch (err) {
-    setBurnish(false);
     showState('error');
-    $('error-title').textContent = "Open Food Facts didn't answer";
-    const timedOut = err.name === 'AbortError' || err.name === 'TimeoutError';
-    $('error-message').textContent = (timedOut ? 'The lookup took too long' : err.message.charAt(0).toUpperCase() + err.message.slice(1)) + '. Check your connection and try again.';
+    document.getElementById('error-title').textContent = 'Lookup failed';
+    document.getElementById('error-message').textContent = err.message + '. Check your connection and try again.';
   }
 }
 
+// ── Lazy-load Tesseract.js ────────────────────────────────────
 let tesseractLoaded = false;
 async function loadTesseract() {
   if (tesseractLoaded || window.Tesseract) { tesseractLoaded = true; return; }
@@ -789,57 +951,52 @@ async function loadTesseract() {
   });
 }
 
-function setOcrProgress(pct, text) {
-  const bar = $('ocr-bar');
-  bar.style.transform = 'scaleX(' + pct / 100 + ')';
-  bar.setAttribute('aria-valuenow', String(pct));
-  bar.setAttribute('aria-valuetext', 'Reading label, ' + pct + '%');
-  if (text) $('ocr-status-text').textContent = text;
-}
-
+// ── OCR ───────────────────────────────────────────────────────
 async function runOCR(file) {
-  const progress = $('ocr-progress');
-  const scanBtn = $('btn-scan-ocr');
-  const photo = $('photo-wrap');
+  const progress = document.getElementById('ocr-progress');
+  const bar = document.getElementById('ocr-bar');
+  const statusText = document.getElementById('ocr-status-text');
+  const scanBtn = document.getElementById('btn-scan-ocr');
 
   progress.classList.add('visible');
-  photo.classList.add('burnishing');
   scanBtn.disabled = true;
-  setOcrProgress(0, 'Reading label text');
-
-  const finish = () => {
-    progress.classList.remove('visible');
-    photo.classList.remove('burnishing');
-    scanBtn.disabled = false;
-  };
+  bar.style.width = '0%';
+  bar.setAttribute('aria-valuenow', '0');
 
   try {
-    setLoadingLabel('Loading the reader');
+    setLoadingLabel('Loading OCR engine…');
     await loadTesseract();
 
     const result = await Tesseract.recognize(file, 'eng', {
       logger: m => {
         if (m.status === 'recognizing text') {
           const pct = Math.round((m.progress || 0) * 100);
-          setOcrProgress(pct, 'Reading label text, ' + pct + '%');
+          bar.style.width = pct + '%';
+          bar.setAttribute('aria-valuenow', String(pct));
+          statusText.textContent = 'Reading label text… ' + pct + '%';
         } else if (m.status) {
-          $('ocr-status-text').textContent = m.status.charAt(0).toUpperCase() + m.status.slice(1);
+          statusText.textContent = m.status.charAt(0).toUpperCase() + m.status.slice(1) + '…';
         }
       },
     });
 
     const raw = (result.data && result.data.text) ? result.data.text : '';
     const query = cleanOCRText(raw);
-    if (!query) throw new Error('Could not read text from this image. Try a clearer photo or write the wine down instead');
 
-    finish();
-    toast('Label read. Looking it up.');
+    if (!query) {
+      throw new Error('Could not read text from this image. Try a clearer photo or use manual search below.');
+    }
+
+    progress.classList.remove('visible');
+    scanBtn.disabled = false;
+    toast('Text extracted — looking up wine data…');
     await lookupWine(query);
   } catch (err) {
-    finish();
+    progress.classList.remove('visible');
+    scanBtn.disabled = false;
     showState('error');
-    $('error-title').textContent = "The label wouldn't read";
-    $('error-message').textContent = err.message || 'Could not extract text from the image.';
+    document.getElementById('error-title').textContent = 'OCR failed';
+    document.getElementById('error-message').textContent = err.message || 'Could not extract text from image.';
     errorRetryFn = null;
   }
 }
@@ -851,214 +1008,209 @@ function cleanOCRText(raw) {
   return lines.slice(0, 3).join(' ').slice(0, 120).trim();
 }
 
+// ── Sommelier note ────────────────────────────────────────────
 function buildSommelierNote(r) {
-  const known = r.style !== 'default';
-  const parts = [];
-  if (known || r.origin) {
-    const kind = [r.vintage, known ? STYLE_NOUN[r.style] : 'wine'].filter(Boolean).join(' ');
-    parts.push('Set down as a ' + kind + (r.origin ? ' from ' + r.origin : '') + '.');
-  }
-  const pairs = pairingsOf(r).slice(0, 2);
-  if (pairs.length) parts.push('Serve with ' + pairs.join(' or ') + '.');
-  if (r.allergens.some(a => a.key === 'sulfites' && a.present)) parts.push('Contains sulfites, so mention it to guests who ask.');
-  return parts.join(' ');
+  const styleDesc = {
+    red:      'a structured red wine with complex fruit character and firm tannins',
+    white:    'a crisp, aromatic white wine with vibrant acidity and elegant minerality',
+    rosé:     'a delicate rosé with fresh berry character and a clean, dry finish',
+    sparkling:'an effervescent wine with fine bubbles, fresh citrus, and celebratory character',
+    dessert:  'a luscious dessert wine with concentrated sweetness balanced by refreshing acidity',
+    default:  'a wine with characteristic depth and balance from its origin',
+  }[r.style] || 'an expressive wine';
+
+  const vintage = r.vintage !== '—' ? ' (' + r.vintage + ')' : '';
+  const origin = r.origins !== '—' ? ' from ' + r.origins.split(',')[0].trim() : '';
+  const pairStr = r.pairings.slice(0, 2).join(' and ').toLowerCase();
+  const noteStr = r.notes.slice(0, 3).join(', ');
+  const sulfiteFlag = r.allergens.find(a => a.key === 'sulfites' && a.present);
+
+  return r.name + vintage + ' is ' + styleDesc + origin + '. Expect notes of ' + noteStr + ' on the palate. Ideal for pairing with ' + pairStr + '. ' + (sulfiteFlag ? 'Contains sulfites — advise guests with sulfite sensitivity.' : 'No major allergens detected in available product data.');
 }
 
-const leaderSvg = i => `<svg class="leader" viewBox="0 0 44 2" aria-hidden="true" style="--i:${i}"><path d="M0 1 H44" pathLength="1"/></svg>`;
-const cornersHtml = () => ['tl', 'tr', 'bl', 'br'].map((c, n) => `<span class="pc ${c}" style="--n:${n}"></span>`).join('');
-
+// ── Render result ─────────────────────────────────────────────
 function renderResult(r) {
-  const known = r.style !== 'default';
-  const date = new Date(r.scannedAt || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const sourceNote = known ? `typical for a ${STYLE_NOUN[r.style]}, ${r.styleSource === 'set' ? 'set by you' : 'from the record'}` : '';
-  const notes = notesOf(r);
-  const pairings = pairingsOf(r);
-  const note = buildSommelierNote(r);
+  switchResultTab('detail');
+  const presentAllergens = r.allergens.filter(a => a.present);
 
-  $('leaf-head').innerHTML = `
-    <p class="pencil-date">${esc(date)}</p>
-    <p class="pencil-query">${esc(r.query)}</p>
-  `;
-
-  const recordLine = !r.verified
-    ? ''
-    : known
-      ? (r.styleSource === 'set' ? 'From the Open Food Facts record. Colour in glass set by you.' : 'From the Open Food Facts record.')
-      : 'From the Open Food Facts record. It gives no colour.';
-
-  const bandHtml = known
-    ? `<div class="band ${r.style === 'sparkling' ? 'sparkling' : ''}" style="--band:${BAND[r.style]}"></div>`
-    : '<div class="band unknown"></div>';
-
-  const pencil = known
-    ? `<li class="pencil-note" style="--i:0">${leaderSvg(0)}<div><h3>Nose</h3><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul><span class="note-src">${esc(sourceNote)}</span></div></li>
-       <li class="pencil-note" style="--i:1">${leaderSvg(1)}<div><h3>With</h3><ul>${pairings.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div></li>`
-    : `<li class="pencil-note plain" style="--i:0">${leaderSvg(0)}<div>${r.verified ? 'Set the colour in glass for typical notes.' : 'Not on Open Food Facts. Set the colour in glass for typical notes.'}</div></li>`;
-
-  const radios = COLOURS.map((c, i) => {
-    const checked = r.style === c;
-    return `<button type="button" role="radio" class="swatch ${c === 'default' ? 'unknown' : c}" data-colour="${c}" aria-checked="${checked}" tabindex="${checked ? 0 : -1}" style="--sw:${BAND[c] || 'transparent'}"><span class="glass" aria-hidden="true"></span><span>${COLOUR_WORD[c]}</span></button>`;
-  }).join('');
-
-  $('rtab-detail').innerHTML = `
-    <div class="mounted" id="mounted-label">
-      ${cornersHtml()}
-      <article class="label-card">
-        ${bandHtml}
-        <div class="label-body">
-          ${r.brand ? `<p class="l-brand">${esc(r.brand)}</p>` : ''}
-          <h1 class="l-name" id="h-detail">${esc(r.name)}</h1>
-          ${r.vintage && !r.name.includes(r.vintage) ? `<p class="l-vintage">${esc(r.vintage)}</p>` : ''}
-          ${known || r.origin || r.quantity ? '<span class="l-rule"></span>' : ''}
-          ${known ? `<p class="l-style">${esc(COLOUR_WORD[r.style])}</p>` : ''}
-          ${r.origin ? `<p class="l-origin">${esc(r.origin)}</p>` : ''}
-          ${r.quantity ? `<p class="l-qty">${esc(r.quantity)}</p>` : ''}
-        </div>
-      </article>
+  // Wine Info tab
+  document.getElementById('rtab-detail').innerHTML = `
+    <div>
+      <h1 class="detail-name">${esc(r.name)}</h1>
+      <div class="detail-brand">${esc(r.brand)}</div>
+      <div class="detail-badges">
+        ${r.verified ? '<span class="badge badge-verified">Verified</span>' : '<span class="badge badge-manual">No record found</span>'}
+        ${r.style !== 'default' ? `<span class="badge badge-${r.style === 'rosé' ? 'rosé' : r.style}">${r.style.charAt(0).toUpperCase() + r.style.slice(1)}</span>` : ''}
+        ${presentAllergens.length ? `<span class="badge badge-allergen">Contains allergens</span>` : ''}
+      </div>
     </div>
-    ${recordLine ? `<p class="record-line">${esc(recordLine)}</p>` : ''}
-    <ul class="pencil-notes">${pencil}</ul>
-    <div class="colour">
-      <h3 id="colour-h">Colour in glass</h3>
-      <div class="swatches" role="radiogroup" aria-labelledby="colour-h">${radios}</div>
-    </div>
-    ${note ? `<p class="sommelier" style="--i:2">${esc(note)}</p>` : ''}
-  `;
 
-  const rows = r.verified
-    ? r.allergens.map(a => `<div><dt>${esc(a.label)}</dt><dd>${a.present ? '<span class="stamp">Contains</span>' : 'not listed'}</dd></div>`).join('')
-    : '';
-  $('rtab-allergens').innerHTML = `
-    <h2 id="h-allergens">Back label</h2>
-    <div class="back-label">
-      ${cornersHtml()}
-      ${r.verified
-        ? `<dl class="contain">${rows}</dl>`
-        : '<p class="bl-text">No product record, so nothing is listed here. Read the bottle\'s own back label before advising guests.</p>'}
-      ${r.additives.length ? `<p class="bl-text"><span class="bl-k">Additives:</span> ${r.additives.map(esc).join(', ')}</p>` : ''}
-      ${r.ingredients
-        ? `<p class="bl-text"><span class="bl-k">Ingredients:</span> ${esc(r.ingredients)}</p>`
-        : (r.verified ? '<p class="bl-text">Ingredient list not available for this product in Open Food Facts.</p>' : '')}
-      <p class="bl-note">Allergen data comes from Open Food Facts product records. Always check the physical label before advising guests.</p>
+    <div class="detail-meta-grid">
+      <div class="meta-item">
+        <span class="meta-label">Vintage</span>
+        <span class="meta-value">${esc(r.vintage)}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Origin</span>
+        <span class="meta-value">${esc(r.origins.split(',')[0].trim())}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Quantity</span>
+        <span class="meta-value">${esc(r.quantity)}</span>
+      </div>
+    </div>
+
+    <div>
+      <span class="section-title">Tasting Notes</span>
+      <div class="flavor-notes">${r.notes.map(n => `<span class="flavor-chip">${esc(n)}</span>`).join('')}</div>
+      ${!r.verified ? `<p style="font-size:var(--text-xs);color:var(--color-ink-muted);margin-top:var(--space-2);">Notes inferred from wine style — no exact product record found in Open Food Facts.</p>` : ''}
+    </div>
+
+    <div>
+      <span class="section-title">Food Pairings</span>
+      <div class="pairing-list">${r.pairings.map(p => `<span class="pairing-tag">${esc(p)}</span>`).join('')}</div>
+    </div>
+
+    ${r.ingredients ? `<div>
+      <span class="section-title">Ingredients</span>
+      <div class="ingredients-text">${esc(r.ingredients)}</div>
+    </div>` : ''}
+
+    <div>
+      <span class="section-title">Sommelier Notes</span>
+      <p class="sommelier-notes">${esc(buildSommelierNote(r))}</p>
     </div>
   `;
 
+  // Allergens tab
+  document.getElementById('rtab-allergens').innerHTML = `
+    <div>
+      <span class="section-title">Allergen Flags</span>
+      <div class="allergen-grid">
+        ${r.allergens.map(a => `
+          <div class="allergen-flag ${a.present ? 'present' : 'absent'}">
+            <span class="allergen-dot" aria-hidden="true"></span>
+            ${esc(a.label)}
+          </div>`).join('')}
+      </div>
+      <p style="font-size:var(--text-xs);color:var(--color-ink-muted);margin-top:var(--space-4);line-height:1.6;">
+        Allergen data sourced from Open Food Facts product records. Always verify against the physical label before advising guests.
+      </p>
+    </div>
+
+    ${r.additives.length ? `<div>
+      <span class="section-title">Additives</span>
+      <div class="allergen-grid">
+        ${r.additives.map(a => `<div class="allergen-flag present"><span class="allergen-dot" aria-hidden="true"></span>${esc(a)}</div>`).join('')}
+      </div>
+    </div>` : ''}
+
+    ${r.ingredients
+      ? `<div>
+           <span class="section-title">Full Ingredients</span>
+           <div class="ingredients-text">${esc(r.ingredients)}</div>
+         </div>`
+      : `<p style="font-size:var(--text-sm);color:var(--color-ink-muted);padding:var(--space-2) 0;">Ingredient list not available for this product in Open Food Facts.</p>`}
+  `;
+
+  // Share tab
   renderShareTab(r);
-
-  const { n, total } = liftNumber(r);
-  $('leaf-foot').innerHTML = `
-    <p>Lift ${n} of ${total}</p>
-    <span>
-      <button type="button" class="btn-text" id="btn-to-card">Go to the table card</button>
-      <button type="button" class="btn-text" id="btn-lift-another">Lift another label</button>
-    </span>
-  `;
-  $('btn-to-card').addEventListener('click', () => switchResultTab('share', true));
-  $('btn-lift-another').addEventListener('click', () => {
-    $('bottle-label').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' });
-    $('manual-search').focus({ preventScroll: true });
-  });
-
-  document.querySelectorAll('.swatch').forEach(btn => {
-    btn.addEventListener('click', () => chooseColour(btn.dataset.colour));
-  });
-  $('rtab-detail').querySelector('[role="radiogroup"]').addEventListener('keydown', onSwatchKey);
 }
 
-function liftNumber(r) {
-  const list = scanHistory.get();
-  const i = list.findIndex(e => e.id === r.id);
-  return { n: i < 0 ? list.length : list.length - i, total: list.length };
-}
-
-function chooseColour(colour) {
-  const r = currentResult;
-  if (!r || r.style === colour) return;
-  r.style = colour;
-  r.styleSource = colour === 'default' ? 'none' : 'set';
-  scanHistory.update(r);
-  renderResult(r);
-  renderHistory();
-  const checked = $('rtab-detail').querySelector('.swatch[aria-checked="true"]');
-  checked.focus();
-  const panel = $('result-panel');
-  panel.classList.add('recolour');
-  checked.querySelector('.glass').classList.add('pour');
-  clearTimeout(recolourTimer);
-  recolourTimer = setTimeout(() => panel.classList.remove('recolour'), 800);
-}
-
-function onSwatchKey(e) {
-  const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
-  if (!(e.key in keys)) return;
-  e.preventDefault();
-  const i = COLOURS.indexOf(currentResult.style);
-  chooseColour(COLOURS[(i + keys[e.key] + COLOURS.length) % COLOURS.length]);
-}
-
+// ── Render share tab ──────────────────────────────────────────
 function renderShareTab(r) {
   const presentAllergens = r.allergens.filter(a => a.present);
-  const known = r.style !== 'default';
-  const allergenStr = !r.verified ? 'not on record' : presentAllergens.length ? presentAllergens.map(a => a.label).join(', ') : 'none listed';
-  const pairings = pairingsOf(r).slice(0, 3);
-  const notes = notesOf(r).slice(0, 3);
+  const allergenStr = presentAllergens.length ? presentAllergens.map(a => a.label).join(', ') : 'None detected';
   const shareText = [
-    r.name + (r.vintage ? ' ' + r.vintage : ''),
-    r.brand,
-    known ? 'Style: ' + r.style : '',
-    r.origin ? 'Origin: ' + r.origin : '',
-    pairings.length ? 'Pairings: ' + pairings.join(', ') : '',
+    r.name + (r.vintage !== '—' ? ' ' + r.vintage : ''),
+    r.brand !== '—' ? r.brand : '',
+    'Style: ' + (r.style !== 'default' ? r.style : 'Wine'),
+    'Origin: ' + r.origins.split(',')[0].trim(),
+    'Pairings: ' + r.pairings.slice(0, 3).join(', '),
     'Allergens: ' + allergenStr,
-    notes.length ? 'Tasting: ' + notes.join(', ') : '',
+    'Tasting: ' + r.notes.slice(0, 3).join(', '),
   ].filter(Boolean).join(' | ');
 
-  const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(shareText.slice(0, 300)) + '&bgcolor=ffffff&color=111111&margin=4';
-  const sub = [r.vintage && !r.name.includes(r.vintage) ? r.vintage : '', known ? COLOUR_WORD[r.style].toLowerCase() : '', r.origin].filter(Boolean).join(', ');
+  const qrData = encodeURIComponent(shareText.slice(0, 300));
+  const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + qrData + '&bgcolor=ffffff&color=111111&margin=4';
 
-  $('rtab-share').innerHTML = `
-    <h2 id="h-share">Table card</h2>
-    <div class="sleeve">
-      <div class="table-card" id="table-card">
-        <div class="tc-main">
-          ${r.brand ? `<p class="tc-brand">${esc(r.brand)}</p>` : ''}
-          <h3 class="tc-name">${esc(r.name)}</h3>
-          ${sub ? `<p class="tc-sub">${esc(sub)}</p>` : ''}
-          ${pairings.length || notes.length ? `<dl class="tc-facts">
-            ${pairings.length ? `<div><dt>Pairs with</dt><dd>${esc(pairings.join(', '))}</dd></div>` : ''}
-            ${notes.length ? `<div><dt>Notes</dt><dd>${esc(notes.join(', '))}</dd></div>` : ''}
-          </dl>` : ''}
-          <div class="tc-allergen">
-            ${presentAllergens.length
-              ? presentAllergens.map(a => `<span class="stamp">Contains</span><span>${esc(a.label)}</span>`).join('')
-              : `<span>${r.verified ? 'No allergens listed' : 'Allergens not on record'}</span>`}
+  document.getElementById('rtab-share').innerHTML = `
+    <div>
+      <span class="section-title">Guest Share Card</span>
+      <div class="share-card">
+        <div class="share-card-info">
+          <div class="share-card-name">${esc(r.name)}</div>
+          <div class="share-card-brand">${esc(r.brand)}</div>
+          <div class="share-card-facts">
+            <div class="share-card-fact"><strong>Vintage:</strong> ${esc(r.vintage)}</div>
+            <div class="share-card-fact"><strong>Style:</strong> ${r.style !== 'default' ? r.style.charAt(0).toUpperCase() + r.style.slice(1) : '—'}</div>
+            <div class="share-card-fact"><strong>Origin:</strong> ${esc(r.origins.split(',')[0].trim())}</div>
+            <div class="share-card-fact"><strong>Pairs with:</strong> ${esc(r.pairings.slice(0, 3).join(', '))}</div>
+            <div class="share-card-fact"><strong>Notes:</strong> ${esc(r.notes.slice(0, 3).join(', '))}</div>
           </div>
+          ${presentAllergens.length
+            ? `<div>
+                <div style="font-size:var(--text-xs);font-weight:600;color:var(--color-neg);margin-bottom:var(--space-1);">Contains:</div>
+                <div class="share-card-allergens">
+                  ${presentAllergens.map(a => `<span class="share-card-allergen">${esc(a.label)}</span>`).join('')}
+                </div>
+              </div>`
+            : `<div style="font-size:var(--text-xs);color:var(--color-ink-muted);">No major allergens detected</div>`}
         </div>
-        <div class="tc-qr">
-          <img src="${esc(qrUrl)}" alt="QR code carrying the table card text" loading="lazy" width="100" height="100">
-          <span>Scan for the card text</span>
+        <div class="share-qr">
+          <img src="${esc(qrUrl)}" alt="QR code encoding wine information for guest sharing" loading="lazy" width="100" height="100">
+          <div class="share-qr-label">Scan for<br>wine info</div>
         </div>
       </div>
     </div>
+
     <div class="share-actions">
-      <button class="btn-primary" id="btn-print-card" type="button">Print table card</button>
-      <button class="btn-text" id="btn-copy-card" type="button">Copy card text</button>
-      <button class="btn-text" id="btn-copy-qr-link" type="button">Copy QR link</button>
+      <button class="btn-primary" id="btn-copy-card">Copy Card Text</button>
+      <button class="btn-ghost"    id="btn-print-card">Print Card</button>
+      <button class="btn-ghost"    id="btn-copy-qr-link">Copy QR Link</button>
     </div>
-    <p class="share-note">The QR code carries the card text, so guests can scan it with any phone camera.</p>
+
+    <p style="font-size:var(--text-xs);color:var(--color-ink-muted);line-height:1.6;">
+      The QR code encodes wine name, vintage, pairings, and allergen flags — scan it with any phone camera for instant offline sharing with guests.
+    </p>
   `;
 
-  $('btn-copy-card').addEventListener('click', async () => {
+  document.getElementById('btn-copy-card').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(shareText);
       toast('Card text copied', 'success');
     } catch {
-      toast('Copy unavailable. Select the text by hand.');
+      toast('Copy unavailable — select text manually');
     }
   });
 
-  $('btn-print-card').addEventListener('click', () => window.print());
+  document.getElementById('btn-print-card').addEventListener('click', () => {
+    const win = window.open('', '_blank');
+    if (!win) { toast('Pop-up blocked — allow pop-ups and try again', 'error'); return; }
+    const allergenHtml = presentAllergens.length
+      ? presentAllergens.map(a => `<span style="display:inline-block;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:4px;padding:1px 6px;font-size:11px;margin:2px;">${a.label}</span>`).join('')
+      : 'None detected';
+    win.document.write(`<!DOCTYPE html><html><head><title>${r.name}</title>
+<style>body{font-family:Georgia,serif;padding:40px;max-width:480px;color:#111;}h1{font-size:26px;margin:0 0 4px;}
+.sub{color:#666;font-size:14px;margin-bottom:18px;}.row{font-size:13px;margin:5px 0;}
+.qr{margin-top:20px;}.note{font-size:11px;color:#999;margin-top:18px;border-top:1px solid #eee;padding-top:12px;}
+</style></head><body>
+<h1>${esc(r.name)}</h1>
+<div class="sub">${esc(r.brand)}</div>
+<div class="row"><strong>Vintage:</strong> ${esc(r.vintage)}</div>
+<div class="row"><strong>Style:</strong> ${r.style !== 'default' ? r.style : '—'}</div>
+<div class="row"><strong>Origin:</strong> ${esc(r.origins.split(',')[0].trim())}</div>
+<div class="row"><strong>Food pairings:</strong> ${esc(r.pairings.slice(0,3).join(', '))}</div>
+<div class="row"><strong>Tasting notes:</strong> ${esc(r.notes.slice(0,3).join(', '))}</div>
+<div class="row"><strong>Allergens:</strong> ${allergenHtml}</div>
+<div class="qr"><img src="${qrUrl}" width="120" height="120" alt="QR"></div>
+<div class="note">Data from Open Food Facts. Verify allergens on the physical label before serving.</div>
+</body></html>`);
+    win.document.close();
+    setTimeout(() => { try { win.print(); } catch {} }, 300);
+  });
 
-  $('btn-copy-qr-link').addEventListener('click', async () => {
+  document.getElementById('btn-copy-qr-link').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(qrUrl);
       toast('QR image link copied', 'success');
@@ -1068,84 +1220,80 @@ function renderShareTab(r) {
   });
 }
 
-function loadFromHistory(r) {
-  currentResult = r;
-  renderResult(r);
-  showState('result');
-  renderHistory();
-}
-
+// ── Render history ────────────────────────────────────────────
 function renderHistory() {
   const entries = scanHistory.get();
-  const container = $('history-list');
+  const container = document.getElementById('history-list');
   const emptyEl = __liveOrKept('history-empty');
 
+  // Remove old items (keep empty placeholder)
   container.querySelectorAll('.history-item').forEach(el => el.remove());
-  container.hidden = !entries.length;
-  emptyEl.style.display = entries.length ? 'none' : '';
-  if (!entries.length) return;
 
-  const activeIndex = Math.max(0, entries.findIndex(r => currentResult && currentResult.id === r.id));
-  entries.forEach((r, i) => {
+  if (!entries.length) {
+    emptyEl.style.display = '';
+    return;
+  }
+  emptyEl.style.display = 'none';
+
+  entries.forEach(r => {
     const div = document.createElement('div');
-    const selected = currentResult && currentResult.id === r.id;
-    div.className = 'history-item' + (i === 0 && dropNewSlip ? ' drop' : '');
-    div.setAttribute('role', 'option');
-    div.setAttribute('aria-selected', selected ? 'true' : 'false');
-    div.tabIndex = i === activeIndex ? 0 : -1;
-    const meta = [r.vintage, r.style !== 'default' ? r.style : '', r.brand].filter(Boolean).join(', ');
+    div.className = 'history-item' + (currentResult && currentResult.id === r.id ? ' active' : '');
+    div.setAttribute('tabindex', '0');
+    div.setAttribute('role', 'button');
+    div.setAttribute('aria-label', 'Load ' + r.name);
     div.innerHTML = `
       <div class="history-item-name">${esc(r.name)}</div>
-      ${meta ? `<div class="history-item-meta">${esc(meta)}</div>` : ''}
+      <div class="history-item-meta">${esc(r.brand !== '—' ? r.brand : r.query)} · ${r.style !== 'default' ? r.style : 'wine'}${r.vintage !== '—' ? ' · ' + r.vintage : ''}</div>
     `;
-    div.addEventListener('click', () => loadFromHistory(r));
+    div.addEventListener('click', () => {
+      currentResult = r;
+      renderResult(r);
+      showState('result');
+      renderHistory();
+    });
+    div.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); div.click(); } });
     container.appendChild(div);
   });
-  dropNewSlip = false;
 }
 
-$('history-list').addEventListener('keydown', e => {
-  const items = [...document.querySelectorAll('.history-item')];
-  const i = items.indexOf(document.activeElement);
-  if (i < 0) return;
-  const move = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[e.key];
-  if (move !== undefined) {
-    e.preventDefault();
-    const next = items[Math.min(Math.max(move, 0), items.length - 1)];
-    items.forEach(el => { el.tabIndex = el === next ? 0 : -1; });
-    next.focus();
-  } else if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    items[i].click();
-    const again = [...document.querySelectorAll('.history-item')][i];
-    if (again) again.focus();
-  }
-});
-
-function switchResultTab(name, focusIt) {
-  const el = $('rtab-' + name);
-  if (focusIt && el) {
-    el.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
-    el.focus({ preventScroll: true });
-  }
+// ── Tab switching ─────────────────────────────────────────────
+function switchResultTab(name) {
+  currentResultTab = name;
+  document.querySelectorAll('.result-tab').forEach(t => {
+    const active = t.dataset.rtab === name;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  document.getElementById('rtab-detail').style.display    = name === 'detail'    ? '' : 'none';
+  document.getElementById('rtab-allergens').style.display = name === 'allergens' ? '' : 'none';
+  document.getElementById('rtab-share').style.display     = name === 'share'     ? '' : 'none';
 }
 
-function switchSidebarTab() {}
+function switchSidebarTab(name) {
+  document.querySelectorAll('.sidebar-tab').forEach(t => {
+    const active = t.dataset.stab === name;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  document.querySelectorAll('.sidebar-panel').forEach(p => {
+    p.classList.toggle('active', p.id === 'stab-' + name);
+  });
+}
 
-const dropZone   = $('drop-zone');
-const fileInput  = $('label-file-input');
-const previewEl  = $('label-preview');
-const previewImg = $('label-preview-img');
-const bottleLabel = $('bottle-label');
+// ── Drop zone + file handling ─────────────────────────────────
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('label-file-input');
+const previewEl  = document.getElementById('label-preview');
+const previewImg = document.getElementById('label-preview-img');
 
 function handleFile(file) {
   if (!file) return;
   if (!file.type.startsWith('image/')) {
-    toast('Please choose a JPG, PNG or WEBP image', 'error');
+    toast('Please upload a JPG, PNG, or WEBP image', 'error');
     return;
   }
   if (file.size > 15 * 1024 * 1024) {
-    toast('That file is too large. Use an image under 15 MB', 'error');
+    toast('File too large — please use an image under 15 MB', 'error');
     return;
   }
   pendingFile = file;
@@ -1153,18 +1301,16 @@ function handleFile(file) {
   previewImg.onload = () => URL.revokeObjectURL(url);
   previewImg.src = url;
   previewEl.classList.add('visible');
-  bottleLabel.classList.add('has-photo');
   dropZone.style.display = 'none';
-  $('btn-scan-ocr').focus();
 }
 
 dropZone.addEventListener('click', () => fileInput.click());
 dropZone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
-bottleLabel.addEventListener('dragover', e => { e.preventDefault(); bottleLabel.classList.add('drag-over'); });
-bottleLabel.addEventListener('dragleave', e => { if (!bottleLabel.contains(e.relatedTarget)) bottleLabel.classList.remove('drag-over'); });
-bottleLabel.addEventListener('drop', e => {
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', e => { if (!dropZone.contains(e.relatedTarget)) dropZone.classList.remove('drag-over'); });
+dropZone.addEventListener('drop', e => {
   e.preventDefault();
-  bottleLabel.classList.remove('drag-over');
+  dropZone.classList.remove('drag-over');
   const file = e.dataTransfer && e.dataTransfer.files[0];
   if (file) handleFile(file);
 });
@@ -1173,81 +1319,59 @@ fileInput.addEventListener('change', () => {
   fileInput.value = '';
 });
 
-$('btn-scan-ocr').addEventListener('click', async () => {
-  if (!pendingFile) { toast('Choose a photo first'); return; }
+document.getElementById('btn-scan-ocr').addEventListener('click', async () => {
+  if (!pendingFile) { toast('No image loaded'); return; }
   await runOCR(pendingFile);
 });
 
-$('btn-clear-label').addEventListener('click', () => {
+document.getElementById('btn-clear-label').addEventListener('click', () => {
   pendingFile = null;
   previewImg.removeAttribute('src');
   previewEl.classList.remove('visible');
-  bottleLabel.classList.remove('has-photo');
   dropZone.style.display = '';
-  $('ocr-progress').classList.remove('visible');
-  dropZone.focus();
+  document.getElementById('ocr-progress').classList.remove('visible');
 });
 
-const spin = $('vintage-spin');
-function setVintage(v) {
-  vintage = v;
-  spin.textContent = v === null ? 'non-vintage' : String(v);
-  if (v === null) {
-    spin.removeAttribute('aria-valuenow');
-    spin.setAttribute('aria-valuetext', 'non-vintage');
-  } else {
-    spin.setAttribute('aria-valuenow', String(v));
-    spin.setAttribute('aria-valuetext', String(v));
-  }
-}
-function rollVintage(dir) {
-  if (reduceMotion() || !spin.animate) return;
-  spin.animate([{ transform: `translateY(${dir * 45}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 170, easing: 'cubic-bezier(.2,.8,.2,1)' });
-}
-function stepVintage(delta) {
-  const base = vintage === null ? YEAR : vintage + delta;
-  const next = Math.min(YEAR, Math.max(1900, base));
-  if (next !== vintage) rollVintage(delta > 0 ? 1 : -1);
-  setVintage(next);
-}
-spin.setAttribute('aria-valuemax', String(YEAR));
-spin.addEventListener('keydown', e => {
-  const steps = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
-  if (e.key in steps) { e.preventDefault(); stepVintage(steps[e.key]); }
-  else if (e.key === 'Home' || e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); rollVintage(-1); setVintage(null); }
-  else if (e.key === 'End') { e.preventDefault(); setVintage(YEAR); }
-});
-$('vintage-up').addEventListener('click', () => { stepVintage(1); spin.focus(); });
-$('vintage-down').addEventListener('click', () => { stepVintage(-1); spin.focus(); });
-
+// ── Manual search ─────────────────────────────────────────────
 async function doManualSearch() {
-  const input = $('manual-search');
-  let q = input.value.trim();
-  const typedYear = q.match(/\s(19|20)(\d{2})$/);
-  if (typedYear && +typedYear[0] <= YEAR) setVintage(+typedYear[0]);
+  const q = document.getElementById('manual-search').value.trim();
   if (!q) {
-    toast('Write a producer or wine name first');
-    input.focus();
+    toast('Please enter a wine name or producer');
+    document.getElementById('manual-search').focus();
     return;
   }
-  if (vintage !== null && !/\b(19|20)\d{2}\b/.test(q)) q += ' ' + vintage;
   await lookupWine(q);
 }
 
-$('btn-manual-search').addEventListener('click', doManualSearch);
-$('manual-search').addEventListener('keydown', e => {
+document.getElementById('btn-manual-search').addEventListener('click', doManualSearch);
+document.getElementById('manual-search').addEventListener('keydown', e => {
   if (e.key === 'Enter') doManualSearch();
 });
 
-$('btn-error-retry').addEventListener('click', () => {
+// ── Result tab clicks ─────────────────────────────────────────
+document.querySelectorAll('.result-tab').forEach(t => {
+  t.addEventListener('click', () => switchResultTab(t.dataset.rtab));
+});
+
+// ── Sidebar tab clicks ────────────────────────────────────────
+document.querySelectorAll('.sidebar-tab').forEach(t => {
+  t.addEventListener('click', () => switchSidebarTab(t.dataset.stab));
+});
+
+// ── Error retry ───────────────────────────────────────────────
+document.getElementById('btn-error-retry').addEventListener('click', () => {
   if (errorRetryFn) errorRetryFn();
   else showState('empty');
 });
 
+// ── N12 retract on scroll ─────────────────────────────────────
+window.addEventListener('scroll', () => {
+  document.getElementById('main-nav').classList.toggle('is-retracted', window.scrollY > 80);
+}, { passive: true });
+
+// ── Init ──────────────────────────────────────────────────────
 showState('empty');
 renderHistory();
 </script>
-<script src="../_shared/apps.js" defer></script>
-<script src="../_shared/kit.js" defer></script>
 </body>
 </html>

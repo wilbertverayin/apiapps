@@ -1,1443 +1,1724 @@
 <!DOCTYPE html>
-<html lang="en" data-domain="civic">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Surcharge: inflation by country for client reviews</title>
+<title>Inflation Rate Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rosario:wght@400;600&family=Rufina:wght@700&display=swap" rel="stylesheet">
-<script>
-(function () {
-  var root = document.documentElement;
-  root.classList.add('booting');
-  var done = function () { root.classList.remove('booting'); };
-  var link = document.querySelector('link[href*="fonts.googleapis"]');
-  var load = function () {
-    return Promise.all([document.fonts.load('700 1em Rufina'), document.fonts.load('600 1em Rosario'), document.fonts.load('400 1em Rosario')]);
-  };
-  var ready = new Promise(function (res) {
-    if (!link || !document.fonts) return res();
-    if (link.sheet) return res(load());
-    link.addEventListener('load', function () { res(load()); });
-    link.addEventListener('error', res);
-  });
-  Promise.race([ready, new Promise(function (r) { setTimeout(r, 1500); })]).then(done, done);
-})();
-</script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="../_shared/domains.css">
-<link rel="stylesheet" href="../_shared/kit.css">
 <style>
+/* Hallmark · macrostructure: Bento Grid · nav: N5 */
+
+/* ── Local token extensions ── */
+:root {
+  --shadow-sm:            0 2px 8px oklch(0% 0 0 / 0.08);
+  --shadow-md:            0 8px 24px oklch(24% 0.020 258 / 0.12);
+  --shadow-lg:            0 8px 24px oklch(24% 0.020 258 / 0.20);
+  --shadow-focus:         0 0 0 3px oklch(52% 0.20 256 / 0.10);
+  --color-danger-alpha:   oklch(55% 0.20 25 / 0.08);
+  --color-orange:         oklch(60% 0.20 30);
+  --color-cell-green-bg:  oklch(93% 0.04 155);
+  --color-cell-green-fg:  oklch(38% 0.14 155);
+  --color-cell-amber-bg:  oklch(95% 0.06 72);
+  --color-cell-amber-fg:  oklch(40% 0.15 72);
+  --color-cell-orange-bg: oklch(93% 0.07 45);
+  --color-cell-orange-fg: oklch(40% 0.18 40);
+  --color-cell-red-bg:    oklch(93% 0.07 25);
+  --color-cell-red-fg:    oklch(40% 0.20 25);
+}
+
+/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-[hidden] { display: none !important; }
-html { overflow-x: clip; }
-body {
-  min-height: 100vh;
-  background-color: var(--leaf);
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 24px 24px;
-  color: var(--ink);
-  font-family: var(--f-body);
-  font-size: 16px;
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums lining-nums;
+
+html {
   overflow-x: clip;
 }
-button, input, textarea { font: inherit; color: inherit; font-variant-numeric: inherit; }
-button { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.booting .leaf-inner { visibility: hidden; }
 
-.leaf { position: relative; min-height: 100vh; }
-.hinge { display: none; }
-@media (min-width: 700px) {
-  .hinge {
-    display: block;
-    position: absolute; left: 0; top: 0; bottom: 0; width: 28px;
-    background:
-      radial-gradient(circle 7px at 14px 150px, #2A2926 96%, transparent 100%),
-      radial-gradient(circle 7px at 14px 50%, #2A2926 96%, transparent 100%),
-      radial-gradient(circle 7px at 14px calc(100% - 150px), #2A2926 96%, transparent 100%),
-      repeating-linear-gradient(90deg, rgb(255 255 255 / 0.10) 0 1px, transparent 1px 3px),
-      repeating-linear-gradient(0deg, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 3px),
-      var(--hinge);
-    box-shadow: 2px 0 0 rgb(0 0 0 / 0.12);
-  }
+body {
+  overflow-x: clip;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-8);
 }
-.leaf-inner {
-  position: relative;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 28px 16px 120px;
-}
-@media (min-width: 700px) { .leaf-inner { padding: 36px 40px 120px 64px; } }
-@media (min-width: 1340px) { .leaf-inner { padding-left: 40px; } }
 
-.head {
-  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px;
-  padding-bottom: 20px;
-  border-bottom: 3px dotted var(--hinge);
-}
-.wordmark {
-  font: 700 clamp(2.6rem, 6vw, 4.2rem)/1 var(--f-display);
-  letter-spacing: -0.01em;
-  font-style: normal;
-}
-.tagline { margin-top: 10px; font-size: 1.15rem; color: var(--ink-2); max-width: 36ch; }
-.head-nav { display: flex; align-items: center; gap: 22px; }
-.leaf-no {
-  display: inline-block;
-  padding: 4px 14px 5px;
-  background: var(--ink); color: var(--paper);
-  font: 700 1rem/1.2 var(--f-display);
-  rotate: -5deg;
-}
-.back {
-  color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px;
-  padding: 8px 2px;
-}
-.back:hover { text-decoration-thickness: 3px; }
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
 
-.mounts { padding: 26px 0 8px; display: grid; gap: 14px; }
-.sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-width: 0; }
-.lead { font-size: 1.05rem; color: var(--ink-2); }
-.count { font-size: 0.95rem; color: var(--ink-2); }
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
 
-.tokens { display: contents; }
-.chips-empty { color: var(--ink-2); font-size: 1rem; }
-.token {
-  display: inline-flex; align-items: center; gap: 8px;
-  min-height: 38px; padding: 0 4px 0 10px;
-  background: var(--paper); border: 1.5px solid var(--ink); border-radius: 3px;
+/* ── N5 Floating pill nav ── */
+.nav {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 200;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  padding: 0 var(--space-4);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.nav-wordmark {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
   font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  white-space: nowrap;
 }
-.token .sw { flex: none; }
-.token.is-loading .tk-name::after {
-  content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%;
-  background: var(--ink); animation: pulse 0.9s ease-in-out infinite alternate;
-}
-.tk-x {
-  display: grid; place-items: center; width: 32px; height: 32px; border: 0; background: transparent; color: var(--ink-2); border-radius: 2px;
-}
-.tk-x:hover { color: var(--ink); background: rgb(30 29 27 / 0.08); }
-.tk-x svg { width: 12px; height: 12px; }
+.nav-wordmark span { color: var(--color-accent); }
 
-.adder { position: relative; }
-.adder input {
-  width: 190px; min-height: 38px; padding: 0 12px 0 34px;
-  border: 1.5px dotted var(--ink); border-radius: 3px;
-  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 2v12M2 8h12' stroke='%231E1D1B' stroke-width='1.8' fill='none'/%3E%3C/svg%3E") no-repeat 11px 50% / 14px 14px;
-  transition: width 0.25s var(--ease-out), background-color 0.2s;
+.nav-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--color-border);
+  flex-shrink: 0;
 }
-.adder input::placeholder { color: var(--ink-2); opacity: 1; }
-.adder input:focus, .adder input[aria-expanded="true"] { width: 260px; background-color: var(--paper); border-style: solid; }
+
+.nav-back {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+.nav-back:hover { color: var(--color-ink); }
+.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
+
+/* ── Bento Grid ── */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+/* ── Header ── */
+.bento-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-4) 0 var(--space-2);
+}
+
+.header-name {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+  line-height: 1;
+}
+
+.header-desc {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  flex: 1;
+  min-width: 0;
+}
+
+.header-badge {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-line);
+  border-radius: var(--radius-full, 999px);
+  padding: 2px var(--space-3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ── Card base ── */
+.card {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+}
+
+/* ── Controls card ── */
+.bento-controls {
+  grid-column: 1 / 6;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ctrl-section-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  letter-spacing: 0.04em;
+  margin-bottom: var(--space-3);
+}
+
+/* Country search */
+.search-wrap {
+  position: relative;
+}
+
+.input-search {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.input-search:hover { border-color: var(--color-border-hover, var(--color-accent-line)); }
+.input-search:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-focus);
+}
+.input-search::placeholder { color: var(--color-ink-muted); }
+
 .search-dropdown {
-  display: none; position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(300px, 86vw);
-  background: var(--paper); border: 1.5px solid var(--ink); border-radius: 3px;
-  box-shadow: 4px 4px 0 rgb(30 29 27 / 0.14);
-  max-height: 320px; overflow-y: auto; padding: 4px;
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0; right: 0;
+  z-index: 100;
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  max-height: 200px;
+  overflow-y: auto;
 }
 .search-dropdown.open { display: block; }
-.search-option { display: flex; justify-content: space-between; gap: 12px; padding: 9px 10px; border-radius: 2px; cursor: pointer; }
-.search-option[aria-selected="true"] { background: var(--ink); color: var(--paper); }
-.search-option .o-iso { color: inherit; opacity: 0.7; }
-.search-option[aria-disabled="true"] { cursor: default; color: var(--ink-2); }
 
-.perf-seg {
-  display: inline-flex; flex-wrap: wrap;
-  border-top: 2.5px dotted var(--ink); border-bottom: 2.5px dotted var(--ink);
+.search-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: background 0.1s ease;
 }
-.perf-seg button {
-  min-height: 40px; padding: 0 16px; border: 0; background: transparent; font-weight: 600;
-  border-left: 2.5px dotted var(--ink);
-}
-.perf-seg button:first-child { border-left: 0; }
-.perf-seg button:hover { background: rgb(30 29 27 / 0.07); }
-.perf-seg button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+.search-option:hover { background: var(--color-accent-subtle); color: var(--color-accent); }
+.search-option-flag { font-size: 18px; flex-shrink: 0; }
+.search-option-name { flex: 1; }
+.search-option-iso { font-size: var(--text-xs); color: var(--color-ink-muted); }
 
-.sets { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 14px; }
-.sets .lead { align-self: center; }
-.perf {
-  --notch: var(--leaf);
-  background:
-    radial-gradient(circle at 50% 0, var(--notch) 2.4px, transparent 2.9px) 0 0 / 8px 5px repeat-x,
-    radial-gradient(circle at 50% 100%, var(--notch) 2.4px, transparent 2.9px) 0 100% / 8px 5px repeat-x,
-    radial-gradient(circle at 0 50%, var(--notch) 2.4px, transparent 2.9px) 0 0 / 5px 8px repeat-y,
-    radial-gradient(circle at 100% 50%, var(--notch) 2.4px, transparent 2.9px) 100% 0 / 5px 8px repeat-y,
-    var(--paper);
+.btn-add {
+  margin-top: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-accent);
+  color: var(--color-paper);
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
 }
-.set {
-  display: grid; gap: 4px; padding: 11px 14px; border: 0; text-align: left; color: var(--ink);
-  transition: translate 0.2s var(--ease-out), filter 0.2s;
-}
-.set:hover { translate: 0 -2px; filter: drop-shadow(0 4px 0 rgb(30 29 27 / 0.16)); }
-.set .set-name { font: 700 1.1rem/1.1 var(--f-display); }
-.set .set-note { font-size: 0.85rem; color: var(--ink-2); }
-.mini { display: flex; gap: 3px; }
-.mini i { width: 14px; height: 17px; border: 1.5px solid var(--ink); background: var(--paper); display: block; }
+.btn-add:hover:not(:disabled) { opacity: 0.85; transform: translateY(-1px); }
+.btn-add:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-add:active { transform: translateY(0); }
+.btn-add:disabled { opacity: 0.4; cursor: not-allowed; }
 
-.album { margin-top: 22px; }
-.album-scroll {
-  overflow-x: auto; overflow-y: hidden; padding: 6px 0 12px;
-  scrollbar-width: thin; scrollbar-color: var(--hinge) transparent;
+/* Chips */
+.chips-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 32px;
 }
-.album-inner { width: 100%; min-width: calc(var(--label-w) + var(--tail-w) + var(--n, 5) * 56px); }
-.chart-row { display: grid; grid-template-columns: var(--label-w) minmax(0, 1fr); align-items: stretch; }
-.chart-key { position: sticky; left: 0; z-index: 4; padding-right: 12px; display: flex; flex-direction: column; gap: 10px; }
-.scrolled .chart-key, .scrolled .lab { background: var(--leaf); box-shadow: 10px 0 10px -10px rgb(0 0 0 / 0.3); }
-.postmark { width: 100%; max-width: 152px; height: auto; display: block; }
-.postmark.settle { animation: stampin 0.7s var(--spring) both; transform-origin: 30% 50%; }
-.legend { list-style: none; display: grid; gap: 7px; }
-.legend li { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; line-height: 1.2; }
-.legend .sw { flex: none; }
-.chart-wrap { min-width: 0; height: 250px; position: relative; }
-.chart-wrap svg { display: block; width: 100%; height: 250px; overflow: visible; }
-.skel-chart {
-  height: 100%; display: grid; place-items: center; color: var(--ink-2);
-  border-top: 2px dotted var(--hinge); border-bottom: 2px dotted var(--hinge);
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  animation: chip-in 0.18s ease;
 }
-.reveal { transform-box: fill-box; transform-origin: 0 50%; }
-.draw .reveal { animation: wipe 0.8s cubic-bezier(0.3, 0.6, 0.2, 1) both; }
-.draw .endmarks { animation: fadein 0.35s 0.65s both; }
-.chart-wrap text { font-family: var(--f-body); font-variant-numeric: tabular-nums lining-nums; }
+
+@keyframes chip-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.chip-color-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.chip-flag { font-size: 16px; flex-shrink: 0; }
+.chip-name { flex: 1; font-weight: 500; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-loading { font-size: var(--text-xs); color: var(--color-ink-muted); flex-shrink: 0; }
+
+.btn-chip-remove {
+  width: 20px; height: 20px;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+.btn-chip-remove:hover { color: var(--color-danger); background: var(--color-danger-alpha); }
+.btn-chip-remove:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+
+.chips-empty {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  padding: var(--space-2) 0;
+}
+
+/* Preset buttons */
+.preset-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.btn-preset {
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+.btn-preset:hover {
+  border-color: var(--color-accent-line);
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
+}
+.btn-preset:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-preset:active { opacity: 0.7; }
+
+/* Date range */
+.range-btns {
+  display: flex;
+  gap: var(--space-1);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 3px;
+}
+
+.btn-range {
+  flex: 1;
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  border: none;
+  border-radius: calc(var(--radius-md) - 2px);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+  white-space: nowrap;
+}
+.btn-range:hover:not(.active) { background: var(--color-accent-subtle); color: var(--color-accent); }
+.btn-range:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.btn-range.active {
+  background: var(--color-accent);
+  color: var(--color-paper);
+  font-weight: 600;
+}
+
+/* Real Return Calculator */
+.real-return-calc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.calc-input-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.calc-label {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.input-calc {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  padding: var(--space-2);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s ease;
+  width: 72px;
+}
+.input-calc:hover { border-color: var(--color-accent-line); }
+.input-calc:focus { outline: none; border-color: var(--color-accent); }
+
+.real-return-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  min-height: 48px;
+}
+
+.real-return-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  gap: var(--space-2);
+}
+
+.real-return-country { color: var(--color-ink-muted); display: flex; align-items: center; gap: 4px; }
+.real-return-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+.real-return-value.positive { color: var(--color-success); }
+.real-return-value.negative { color: var(--color-danger); }
+.real-return-empty { font-size: var(--text-xs); color: var(--color-ink-muted); padding: var(--space-2) 0; }
+
+/* ctrl divider */
+.ctrl-divider {
+  height: 1px;
+  background: var(--color-border);
+  margin: 0 calc(-1 * var(--space-5));
+}
+
+/* ── Output card ── */
+.bento-output {
+  grid-column: 6 / 13;
+  border-left: 3px solid var(--color-accent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-height: 400px;
+}
+
+/* Empty state */
+.main-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-3);
+  padding: var(--space-10, 40px) var(--space-6);
+  min-height: 360px;
+}
+
+.main-empty-icon {
+  font-size: 40px;
+  line-height: 1;
+  opacity: 0.35;
+}
+
+.main-empty-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 400;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+}
+
+.main-empty-sub {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  max-width: 280px;
+  line-height: 1.65;
+}
+
+/* Main content */
+#main-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Section labels inside output */
+.section-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  letter-spacing: 0.04em;
+  margin-bottom: var(--space-3);
+}
+
+/* Chart */
+.chart-wrap {
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  overflow: hidden;
+}
+.chart-wrap svg { width: 100%; display: block; }
+
+/* Stat cards */
+.stat-cards {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.stat-card {
+  flex: 1;
+  min-width: 140px;
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  animation: card-in 0.2s ease;
+}
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.stat-card-flag { font-size: 20px; }
+.stat-card-country {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  letter-spacing: 0.04em;
+}
+.stat-card-rate {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.stat-card-trend {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.stat-card-trend.up   { color: var(--color-danger); }
+.stat-card-trend.down { color: var(--color-success); }
+.stat-card-trend.flat { color: var(--color-ink-muted); }
+.stat-card-avg {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.stat-card-color-bar {
+  height: 3px;
+  border-radius: 2px;
+  margin-top: var(--space-1);
+}
+
+/* ── Footer row ── */
+.bento-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+  margin-top: var(--space-2);
+}
+
+.footer-text {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+
+.footer-link {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color 0.15s ease;
+}
+.footer-link:hover { color: var(--color-ink); }
+.footer-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
+
+/* ── Below-fold cards row ── */
+.bento-table {
+  grid-column: 1 / 8;
+}
+
+.bento-report {
+  grid-column: 8 / 13;
+}
+
+.bento-below {
+  grid-column: 1 / -1;
+  display: contents; /* let children participate in grid */
+}
+
+/* Data table */
+.data-table-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-top: var(--space-3);
+}
 
 .data-table {
-  width: calc(100% - var(--tail-w)); table-layout: fixed; border-collapse: separate; border-spacing: 0 8px; margin-top: 4px;
-}
-.data-table th, .data-table td { font-weight: 400; }
-.lab { width: var(--label-w); position: sticky; left: 0; z-index: 4; text-align: left; vertical-align: middle; padding-right: 12px; }
-.lab-in { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
-.rank { font: 600 1.7rem/1 var(--f-body); color: var(--ink-2); min-width: 1ch; }
-.lab-text { display: grid; gap: 2px; min-width: 0; }
-.lab-name { display: flex; align-items: center; gap: 8px; font-weight: 600; line-height: 1.2; }
-.lab-name .sw { flex: none; }
-.lab-sub { font-size: 0.85rem; color: var(--ink-2); line-height: 1.3; }
-thead .lab { vertical-align: bottom; }
-.yr { padding: 0; text-align: center; vertical-align: bottom; }
-.yr-btn {
-  width: 100%; min-height: 36px; padding: 4px 0 2px; border: 0; background: transparent;
-  font-size: 0.85rem; color: var(--ink-2); border-bottom: 3px solid transparent;
-}
-.yr-btn:hover { color: var(--ink); }
-.yr-btn[aria-pressed="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
-.st {
-  padding: 10px 2px; text-align: center; vertical-align: middle; position: relative;
-  background-color: var(--mount);
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.10), transparent 45%);
-}
-tr.strip td.st:nth-child(2) { border-radius: 4px 0 0 4px; padding-left: 8px; }
-tr.strip td.st:last-child { border-radius: 0 4px 4px 0; padding-right: 8px; }
-.st.is-year .stamp { translate: 0 -3px; }
-
-.stamp {
-  --notch: var(--mount);
-  position: relative; display: block; width: calc(100% - 2px); max-width: 68px; margin: 0 auto;
-  aspect-ratio: 5 / 6; container-type: inline-size;
-  transition: translate 0.25s var(--ease-out);
-}
-.stamp.perf { background:
-    radial-gradient(circle at 50% 0, var(--notch) 2.4px, transparent 2.9px) 0 0 / 8px 5px repeat-x,
-    radial-gradient(circle at 50% 100%, var(--notch) 2.4px, transparent 2.9px) 0 100% / 8px 5px repeat-x,
-    radial-gradient(circle at 0 50%, var(--notch) 2.4px, transparent 2.9px) 0 0 / 5px 8px repeat-y,
-    radial-gradient(circle at 100% 50%, var(--notch) 2.4px, transparent 2.9px) 100% 0 / 5px 8px repeat-y,
-    var(--paper); }
-.stamp.latest { scale: 1.12; }
-.face {
-  position: absolute; inset: 5px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-  padding: 4px 2px 3px; background: var(--ink-c, var(--h-stone)); color: var(--on, var(--ink));
-  overflow: hidden; text-align: center; line-height: 1;
-}
-.s-iso { font-size: 0.6rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.s-val { font: 600 clamp(0.8rem, 28cqw, 1.2rem)/1 var(--f-body); }
-.s-yr { font-size: 0.6rem; }
-.h-slate { --ink-c: var(--h-slate); --on: var(--paper); }
-.h-slate .face { background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.2) 0 1.5px, transparent 1.5px 5px); }
-.h-stone { --ink-c: var(--h-stone); --on: var(--ink); }
-.h-ochre { --ink-c: var(--h-ochre); --on: var(--ink); }
-.h-vermilion { --ink-c: var(--h-vermilion); --on: var(--paper); }
-.h-carmine { --ink-c: var(--h-carmine); --on: var(--paper); }
-.stamp.none {
-  background: transparent; border: 1.5px dotted rgb(251 248 239 / 0.5); color: rgb(251 248 239 / 0.7);
-  display: grid; place-items: center; font-size: 0.65rem; line-height: 1.1; text-align: center;
-}
-.stamp.none.wait { animation: pulse 0.9s ease-in-out infinite alternate; }
-.surcharge {
-  position: absolute; z-index: 2; left: -12%; right: -12%; bottom: 2%;
-  display: flex; justify-content: center; align-items: baseline; gap: 4px; padding: 2px 0 3px;
-  background: var(--ink); color: var(--paper); rotate: -8deg; line-height: 1;
-  outline: 1.5px solid var(--paper);
-}
-.sc-w { display: none; font-size: 0.58rem; }
-.sc-v { font: 600 0.8rem/1.1 var(--f-body); white-space: nowrap; }
-@container (min-width: 60px) { .sc-w { display: inline; } .sc-v { font-size: 0.9rem; } }
-.strip.enter .stamp { animation: mountin 0.5s var(--ease-out) both; animation-delay: calc(var(--i) * 25ms); }
-
-.key-wrap { margin-top: 18px; display: grid; gap: 12px; }
-.key { display: flex; flex-wrap: wrap; gap: 10px 22px; list-style: none; }
-.key li { display: flex; align-items: center; gap: 9px; font-size: 0.95rem; }
-.k-sw { position: relative; width: 24px; height: 29px; display: block; flex: none; --notch: var(--leaf); }
-.k-sw .face { inset: 4px; padding: 0; }
-.k-sw.none { border: 1.5px dotted var(--ink-2); }
-.readout { min-height: 1.5em; color: var(--ink-2); }
-
-.blank-leaf { display: grid; gap: 18px; }
-.blank-cancel { height: 70px; display: block; width: 100%; }
-.blank-note { font-size: 1.05rem; color: var(--ink-2); margin-top: -6px; }
-.blank-sets { list-style: none; display: grid; gap: 14px; }
-.blank-strip {
-  display: grid; grid-template-columns: minmax(150px, 220px) 1fr; align-items: center; gap: 18px; width: 100%;
-  padding: 0; border: 0; background: transparent; text-align: left; color: var(--ink);
-}
-.blank-strip .cap { display: grid; gap: 2px; }
-.blank-strip .cap-name { font: 700 1.25rem/1.15 var(--f-display); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
-.blank-strip:hover .cap-name { text-decoration-thickness: 3px; }
-.blank-strip .cap-sub { font-size: 0.85rem; color: var(--ink-2); line-height: 1.3; }
-.blank-mount {
-  display: flex; gap: 4px; padding: 10px 8px; border-radius: 4px; overflow: hidden; min-width: 0;
-  background-color: var(--mount); background-image: linear-gradient(180deg, rgb(255 255 255 / 0.10), transparent 45%);
-  transition: translate 0.25s var(--ease-out);
-}
-.blank-strip:hover .blank-mount { translate: 4px 0; }
-.space {
-  flex: 0 0 56px; height: 67px; border: 1.5px dotted rgb(251 248 239 / 0.45); border-radius: 2px;
-  display: grid; place-items: end center; padding-bottom: 6px; color: rgb(251 248 239 / 0.55);
-  font-size: 0.6rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  width: 100%;
+  border-collapse: collapse;
 }
 
-.return { margin-top: 36px; display: grid; gap: 14px; }
-.return-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font: 700 1.5rem/1.3 var(--f-display); }
-.spin { display: inline-flex; align-items: stretch; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); }
-.spin button {
-  width: 40px; min-height: 46px; border: 0; background: transparent; font: 700 1.3rem/1 var(--f-display);
+.data-table thead th {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-paper);
+  border-bottom: 1px solid var(--color-border);
+  text-align: right;
+  white-space: nowrap;
 }
-.spin button:hover { background: var(--ink); color: var(--paper); }
-.spin .field { display: flex; align-items: center; padding: 0 4px; border-left: 1.5px solid var(--ink); border-right: 1.5px solid var(--ink); }
-.spin input {
-  width: 4.2ch; border: 0; background: transparent; text-align: right; font: 600 1.5rem/1 var(--f-body);
-  font-variant-numeric: tabular-nums lining-nums; padding: 0;
-}
-.spin input:focus-visible { outline: none; }
-.spin:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
-.spin .pct { font: 600 1.3rem/1 var(--f-body); padding-left: 2px; }
-.real-return-results { display: grid; gap: 8px; }
-.real-return-empty { color: var(--ink-2); }
-.real-return-row { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; }
-.real-return-row .rr-sw { flex: none; }
-.rr-kept { font-weight: 600; }
+.data-table thead th:first-child { text-align: left; }
 
-.cover { margin-top: 44px; display: grid; gap: 18px; }
-.sec-h { font: 700 1.7rem/1.15 var(--f-display); }
-.cover-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 28px; align-items: start; }
-.envelope {
-  position: relative; padding: 26px 24px 22px; background: #FFFDF6; min-height: 340px; display: grid; gap: 18px; align-content: space-between;
-  border: 9px solid transparent;
-  border-image: repeating-linear-gradient(135deg, var(--hinge) 0 10px, #FFFDF6 10px 20px) 9;
-  box-shadow: 6px 6px 0 rgb(30 29 27 / 0.12);
+.data-table tbody tr {
+  border-bottom: 1px solid var(--color-border);
+  transition: background 0.1s ease;
 }
-.env-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.env-from { font-size: 0.9rem; color: var(--ink-2); max-width: 16ch; }
-.affix { position: relative; display: flex; padding-right: 10px; min-width: 70px; min-height: 90px; justify-content: flex-end; }
-.affix .stamp { --notch: #FFFDF6; width: 70px; max-width: none; margin: 0; container-type: inline-size; }
-.affix { gap: 3px; padding-bottom: 22px; }
-.affix .stamp.minis { width: 34px; margin: 0; }
-.affix .postmark-mini { position: absolute; right: -8px; top: 44px; width: 64px; height: 64px; rotate: -12deg; pointer-events: none; }
-.env-addr { display: grid; gap: 12px; }
-.addr-l1 { font: 700 1.5rem/1.2 var(--f-display); }
-.addr-l2 { font-size: 1.05rem; color: var(--ink-2); }
-.addr-rule { height: 1.5px; background: var(--ink); opacity: 0.55; }
-.chooser-label { font-size: 0.95rem; color: var(--ink-2); display: block; margin-bottom: 8px; }
-.chooser { display: flex; flex-wrap: wrap; gap: 8px; border-radius: 2px; }
-.opt {
-  display: grid; place-items: center; gap: 1px; min-width: 52px; min-height: 52px; padding: 5px 8px;
-  border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); cursor: pointer; line-height: 1.1; text-align: center;
-}
-.opt .o-code { font-weight: 600; font-size: 0.85rem; }
-.opt .o-sub { font-size: 0.75rem; color: var(--ink-2); }
-.opt[aria-selected="true"] { background: var(--ink); color: var(--paper); }
-.opt[aria-selected="true"] .o-sub { color: var(--paper); opacity: 0.85; }
-.opt.is-active { outline: 2px solid var(--ink); outline-offset: 2px; }
-.chooser:not(:focus-visible) .opt.is-active { outline: none; }
+.data-table tbody tr:last-child { border-bottom: none; }
+.data-table tbody tr:hover { background: var(--color-accent-subtle); }
 
-.sheet {
-  --rule: rgb(142 153 163 / 0.55);
-  position: relative; padding: 26px 26px 24px; background: var(--paper); display: grid; gap: 14px;
-  box-shadow: 6px 6px 0 rgb(30 29 27 / 0.12);
-  border-top: 5px solid var(--ink);
+.data-table td {
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.sheet-date { font-size: 0.9rem; color: var(--ink-2); }
-.sheet-head { font: 700 1.5rem/1.2 var(--f-display); }
-.letter-figures { list-style: none; display: grid; gap: 4px; }
-.letter-figures li { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; border-bottom: 1px dotted var(--ink-2); padding-bottom: 4px; }
-.letter-figures b { font: 600 1.15rem/1 var(--f-body); }
-.sheet-label { font-weight: 600; }
+.data-table td:first-child { text-align: left; font-weight: 500; }
+
+.cell-green  { background: var(--color-cell-green-bg);  color: var(--color-cell-green-fg); }
+.cell-amber  { background: var(--color-cell-amber-bg);  color: var(--color-cell-amber-fg); }
+.cell-orange { background: var(--color-cell-orange-bg); color: var(--color-cell-orange-fg); }
+.cell-red    { background: var(--color-cell-red-bg);    color: var(--color-cell-red-fg); }
+.cell-na     { color: var(--color-ink-muted); }
+
+/* Report builder */
+.report-builder-title {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+  margin-bottom: var(--space-3);
+}
+
+.report-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.field-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
 .textarea-report {
-  display: block; width: 100%; min-height: 168px; resize: none; padding: 0 2px; border: 0; background:
-    repeating-linear-gradient(transparent 0 27px, var(--rule) 27px 28px) 0 0 / 100% 28px local;
-  line-height: 28px; font-size: 1.05rem;
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  resize: vertical;
+  min-height: 90px;
+  transition: border-color 0.15s ease;
+  line-height: 1.6;
 }
-.textarea-report::placeholder { color: var(--ink-2); opacity: 1; }
-.textarea-report:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.textarea-report:hover { border-color: var(--color-accent-line); }
+.textarea-report:focus { outline: none; border-color: var(--color-accent); }
+.textarea-report::placeholder { color: var(--color-ink-muted); }
+
+.select-report {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  transition: border-color 0.15s ease;
+  cursor: pointer;
+}
+.select-report:hover { border-color: var(--color-accent-line); }
+.select-report:focus { outline: none; border-color: var(--color-accent); }
+
 .btn-copy {
-  justify-self: start; min-height: 50px; padding: 0 26px; border: 0; border-radius: 3px;
-  background: var(--ink); color: var(--paper); font-weight: 600; font-size: 1.05rem;
-  transition: translate 0.2s var(--ease-out), box-shadow 0.2s;
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-accent);
+  color: var(--color-paper);
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
 }
-.btn-copy:hover { translate: 0 -2px; box-shadow: 0 4px 0 rgb(30 29 27 / 0.3); }
+.btn-copy:hover { opacity: 0.85; transform: translateY(-1px); }
+.btn-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-copy:active { transform: translateY(0); }
 
-.imprint {
-  margin-top: 54px; padding-top: 14px; border-top: 3px dotted var(--hinge);
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; font-size: 0.9rem; color: var(--ink-2);
+/* ── Spinner ── */
+.spinner-inline {
+  display: inline-block;
+  width: 14px; height: 14px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  vertical-align: middle;
 }
-.imprint a { color: var(--ink); font-weight: 600; }
 
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Toast ── */
 .toast {
-  position: fixed; left: 50%; bottom: 84px; z-index: 2147483001; translate: -50% 12px; opacity: 0; pointer-events: none;
-  background: var(--ink); color: var(--paper); padding: 11px 20px; border-radius: 3px; font-weight: 600;
-  transition: opacity 0.2s, translate 0.25s var(--ease-out);
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: 600;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
 }
-.toast.show { opacity: 1; translate: -50% 0; }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.success { background: var(--color-success); }
+.toast.error   { background: var(--color-danger); }
 
-@keyframes mountin { from { translate: 0 12px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
-@keyframes wipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pulse { from { opacity: 0.35; } to { opacity: 1; } }
-@keyframes stampin { from { rotate: 8deg; opacity: 0; scale: 1.15; } to { rotate: 0deg; opacity: 1; scale: 1; } }
+/* ── Mobile ── */
+@media (max-width: 768px) {
+  .nav {
+    top: 12px;
+    right: 12px;
+  }
 
-@media (max-width: 900px) {
-  .cover-grid { grid-template-columns: minmax(0, 1fr); }
+  .bento {
+    grid-template-columns: 1fr;
+    padding: var(--space-3);
+    gap: var(--space-3);
+  }
+
+  .bento-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding-top: 56px;
+  }
+
+  .bento-controls {
+    grid-column: 1 / -1;
+  }
+
+  .bento-output {
+    grid-column: 1 / -1;
+    border-left: none;
+    border-top: 3px solid var(--color-accent);
+    padding-top: var(--space-4);
+  }
+
+  .bento-table,
+  .bento-report {
+    grid-column: 1 / -1;
+  }
+
+  .stat-cards { flex-direction: column; }
+  .stat-card  { min-width: 0; }
 }
-@media (max-width: 699px) {
-  :root { --label-w: 120px; --tail-w: 44px; }
-  .head-nav { width: 100%; justify-content: space-between; }
-  .rank { font-size: 1.35rem; }
-  .lab-in { gap: 6px; }
-  .lab-name { font-size: 0.9rem; }
-  .lab-sub { font-size: 0.78rem; }
-  .blank-strip { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .return-sentence { font-size: 1.25rem; }
-  .envelope { min-height: 0; padding: 18px 14px; }
-  .sheet { padding: 20px 16px; }
-  .adder input:focus, .adder input[aria-expanded="true"] { width: 230px; }
-}
+
+/* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .chip      { animation: none; }
+  .stat-card { animation: none; }
+  .btn-add:hover, .btn-copy:hover { transform: none; }
+  .toast { transition: opacity 0.15s ease; }
 }
 </style>
 </head>
 <body>
-<div class="leaf">
-  <div class="hinge" aria-hidden="true"></div>
-  <div class="leaf-inner">
 
-    <header class="head">
+<!-- N5 Floating pill nav -->
+<nav class="nav" aria-label="Application navigation">
+  <span class="nav-wordmark">INFL<span>.</span></span>
+  <span class="nav-sep" aria-hidden="true"></span>
+  <a href="../index.html" class="nav-back" aria-label="Back to all apps">← All Apps</a>
+</nav>
+
+<div class="bento" role="main">
+
+  <!-- Header -->
+  <header class="bento-header">
+    <h1 class="header-name">Inflation Rate Dashboard</h1>
+    <p class="header-desc">Compare CPI inflation across countries for client portfolio context</p>
+    <span class="header-badge">World Bank API</span>
+  </header>
+
+  <!-- Controls card -->
+  <aside class="card bento-controls" aria-label="Dashboard controls">
+
+    <!-- Country search -->
+    <div>
+      <div class="ctrl-section-title">Add Country</div>
+      <div class="search-wrap">
+        <input
+          type="text"
+          class="input-search"
+          id="country-search"
+          placeholder="Search country…"
+          autocomplete="off"
+          aria-label="Search for a country"
+          aria-expanded="false"
+          aria-controls="search-dropdown"
+        >
+        <div class="search-dropdown" id="search-dropdown" role="listbox" aria-label="Country suggestions">
+          <!-- JS populated -->
+        </div>
+      </div>
+      <button class="btn-add" id="btn-add-country" disabled aria-label="Add selected country to comparison">Add to comparison</button>
+    </div>
+
+    <div class="ctrl-divider"></div>
+
+    <!-- Comparison chips -->
+    <div>
+      <div class="ctrl-section-title">Comparing (<span id="compare-count">0</span>/5)</div>
+      <div class="chips-list" id="chips-list" aria-label="Countries in comparison" aria-live="polite">
+        <div class="chips-empty" id="chips-empty">No countries yet — search above</div>
+      </div>
+    </div>
+
+    <div class="ctrl-divider"></div>
+
+    <!-- Preset groups -->
+    <div>
+      <div class="ctrl-section-title">Preset Groups</div>
+      <div class="preset-btns">
+        <button class="btn-preset" data-preset="G7" aria-label="Load G7 countries">G7</button>
+        <button class="btn-preset" data-preset="BRICS" aria-label="Load BRICS countries">BRICS</button>
+        <button class="btn-preset" data-preset="EU5" aria-label="Load EU5 countries">EU5</button>
+      </div>
+    </div>
+
+    <div class="ctrl-divider"></div>
+
+    <!-- Date range -->
+    <div>
+      <div class="ctrl-section-title">Date Range</div>
+      <div class="range-btns" role="group" aria-label="Select date range">
+        <button class="btn-range active" data-years="5" aria-pressed="true">5Y</button>
+        <button class="btn-range" data-years="10" aria-pressed="false">10Y</button>
+        <button class="btn-range" data-years="20" aria-pressed="false">20Y</button>
+        <button class="btn-range" data-years="35" aria-pressed="false">1990</button>
+      </div>
+    </div>
+
+    <div class="ctrl-divider"></div>
+
+    <!-- Real Return Calculator -->
+    <div>
+      <div class="ctrl-section-title">Real Return Calculator</div>
+      <div class="real-return-calc">
+        <div class="calc-input-row">
+          <label class="calc-label" for="nominal-return">Nominal return</label>
+          <input type="number" class="input-calc" id="nominal-return" value="7" step="0.1" min="-50" max="100" aria-label="Nominal return percentage">
+          <span class="calc-label">%</span>
+        </div>
+        <div class="real-return-results" id="real-return-results" aria-live="polite">
+          <div class="real-return-empty" id="real-return-empty">Add countries to see real returns</div>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- Output card -->
+  <section class="card bento-output" aria-label="Inflation chart and data">
+
+    <!-- Empty state -->
+    <div class="main-empty" id="main-empty">
+      <div class="main-empty-icon">📊</div>
+      <p class="main-empty-title">No countries selected</p>
+      <p class="main-empty-sub">Search for a country or pick a preset group to start comparing inflation rates.</p>
+    </div>
+
+    <!-- Main content -->
+    <div id="main-content" style="display: none;">
+
+      <!-- Chart -->
       <div>
-        <h1 class="wordmark">Surcharge</h1>
-        <p class="tagline">Inflation by country, ready for the client review.</p>
-      </div>
-      <nav class="head-nav" aria-label="Application navigation">
-        <span class="leaf-no">Leaf no. 95</span>
-        <a href="../00-homepage/" class="back">All apps</a>
-      </nav>
-    </header>
-
-    <main id="main">
-      <section class="mounts" aria-label="Choose countries and years">
-        <div class="sentence">
-          <span class="lead" id="mount-lead">Mounted:</span>
-          <div class="tokens" id="chips-list" role="group" aria-labelledby="mount-lead">
-            <span class="chips-empty" id="chips-empty">no countries yet</span>
-          </div>
-          <div class="adder">
-            <input type="text" id="country-search" role="combobox" autocomplete="off" spellcheck="false"
-              placeholder="add a country" aria-label="Add a country to the album" aria-autocomplete="list"
-              aria-expanded="false" aria-controls="search-dropdown">
-            <div class="search-dropdown" id="search-dropdown" role="listbox" aria-label="Countries to mount"></div>
-          </div>
-          <span class="count" id="compare-count" aria-live="polite">0 of 5 strips mounted</span>
+        <div class="section-label">Inflation Rate Over Time</div>
+        <div class="chart-wrap" id="chart-wrap" role="img" aria-label="Multi-country inflation line chart">
+          <!-- SVG chart rendered by JS -->
         </div>
-
-        <div class="sentence">
-          <span class="lead" id="years-lead">Show</span>
-          <div class="perf-seg" id="range-group" role="radiogroup" aria-labelledby="years-lead">
-            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-years="5">5 years</button>
-            <button type="button" role="radio" aria-checked="true" tabindex="0" data-years="10">10 years</button>
-            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-years="20">20 years</button>
-            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-years="35">since 1990</button>
-          </div>
-        </div>
-
-        <div class="sets">
-          <span class="lead">Or start from a set:</span>
-          <button type="button" class="set perf" data-preset="G7" aria-describedby="cap-note">
-            <span class="set-name">G7 set</span>
-            <span class="mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-            <span class="set-note">7 countries, first 5 mounted</span>
-          </button>
-          <button type="button" class="set perf" data-preset="BRICS" aria-describedby="cap-note">
-            <span class="set-name">BRICS set</span>
-            <span class="mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-            <span class="set-note">5 countries</span>
-          </button>
-          <button type="button" class="set perf" data-preset="EU5" aria-describedby="cap-note">
-            <span class="set-name">EU5 set</span>
-            <span class="mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-            <span class="set-note">5 countries</span>
-          </button>
-        </div>
-        <p class="sr-only" id="cap-note">A leaf holds at most five strips, so a larger set mounts its first five countries.</p>
-      </section>
-
-      <section class="album" aria-label="Inflation album leaf">
-
-        <div class="blank-leaf" id="main-empty">
-          <svg class="blank-cancel" viewBox="0 0 1000 70" preserveAspectRatio="none" aria-hidden="true">
-            <g fill="none" stroke="#1E1D1B" stroke-width="1.4" opacity="0.28" stroke-dasharray="3 5">
-              <path d="M0 20 q25 -14 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0"/>
-              <path d="M0 36 q25 -14 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0"/>
-              <path d="M0 52 q25 -14 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0"/>
-            </g>
-          </svg>
-          <p class="blank-note">Nothing is mounted yet. Pick a set to fill a strip, or add a country above.</p>
-          <ul class="blank-sets">
-            <li>
-              <button type="button" class="blank-strip" data-preset="G7" aria-describedby="cap-note">
-                <span class="cap"><span class="cap-name">G7 set, 5 spaces</span><span class="cap-sub">United States, United Kingdom, Germany, France, Japan</span></span>
-                <span class="blank-mount" aria-hidden="true"><span class="space">US</span><span class="space">GB</span><span class="space">DE</span><span class="space">FR</span><span class="space">JP</span></span>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="blank-strip" data-preset="BRICS" aria-describedby="cap-note">
-                <span class="cap"><span class="cap-name">BRICS set, 5 spaces</span><span class="cap-sub">Brazil, Russia, India, China, South Africa</span></span>
-                <span class="blank-mount" aria-hidden="true"><span class="space">BR</span><span class="space">RU</span><span class="space">IN</span><span class="space">CN</span><span class="space">ZA</span></span>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="blank-strip" data-preset="EU5" aria-describedby="cap-note">
-                <span class="cap"><span class="cap-name">EU5 set, 5 spaces</span><span class="cap-sub">Germany, France, Italy, Spain, Netherlands</span></span>
-                <span class="blank-mount" aria-hidden="true"><span class="space">DE</span><span class="space">FR</span><span class="space">IT</span><span class="space">ES</span><span class="space">NL</span></span>
-              </button>
-            </li>
-          </ul>
-        </div>
-
-        <div id="main-content" hidden>
-          <div class="album-scroll" id="album-scroll" role="region" tabindex="0" aria-label="Album strips, scroll for earlier years">
-            <div class="album-inner" id="album-inner">
-              <div class="chart-row">
-                <div class="chart-key">
-                  <svg class="postmark" id="postmark" viewBox="0 0 152 90" aria-hidden="true">
-                    <defs><path id="pm-circ" d="M45,45 m-34,0 a34,34 0 1,1 68,0 a34,34 0 1,1 -68,0"/></defs>
-                    <circle cx="45" cy="45" r="42" fill="none" stroke="#1E1D1B" stroke-width="1.6"/>
-                    <circle cx="45" cy="45" r="26" fill="none" stroke="#1E1D1B" stroke-width="1"/>
-                    <text font-size="8" fill="#1E1D1B" letter-spacing="0.4"><textPath href="#pm-circ" textLength="208" lengthAdjust="spacing">World Bank consumer prices, annual change</textPath></text>
-                    <text id="pm-from" x="45" y="41" text-anchor="middle" font-family="Rosario, sans-serif" font-weight="600" font-size="11" fill="#1E1D1B">2015</text>
-                    <line x1="31" x2="59" y1="46" y2="46" stroke="#1E1D1B" stroke-width="1"/>
-                    <text id="pm-to" x="45" y="57" text-anchor="middle" font-family="Rosario, sans-serif" font-weight="600" font-size="11" fill="#1E1D1B">2024</text>
-                    <g fill="none" stroke="#1E1D1B" stroke-width="1.4">
-                      <path d="M89 27 q4.5 -5 9 0 t9 0 t9 0 t9 0 t9 0 t9 0 t9 0"/>
-                      <path d="M89 38 q4.5 -5 9 0 t9 0 t9 0 t9 0 t9 0 t9 0 t9 0"/>
-                      <path d="M89 49 q4.5 -5 9 0 t9 0 t9 0 t9 0 t9 0 t9 0 t9 0"/>
-                      <path d="M89 60 q4.5 -5 9 0 t9 0 t9 0 t9 0 t9 0 t9 0 t9 0"/>
-                    </g>
-                  </svg>
-                  <ul class="legend" id="cancel-legend" aria-label="Cancel line key"></ul>
-                </div>
-                <div class="chart-wrap" id="chart-wrap" role="img" aria-label="Cancel band chart of annual inflation by country"></div>
-              </div>
-              <table class="data-table" id="data-table" aria-label="Annual inflation by country, one stamp per year">
-                <thead id="table-head"></thead>
-                <tbody id="table-body"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div id="below-table-card" hidden>
-        <div class="key-wrap">
-          <ul class="key" id="heat-key" aria-label="Colour key, annual inflation bands">
-            <li><span class="k-sw perf h-slate"><span class="face"></span></span>Deflation, below 0%</li>
-            <li><span class="k-sw perf h-stone"><span class="face"></span></span>0 to 2%</li>
-            <li><span class="k-sw perf h-ochre"><span class="face"></span></span>2 to 4%</li>
-            <li><span class="k-sw perf h-vermilion"><span class="face"></span></span>4 to 8%</li>
-            <li><span class="k-sw perf h-carmine"><span class="face"></span></span>8% and over</li>
-            <li><span class="k-sw none"></span>No issue, no World Bank value</li>
-          </ul>
-          <p class="readout" id="year-readout" aria-live="polite">Select a year above a column to compare it across the strips.</p>
-        </div>
-
-        <section class="return" aria-label="Real return calculator">
-          <p class="return-sentence">
-            <span id="return-lead">If the portfolio returned</span>
-            <span class="spin">
-              <button type="button" id="nominal-minus" aria-label="Lower the nominal return by 0.1 percentage points">&minus;</button>
-              <span class="field">
-                <input type="text" id="nominal-return" role="spinbutton" inputmode="decimal" autocomplete="off" value="7.0"
-                  aria-label="Nominal return in percent" aria-valuemin="-50" aria-valuemax="100" aria-valuenow="7" aria-valuetext="7.0 percent">
-                <span class="pct" aria-hidden="true">%</span>
-              </span>
-              <button type="button" id="nominal-plus" aria-label="Raise the nominal return by 0.1 percentage points">+</button>
-            </span>
-            <span>in the latest year, it kept:</span>
-          </p>
-          <div class="real-return-results" id="real-return-results" aria-live="polite">
-            <p class="real-return-empty" id="real-return-empty">Mount a country to see what the portfolio kept.</p>
-          </div>
-        </section>
       </div>
 
-      <section class="cover" id="below-report-card" aria-labelledby="cover-h" hidden>
-        <h2 class="sec-h" id="cover-h">The client letter</h2>
-        <div class="cover-grid">
-          <div class="envelope">
-            <div class="env-top">
-              <p class="env-from">From your adviser, with the inflation review inside</p>
-              <div class="affix" id="affix" aria-hidden="true"></div>
-            </div>
-            <div class="env-addr">
-              <p class="addr-l1">For the client review</p>
-              <p class="addr-l2" id="addr-focus">Covering all mounted countries</p>
-              <div class="addr-rule"></div>
-              <div class="addr-rule"></div>
-            </div>
-            <div>
-              <span class="chooser-label" id="chooser-label">Affix a stamp to choose the focus country</span>
-              <div class="chooser" id="report-country-select" role="listbox" tabindex="0" aria-labelledby="chooser-label"
-                aria-orientation="horizontal" data-value=""></div>
-            </div>
-          </div>
-          <div class="sheet">
-            <p class="sheet-date" id="sheet-date"></p>
-            <p class="sheet-head">Inflation by country</p>
-            <ul class="letter-figures" id="letter-figures"></ul>
-            <label class="sheet-label" for="report-notes">Talking points for the client</label>
-            <textarea class="textarea-report" id="report-notes" rows="5" placeholder="Write what the client should take from these numbers."></textarea>
-            <button type="button" class="btn-copy" id="btn-copy-report">Copy the letter as HTML</button>
-          </div>
+      <!-- Stat cards -->
+      <div>
+        <div class="section-label">Latest Annual Inflation</div>
+        <div class="stat-cards" id="stat-cards" aria-live="polite">
+          <!-- JS populated -->
         </div>
-      </section>
-    </main>
+      </div>
 
-    <footer class="imprint">
-      <span>Source: World Bank Open Data, indicator FP.CPI.TOTL.ZG, annual consumer price inflation.</span>
-      <a href="https://data.worldbank.org" target="_blank" rel="noopener">data.worldbank.org</a>
-    </footer>
+    </div>
+
+  </section>
+
+  <!-- Table card (below-fold, hidden until countries selected) -->
+  <div class="card bento-table" id="below-table-card" style="display: none;">
+    <div class="section-label">Year-by-Year Data</div>
+    <div class="data-table-wrap">
+      <div style="overflow-x: auto;">
+        <table class="data-table" id="data-table" aria-label="Inflation rates by year and country">
+          <thead id="table-head"></thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </div>
   </div>
+
+  <!-- Report card (below-fold) -->
+  <div class="card bento-report" id="below-report-card" style="display: none;">
+    <div class="report-builder-title">Client Report Builder</div>
+    <div class="report-fields">
+      <div>
+        <label class="field-label" for="report-notes">Talking points</label>
+        <textarea
+          class="textarea-report"
+          id="report-notes"
+          placeholder="Add commentary, key observations, or advice for the client…"
+          aria-label="Report talking points"
+        ></textarea>
+      </div>
+      <div>
+        <label class="field-label" for="report-country-select">Focus country</label>
+        <select class="select-report" id="report-country-select" aria-label="Select focus country for report">
+          <option value="">All countries</option>
+        </select>
+      </div>
+      <button class="btn-copy" id="btn-copy-report" aria-label="Copy report as HTML">Copy as HTML</button>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bento-footer">
+    <span class="footer-text">Source: World Bank Open Data · CPI indicator FP.CPI.TOTL.ZG · Annual data</span>
+    <a href="https://data.worldbank.org" target="_blank" rel="noopener" class="footer-link">data.worldbank.org</a>
+  </footer>
+
 </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<!-- Toast -->
+<div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
-const $ = id => document.getElementById(id);
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SPRING = 'linear(0, 0.32 7%, 0.78 17%, 1.06 30%, 1.07 38%, 0.98 56%, 1.01 72%, 1)';
+function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
 
+// ── Country database ─────────────────────────────────────────
 const COUNTRIES = [
-  { iso2: 'US', name: 'United States' }, { iso2: 'GB', name: 'United Kingdom' }, { iso2: 'DE', name: 'Germany' },
-  { iso2: 'FR', name: 'France' }, { iso2: 'JP', name: 'Japan' }, { iso2: 'CN', name: 'China' },
-  { iso2: 'IN', name: 'India' }, { iso2: 'BR', name: 'Brazil' }, { iso2: 'CA', name: 'Canada' },
-  { iso2: 'AU', name: 'Australia' }, { iso2: 'IT', name: 'Italy' }, { iso2: 'ES', name: 'Spain' },
-  { iso2: 'NL', name: 'Netherlands' }, { iso2: 'SE', name: 'Sweden' }, { iso2: 'CH', name: 'Switzerland' },
-  { iso2: 'NO', name: 'Norway' }, { iso2: 'DK', name: 'Denmark' }, { iso2: 'FI', name: 'Finland' },
-  { iso2: 'KR', name: 'South Korea' }, { iso2: 'SG', name: 'Singapore' }, { iso2: 'MX', name: 'Mexico' },
-  { iso2: 'ZA', name: 'South Africa' }, { iso2: 'TR', name: 'Turkey' }, { iso2: 'AR', name: 'Argentina' },
-  { iso2: 'RU', name: 'Russia' }, { iso2: 'NG', name: 'Nigeria' }, { iso2: 'EG', name: 'Egypt' },
-  { iso2: 'PL', name: 'Poland' }, { iso2: 'CZ', name: 'Czech Republic' }, { iso2: 'HU', name: 'Hungary' },
-  { iso2: 'RO', name: 'Romania' }, { iso2: 'GR', name: 'Greece' }, { iso2: 'PT', name: 'Portugal' },
-  { iso2: 'AT', name: 'Austria' }, { iso2: 'BE', name: 'Belgium' }, { iso2: 'ID', name: 'Indonesia' },
-  { iso2: 'TH', name: 'Thailand' }, { iso2: 'MY', name: 'Malaysia' }, { iso2: 'PH', name: 'Philippines' },
-  { iso2: 'VN', name: 'Vietnam' }, { iso2: 'PK', name: 'Pakistan' }, { iso2: 'BD', name: 'Bangladesh' },
-  { iso2: 'SA', name: 'Saudi Arabia' }, { iso2: 'AE', name: 'United Arab Emirates' }, { iso2: 'IL', name: 'Israel' },
-  { iso2: 'CL', name: 'Chile' }, { iso2: 'CO', name: 'Colombia' }, { iso2: 'PE', name: 'Peru' },
-  { iso2: 'UY', name: 'Uruguay' }, { iso2: 'KE', name: 'Kenya' },
+  { iso2: 'US', name: 'United States',    flag: '🇺🇸' },
+  { iso2: 'GB', name: 'United Kingdom',   flag: '🇬🇧' },
+  { iso2: 'DE', name: 'Germany',          flag: '🇩🇪' },
+  { iso2: 'FR', name: 'France',           flag: '🇫🇷' },
+  { iso2: 'JP', name: 'Japan',            flag: '🇯🇵' },
+  { iso2: 'CN', name: 'China',            flag: '🇨🇳' },
+  { iso2: 'IN', name: 'India',            flag: '🇮🇳' },
+  { iso2: 'BR', name: 'Brazil',           flag: '🇧🇷' },
+  { iso2: 'CA', name: 'Canada',           flag: '🇨🇦' },
+  { iso2: 'AU', name: 'Australia',        flag: '🇦🇺' },
+  { iso2: 'IT', name: 'Italy',            flag: '🇮🇹' },
+  { iso2: 'ES', name: 'Spain',            flag: '🇪🇸' },
+  { iso2: 'NL', name: 'Netherlands',      flag: '🇳🇱' },
+  { iso2: 'SE', name: 'Sweden',           flag: '🇸🇪' },
+  { iso2: 'CH', name: 'Switzerland',      flag: '🇨🇭' },
+  { iso2: 'NO', name: 'Norway',           flag: '🇳🇴' },
+  { iso2: 'DK', name: 'Denmark',          flag: '🇩🇰' },
+  { iso2: 'FI', name: 'Finland',          flag: '🇫🇮' },
+  { iso2: 'KR', name: 'South Korea',      flag: '🇰🇷' },
+  { iso2: 'SG', name: 'Singapore',        flag: '🇸🇬' },
+  { iso2: 'MX', name: 'Mexico',           flag: '🇲🇽' },
+  { iso2: 'ZA', name: 'South Africa',     flag: '🇿🇦' },
+  { iso2: 'TR', name: 'Turkey',           flag: '🇹🇷' },
+  { iso2: 'AR', name: 'Argentina',        flag: '🇦🇷' },
+  { iso2: 'RU', name: 'Russia',           flag: '🇷🇺' },
+  { iso2: 'NG', name: 'Nigeria',          flag: '🇳🇬' },
+  { iso2: 'EG', name: 'Egypt',            flag: '🇪🇬' },
+  { iso2: 'PL', name: 'Poland',           flag: '🇵🇱' },
+  { iso2: 'CZ', name: 'Czech Republic',   flag: '🇨🇿' },
+  { iso2: 'HU', name: 'Hungary',          flag: '🇭🇺' },
+  { iso2: 'RO', name: 'Romania',          flag: '🇷🇴' },
+  { iso2: 'GR', name: 'Greece',           flag: '🇬🇷' },
+  { iso2: 'PT', name: 'Portugal',         flag: '🇵🇹' },
+  { iso2: 'AT', name: 'Austria',          flag: '🇦🇹' },
+  { iso2: 'BE', name: 'Belgium',          flag: '🇧🇪' },
+  { iso2: 'ID', name: 'Indonesia',        flag: '🇮🇩' },
+  { iso2: 'TH', name: 'Thailand',         flag: '🇹🇭' },
+  { iso2: 'MY', name: 'Malaysia',         flag: '🇲🇾' },
+  { iso2: 'PH', name: 'Philippines',      flag: '🇵🇭' },
+  { iso2: 'VN', name: 'Vietnam',          flag: '🇻🇳' },
+  { iso2: 'PK', name: 'Pakistan',         flag: '🇵🇰' },
+  { iso2: 'BD', name: 'Bangladesh',       flag: '🇧🇩' },
+  { iso2: 'SA', name: 'Saudi Arabia',     flag: '🇸🇦' },
+  { iso2: 'AE', name: 'UAE',              flag: '🇦🇪' },
+  { iso2: 'IL', name: 'Israel',           flag: '🇮🇱' },
+  { iso2: 'CL', name: 'Chile',            flag: '🇨🇱' },
+  { iso2: 'CO', name: 'Colombia',         flag: '🇨🇴' },
+  { iso2: 'PE', name: 'Peru',             flag: '🇵🇪' },
+  { iso2: 'UY', name: 'Uruguay',          flag: '🇺🇾' },
+  { iso2: 'KE', name: 'Kenya',            flag: '🇰🇪' },
 ];
 
 const PRESETS = {
-  G7: ['US', 'GB', 'DE', 'FR', 'JP', 'CA', 'IT'],
+  G7:    ['US', 'GB', 'DE', 'FR', 'JP', 'CA', 'IT'],
   BRICS: ['BR', 'RU', 'IN', 'CN', 'ZA'],
-  EU5: ['DE', 'FR', 'IT', 'ES', 'NL'],
+  EU5:   ['DE', 'FR', 'IT', 'ES', 'NL'],
 };
 
-const INKS = ['#2B4AA6', '#17785F', '#6A3D9A', '#5E6B12', '#1E1D1B'];
-const DASHES = ['', '8 4', '2 4', '10 3 2 3', '14 5'];
-const SHAPES = ['circle', 'square', 'diamond', 'triangle', 'bar'];
-const MAX_STRIPS = 5;
-const CLIP_MAX = 20;
-
-const BANDS = [
-  { cls: 'slate', max: 0, bg: '#56666F', fg: '#FBF8EF', label: 'Deflation, below 0%' },
-  { cls: 'stone', max: 2, bg: '#D9D2C3', fg: '#1E1D1B', label: '0 to 2%' },
-  { cls: 'ochre', max: 4, bg: '#C8932E', fg: '#1E1D1B', label: '2 to 4%' },
-  { cls: 'vermilion', max: 8, bg: '#CF4F2C', fg: '#FBF8EF', label: '4 to 8%' },
-  { cls: 'carmine', max: Infinity, bg: '#9C1B34', fg: '#FBF8EF', label: '8% and over' },
+// Garden-extended line colors (up to 5)
+const LINE_COLORS = [
+  'oklch(52% 0.20 256)',  // accent green
+  'oklch(55% 0.18 260)',  // blue
+  'oklch(60% 0.20 30)',   // orange
+  'oklch(55% 0.20 310)',  // purple
+  'oklch(62% 0.16 72)',   // amber
 ];
-const bandOf = v => BANDS.find(b => v < b.max);
+const LINE_COLORS_HEX = ['#3d8a60', '#4476bb', '#c96030', '#8a4db0', '#c49530'];
 
+// ── App State ────────────────────────────────────────────────
 const state = {
-  comparison: [],
-  slots: {},
-  cache: {},
-  selectedYears: 10,
-  loading: new Set(),
-  focusYear: null,
-  reportFocus: '',
-  seen: new Set(),
-  chartSig: '',
+  comparison: [],       // array of iso2 codes (max 5)
+  cache: {},            // sessionStorage + memory { "US:5": [{year, value}] }
+  selectedYears: 5,
+  pendingCountry: null, // iso2 selected in dropdown but not yet added
 };
 
+// ── sessionStorage cache ──────────────────────────────────────
 function cacheKey(iso2, years) { return `infl_${iso2}_${years}`; }
+
 function cacheGet(iso2, years) {
   const k = cacheKey(iso2, years);
   if (state.cache[k]) return state.cache[k];
   try {
     const raw = sessionStorage.getItem(k);
     if (raw) { state.cache[k] = JSON.parse(raw); return state.cache[k]; }
-  } catch {}
+  } catch { /* ignore */ }
   return null;
 }
+
 function cacheSet(iso2, years, data) {
   const k = cacheKey(iso2, years);
   state.cache[k] = data;
-  try { sessionStorage.setItem(k, JSON.stringify(data)); } catch {}
+  try { sessionStorage.setItem(k, JSON.stringify(data)); } catch { /* ignore */ }
 }
 
+// ── API Fetch ────────────────────────────────────────────────
 async function fetchInflation(iso2, years) {
   const cached = cacheGet(iso2, years);
   if (cached) return cached;
-  const mrv = Math.min(years + 2, 50);
-  const url = `https://api.worldbank.org/v2/country/${iso2}/indicator/FP.CPI.TOTL.ZG?format=json&mrv=${mrv}&per_page=${mrv}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+
+  const mrv = Math.min(years + 2, 50); // request a few extra to account for gaps
+  const url = `https://api.worldbank.org/v2/country/${iso2}/indicator/FP.CPI.TOTL.ZG?format=json&mrv=${mrv}&per_page=20`;
+
+  const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
   const json = await res.json();
   const rows = (json[1] || []).filter(r => r.value !== null);
   const sorted = rows
     .sort((a, b) => Number(a.date) - Number(b.date))
     .map(r => ({ year: Number(r.date), value: r.value }));
+
+  // Trim to requested years (most recent N)
   const trimmed = sorted.slice(-years);
   cacheSet(iso2, years, trimmed);
   return trimmed;
 }
 
-function countryInfo(iso2) { return COUNTRIES.find(c => c.iso2 === iso2) || { iso2, name: iso2 }; }
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (v, d = 2) => v.toFixed(d);
-const signed = v => `${v >= 0 ? '+' : '\u2212'}${Math.abs(v).toFixed(1)}`;
-
-function markSvg(shape, cx, cy, r, fill, stroke = '#F6F5EF') {
-  const a = `fill="${fill}" stroke="${stroke}" stroke-width="1.5"`;
-  switch (shape) {
-    case 'square': return `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" ${a}/>`;
-    case 'diamond': return `<polygon points="${cx},${cy - r * 1.35} ${cx + r * 1.35},${cy} ${cx},${cy + r * 1.35} ${cx - r * 1.35},${cy}" ${a}/>`;
-    case 'triangle': return `<polygon points="${cx},${cy - r * 1.3} ${cx + r * 1.25},${cy + r} ${cx - r * 1.25},${cy + r}" ${a}/>`;
-    case 'bar': return `<rect x="${cx - r * 0.5}" y="${cy - r * 1.4}" width="${r}" height="${r * 2.8}" ${a}/>`;
-    default: return `<circle cx="${cx}" cy="${cy}" r="${r}" ${a}/>`;
-  }
-}
-function swatchSvg(slot) {
-  const dash = DASHES[slot] ? ` stroke-dasharray="${DASHES[slot]}"` : '';
-  return `<svg class="sw" viewBox="0 0 30 14" width="30" height="14" aria-hidden="true"><line x1="0" x2="26" y1="7" y2="7" stroke="${INKS[slot]}" stroke-width="2.2"${dash}/>${markSvg(SHAPES[slot], 24, 7, 3.4, INKS[slot])}</svg>`;
+// ── Country lookup ────────────────────────────────────────────
+function countryInfo(iso2) {
+  return COUNTRIES.find(c => c.iso2 === iso2) || { iso2, name: iso2, flag: '🌍' };
 }
 
-function slotOf(iso2) {
-  if (state.slots[iso2] === undefined) {
-    const used = new Set(Object.values(state.slots));
-    state.slots[iso2] = [0, 1, 2, 3, 4].find(i => !used.has(i)) ?? 0;
-  }
-  return state.slots[iso2];
-}
+// ── Search ───────────────────────────────────────────────────
+const searchInput = document.getElementById('country-search');
+const searchDropdown = document.getElementById('search-dropdown');
+const btnAddCountry = document.getElementById('btn-add-country');
 
-function seriesList() {
-  return state.comparison.map(iso2 => {
-    const data = cacheGet(iso2, state.selectedYears) || [];
-    const valid = data.filter(p => p.value !== null);
-    return {
-      iso2, slot: slotOf(iso2), info: countryInfo(iso2), valid,
-      byYear: Object.fromEntries(valid.map(p => [p.year, p.value])),
-      latest: valid.at(-1) || null,
-      prev: valid.length > 1 ? valid.at(-2) : null,
-      loading: state.loading.has(iso2),
-    };
-  });
-}
-const ranked = list => [...list].sort((a, b) => (b.latest ? b.latest.value : -Infinity) - (a.latest ? a.latest.value : -Infinity));
-const yearsOf = list => {
-  const all = [...new Set(list.flatMap(s => s.valid.map(p => p.year)))].sort((a, b) => a - b);
-  if (!all.length) return all;
-  const top = all.at(-1);
-  return all.filter(y => y > top - state.selectedYears);
-};
-const nominalValue = () => {
-  const v = parseFloat($('nominal-return').value.replace(',', '.'));
-  return Number.isFinite(v) ? v : 0;
-};
-const realReturn = (nominal, inflation) => ((1 + nominal / 100) / (1 + inflation / 100) - 1) * 100;
-
-const searchInput = $('country-search');
-const searchDropdown = $('search-dropdown');
-let options = [];
-let activeOpt = -1;
-
-function matchesFor(q) {
-  return COUNTRIES.filter(c => !state.comparison.includes(c.iso2) &&
-    (!q || c.name.toLowerCase().includes(q) || c.iso2.toLowerCase().startsWith(q))).slice(0, 8);
-}
-function renderOptions() {
+searchInput.addEventListener('input', () => {
   const q = searchInput.value.trim().toLowerCase();
-  options = matchesFor(q);
-  if (!options.length) {
-    searchDropdown.innerHTML = '<div class="search-option" role="option" aria-disabled="true" aria-selected="false">No country matches</div>';
-    activeOpt = -1;
-  } else {
-    if (activeOpt >= options.length) activeOpt = options.length - 1;
-    searchDropdown.innerHTML = options.map((c, i) =>
-      `<div class="search-option" role="option" id="opt-${c.iso2}" data-iso2="${c.iso2}" aria-selected="${i === activeOpt}"><span class="o-name">${c.name}</span><span class="o-iso">${c.iso2}</span></div>`).join('');
+  state.pendingCountry = null;
+  btnAddCountry.disabled = true;
+
+  if (!q) {
+    closeDropdown();
+    return;
   }
-  syncActive();
-}
-function syncActive() {
-  if (activeOpt >= 0 && options[activeOpt]) searchInput.setAttribute('aria-activedescendant', `opt-${options[activeOpt].iso2}`);
-  else searchInput.removeAttribute('aria-activedescendant');
-}
-function openDropdown() {
-  renderOptions();
-  searchDropdown.classList.add('open');
+
+  const matches = COUNTRIES.filter(c =>
+    c.name.toLowerCase().includes(q) || c.iso2.toLowerCase().startsWith(q)
+  ).slice(0, 8);
+
+  if (!matches.length) {
+    searchDropdown.innerHTML = `<div class="search-option" style="color:var(--color-ink-muted);cursor:default">No results</div>`;
+    openDropdown();
+    return;
+  }
+
+  searchDropdown.innerHTML = matches.map(c => `
+    <div class="search-option" role="option" tabindex="0" data-iso2="${c.iso2}">
+      <span class="search-option-flag">${c.flag}</span>
+      <span class="search-option-name">${c.name}</span>
+      <span class="search-option-iso">${c.iso2}</span>
+    </div>
+  `).join('');
+  openDropdown();
   searchInput.setAttribute('aria-expanded', 'true');
-}
+});
+
+searchDropdown.addEventListener('click', e => {
+  const opt = e.target.closest('[data-iso2]');
+  if (!opt) return;
+  selectCountry(opt.dataset.iso2);
+});
+
+searchDropdown.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const opt = document.activeElement.closest('[data-iso2]');
+    if (opt) selectCountry(opt.dataset.iso2);
+  }
+  if (e.key === 'Escape') closeDropdown();
+});
+
+searchInput.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') {
+    const first = searchDropdown.querySelector('[data-iso2]');
+    if (first) first.focus();
+  }
+  if (e.key === 'Escape') closeDropdown();
+});
+
+document.addEventListener('pointerdown', e => {
+  if (!searchDropdown.contains(e.target) && e.target !== searchInput) closeDropdown();
+}, { passive: true });
+
+function openDropdown() { searchDropdown.classList.add('open'); }
 function closeDropdown() {
   searchDropdown.classList.remove('open');
   searchInput.setAttribute('aria-expanded', 'false');
-  searchInput.removeAttribute('aria-activedescendant');
-  activeOpt = -1;
 }
-function moveActive(delta) {
-  if (!searchDropdown.classList.contains('open')) { activeOpt = delta > 0 ? 0 : -1; openDropdown(); if (delta > 0) return; }
-  if (!options.length) return;
-  activeOpt = (activeOpt + delta + options.length) % options.length;
-  renderOptions();
-  searchDropdown.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
-}
-function mountFromSearch(iso2) {
-  searchInput.value = '';
+
+function selectCountry(iso2) {
+  const c = countryInfo(iso2);
+  state.pendingCountry = iso2;
+  searchInput.value = `${c.flag} ${c.name}`;
+  btnAddCountry.disabled = state.comparison.includes(iso2) || state.comparison.length >= 5;
   closeDropdown();
-  addCountry(iso2);
 }
 
-searchInput.addEventListener('focus', () => { activeOpt = -1; openDropdown(); });
-searchInput.addEventListener('input', () => { activeOpt = 0; openDropdown(); });
-searchInput.addEventListener('keydown', e => {
-  if (e.key === 'ArrowDown') { e.preventDefault(); moveActive(1); }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); moveActive(-1); }
-  else if (e.key === 'Enter') {
-    const pick = options[activeOpt] || (searchInput.value.trim() ? options[0] : null);
-    if (pick && searchDropdown.classList.contains('open')) { e.preventDefault(); mountFromSearch(pick.iso2); }
-  } else if (e.key === 'Escape') {
-    if (searchDropdown.classList.contains('open')) closeDropdown(); else searchInput.value = '';
-  } else if (e.key === 'Backspace' && !searchInput.value && state.comparison.length) {
-    removeCountry(state.comparison.at(-1), false);
-  } else if (e.key === 'Tab') closeDropdown();
-});
-searchInput.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== searchInput) closeDropdown(); }, 120));
-searchDropdown.addEventListener('mousedown', e => e.preventDefault());
-searchDropdown.addEventListener('click', e => {
-  const opt = e.target.closest('[data-iso2]');
-  if (opt) mountFromSearch(opt.dataset.iso2);
+btnAddCountry.addEventListener('click', () => {
+  if (!state.pendingCountry) return;
+  addCountry(state.pendingCountry);
+  searchInput.value = '';
+  state.pendingCountry = null;
+  btnAddCountry.disabled = true;
 });
 
+// ── Add / Remove Country ──────────────────────────────────────
 async function addCountry(iso2) {
-  if (state.comparison.includes(iso2) || state.comparison.length >= MAX_STRIPS) {
-    toast(state.comparison.length >= MAX_STRIPS ? 'A leaf holds five strips at most' : 'Already mounted', 'error');
+  if (state.comparison.includes(iso2) || state.comparison.length >= 5) {
+    toast(state.comparison.length >= 5 ? 'Maximum 5 countries' : 'Already added', 'error');
     return;
   }
+
   state.comparison.push(iso2);
-  slotOf(iso2);
-  state.loading.add(iso2);
   renderChips();
   renderCompareCount();
   showMainContent();
-  render();
+  renderRealReturn();
+
+  // Mark chip as loading
+  setChipLoading(iso2, true);
+
   try {
     await fetchInflation(iso2, state.selectedYears);
-  } catch {
-    toast(`Could not load data for ${countryInfo(iso2).name}`, 'error');
+    setChipLoading(iso2, false);
+    render();
+  } catch (err) {
+    setChipLoading(iso2, false);
+    toast(`Failed to load data for ${countryInfo(iso2).name}`, 'error');
+    // Leave in comparison with empty data — render will show gap
+    render();
   }
-  state.loading.delete(iso2);
-  setChipLoading(iso2, false);
-  if (state.comparison.includes(iso2)) render();
 }
 
-async function removeCountry(iso2, restoreFocus = true) {
-  if (!state.comparison.includes(iso2)) return;
-  const row = document.querySelector(`#table-body tr[data-iso2="${iso2}"]`);
-  if (row && !reduced()) {
-    await row.animate(
-      [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-16px) rotate(-3deg)', opacity: 0 }],
-      { duration: 240, easing: 'ease-in', fill: 'forwards' }
-    ).finished.catch(() => {});
-  }
+function removeCountry(iso2) {
   state.comparison = state.comparison.filter(c => c !== iso2);
-  delete state.slots[iso2];
-  state.loading.delete(iso2);
-  if (state.reportFocus === iso2) state.reportFocus = '';
   renderChips();
   renderCompareCount();
-  if (!state.comparison.length) hideMainContent();
-  else render();
   renderRealReturn();
-  if (restoreFocus) searchInput.focus({ preventScroll: true });
+  if (!state.comparison.length) {
+    document.getElementById('main-empty').style.display = '';
+    document.getElementById('main-content').style.display = 'none';
+    document.getElementById('below-table-card').style.display = 'none';
+    document.getElementById('below-report-card').style.display = 'none';
+  } else {
+    render();
+  }
 }
 
+// ── Presets ───────────────────────────────────────────────────
 document.querySelectorAll('[data-preset]').forEach(btn => {
   btn.addEventListener('click', () => {
     const group = PRESETS[btn.dataset.preset];
     if (!group) return;
+    // Replace comparison with preset (cap at 5)
     state.comparison = [];
-    state.slots = {};
-    state.loading.clear();
     renderChips();
     renderCompareCount();
-    group.slice(0, MAX_STRIPS).forEach(iso2 => addCountry(iso2));
+    group.slice(0, 5).forEach(iso2 => addCountry(iso2));
   });
 });
 
-const rangeButtons = [...document.querySelectorAll('[data-years]')];
-let rangeTimer;
-function setYears(n, focus) {
-  rangeButtons.forEach(b => {
-    const on = Number(b.dataset.years) === n;
-    b.setAttribute('aria-checked', String(on));
-    b.tabIndex = on ? 0 : -1;
-    if (on && focus) b.focus();
-  });
-  if (n === state.selectedYears) return;
-  state.selectedYears = n;
-  state.focusYear = null;
-  clearTimeout(rangeTimer);
-  if (state.comparison.length) rangeTimer = setTimeout(refetchAll, 180);
-}
-rangeButtons.forEach((b, i) => {
-  b.addEventListener('click', () => setYears(Number(b.dataset.years), false));
-  b.addEventListener('keydown', e => {
-    let next = null;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % rangeButtons.length;
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + rangeButtons.length) % rangeButtons.length;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = rangeButtons.length - 1;
-    if (next === null) return;
-    e.preventDefault();
-    setYears(Number(rangeButtons[next].dataset.years), true);
+// ── Date range ────────────────────────────────────────────────
+document.querySelectorAll('[data-years]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-years]').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+    state.selectedYears = Number(btn.dataset.years);
+
+    if (state.comparison.length) {
+      refetchAll();
+    }
   });
 });
 
 async function refetchAll() {
-  const years = state.selectedYears;
-  state.comparison.forEach(iso2 => { state.loading.add(iso2); setChipLoading(iso2, true); });
+  for (const iso2 of state.comparison) {
+    setChipLoading(iso2, true);
+  }
   await Promise.all(state.comparison.map(iso2 =>
-    fetchInflation(iso2, years)
-      .catch(() => { toast(`Could not reload data for ${countryInfo(iso2).name}`, 'error'); return null; })
-      .then(() => { state.loading.delete(iso2); setChipLoading(iso2, false); })
+    fetchInflation(iso2, state.selectedYears)
+      .catch(() => {
+        toast(`Failed to reload data for ${countryInfo(iso2).name}`, 'error');
+        return null;
+      })
+      .then(() => setChipLoading(iso2, false))
   ));
-  if (years === state.selectedYears) render();
+  render();
 }
 
+// ── Render chips ──────────────────────────────────────────────
 function renderChips() {
-  const list = $('chips-list');
+  const list = document.getElementById('chips-list');
+  const empty = __liveOrKept('chips-empty');
+
   if (!state.comparison.length) {
-    list.innerHTML = '<span class="chips-empty" id="chips-empty">no countries yet</span>';
+    list.innerHTML = '';
+    list.appendChild(empty);
+    empty.style.display = '';
     return;
   }
-  list.innerHTML = state.comparison.map(iso2 => {
+
+  empty.style.display = 'none';
+
+  // Rebuild chips preserving loading state
+  const existing = {};
+  list.querySelectorAll('[data-iso2]').forEach(el => {
+    existing[el.dataset.iso2] = el.querySelector('.chip-loading')?.textContent ?? '';
+  });
+
+  list.innerHTML = '';
+  state.comparison.forEach((iso2, idx) => {
     const c = countryInfo(iso2);
-    const loading = state.loading.has(iso2);
-    return `<span class="token${loading ? ' is-loading' : ''}" data-iso2="${iso2}">
-      ${swatchSvg(slotOf(iso2))}
-      <span class="tk-name">${c.name}</span>
-      <span class="chip-loading sr-only" id="chip-loading-${iso2}">${loading ? 'Loading data' : ''}</span>
-      <button type="button" class="tk-x" data-iso2="${iso2}" aria-label="Unmount ${c.name}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></button>
-    </span>`;
-  }).join('');
-  list.querySelectorAll('.tk-x').forEach(btn => btn.addEventListener('click', () => removeCountry(btn.dataset.iso2)));
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.dataset.iso2 = iso2;
+    chip.innerHTML = `
+      <span class="chip-color-dot" style="background:${LINE_COLORS_HEX[idx]}"></span>
+      <span class="chip-flag">${c.flag}</span>
+      <span class="chip-name">${c.name}</span>
+      <span class="chip-loading" id="chip-loading-${iso2}"></span>
+      <button class="btn-chip-remove" aria-label="Remove ${c.name}" data-iso2="${iso2}">×</button>
+    `;
+    list.appendChild(chip);
+  });
+
+  list.querySelectorAll('.btn-chip-remove').forEach(btn => {
+    btn.addEventListener('click', () => removeCountry(btn.dataset.iso2));
+  });
 }
+
 function setChipLoading(iso2, loading) {
-  const token = document.querySelector(`.token[data-iso2="${iso2}"]`);
-  if (token) token.classList.toggle('is-loading', loading);
-  const el = $(`chip-loading-${iso2}`);
-  if (el) el.textContent = loading ? 'Loading data' : '';
+  const el = document.getElementById(`chip-loading-${iso2}`);
+  if (!el) return;
+  el.innerHTML = loading ? '<span class="spinner-inline" aria-label="Loading"></span>' : '';
 }
+
 function renderCompareCount() {
-  $('compare-count').textContent = `${state.comparison.length} of ${MAX_STRIPS} strips mounted`;
+  document.getElementById('compare-count').textContent = state.comparison.length;
 }
+
 function showMainContent() {
-  $('main-empty').hidden = true;
-  $('main-content').hidden = false;
-  $('below-table-card').hidden = false;
-  $('below-report-card').hidden = false;
-}
-function hideMainContent() {
-  $('main-empty').hidden = false;
-  $('main-content').hidden = true;
-  $('below-table-card').hidden = true;
-  $('below-report-card').hidden = true;
-  state.chartSig = '';
+  document.getElementById('main-empty').style.display = 'none';
+  document.getElementById('main-content').style.display = '';
+  document.getElementById('below-table-card').style.display = '';
+  document.getElementById('below-report-card').style.display = '';
 }
 
+// ── Real Return Calculator ─────────────────────────────────────
 function renderRealReturn() {
-  const nominal = nominalValue();
-  const resultsEl = $('real-return-results');
+  const nominal = parseFloat(document.getElementById('nominal-return').value) || 0;
+  const resultsEl = document.getElementById('real-return-results');
+  const emptyEl = __liveOrKept('real-return-empty');
+
   if (!state.comparison.length) {
-    resultsEl.innerHTML = '<p class="real-return-empty" id="real-return-empty">Mount a country to see what the portfolio kept.</p>';
+    resultsEl.innerHTML = '';
+    resultsEl.appendChild(emptyEl);
+    emptyEl.style.display = '';
     return;
   }
-  const list = ranked(seriesList());
-  resultsEl.innerHTML = list.map(s => {
-    if (!s.latest) {
-      return `<div class="real-return-row">${swatchSvg(s.slot)}<span>${s.info.name}: ${s.loading ? 'loading' : 'no issue'}</span></div>`;
+
+  emptyEl.style.display = 'none';
+  resultsEl.innerHTML = '';
+
+  state.comparison.forEach((iso2, idx) => {
+    const c = countryInfo(iso2);
+    const data = cacheGet(iso2, state.selectedYears);
+    const latest = data && data.length ? data[data.length - 1].value : null;
+
+    const row = document.createElement('div');
+    row.className = 'real-return-row';
+
+    let valHtml;
+    if (latest === null) {
+      valHtml = `<span class="real-return-value" style="color:var(--color-ink-muted)">—</span>`;
+    } else {
+      // Fisher equation
+      const real = ((1 + nominal / 100) / (1 + latest / 100) - 1) * 100;
+      const cls = real >= 0 ? 'positive' : 'negative';
+      valHtml = `<span class="real-return-value ${cls}">${real >= 0 ? '+' : ''}${real.toFixed(2)}%</span>`;
     }
-    const real = realReturn(nominal, s.latest.value);
-    const words = real >= 0
-      ? `kept ${signed(real)}%`
-      : `lost ${Math.abs(real).toFixed(1)}% to prices`;
-    return `<div class="real-return-row"><span class="rr-sw">${swatchSvg(s.slot)}</span><span>${s.info.name}: <span class="rr-kept">${words}</span> after ${fmt(s.latest.value, 1)}% inflation in ${s.latest.year}</span></div>`;
-  }).join('');
-  document.querySelectorAll('#table-body .surcharge').forEach(el => {
-    const s = list.find(x => x.iso2 === el.closest('tr').dataset.iso2);
-    if (!s || !s.latest) return;
-    const real = realReturn(nominal, s.latest.value);
-    el.querySelector('.sc-w').textContent = real >= 0 ? 'kept' : 'lost';
-    el.querySelector('.sc-v').textContent = `${signed(real)}%`;
+
+    row.innerHTML = `
+      <span class="real-return-country">
+        <span style="width:8px;height:8px;border-radius:50%;background:${LINE_COLORS_HEX[idx]};display:inline-block;flex-shrink:0"></span>
+        ${c.flag} ${c.name}
+      </span>
+      ${valHtml}
+    `;
+    resultsEl.appendChild(row);
   });
 }
 
-let strikeTimer;
-function scheduleStrike() {
-  clearTimeout(strikeTimer);
-  if (reduced()) return;
-  strikeTimer = setTimeout(() => {
-    document.querySelectorAll('#table-body .surcharge').forEach((el, i) => {
-      el.animate(
-        [{ transform: 'rotate(-3deg) scale(1.18)', opacity: 0.25 }, { transform: 'rotate(0deg) scale(1)', opacity: 1 }],
-        { duration: 380, delay: i * 45, easing: SPRING, fill: 'backwards' }
-      );
-    });
-  }, 250);
-}
+document.getElementById('nominal-return').addEventListener('input', renderRealReturn);
 
-const nominalInput = $('nominal-return');
-function setNominal(v, reformat = true) {
-  const clamped = Math.min(100, Math.max(-50, Math.round(v * 10) / 10));
-  if (reformat) nominalInput.value = clamped.toFixed(1);
-  nominalInput.setAttribute('aria-valuenow', String(clamped));
-  nominalInput.setAttribute('aria-valuetext', `${clamped.toFixed(1)} percent`);
-  renderRealReturn();
-  renderLetter();
-  scheduleStrike();
-}
-nominalInput.addEventListener('input', () => {
-  const v = parseFloat(nominalInput.value.replace(',', '.'));
-  if (Number.isFinite(v)) setNominal(v, false);
-});
-nominalInput.addEventListener('blur', () => setNominal(nominalValue()));
-nominalInput.addEventListener('keydown', e => {
-  const steps = { ArrowUp: 0.1, ArrowDown: -0.1, PageUp: 1, PageDown: -1 };
-  if (e.key in steps) { e.preventDefault(); setNominal(nominalValue() + steps[e.key]); }
-});
-$('nominal-minus').addEventListener('click', () => setNominal(nominalValue() - 0.1));
-$('nominal-plus').addEventListener('click', () => setNominal(nominalValue() + 0.1));
-
+// ── Master Render ─────────────────────────────────────────────
 function render() {
-  renderTable();
   renderChart();
+  renderStatCards();
+  renderTable();
+  renderReportCountrySelect();
   renderRealReturn();
-  renderReportChooser();
-  renderLetter();
-  renderYearReadout();
 }
 
-function stampHtml(s, year, i, isLatest, nominal) {
-  const v = s.byYear[year];
-  if (v === undefined) {
-    return `<span class="stamp none${s.loading ? ' wait' : ''}" style="--i:${i}"><span aria-hidden="true">${s.loading ? '' : 'no issue'}</span><span class="sr-only">${s.loading ? 'loading' : 'no issue'}</span></span>`;
-  }
-  const b = bandOf(v);
-  const val = (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)).replace('-', '\u2212');
-  let sur = '';
-  let sr = `${fmt(v)} percent`;
-  if (isLatest) {
-    const real = realReturn(nominal, v);
-    sur = `<span class="surcharge" aria-hidden="true"><span class="sc-w">${real >= 0 ? 'kept' : 'lost'}</span><span class="sc-v">${signed(real)}%</span></span>`;
-    sr += `. Portfolio ${real >= 0 ? 'kept' : 'lost'} ${signed(real)} percent after inflation`;
-  }
-  return `<span class="stamp perf h-${b.cls}${isLatest ? ' latest' : ''}" style="--i:${i}"><span class="face" aria-hidden="true"><span class="s-iso">${s.iso2}</span><span class="s-val">${val}</span><span class="s-yr">${year}</span></span>${sur}<span class="sr-only">${sr}</span></span>`;
-}
+// ── SVG Chart ─────────────────────────────────────────────────
+function renderChart() {
+  const wrap = document.getElementById('chart-wrap');
 
-function labSub(s) {
-  if (!s.latest) return s.loading ? 'Loading' : 'No issue';
-  let t = `${fmt(s.latest.value)}% in ${s.latest.year}`;
-  if (s.prev) {
-    const d = s.latest.value - s.prev.value;
-    t += Math.abs(d) < 0.05 ? ', level' : `, ${d > 0 ? 'up' : 'down'} ${Math.abs(d).toFixed(2)} pp`;
-  }
-  return t;
-}
+  // Gather all data
+  const series = state.comparison.map(iso2 => ({
+    iso2,
+    info: countryInfo(iso2),
+    data: cacheGet(iso2, state.selectedYears) || [],
+  }));
 
-function renderTable() {
-  const head = $('table-head');
-  const body = $('table-body');
-  const inner = $('album-inner');
-  const list = seriesList();
-  const order = ranked(list);
-  const years = yearsOf(list);
-  const nominal = nominalValue();
-
-  const before = new Map([...body.rows].map(r => [r.dataset.iso2, r.getBoundingClientRect().top]));
-  inner.style.setProperty('--n', Math.max(years.length, 5));
-
-  const focusable = years.includes(state.focusYear) ? state.focusYear : years[0];
-  head.innerHTML = `<tr><th scope="col" class="lab"><span class="sr-only">Country and latest rate</span></th>${
-    years.map(y => `<th scope="col" class="yr"><button type="button" class="yr-btn" data-year="${y}" aria-pressed="${y === state.focusYear}" tabindex="${y === focusable ? 0 : -1}">${y}</button></th>`).join('')
-  }</tr>`;
-
-  body.innerHTML = order.map((s, idx) => {
-    const key = `${s.iso2}:${state.selectedYears}`;
-    const enter = s.latest && !state.seen.has(key);
-    if (s.latest) state.seen.add(key);
-    const cells = years.length
-      ? years.map((y, i) => `<td class="st${y === state.focusYear ? ' is-year' : ''}" data-year="${y}">${stampHtml(s, y, i, y === s.latest?.year, nominal)}</td>`).join('')
-      : `<td class="st" colspan="1"><span class="stamp none wait"><span class="sr-only">loading</span></span></td>`;
-    return `<tr class="strip${enter ? ' enter' : ''}" data-iso2="${s.iso2}">
-      <th scope="row" class="lab"><span class="lab-in"><span class="rank">${idx + 1}</span><span class="lab-text"><span class="lab-name">${swatchSvg(s.slot)}${s.info.name}</span><span class="lab-sub">${labSub(s)}</span></span></span></th>
-      ${cells}</tr>`;
-  }).join('');
-
-  if (!reduced()) {
-    [...body.rows].forEach(row => {
-      const prev = before.get(row.dataset.iso2);
-      if (prev === undefined) return;
-      const delta = prev - row.getBoundingClientRect().top;
-      if (Math.abs(delta) > 1) row.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: 420, easing: SPRING });
-    });
-  }
-  const span = `${years[0]}-${years.at(-1)}`;
-  if (years.length && span !== scrolledSpan) {
-    scrolledSpan = span;
-    const sc = $('album-scroll');
-    sc.scrollLeft = sc.scrollWidth;
-  }
-}
-let scrolledSpan = '';
-
-$('table-head').addEventListener('click', e => {
-  const btn = e.target.closest('.yr-btn');
-  if (btn) setFocusYear(Number(btn.dataset.year));
-});
-$('table-head').addEventListener('keydown', e => {
-  const btn = e.target.closest('.yr-btn');
-  if (!btn) return;
-  const btns = [...document.querySelectorAll('.yr-btn')];
-  const i = btns.indexOf(btn);
-  let next = null;
-  if (e.key === 'ArrowRight') next = Math.min(btns.length - 1, i + 1);
-  else if (e.key === 'ArrowLeft') next = Math.max(0, i - 1);
-  else if (e.key === 'Home') next = 0;
-  else if (e.key === 'End') next = btns.length - 1;
-  if (next === null) return;
-  e.preventDefault();
-  btns.forEach((b, j) => { b.tabIndex = j === next ? 0 : -1; });
-  btns[next].focus();
-});
-
-function setFocusYear(y) {
-  state.focusYear = state.focusYear === y ? null : y;
-  document.querySelectorAll('.yr-btn').forEach(b => {
-    b.setAttribute('aria-pressed', String(Number(b.dataset.year) === state.focusYear));
-  });
-  document.querySelectorAll('#table-body .st').forEach(td => td.classList.toggle('is-year', Number(td.dataset.year) === state.focusYear));
-  applyYearLine();
-  renderYearReadout();
-}
-function renderYearReadout() {
-  const el = $('year-readout');
-  if (state.focusYear === null) {
-    el.textContent = 'Select a year above a column to compare it across the strips.';
+  const allPts = series.flatMap(s => s.data.map(p => p.value)).filter(v => v !== null);
+  if (!allPts.length) {
+    wrap.innerHTML = '<div style="height:280px;display:flex;align-items:center;justify-content:center;color:var(--color-ink-muted);font-size:var(--text-sm)">Loading data…</div>';
     return;
   }
-  const parts = ranked(seriesList()).map(s => `${s.iso2} ${s.byYear[state.focusYear] !== undefined ? fmt(s.byYear[state.focusYear], 1) + '%' : 'no issue'}`);
-  el.textContent = `${state.focusYear}: ${parts.join(', ')}`;
-}
 
-const CHART_H = 250;
-let chartYears = [];
-let chartGeom = null;
+  // Collect all years
+  const allYears = [...new Set(series.flatMap(s => s.data.map(p => p.year)))].sort((a, b) => a - b);
 
-function applyYearLine() {
-  const line = document.querySelector('#chart-wrap .year-line');
-  if (!line || !chartGeom) return;
-  const i = chartYears.indexOf(state.focusYear);
-  if (i < 0) { line.setAttribute('opacity', '0'); return; }
-  const x = (i + 0.5) * chartGeom.colW;
-  line.setAttribute('x1', x); line.setAttribute('x2', x); line.setAttribute('opacity', '1');
-}
+  const W = 820, H = 280;
+  const PAD = { top: 28, right: 20, bottom: 40, left: 56 };
+  const iW = W - PAD.left - PAD.right;
+  const iH = H - PAD.top - PAD.bottom;
 
-function renderChart(force) {
-  const wrap = $('chart-wrap');
-  const list = seriesList();
-  const years = yearsOf(list);
-  $('cancel-legend').innerHTML = list.map(s => `<li>${swatchSvg(s.slot)}<span>${s.info.name}</span></li>`).join('');
-
-  if (!years.length) {
-    wrap.innerHTML = '<div class="skel-chart" role="status">Loading the cancel band</div>';
-    chartYears = []; chartGeom = null;
-    return;
-  }
-  const W = Math.round(wrap.clientWidth);
-  if (!W) return;
-  $('pm-from').textContent = years[0];
-  $('pm-to').textContent = years.at(-1);
-
-  const n = years.length;
-  const plotW = Math.max(W - 52, 40);
-  const colW = plotW / n;
-  const PAD = { top: 26, bottom: 8 };
-  const iH = CHART_H - PAD.top - PAD.bottom;
-  const all = list.flatMap(s => s.valid.map(p => p.value));
-  const yMin = Math.floor(Math.min(0, ...all) - 1);
-  const yMax = Math.min(CLIP_MAX, Math.ceil(Math.max(...all) + 1));
+  // Y-axis: fixed gridlines at 0, 2, 5, 10, 20; clip at 20 with dashed indicator
+  const CLIP_MAX = 20;
+  const rawMin = Math.min(0, ...allPts);
+  const rawMax = Math.max(...allPts);
+  const yMin = Math.floor(rawMin - 1);
+  const yMax = Math.min(CLIP_MAX, Math.ceil(rawMax + 1));
   const yRange = yMax - yMin || 1;
-  const X = i => (i + 0.5) * colW;
-  const Y = v => PAD.top + iH - ((Math.min(CLIP_MAX, v) - yMin) / yRange) * iH;
 
-  const verticals = years.map((_, i) => `<line x1="${X(i)}" x2="${X(i)}" y1="${PAD.top - 6}" y2="${PAD.top + iH}" stroke="#8E99A3" stroke-width="1" opacity="0.28"/>`).join('');
-  const levels = [0, 2, 4, 8, 16].filter(v => v >= yMin && v <= yMax);
-  const grid = levels.map(v => `
-    <line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 0 ? '#1E1D1B' : '#8E99A3'}" stroke-width="${v === 0 ? 1.5 : 1}" stroke-dasharray="${v === 0 ? '' : '2 4'}" opacity="${v === 0 ? 0.8 : 0.7}"/>
-    <text x="4" y="${Y(v) - 4}" font-size="11" fill="#55544F" stroke="#F6F5EF" stroke-width="3" paint-order="stroke">${v}%</text>`).join('');
+  const xScale = (year) => PAD.left + ((year - allYears[0]) / ((allYears[allYears.length - 1] - allYears[0]) || 1)) * iW;
+  const yScale = (v) => {
+    const clamped = Math.min(CLIP_MAX, v);
+    return PAD.top + iH - ((clamped - yMin) / yRange) * iH;
+  };
 
-  const ends = [];
-  const lines = list.map(s => {
-    if (!s.valid.length) return '';
-    const pts = s.valid.map(p => [X(years.indexOf(p.year)), Y(p.value), p]);
-    const dash = DASHES[s.slot] ? ` stroke-dasharray="${DASHES[s.slot]}"` : '';
-    const segs = [];
-    let cur = [];
-    pts.forEach(p => {
-      const prevIdx = cur.length ? years.indexOf(cur.at(-1)[2].year) : null;
-      if (prevIdx !== null && years.indexOf(p[2].year) - prevIdx > 1) { segs.push(cur); cur = []; }
-      cur.push(p);
-    });
-    if (cur.length) segs.push(cur);
-    const path = segs.map(seg => seg.length === 1
-      ? `<circle cx="${seg[0][0]}" cy="${seg[0][1]}" r="2.5" fill="${INKS[s.slot]}"/>`
-      : `<polyline points="${seg.map(p => `${p[0]},${p[1]}`).join(' ')}" fill="none" stroke="${INKS[s.slot]}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"${dash}/>`).join('');
-    const over = pts.filter(p => p[2].value > CLIP_MAX).map(p => `<path d="M${p[0] - 4} ${PAD.top - 2} l4 -7 l4 7z" fill="${INKS[s.slot]}"><title>${s.info.name} ${p[2].year}: ${fmt(p[2].value, 1)}% (clipped)</title></path>`).join('');
-    const last = pts.at(-1);
-    ends.push({ s, x: last[0], y: last[1], ly: last[1] });
-    return path + over;
+  // Gridlines
+  const GRID_LEVELS = [0, 2, 5, 10, 20].filter(v => v >= yMin && v <= yMax);
+  const gridLines = GRID_LEVELS.map(v => {
+    const y = yScale(v);
+    const isDanger = v >= 20;
+    return `
+      <line x1="${PAD.left}" x2="${PAD.left + iW}" y1="${y}" y2="${y}"
+        stroke="${isDanger ? 'oklch(55% 0.20 25 / 0.3)' : 'oklch(84% 0.010 252)'}"
+        stroke-width="1" stroke-dasharray="${isDanger ? '4,3' : ''}"/>
+      <text x="${PAD.left - 6}" y="${y + 4}" text-anchor="end"
+        font-family="'Plus Jakarta Sans', sans-serif" font-size="10" fill="oklch(44% 0.016 256)"
+        >${v}%</text>
+    `;
   }).join('');
 
-  ends.sort((a, b) => a.y - b.y);
-  for (let i = 1; i < ends.length; i++) if (ends[i].ly - ends[i - 1].ly < 14) ends[i].ly = ends[i - 1].ly + 14;
-  const labelX = Math.max(...ends.map(e => e.x)) + 11;
-  const endHtml = ends.map(e => `
-    ${Math.abs(e.ly - e.y) > 3 || e.x + 11 !== labelX ? `<line x1="${e.x + 4}" y1="${e.y}" x2="${labelX - 2}" y2="${e.ly - 4}" stroke="${INKS[e.s.slot]}" stroke-width="1"/>` : ''}
-    ${markSvg(SHAPES[e.s.slot], e.x, e.y, 4.2, INKS[e.s.slot])}
-    <text x="${labelX}" y="${e.ly}" font-size="12" font-weight="600" fill="${INKS[e.s.slot]}" stroke="#F6F5EF" stroke-width="3" paint-order="stroke"><title>${e.s.info.name}</title>${fmt(e.s.latest.value, 1)}%</text>`).join('');
-
-  const sig = list.map(s => `${s.iso2}:${s.valid.length}`).join() + state.selectedYears;
-  const animate = (force || sig !== state.chartSig) && !reduced();
-  state.chartSig = sig;
-  chartYears = years;
-  chartGeom = { colW };
-
-  const summary = ends.map(e => `${e.s.info.name} ${fmt(e.s.latest.value, 1)}% in ${e.s.latest.year}`).join(', ');
-  wrap.setAttribute('aria-label', `Cancel band chart of annual inflation from ${years[0]} to ${years.at(-1)}. Latest: ${summary}. The strips below hold every value.`);
-  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${CHART_H}" width="${W}" height="${CHART_H}" class="${animate ? 'draw' : ''}" focusable="false" aria-hidden="true">
-    <defs><clipPath id="reveal-clip"><rect class="reveal" x="0" y="0" width="${W + 60}" height="${CHART_H}"/></clipPath></defs>
-    ${verticals}${grid}
-    <line class="year-line" x1="0" x2="0" y1="${PAD.top - 12}" y2="${PAD.top + iH + 8}" stroke="#1E1D1B" stroke-width="1" opacity="0"/>
-    <g clip-path="url(#reveal-clip)">${lines}</g>
-    <g class="endmarks">${endHtml}</g>
-  </svg>`;
-  applyYearLine();
-
-  if (animate) {
-    const pm = $('postmark');
-    pm.classList.remove('settle');
-    void pm.getBoundingClientRect();
-    pm.classList.add('settle');
-  }
-}
-
-let resizeFrame;
-new ResizeObserver(() => {
-  cancelAnimationFrame(resizeFrame);
-  resizeFrame = requestAnimationFrame(() => { if (state.comparison.length) renderChart(); });
-}).observe($('chart-wrap'));
-
-const scroller = $('album-scroll');
-scroller.addEventListener('scroll', () => scroller.classList.toggle('scrolled', scroller.scrollLeft > 2), { passive: true });
-
-const chooser = $('report-country-select');
-Object.defineProperty(chooser, 'value', {
-  get() { return chooser.dataset.value || ''; },
-  set(v) { chooser.dataset.value = v || ''; },
-});
-let activeChoice = '';
-
-function renderReportChooser() {
-  if (state.reportFocus && !state.comparison.includes(state.reportFocus)) state.reportFocus = '';
-  chooser.value = state.reportFocus;
-  const list = ranked(seriesList());
-  const items = [{ value: '', code: 'All', sub: `${list.length} strip${list.length === 1 ? '' : 's'}` },
-    ...list.map(s => ({ value: s.iso2, code: s.iso2, sub: s.latest ? `${fmt(s.latest.value, 1)}%` : 'no issue' }))];
-  chooser.innerHTML = items.map(it =>
-    `<div class="opt${it.value === activeChoice ? ' is-active' : ''}" role="option" id="rc-${it.value || 'all'}" data-value="${it.value}" aria-selected="${it.value === state.reportFocus}"><span class="o-code">${it.code}</span><span class="o-sub">${it.sub}</span></div>`).join('');
-  if (!items.some(it => it.value === activeChoice)) activeChoice = state.reportFocus;
-  chooser.setAttribute('aria-activedescendant', `rc-${activeChoice || 'all'}`);
-  renderAffix();
-}
-function chooseReport(value) {
-  state.reportFocus = value;
-  activeChoice = value;
-  chooser.value = value;
-  chooser.querySelectorAll('.opt').forEach(o => {
-    o.setAttribute('aria-selected', String(o.dataset.value === value));
-    o.classList.toggle('is-active', o.dataset.value === value);
-  });
-  chooser.setAttribute('aria-activedescendant', `rc-${value || 'all'}`);
-  renderAffix();
-  renderLetter();
-}
-chooser.addEventListener('click', e => {
-  const opt = e.target.closest('.opt');
-  if (opt) { chooser.focus({ preventScroll: true }); chooseReport(opt.dataset.value); }
-});
-chooser.addEventListener('keydown', e => {
-  const opts = [...chooser.querySelectorAll('.opt')];
-  const cur = opts.findIndex(o => o.dataset.value === state.reportFocus);
-  let next = null;
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = Math.min(opts.length - 1, cur + 1);
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = Math.max(0, cur - 1);
-  else if (e.key === 'Home') next = 0;
-  else if (e.key === 'End') next = opts.length - 1;
-  else if (e.key.length === 1 && /\S/.test(e.key)) {
-    const q = e.key.toLowerCase();
-    const hit = [...opts.slice(cur + 1), ...opts.slice(0, cur + 1)].find(o => {
-      const c = countryInfo(o.dataset.value);
-      return (o.dataset.value ? c.name : 'all countries').toLowerCase().startsWith(q);
-    });
-    if (hit) next = opts.indexOf(hit);
-  }
-  if (next === null) return;
-  e.preventDefault();
-  chooseReport(opts[next].dataset.value);
-});
-
-function postmarkMini() {
-  const d = new Date();
-  const mon = d.toLocaleDateString('en-GB', { month: 'short' });
-  return `<svg class="postmark-mini" viewBox="0 0 80 80" aria-hidden="true">
-    <circle cx="40" cy="40" r="37" fill="none" stroke="#1E1D1B" stroke-width="1.6" opacity="0.8"/>
-    <circle cx="40" cy="40" r="26" fill="none" stroke="#1E1D1B" stroke-width="1" opacity="0.8"/>
-    <text x="40" y="37" text-anchor="middle" font-family="Rosario, sans-serif" font-weight="600" font-size="11" fill="#1E1D1B" opacity="0.85">${d.getDate()} ${mon}</text>
-    <text x="40" y="51" text-anchor="middle" font-family="Rosario, sans-serif" font-weight="600" font-size="11" fill="#1E1D1B" opacity="0.85">${d.getFullYear()}</text>
-  </svg>`;
-}
-function renderAffix() {
-  const list = ranked(seriesList());
-  const subjects = state.reportFocus ? list.filter(s => s.iso2 === state.reportFocus) : list;
-  $('affix').innerHTML = subjects.map((s, i) => {
-    if (!s.latest) return '';
-    const b = bandOf(s.latest.value);
-    const val = Math.abs(s.latest.value) >= 100 ? s.latest.value.toFixed(0) : s.latest.value.toFixed(1);
-    return `<span class="stamp perf h-${b.cls}${subjects.length > 1 ? ' minis' : ''}"><span class="face"><span class="s-iso">${s.iso2}</span><span class="s-val">${val}</span><span class="s-yr">${s.latest.year}</span></span></span>`;
-  }).join('') + postmarkMini();
-  $('addr-focus').textContent = state.reportFocus
-    ? `Focus: ${countryInfo(state.reportFocus).name}`
-    : 'Covering all mounted countries';
-}
-function renderLetter() {
-  const list = ranked(seriesList());
-  const subjects = state.reportFocus ? list.filter(s => s.iso2 === state.reportFocus) : list;
-  const nominal = nominalValue();
-  $('sheet-date').textContent = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  $('letter-figures').innerHTML = subjects.map(s => {
-    if (!s.latest) return `<li><span>${s.info.name}</span><span>${s.loading ? 'loading' : 'no issue'}</span></li>`;
-    const real = realReturn(nominal, s.latest.value);
-    return `<li><span>${s.info.name}</span><b>${fmt(s.latest.value)}%</b><span>in ${s.latest.year}, portfolio ${real >= 0 ? 'kept' : 'lost'} ${Math.abs(real).toFixed(1)}%</span></li>`;
-  }).join('');
-}
-function growNotes() {
-  const t = $('report-notes');
-  t.style.height = 'auto';
-  t.style.height = `${Math.max(168, t.scrollHeight)}px`;
-}
-$('report-notes').addEventListener('input', growNotes);
-
-function buildLetterHtml(subjects, notes, nominal) {
-  const nowStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const rows = subjects.map(s => {
-    if (!s.latest) return `<tr><td style="padding:10px 12px;border-bottom:1px solid #D9D2C3">${esc(s.info.name)}</td><td colspan="4" style="padding:10px 12px;border-bottom:1px solid #D9D2C3;color:#55544F">No issue</td></tr>`;
-    const b = bandOf(s.latest.value);
-    const avg = s.valid.slice(-5).reduce((a, p) => a + p.value, 0) / Math.min(5, s.valid.length);
-    const d = s.prev ? s.latest.value - s.prev.value : null;
-    const trend = d === null ? '' : Math.abs(d) < 0.05 ? 'Level' : d > 0 ? 'Rising' : 'Falling';
-    const real = realReturn(nominal, s.latest.value);
-    return `<tr>
-      <td style="padding:10px 12px;border-bottom:1px solid #D9D2C3;font-weight:600">${esc(s.info.name)}</td>
-      <td style="padding:10px 12px;border-bottom:1px solid #D9D2C3"><span style="display:inline-block;min-width:64px;padding:6px 8px;text-align:center;background:${b.bg};color:${b.fg};font-family:Rosario,Georgia,serif;font-weight:600;font-size:18px">${fmt(s.latest.value)}%</span><div style="font-size:12px;color:#55544F;margin-top:3px">${s.latest.year}${trend ? `, ${trend.toLowerCase()}` : ''}</div></td>
-      <td style="padding:10px 12px;border-bottom:1px solid #D9D2C3;font-variant-numeric:tabular-nums">${fmt(avg)}%</td>
-      <td style="padding:10px 12px;border-bottom:1px solid #D9D2C3;font-variant-numeric:tabular-nums">${s.prev ? fmt(s.prev.value) + '% in ' + s.prev.year : 'n/a'}</td>
-      <td style="padding:10px 12px;border-bottom:1px solid #D9D2C3;font-variant-numeric:tabular-nums">${real >= 0 ? 'Kept' : 'Lost'} ${Math.abs(real).toFixed(1)}%</td>
-    </tr>`;
-  }).join('');
-  const key = BANDS.map(b => `<span style="display:inline-block;margin:0 14px 6px 0;font-size:12px"><span style="display:inline-block;width:14px;height:14px;vertical-align:-3px;margin-right:6px;background:${b.bg}"></span>${esc(b.label)}</span>`).join('');
-  const noteHtml = notes
-    ? `<h2 style="font-family:Rufina,Georgia,serif;font-size:19px;margin:30px 0 8px">Talking points</h2><div style="font-size:15px;line-height:1.7;padding:14px 18px;background:#FBF8EF;border-left:4px solid #1E1D1B">${esc(notes).replace(/\n/g, '<br>')}</div>`
+  // Y=0 baseline
+  const y0 = yScale(0);
+  const baselineHtml = (yMin < 0 && 0 <= yMax)
+    ? `<line x1="${PAD.left}" x2="${PAD.left + iW}" y1="${y0}" y2="${y0}" stroke="oklch(44% 0.016 256)" stroke-width="1.5"/>`
     : '';
-  return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><title>Inflation review, ${esc(nowStr)}</title>
+
+  // X-axis labels (show max 8 labels)
+  const labelStep = Math.max(1, Math.ceil(allYears.length / 8));
+  const xLabels = allYears
+    .filter((_, i) => i % labelStep === 0 || i === allYears.length - 1)
+    .map(yr => `
+      <text x="${xScale(yr)}" y="${H - 12}" text-anchor="middle"
+        font-family="'Plus Jakarta Sans', sans-serif" font-size="10" fill="oklch(44% 0.016 256)">${yr}</text>
+    `).join('');
+
+  // Series lines
+  let overflowIndicators = '';
+  const linesHtml = series.map((s, idx) => {
+    if (!s.data.length) return '';
+    const color = LINE_COLORS_HEX[idx];
+    const pts = s.data;
+
+    // Build segments (gaps for null values)
+    const segments = [];
+    let current = [];
+    for (const pt of pts) {
+      if (pt.value === null) {
+        if (current.length > 1) segments.push([...current]);
+        current = [];
+      } else {
+        current.push(pt);
+      }
+    }
+    if (current.length > 1) segments.push(current);
+    if (current.length === 1) segments.push(current); // single point
+
+    // Check for overflow
+    const hasOverflow = pts.some(p => p.value > CLIP_MAX);
+    if (hasOverflow) {
+      const overflowPts = pts.filter(p => p.value > CLIP_MAX);
+      overflowPts.forEach(p => {
+        const x = xScale(p.year);
+        const y = PAD.top;
+        overflowIndicators += `
+          <text x="${x}" y="${y - 2}" text-anchor="middle"
+            font-family="'Plus Jakarta Sans', sans-serif" font-size="9" fill="${color}">▲</text>
+          <title>${s.info.name} ${p.year}: ${p.value.toFixed(1)}% (clipped)</title>
+        `;
+      });
+    }
+
+    const lineEl = segments.map(seg => {
+      const polyPts = seg.map(p => `${xScale(p.year)},${yScale(p.value)}`).join(' ');
+      return `<polyline points="${polyPts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }).join('');
+
+    // Dots on last point
+    const last = pts.filter(p => p.value !== null).slice(-1)[0];
+    const dotEl = last
+      ? `<circle cx="${xScale(last.year)}" cy="${yScale(last.value)}" r="4" fill="${color}" stroke="oklch(98.5% 0.004 250)" stroke-width="2"><title>${s.info.name} ${last.year}: ${last.value.toFixed(2)}%</title></circle>`
+      : '';
+
+    return lineEl + dotEl;
+  }).join('');
+
+  // Legend
+  const legendHtml = series.map((s, idx) => {
+    const color = LINE_COLORS_HEX[idx];
+    return `
+      <g transform="translate(${PAD.left + idx * 130}, ${H - 2})">
+        <rect x="0" y="-8" width="16" height="3" rx="1.5" fill="${color}"/>
+        <text x="20" y="0" font-family="'Plus Jakarta Sans', sans-serif" font-size="10" fill="oklch(44% 0.016 256)">${s.info.flag} ${s.info.name}</text>
+      </g>
+    `;
+  }).join('');
+
+  wrap.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"
+      role="img" aria-label="Multi-country inflation trend chart">
+      <defs>
+        <clipPath id="chart-clip">
+          <rect x="${PAD.left}" y="${PAD.top}" width="${iW}" height="${iH}"/>
+        </clipPath>
+      </defs>
+      ${gridLines}
+      ${baselineHtml}
+      <g clip-path="url(#chart-clip)">
+        ${linesHtml}
+        ${overflowIndicators}
+      </g>
+      ${xLabels}
+    </svg>
+  `;
+}
+
+// ── Stat Cards ────────────────────────────────────────────────
+function renderStatCards() {
+  const container = document.getElementById('stat-cards');
+  container.innerHTML = '';
+
+  state.comparison.forEach((iso2, idx) => {
+    const c = countryInfo(iso2);
+    const data = cacheGet(iso2, state.selectedYears) || [];
+    const color = LINE_COLORS_HEX[idx];
+
+    const card = document.createElement('div');
+    card.className = 'stat-card';
+
+    if (!data.length) {
+      card.innerHTML = `
+        <div class="stat-card-flag">${c.flag}</div>
+        <div class="stat-card-country">${c.name}</div>
+        <div class="stat-card-rate" style="color:var(--color-ink-muted)"><span class="spinner-inline"></span></div>
+        <div class="stat-card-color-bar" style="background:${color}"></div>
+      `;
+      container.appendChild(card);
+      return;
+    }
+
+    const validData = data.filter(p => p.value !== null);
+    const latest = validData.length ? validData[validData.length - 1] : null;
+    const prev = validData.length > 1 ? validData[validData.length - 2] : null;
+    const avg5 = validData.length
+      ? validData.slice(-5).reduce((s, p) => s + p.value, 0) / Math.min(5, validData.length)
+      : null;
+
+    let trendHtml = '';
+    if (latest && prev) {
+      const diff = latest.value - prev.value;
+      const cls = diff > 0.1 ? 'up' : diff < -0.1 ? 'down' : 'flat';
+      const arrow = diff > 0.1 ? '▲' : diff < -0.1 ? '▼' : '→';
+      trendHtml = `<span class="stat-card-trend ${cls}">${arrow} ${Math.abs(diff).toFixed(2)}pp</span>`;
+    }
+
+    let rateColor = 'var(--color-ink)';
+    if (latest) {
+      if (latest.value < 3) rateColor = 'var(--color-success)';
+      else if (latest.value >= 15) rateColor = 'var(--color-danger)';
+      else if (latest.value >= 7) rateColor = 'var(--color-orange)';
+      else if (latest.value >= 3) rateColor = 'var(--color-warn)';
+    }
+
+    card.innerHTML = `
+      <div class="stat-card-flag">${c.flag}</div>
+      <div class="stat-card-country">${c.name}</div>
+      <div class="stat-card-rate" style="color:${rateColor}">
+        ${latest ? latest.value.toFixed(2) + '%' : '—'}
+        ${trendHtml}
+      </div>
+      <div class="stat-card-avg">
+        ${latest ? `${latest.year} · ` : ''}5yr avg: ${avg5 !== null ? avg5.toFixed(2) + '%' : '—'}
+      </div>
+      <div class="stat-card-color-bar" style="background:${color}"></div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+// ── Data Table ────────────────────────────────────────────────
+function renderTable() {
+  const head = document.getElementById('table-head');
+  const body = document.getElementById('table-body');
+
+  if (!state.comparison.length) { head.innerHTML = ''; body.innerHTML = ''; return; }
+
+  const series = state.comparison.map(iso2 => ({
+    iso2,
+    info: countryInfo(iso2),
+    data: cacheGet(iso2, state.selectedYears) || [],
+    byYear: Object.fromEntries((cacheGet(iso2, state.selectedYears) || []).map(p => [p.year, p.value])),
+  }));
+
+  const allYears = [...new Set(series.flatMap(s => s.data.map(p => p.year)))].sort((a, b) => b - a);
+
+  head.innerHTML = `<tr>
+    <th>Year</th>
+    ${series.map((s, idx) => `<th style="color:${LINE_COLORS_HEX[idx]}">${s.info.flag} ${s.info.name}</th>`).join('')}
+  </tr>`;
+
+  body.innerHTML = allYears.map(yr => {
+    const cells = series.map(s => {
+      const v = s.byYear[yr];
+      if (v === undefined || v === null) return `<td class="cell-na">—</td>`;
+      let cls = '';
+      if (v < 3) cls = 'cell-green';
+      else if (v < 7) cls = 'cell-amber';
+      else if (v < 15) cls = 'cell-orange';
+      else cls = 'cell-red';
+      return `<td class="${cls}">${v.toFixed(2)}%</td>`;
+    }).join('');
+    return `<tr><td>${yr}</td>${cells}</tr>`;
+  }).join('');
+}
+
+// ── Report Builder ─────────────────────────────────────────────
+function renderReportCountrySelect() {
+  const sel = document.getElementById('report-country-select');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">All countries</option>' +
+    state.comparison.map(iso2 => {
+      const c = countryInfo(iso2);
+      return `<option value="${iso2}">${c.flag} ${c.name}</option>`;
+    }).join('');
+  if (prev && state.comparison.includes(prev)) sel.value = prev;
+}
+
+document.getElementById('btn-copy-report').addEventListener('click', () => {
+  const notes = document.getElementById('report-notes').value.trim();
+  const focusIso = document.getElementById('report-country-select').value;
+  const nowStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  const subjects = focusIso
+    ? state.comparison.filter(i => i === focusIso)
+    : state.comparison;
+
+  const statsHtml = subjects.map((iso2, idx) => {
+    const c = countryInfo(iso2);
+    const data = cacheGet(iso2, state.selectedYears) || [];
+    const valid = data.filter(p => p.value !== null);
+    const latest = valid.length ? valid[valid.length - 1] : null;
+    const avg5 = valid.length
+      ? valid.slice(-5).reduce((s, p) => s + p.value, 0) / Math.min(5, valid.length)
+      : null;
+    const prev = valid.length > 1 ? valid[valid.length - 2] : null;
+    const trend = latest && prev ? (latest.value > prev.value ? 'Rising' : latest.value < prev.value ? 'Falling' : 'Stable') : '';
+
+    return `
+      <div style="border:1px solid #e0e0e0;border-radius:8px;padding:16px 20px;display:flex;flex-direction:column;gap:4px;">
+        <div style="font-size:24px;">${c.flag}</div>
+        <div style="font-size:16px;font-weight:600;color:#111;">${c.name}</div>
+        <div style="font-size:28px;font-weight:700;color:${latest && latest.value < 3 ? '#2d7a4f' : latest && latest.value >= 15 ? '#c0392b' : '#c98a1a'};font-variant-numeric:tabular-nums;">${latest ? latest.value.toFixed(2) + '%' : 'N/A'}</div>
+        <div style="font-size:12px;color:#666;">${latest ? `${latest.year} annual CPI inflation` : ''}</div>
+        <div style="font-size:12px;color:#888;">5yr avg: ${avg5 !== null ? avg5.toFixed(2) + '%' : 'N/A'} · Trend: ${trend}</div>
+      </div>`;
+  }).join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Inflation Report — ${nowStr}</title>
 <style>
-  body{font-family:'Rosario',Georgia,serif;max-width:820px;margin:0 auto;padding:36px 24px;color:#1E1D1B;background:#F6F5EF;line-height:1.5}
-  h1{font-family:Rufina,Georgia,serif;font-size:30px;margin:0 0 4px}
-  table{border-collapse:collapse;width:100%;margin:22px 0 14px;background:#FFFDF6}
-  th{text-align:left;padding:8px 12px;font-size:13px;font-weight:600;color:#55544F;border-bottom:2px solid #1E1D1B}
+  body{font-family:system-ui,sans-serif;max-width:800px;margin:0 auto;padding:32px 24px;color:#111;background:#fff;}
+  h1{font-size:24px;font-weight:700;margin-bottom:4px;color:#111;}
+  .date{font-size:13px;color:#888;margin-bottom:24px;}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:24px 0;}
+  .notes{background:#f8f8f8;border-radius:8px;padding:16px 20px;font-size:14px;line-height:1.7;color:#333;}
+  .footer{margin-top:32px;font-size:11px;color:#aaa;border-top:1px solid #eee;padding-top:16px;}
 </style></head>
 <body>
-<h1>Inflation by country</h1>
-<p style="color:#55544F;margin:0">${esc(nowStr)}. Annual consumer price inflation, last ${state.selectedYears === 35 ? 'years since 1990' : state.selectedYears + ' years'}. Portfolio nominal return assumed ${nominal.toFixed(1)}%.</p>
-<table><thead><tr><th>Country</th><th>Latest</th><th>5-year average</th><th>Year before</th><th>Portfolio, after prices</th></tr></thead><tbody>${rows}</tbody></table>
-<div>${key}</div>
-${noteHtml}
-<p style="margin-top:34px;padding-top:12px;border-top:1px dotted #8E99A3;font-size:12px;color:#55544F">Source: World Bank Open Data, indicator FP.CPI.TOTL.ZG. Prepared with Surcharge.</p>
+<h1>Inflation Rate Report</h1>
+<div class="date">${nowStr} · World Bank CPI data (FP.CPI.TOTL.ZG)</div>
+<div class="stats">${statsHtml}</div>
+${notes ? `<div class="notes"><strong>Analyst Notes</strong><br><br>${notes.replace(/\n/g, '<br>')}</div>` : ''}
+<div class="footer">Source: World Bank Open Data · Generated by Inflation Rate Dashboard</div>
 </body></html>`;
-}
 
-$('btn-copy-report').addEventListener('click', () => {
-  const notes = $('report-notes').value.trim();
-  const focusIso = chooser.value;
-  const list = ranked(seriesList());
-  const subjects = focusIso ? list.filter(s => s.iso2 === focusIso) : list;
-  navigator.clipboard.writeText(buildLetterHtml(subjects, notes, nominalValue()))
-    .then(() => toast('Letter copied', 'success'))
-    .catch(() => toast('Copy failed, try again', 'error'));
+  navigator.clipboard.writeText(html)
+    .then(() => toast('Report HTML copied to clipboard', 'success'))
+    .catch(() => toast('Copy failed — try again', 'error'));
 });
 
+// ── Toast ─────────────────────────────────────────────────────
 let toastTimer;
 function toast(msg, type = '') {
-  const el = $('toast');
+  const el = document.getElementById('toast');
   el.textContent = msg;
   el.className = 'toast show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
 }
 
-renderChips();
-renderCompareCount();
+// ── Init ──────────────────────────────────────────────────────
+// Nothing to auto-load — user picks countries or a preset
 </script>
-<script src="../_shared/apps.js" defer></script>
-<script src="../_shared/kit.js" defer></script>
 </body>
 </html>

@@ -7,13 +7,12 @@ A single-page directory listing all 100 apps in the collection. No API calls are
 - Full-text search across app name, slug, and category
 - Category filter buttons (All, Data & Finance, Weather, Food & Health, Media & Fun, Tools, Travel & Geo)
 - Live result count
-- Each app card links to its subdirectory (`../<slug>/`)
+- Each app card shows the app's tagline (from its `spec.md`, inlined as `TAGLINES`) and links to `../<slug>/index.html` (explicit file, so it also works over `file://`) plus its `spec.md`
 - Empty state when no results match
-- Error toast if a linked app directory returns a non-2xx response
 - Fully keyboard-navigable (focus rings on all interactive elements including cards)
 
 ## Data
-No external API. The `APPS` array (100 entries) is the sole data source, inlined in the `<script>` block. Each entry: `{ num, slug, name, cat }`.
+No external API. The `APPS` array (100 entries) plus the `TAGLINES` map (slug → tagline) are the sole data sources, inlined in the `<script>` block. Each entry: `{ num, slug, name, cat }`.
 
 ## Categories
 | Key | Label |
@@ -26,12 +25,13 @@ No external API. The `APPS` array (100 entries) is the sole data source, inlined
 | travel | Travel & Geo |
 
 ## Layout
-Hallmark macrostructure: **Bento Grid** with N5 floating-pill nav.
+Matches the theme of wilbertverayin.com/projects (oklch navy surface, mint accent, JetBrains Mono headings, Inter body).
 
-- Row 1: Header (title, stats)
-- Row 2–3 left (cols 1–4): Search input + category filter
-- Row 2–3 right (cols 5–12): Scrollable app card grid
-- Footer: license note
+- Fixed nav (logo, back to Projects, GitHub)
+- Page header: eyebrow, title, description
+- Sticky toolbar (static on mobile): search + category chips with counts
+- Section label with result count, then a 3/2/1-column card grid
+- Footer: links
 
 ## Testing targets
 - `data-testid="app-grid"` — card container
