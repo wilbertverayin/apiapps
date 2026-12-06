@@ -160,26 +160,31 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; letter-spacing:
 .ruler-row, .strip { display: grid; grid-template-columns: 170px minmax(0, 1fr) 210px 112px; column-gap: var(--space-4); align-items: stretch; }
 .ruler-row { margin-top: var(--space-6); align-items: end; }
 .ruler-cap { grid-column: 1; font-size: 0.875rem; color: var(--ink-muted); padding-bottom: var(--space-2); }
-.ruler-track { position: relative; grid-column: 2; height: 64px; touch-action: none; cursor: ew-resize; }
+.ruler-track { container-type: inline-size; position: relative; grid-column: 2; height: 64px; touch-action: none; cursor: ew-resize; }
 .tick { position: absolute; bottom: 0; width: 1px; height: 10px; background: var(--ink-muted); }
 .tick span { position: absolute; bottom: 14px; left: 0; transform: translateX(-50%); font-size: 0.8125rem; color: var(--ink-muted); }
 .ruler-track::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--ink-muted); }
-.edge-handle { position: absolute; left: calc(var(--edge) * 1%); top: 0; transform: translateX(-50%); min-width: 64px; height: 32px; padding: 0 var(--space-2); display: grid; place-items: center; background: var(--edge-yellow); border: 2px solid var(--ink); font-weight: 600; font-size: 0.9375rem; transition: left 120ms var(--ease-out); touch-action: none; z-index: 3; }
+.edge-handle { position: absolute; left: 0; top: 0; translate: calc(var(--edge) * 1cqw - 50%) 0; min-width: 64px; height: 32px; padding: 0 var(--space-2); display: grid; place-items: center; background: var(--edge-yellow); border: 2px solid var(--ink); font-weight: 600; font-size: 0.9375rem; transition: translate 120ms var(--ease-out), scale var(--dur-fast) var(--ease-out); touch-action: none; z-index: 3; }
 .edge-handle::after { content: ""; position: absolute; left: 50%; top: 100%; width: 4px; height: 32px; margin-left: -2px; background: var(--edge-yellow); border-left: 1px solid var(--ink); border-right: 1px solid var(--ink); box-sizing: border-box; }
-.dragging .edge-handle { transition: none; }
+.dragging .edge-handle { transition-property: scale; scale: 1.12; }
 
 .strips { border-top: 2px solid var(--ink); }
 .strip { position: relative; border-bottom: 1px solid var(--rule); }
 .strip > * { padding-block: 14px; }
 .strip-id { display: flex; align-items: center; gap: var(--space-3); font-weight: 600; }
-.strip-track { position: relative; padding: 0; }
+.strip-track { container-type: inline-size; position: relative; padding: 0; }
+.rider { display: none; position: absolute; left: 0; top: 50%; width: 14px; height: 24px; margin-top: -12px; background: var(--enamel); border: 2px solid var(--ink); border-radius: 6px; z-index: 2; pointer-events: none; }
+.rider::before { content: ""; position: absolute; left: 2px; right: 2px; top: 4px; height: 5px; background: var(--ink); border-radius: 1px; }
 .bar { position: absolute; left: 0; right: 0; top: 50%; height: 16px; margin-top: -8px; overflow: hidden; }
 .bar .base { position: absolute; inset: 0; }
 .bar .late, .bar .haz { position: absolute; top: 0; bottom: 0; left: 0; transform-origin: left; }
 .bar .late { width: calc(min(var(--late, 0), var(--edge)) * 1%); background: repeating-linear-gradient(45deg, var(--rule) 0 3px, transparent 3px 7px); }
 .bar .haz { left: calc(var(--edge) * 1%); width: calc(max(0, var(--late, 0) - var(--edge)) * 1%); background: repeating-linear-gradient(45deg, var(--ink) 0 5px, var(--edge-yellow) 5px 10px); }
 .strip.over .bar .haz { min-width: 4px; }
-.strip.fresh .bar .late, .strip.fresh .bar .haz { animation: grow 360ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 30ms); }
+.strip.fresh .bar .late { animation: grow var(--d1) linear both; animation-delay: var(--w); }
+.strip.fresh .bar .haz { animation: grow var(--d2) linear both; animation-delay: calc(var(--w) + var(--d1)); }
+.strip.fresh .rider { display: block; animation: ride var(--t) linear both; animation-delay: var(--w); }
+@keyframes ride { from { transform: translateX(-100%); opacity: 1; } 85% { opacity: 1; } to { transform: translateX(calc(var(--late) * 1cqw - 100%)); opacity: 0; } }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .strip.susp .bar .base { display: none; }
 .strip.susp .bar { border-top: 4px dashed var(--ink-muted); height: 4px; margin-top: -2px; overflow: visible; }
@@ -764,7 +769,7 @@ function buildStrip(line, info, i, placeholder) {
   const desc = info.status !== 'good' ? info.description : '';
   li.innerHTML = `
     <div class="strip-id"><span class="rd ${line.color}${line.code.length > 1 ? ' two' : ''}" aria-hidden="true">${esc(line.code)}</span><span>${esc(line.name)}</span></div>
-    <div class="strip-track" aria-hidden="true"><span class="bar"><i class="base ${line.color}"></i><i class="late"></i><i class="haz"></i></span><i class="edge"></i></div>
+    <div class="strip-track" aria-hidden="true"><span class="bar"><i class="base ${line.color}"></i><i class="late"></i><i class="haz"></i></span><i class="edge"></i>${info.delayMins > 0 && kind !== 'susp' ? '<i class="rider"></i>' : ''}</div>
     <div class="strip-label"><span class="lbl">${esc(stripLabel(info, lim))}</span>${desc ? `<span class="strip-desc">${esc(desc)}</span>` : ''}</div>
     <div class="strip-watch"><button class="btn-add-alert" type="button" data-line-id="${esc(line.id)}" aria-pressed="${watched}" aria-label="Watch ${esc(line.name)}"><span class="wd" aria-hidden="true"></span>${watched ? 'Watching' : 'Watch'}</button></div>`;
   li.querySelector('.btn-add-alert').addEventListener('click', () => toggleWatch(line));
@@ -779,8 +784,26 @@ function toggleWatch(line) {
   renderLineGrid();
   updateFormSelectedLines();
   renderLiveStatus(false);
-  document.querySelector(`.btn-add-alert[data-line-id="${CSS.escape(line.id)}"]`)?.focus();
+  const watchBtn = document.querySelector(`.btn-add-alert[data-line-id="${CSS.escape(line.id)}"]`);
+  watchBtn?.focus();
+  if (on) arrive([watchBtn?.closest('.strip')]);
   toast(on ? `Watching the ${line.name}` : `Stopped watching the ${line.name}`);
+}
+
+function arrive(strips) {
+  const e = pct(limit());
+  const rows = [...strips].filter(li => li?.dataset.lineId);
+  const lateOf = li => parseFloat(li.style.getPropertyValue('--late')) || 0;
+  [...rows].sort((a, b) => lateOf(a) - lateOf(b)).forEach((li, k) => {
+    const l = lateOf(li);
+    const t = 200 + l * 7;
+    const d1 = l ? (t * Math.min(l, e)) / l : 0;
+    li.style.setProperty('--t', `${t}ms`);
+    li.style.setProperty('--d1', `${d1}ms`);
+    li.style.setProperty('--d2', `${t - d1}ms`);
+    li.style.setProperty('--w', `${Math.min(k, 10) * 70}ms`);
+    li.classList.add('fresh');
+  });
 }
 
 function renderLiveStatus(animate = false) {
@@ -809,12 +832,12 @@ function renderLiveStatus(animate = false) {
   let i = 0;
   const add = (list, l) => {
     const li = buildStrip(l, state.lineStatuses[l.id] || NO_INFO, i++, false);
-    if (animate) li.classList.add('fresh');
     list.appendChild(li);
   };
 
   watched.forEach(l => add(grid, l));
   others.forEach(l => add(rest, l));
+  if (animate) arrive([...grid.children, ...(state.restOpen ? rest.children : [])]);
 
   const open = state.restOpen ?? false;
   tog.hidden = !others.length;
@@ -1392,6 +1415,7 @@ function wireControls() {
   $('rest-toggle').addEventListener('click', () => {
     state.restOpen = $('rest-toggle').getAttribute('aria-expanded') !== 'true';
     renderLiveStatus(false);
+    if (state.restOpen) arrive($('rest-grid').children);
   });
 
   $('btn-add-commute').addEventListener('click', () => setBuilder(!state.addingCommute));

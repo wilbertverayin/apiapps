@@ -87,11 +87,17 @@ ul { padding: 0; list-style: none; }
 .armband .no { font-size: 0.7rem; font-weight: 700; }
 .armband .num { font: 400 1.9rem/1 var(--font-display); }
 .armband.drop { animation: drop 460ms var(--ease-spring) 520ms both; }
+.armband.flip { animation: flip 560ms var(--ease-spring) 520ms both; transform-origin: 50% 0; }
+@keyframes flip { from { opacity: 0; transform: perspective(500px) rotateX(-95deg); } to { opacity: 1; transform: none; } }
+.slot .armband.deal { animation: deal 420ms var(--ease-spring) both; }
+@keyframes deal { from { opacity: 0; transform: translateX(calc(var(--from, 1) * 90px)) rotate(calc(var(--from, 1) * 7deg)); } to { opacity: 1; transform: none; } }
+.slot[data-slot="1"] { --from: -1; }
 @keyframes drop { from { opacity: 0; transform: translateY(-34px) rotate(-8deg); } to { opacity: 1; transform: none; } }
 
 .stakes, .slots { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 16 / 11; pointer-events: none; }
 .stake { --a: 0deg; position: absolute; left: calc(50% + 48.6% * cos(var(--a))); top: calc(50% + 48% * sin(var(--a))); translate: -50% -50%; z-index: 3; padding: 6px 10px; border: 1.5px solid var(--ink); border-radius: 2px; background: var(--card); color: var(--ink); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; pointer-events: auto; transition: translate 180ms var(--ease-out), background 120ms; }
 .stake:hover { background: var(--rope); }
+.stake:active { scale: 0.92; }
 .stake[aria-checked="true"] { background: var(--ink); color: var(--card); translate: -50% calc(-50% - 3px); }
 
 .slot { position: absolute; top: 50%; translate: 0 -50%; width: 19%; pointer-events: auto; }
@@ -170,6 +176,8 @@ ul { padding: 0; list-style: none; }
 .dot { width: 14px; height: 14px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--card); }
 .k-t .dot { border-color: var(--turf); }
 .k-t .dot.on { background: var(--turf); }
+.dot.on { animation: mark 300ms var(--ease-spring) both; animation-delay: calc(var(--r, 0) * 70ms + var(--n, 0) * 45ms + 120ms); }
+@keyframes mark { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: none; } }
 .k-w .dot.on { background: repeating-linear-gradient(45deg, var(--ink) 0 2px, var(--card) 2px 4px); }
 .pt-score { text-align: right; font-weight: 700; }
 
@@ -201,7 +209,8 @@ ul { padding: 0; list-style: none; }
 .compare-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0 14px; }
 .compare-panel-head h2 { font: 400 1.6rem/1.15 var(--font-display); }
 #compare-panel, #breed-panel { display: none; }
-#compare-panel.visible, #breed-panel.visible { display: block; }
+#compare-panel.visible, #breed-panel.visible { display: block; animation: leaf-in 340ms var(--ease-out) both; }
+@keyframes leaf-in { from { opacity: 0; transform: translateY(14px) rotate(-0.4deg); } to { opacity: 1; transform: none; } }
 .compare-table { width: 100%; border-collapse: collapse; }
 .compare-table th, .compare-table td { padding: 9px 8px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .compare-table th[scope="row"] { width: 28%; color: var(--ink-2); font-weight: 400; font-size: 0.92rem; }
@@ -286,7 +295,7 @@ ul { padding: 0; list-style: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; }
-  .exhibit.enter, .armband.drop, .rosette.pin, .tag-wrap.fresh { animation: fade 120ms both !important; animation-delay: 0s !important; }
+  .exhibit.enter, .armband.drop, .armband.flip, .armband.deal, .dot.on, #compare-panel.visible, #breed-panel.visible, .rosette.pin, .tag-wrap.fresh { animation: fade 120ms both !important; animation-delay: 0s !important; }
   .rope-loader { animation: none !important; stroke-dashoffset: 0 !important; opacity: 0.6 !important; }
   .stake[aria-checked="true"] { translate: -50% -50%; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
@@ -714,6 +723,7 @@ $('group-chips').addEventListener('keydown', (e) => {
 $('btn-random').addEventListener('click', async () => {
   if (!allBreeds.length) { toast('Still setting up the ring, try again shortly.', 'error'); return; }
   const pool = applyFilters().length ? filteredBreeds : allBreeds;
+  drawn = true;
   await selectBreed(pool[Math.floor(Math.random() * pool.length)]);
 });
 
@@ -748,6 +758,7 @@ function leaveRing() {
   showBook('blank');
 }
 
+let drawn = false;
 async function selectBreed(breed) {
   currentBreed = breed;
   ring.dataset.state = 'breed';
@@ -756,7 +767,10 @@ async function selectBreed(breed) {
   $('btn-leave').hidden = false;
   $('profile-breed-hint').innerHTML = `Breed: <strong>${esc(breed.name)}</strong>`;
   $('armband-num').textContent = pad(breed.id);
-  replay($('armband'), 'drop');
+  const band = $('armband');
+  band.classList.remove(drawn ? 'drop' : 'flip');
+  replay(band, drawn ? 'flip' : 'drop');
+  drawn = false;
   showBook('breed');
   renderBreedDetail(breed);
   renderServiceNotes(breed.id);
@@ -792,11 +806,12 @@ function renderBreedDetail(b) {
   $('bd-standard').innerHTML = rows.map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join('');
 
   const chars = buildCharacteristics(b);
-  const dots = (n) => [1, 2, 3, 4, 5].map(i => `<i class="dot${i <= n ? ' on' : ''}"></i>`).join('');
+  const dots = (n) => [1, 2, 3, 4, 5].map(i => `<i class="dot${i <= n ? ' on' : ''}" style="--n:${i}"></i>`).join('');
+  let rowNo = 0;
   const block = (title, names, kind) => `
     <div class="pt-legend" role="row"><span role="columnheader">${title}</span></div>
     ${chars.filter(c => names.includes(c.name)).map(c => `
-      <div class="pt-row" role="row">
+      <div class="pt-row" role="row" style="--r:${rowNo++}">
         <span role="cell">${esc(c.name)}</span>
         <span class="pt-dots ${kind}" role="cell" aria-label="${esc(c.name)} ${c.score} of 5">${dots(c.score)}</span>
         <span class="pt-score" role="cell">${c.score}/5</span>
@@ -1216,6 +1231,7 @@ function addToQueue(slot) {
   if (compareQueue.some(q => q?.id === currentBreed.id)) { toast(`${currentBreed.name} is already in the ring-off`, 'error'); return; }
   compareQueue[slot] = currentBreed;
   renderCompareQueue();
+  replay($(`compare-slot-${slot}`).querySelector('.armband'), 'deal');
   toast(`${currentBreed.name} takes the ${SLOT_NAMES[slot].toLowerCase()} position`, 'success');
 }
 

@@ -84,6 +84,7 @@ ul, ol { list-style: none; }
 }
 #loading-bar.active { opacity: 1; animation: drift 700ms linear infinite; }
 @keyframes drift { to { background-position: 12px 0; } }
+#ac-list .ac-option { animation: rise 160ms var(--ease-out) both; animation-delay: calc(var(--i) * 20ms); }
 #ac-list {
   position: absolute; left: -20px; right: -20px; top: calc(100% + 4px);
   max-height: 340px; overflow-y: auto;
@@ -114,7 +115,15 @@ ul, ol { list-style: none; }
 .chart.has-sel .light { opacity: 0.55; }
 .light.sel { fill: var(--magenta); opacity: 1; }
 .ring-sel { fill: none; stroke: var(--magenta); stroke-width: 1.5; }
-.flash { fill: none; stroke: var(--magenta); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: flash 900ms var(--ease-out) 1 both; }
+.flash { fill: none; stroke: var(--magenta); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: flash 900ms var(--ease-out) 1 both; animation-delay: var(--wait, 0ms); }
+.vessel { fill: var(--magenta); pointer-events: none; }
+.anchor-drop.drop { animation: drop 520ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes drop { from { transform: translateY(-18px); opacity: 0; } 60% { opacity: 1; } }
+#probe { pointer-events: none; opacity: 0; transition: opacity 120ms linear, transform 140ms var(--ease-out); }
+#probe.on { opacity: 1; }
+#probe circle { fill: none; stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#probe text { font-size: 12px; fill: var(--ink); font-family: var(--font-body); font-weight: 500; paint-order: stroke; stroke: var(--water); stroke-width: 3px; }
+#chart-svg.probing .light { cursor: pointer; }
 @keyframes flash { 0% { transform: scale(1); opacity: 1; } 60% { transform: scale(2.4); opacity: 0.7; } 100% { transform: scale(1); opacity: 1; } }
 .nbr { fill: none; stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0; animation: fadein 200ms linear forwards; animation-delay: calc(var(--i) * 30ms); }
 @keyframes fadein { to { opacity: 1; } }
@@ -253,7 +262,8 @@ ul, ol { list-style: none; }
   .imprint { padding: 16px 20px 120px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flash, .nbr, .course, .rise-on [data-rise] { animation: none; }
+  .flash, .nbr, .course, .rise-on [data-rise], #ac-list .ac-option, .anchor-drop.drop { animation: none; }
+  #probe { transition: none; }
   .nbr { opacity: 1; }
   #loading-bar.active { animation: none; opacity: 0.5; }
   #toast { transition: none; }
@@ -504,6 +514,8 @@ function makeProj(w, h) {
 
 let proj = null;
 let flashNext = false;
+let vesselFrom = null;
+let dropAnchor = false;
 const inBand = (c) => c.latlng && c.latlng.length === 2 && c.latlng[0] <= LAT_MAX && c.latlng[0] >= LAT_MIN;
 const lightR = (c) => Math.max(1.3, 1.3 + Math.sqrt(c.area || 0) / 1100 * (proj.s / 127));
 
@@ -585,7 +597,7 @@ function renderChart() {
 
   if (home && inBand(home)) {
     const hx = p.x(home.latlng[1]), hy = p.y(home.latlng[0]);
-    out += `<g class="anchor" transform="translate(${hx - 6} ${hy - 16})"><circle cx="6" cy="2.5" r="1.8"/><path d="M6 4.3V14M3 7.5h6M1 10c0 3 2.5 4 5 4s5-1 5-4"/></g>`;
+    out += `<g class="anchor-drop${dropAnchor && !reduced ? ' drop' : ''}"><g class="anchor" transform="translate(${hx - 6} ${hy - 16})"><circle cx="6" cy="2.5" r="1.8"/><path d="M6 4.3V14M3 7.5h6M1 10c0 3 2.5 4 5 4s5-1 5-4"/></g></g>`;
     out += `<text class="home-name" x="${hx + 9}" y="${hy - 6}">${esc(home.name.common)}</text>`;
   }
 
@@ -593,13 +605,26 @@ function renderChart() {
     const sx = p.x(sel.latlng[1]), sy = p.y(sel.latlng[0]);
     const r = Math.max(lightR(sel), 3.2);
     out += `<circle class="light sel" cx="${sx}" cy="${sy}" r="${r}"/><circle class="ring-sel" cx="${sx}" cy="${sy}" r="${r + 4}"/>`;
-    if (flashNext && !reduced) out += `<circle class="flash" cx="${sx}" cy="${sy}" r="${r + 1}"/>`;
+    const travel = vesselFrom && !reduced && inBand(vesselFrom) && vesselFrom.cca3 !== selCode && flashNext
+      ? Math.hypot(p.x(vesselFrom.latlng[1]) - sx, p.y(vesselFrom.latlng[0]) - sy) : 0;
+    const wait = travel ? Math.round(Math.min(900, 350 + travel * 1.2)) : 0;
+    if (flashNext && !reduced) out += `<circle class="flash" style="--wait:${wait}ms" cx="${sx}" cy="${sy}" r="${r + 1}"/>`;
+    if (travel) out += `<circle class="vessel" id="vessel" data-dx="${p.x(vesselFrom.latlng[1]) - sx}" data-dy="${p.y(vesselFrom.latlng[0]) - sy}" data-ms="${wait}" cx="${sx}" cy="${sy}" r="2.6"/>`;
     const left = sx > p.x0 + p.ww * 0.62;
     out += `<text class="place" x="${left ? sx - r - 10 : sx + r + 10}" y="${sy + 4}" text-anchor="${left ? 'end' : 'start'}">${esc(sel.name.common)}</text>`;
   }
   out += `<circle id="hover-ring" r="0" cx="0" cy="0" style="display:none"/>`;
+  out += `<g id="probe" aria-hidden="true"><circle r="9"/><text x="14" y="4"></text></g>`;
   flashNext = false;
+  dropAnchor = false;
   svg.innerHTML = out;
+  const vessel = $('vessel');
+  if (vessel) {
+    const { dx, dy, ms } = vessel.dataset;
+    const anim = vessel.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }], { duration: +ms, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', fill: 'both' });
+    anim.onfinish = () => vessel.remove();
+    vesselFrom = null;
+  }
   $('chart').classList.toggle('has-sel', !!sel);
   svg.setAttribute('aria-label', chartLabel());
 }
@@ -723,6 +748,9 @@ function renderNotes(c) {
 }
 
 function renderDashboard(c) {
+  const prev = currentCountry;
+  const home = homeCountry();
+  vesselFrom = home && home.cca3 !== c.cca3 ? home : prev;
   currentCountry = c;
   const name = c.name?.common || 'n/a';
   const cca3 = c.cca3 || '';
@@ -819,7 +847,7 @@ function renderAc(results) {
   $('search-input').removeAttribute('aria-activedescendant');
   if (!results.length) { renderAcMessage('No countries found.'); return; }
   el.innerHTML = results.map((c, i) => `
-    <div class="ac-option" id="ac-opt-${i}" role="option" data-idx="${i}" aria-selected="false">
+    <div class="ac-option" id="ac-opt-${i}" role="option" data-idx="${i}" aria-selected="false" style="--i:${i}">
       <span class="ac-option-flag" aria-hidden="true">${c.flag || ''}</span>
       <div><div class="ac-option-name">${esc(c.name?.common || 'n/a')}</div>
       <div class="ac-option-sub">${esc([getCapital(c) !== 'n/a' ? getCapital(c) : '', fmtPos(c.latlng)].filter(Boolean).join(', '))}</div></div>
@@ -961,6 +989,7 @@ $('btn-export').addEventListener('click', exportBrief);
 $('home-toggle').addEventListener('click', () => {
   if (!currentCountry) return;
   store.setHome(store.home() === currentCountry.cca3 ? '' : currentCountry.cca3);
+  dropAnchor = !!store.home();
   renderHomeLine();
   renderParticulars(currentCountry);
   renderPassage(currentCountry);
@@ -1007,6 +1036,44 @@ borderBox.addEventListener('keydown', (e) => {
 $('chart-svg').addEventListener('click', (e) => {
   const l = e.target.closest('.light');
   if (l) loadCountryByCode(l.dataset.cca3);
+});
+
+const probeState = { raf: 0, ev: null, code: '' };
+function updateProbe() {
+  probeState.raf = 0;
+  const svg = $('chart-svg'), probe = $('probe'), e = probeState.ev;
+  if (!probe || !proj || !e) return;
+  const rect = svg.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  let best = null, bd = 18;
+  for (const c of COUNTRIES) {
+    if (!inBand(c) || c.cca3 === currentCountry?.cca3) continue;
+    const d = Math.hypot(proj.x(c.latlng[1]) - mx, proj.y(c.latlng[0]) - my);
+    if (d < bd) { bd = d; best = c; }
+  }
+  if (!best) { probe.classList.remove('on'); probeState.code = ''; return; }
+  const x = proj.x(best.latlng[1]), y = proj.y(best.latlng[0]);
+  const t = probe.querySelector('text');
+  if (probeState.code !== best.cca3) { t.textContent = best.name.common; probeState.code = best.cca3; }
+  const flip = x > proj.x0 + proj.ww * 0.7;
+  t.setAttribute('x', flip ? -14 : 14);
+  t.setAttribute('text-anchor', flip ? 'end' : 'start');
+  if (!probe.classList.contains('on')) {
+    probe.style.transition = 'none';
+    probe.style.transform = `translate(${x}px, ${y}px)`;
+    void probe.getBoundingClientRect();
+    probe.style.transition = '';
+  } else probe.style.transform = `translate(${x}px, ${y}px)`;
+  probe.classList.add('on');
+}
+$('chart-svg').addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  probeState.ev = e;
+  if (!probeState.raf) probeState.raf = requestAnimationFrame(updateProbe);
+});
+$('chart-svg').addEventListener('pointerleave', () => {
+  probeState.ev = null; probeState.code = '';
+  $('probe')?.classList.remove('on');
 });
 
 let resizeFrame;
