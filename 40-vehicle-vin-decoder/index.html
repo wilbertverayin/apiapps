@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VIN decoder: window sticker for any US vehicle</title>
+<script>document.documentElement.classList.add('booting');Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]).then(()=>document.documentElement.classList.remove('booting'))</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pathway+Extreme:opsz,wdth,wght@8..144,75..100,500..800&family=Encode+Sans:wght@400;500;600&family=Gochi+Hand&display=swap" rel="stylesheet">
@@ -118,7 +119,7 @@ h1 { font-size: clamp(2.6rem, 5vw, 3.9rem); font-weight: 800; letter-spacing: -0
   transition: outline-color 150ms, background-color 150ms;
   outline: 2px solid transparent; outline-offset: 1px;
 }
-.vin-char-cell.stamp { animation: stamp 120ms var(--ease-out); }
+.vin-char-cell.stamp { animation: stamp 140ms var(--ease-out) var(--sd, 0ms) backwards; }
 @keyframes stamp {
   from { transform: scale(1.06); box-shadow: inset 0 1px 1px oklch(30% 0.01 250 / 0.2), 0 1px 0 oklch(96% 0.004 250); }
   to { transform: scale(1); }
@@ -129,10 +130,11 @@ h1 { font-size: clamp(2.6rem, 5vw, 3.9rem); font-weight: 800; letter-spacing: -0
 }
 .vin-char-cell.filled.active::before { left: 3px; translate: 0; }
 @keyframes caret { 50% { opacity: 0; } }
+@keyframes tick { from { transform: scale(0); opacity: 0; } 60% { transform: scale(1.35); } to { transform: scale(1); opacity: 1; } }
 .vin-char-cell.sel { background: oklch(72% 0.05 95); }
 .vin-char-cell.cited { outline-color: var(--hue); background: color-mix(in oklch, var(--hue) 14%, oklch(90% 0.006 250)); }
 .vin-char-cell.check-ok::after {
-  content: ""; position: absolute; right: 3px; top: 3px; width: 10px; height: 10px;
+  content: ""; animation: tick 220ms var(--ease-out) 160ms backwards; position: absolute; right: 3px; top: 3px; width: 10px; height: 10px;
   background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.5 4 8l4.5-6' fill='none' stroke='%23333' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .vin-char-cell.check-bad { box-shadow: inset 0 3px 4px oklch(30% 0.01 250 / 0.35), 0 0 0 2px var(--caution); }
@@ -148,6 +150,7 @@ h1 { font-size: clamp(2.6rem, 5vw, 3.9rem); font-weight: 800; letter-spacing: -0
 .vin-validation.warn { border-left-color: var(--caution); color: oklch(92% 0.06 80); }
 
 .dash-side { display: flex; flex-direction: column; gap: var(--space-5); padding-top: 4px; }
+.booting .dash-side, .booting .plate-body { visibility: hidden; }
 .btn-decode {
   display: inline-flex; align-items: center; justify-content: center;
   align-self: flex-start;
@@ -294,6 +297,8 @@ h1 { font-size: clamp(2.6rem, 5vw, 3.9rem); font-weight: 800; letter-spacing: -0
   rotate: var(--tilt, 0deg); transform-origin: 50% 0;
   transition: rotate 200ms var(--ease-out), translate 200ms var(--ease-out);
 }
+.tag-load.hang { animation: hang 760ms var(--ease-out) 120ms backwards; }
+@keyframes hang { 0% { rotate: 16deg; translate: 0 -10px; opacity: 0; } 25% { opacity: 1; } 45% { rotate: -7deg; translate: 0; } 70% { rotate: 3deg; } 100% { rotate: var(--tilt, 0deg); } }
 .tag-load::before {
   content: ""; position: absolute; inset: 0; z-index: -1; background: var(--tag);
   clip-path: polygon(14% 0, 86% 0, 100% 18%, 100% 100%, 0 100%, 0 18%);
@@ -381,6 +386,8 @@ h1 { font-size: clamp(2.6rem, 5vw, 3.9rem); font-weight: 800; letter-spacing: -0
   .plate.reading .vin-char-cell { animation: none !important; background: oklch(90% 0.02 100); }
   .btn-decode:active:not(:disabled) { translate: none; }
   .tag-load, .tag-load:hover { rotate: 0deg; translate: none; }
+  .tag-load.hang, .vin-char-cell.check-ok::after { animation: none !important; }
+  .vin-char-cell.stamp { animation-delay: 0s !important; }
 }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
@@ -647,12 +654,17 @@ function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=docu
     return r === 10 ? 'X' : String(r);
   }
 
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
   function updateSegCells(vin) {
+    const changed = cells.filter((cell, idx) => cell.textContent !== (vin[idx] || '')).length;
+    let k = 0;
     cells.forEach((cell, idx) => {
       const ch = vin[idx] || '';
       if (cell.textContent !== ch) {
         cell.textContent = ch;
         if (ch) {
+          cell.style.setProperty('--sd', changed > 1 ? `${k++ * 24}ms` : '0ms');
           cell.classList.remove('stamp');
           void cell.offsetWidth;
           cell.classList.add('stamp');
@@ -661,7 +673,13 @@ function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=docu
       cell.classList.toggle('filled', !!ch);
     });
     cells[8].classList.remove('check-ok', 'check-bad');
-    if (vin.length === 17) cells[8].classList.add(vin[8] === checkDigit(vin) ? 'check-ok' : 'check-bad');
+    if (vin.length === 17) {
+      const ok = vin[8] === checkDigit(vin);
+      cells[8].classList.add(ok ? 'check-ok' : 'check-bad');
+      if (!ok && changed && !reduceMotion.matches) {
+        cells[8].animate({ translate: ['0 0', '-5px 0', '5px 0', '-3px 0', '2px 0', '0 0'] }, { duration: 320, delay: changed > 1 ? 17 * 24 : 0, easing: 'ease-out' });
+      }
+    }
   }
 
   function syncCaret() {
@@ -1041,9 +1059,11 @@ function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=docu
     const hist = loadHistory().filter(h => h.vin !== vin);
     const label = [d.ModelYear && !isNA(d.ModelYear) && d.ModelYear, d.Make && !isNA(d.Make) && nm(d.Make), d.Model && !isNA(d.Model) && mdl(d.Model)].filter(Boolean).join(' ') || vin;
     hist.unshift({ vin, label });
+    newestVin = vin;
     storeHistory(hist.slice(0, MAX_HISTORY));
   }
 
+  let newestVin = null;
   const TILTS = ['-2deg', '1.5deg', '2deg', '-1.5deg', '1deg', '-2.5deg', '1.8deg', '-1deg'];
 
   function renderHistory() {
@@ -1063,10 +1083,11 @@ function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=docu
       }
       const slot = document.createElement('div');
       slot.className = 'slot' + (h.vin === activeVin ? ' active' : '');
+      const fresh = h.vin === newestVin;
       slot.setAttribute('role', 'listitem');
       slot.innerHTML = `
         <span class="hook-no" aria-hidden="true">${i + 1}</span>
-        <button class="tag-load" tabindex="${i === focusTagIndex ? 0 : -1}" style="--tilt:${TILTS[i % TILTS.length]}" aria-label="Decode ${esc(h.label)}, key ${i + 1}, VIN ending ${esc(h.vin.slice(-6))}" aria-description="Press Delete to take this key off the board" ${h.vin === activeVin ? 'aria-current="true"' : ''}>
+        <button class="tag-load${fresh ? ' hang' : ''}" tabindex="${i === focusTagIndex ? 0 : -1}" style="--tilt:${TILTS[i % TILTS.length]}" aria-label="Decode ${esc(h.label)}, key ${i + 1}, VIN ending ${esc(h.vin.slice(-6))}" aria-description="Press Delete to take this key off the board" ${h.vin === activeVin ? 'aria-current="true"' : ''}>
           <span class="tag-last6">${esc(h.vin.slice(-6))}</span>
           <span class="tag-desc">${esc(h.label)}</span>
         </button>
@@ -1079,6 +1100,7 @@ function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=docu
       slot.querySelector('.history-del').addEventListener('click', () => removeTag(h.vin, i));
       historyList.appendChild(slot);
     }
+    newestVin = null;
 
     if (!hist.length) {
       const note = document.createElement('p');
@@ -1090,7 +1112,11 @@ function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=docu
     if (!hist.length && confirmingClear) setConfirm(false);
   }
 
-  function removeTag(vin, idx) {
+  async function removeTag(vin, idx) {
+    const tag = historyList.querySelectorAll('.tag-load')[idx];
+    if (tag && !reduceMotion.matches) {
+      await tag.animate([{ translate: '0 0', rotate: getComputedStyle(tag).rotate, opacity: 1 }, { translate: '0 40px', rotate: '12deg', opacity: 0 }], { duration: 240, easing: 'cubic-bezier(0.5, 0, 1, 0.6)', fill: 'forwards' }).finished.catch(() => {});
+    }
     storeHistory(loadHistory().filter(x => x.vin !== vin));
     focusTagIndex = idx;
     renderHistory();
