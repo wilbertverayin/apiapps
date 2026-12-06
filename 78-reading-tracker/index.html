@@ -1,1365 +1,491 @@
 <!DOCTYPE html>
-<html lang="en">
+<html data-base-theme="light" data-default-theme="light" lang="en">
 <head>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Reading Tracker — App</title>
+<title>Shelf — Reading Tracker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;0,700;1,400&family=Karla:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <style>
-/* Hallmark · macrostructure: Long Document · nav: N13 */
-/* pre-emit critique: P5 H4 E5 S4 R5 V5 */
-
-/* ── Derived tokens (alpha variants derived from base palette) ── */
-:root {
-  --shadow-focus-ring:    0 0 0 3px oklch(from var(--color-accent) l c h / 0.12);
-  --shadow-card-sm:       0 1px 4px var(--color-shadow-card);
-  --shadow-card-lift:     0 6px 20px var(--color-shadow-card);
-  --shadow-dropdown:      0 8px 24px var(--color-shadow);
-  --shadow-modal:         0 20px 60px var(--color-shadow);
-  --shadow-btn-hover:     0 4px 12px oklch(from var(--color-accent) l c h / 0.28);
-  --shadow-toast:         0 8px 24px var(--color-shadow-card);
-  --color-warn-bg:        oklch(from var(--color-warn) l c h / 0.15);
-  --color-warn-border:    oklch(from var(--color-warn) l c h / 0.30);
-  --color-success-border: oklch(from var(--color-success) l c h / 0.30);
-  --color-danger-border:  oklch(from var(--color-danger) l c h / 0.25);
-  --color-danger-hover:   oklch(from var(--color-danger) l c h / 0.07);
-  --color-danger-active:  oklch(from var(--color-danger) l c h / 0.13);
-  --color-overlay:        oklch(0% 0 0 / 0.58);
-}
-
-/* ── Reset ── */
+/* Concept: a reading journal. Books stand as spines on a shelf (height = page count, ribbon = progress),
+   the yearly goal is a row of empty slots that fill up, and each book gets a journal entry below. */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { overflow-x: clip; }
 body {
-  overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
+  overflow-x: clip; min-height: 100vh;
+  background: var(--color-paper); color: var(--color-ink);
+  font-family: var(--font-body); font-size: var(--text-base); line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 3px; }
+img { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-/* ── N13 Nav — Inline ⌘K-pill ── */
-.nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 200;
-  height: 52px;
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-6);
-  gap: var(--space-4);
+/* ── Top bar ── */
+.topbar {
+  max-width: 1240px; margin: 0 auto;
+  display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap;
+  padding: var(--space-5) 140px var(--space-4) var(--space-8);
 }
-.nav-logo {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  flex-shrink: 0;
-}
-.nav-logo span { color: var(--color-accent); }
-.nav-center {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  justify-content: center;
-}
-.nav-search-pill {
-  width: 100%;
-  max-width: 320px;
-  height: 32px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-4);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  pointer-events: none;
-  user-select: none;
-}
-.nav-back {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-shrink: 0;
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
-}
-.nav-back:hover { color: var(--color-ink); }
-.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.wordmark { font-family: var(--font-display); font-weight: 700; font-size: var(--text-md); letter-spacing: -0.01em; }
+.wordmark i { font-weight: 400; color: var(--color-ink-muted); }
+.mode-toggle { display: inline-flex; background: var(--color-paper-2); border-radius: 999px; padding: 3px; margin-left: auto; }
+.mode-btn { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-muted); cursor: pointer; }
+.mode-btn.active { background: var(--color-page); color: var(--color-ink); box-shadow: 0 1px 3px var(--color-shadow); }
+.student-selector { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--color-ink-muted); }
+.student-select { padding: 6px 10px; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-page); color: var(--color-ink); font-weight: 600; }
 
-/* ── Long Document layout ── */
-.page-wrap {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 0 var(--space-6);
-  padding-top: calc(52px + var(--space-10));
-  padding-bottom: var(--space-16);
-}
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 var(--space-8) var(--space-16); }
 
-/* App header */
-.app-header {
-  margin-bottom: 0;
+/* ── Journal head: goal + add ── */
+.journal-head {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--space-10);
+  padding: var(--space-8) 0 var(--space-10);
 }
-.app-title {
-  font-family: var(--font-display);
-  font-size: var(--text-4xl);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  margin-bottom: var(--space-3);
-  overflow-wrap: anywhere;
-  min-width: 0;
+.year-tag { font-family: var(--font-spine); font-size: var(--text-sm); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-accent); }
+.goal-sentence { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.12; letter-spacing: -0.015em; margin: var(--space-2) 0 var(--space-5); }
+.goal-input {
+  width: 2.6ch; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: inherit;
+  color: var(--color-accent); background: transparent; border: 0; border-bottom: 3px solid var(--color-accent);
+  -moz-appearance: textfield; padding: 0;
 }
-.app-desc {
-  font-size: var(--text-base);
-  color: var(--color-ink-muted);
-  line-height: 1.6;
-  margin-bottom: var(--space-6);
-}
-.section-rule {
-  border: none;
-  border-top: 1px solid var(--color-border);
-}
+.goal-input::-webkit-outer-spin-button, .goal-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.goal-input:focus { outline: none; background: var(--color-accent-soft); }
+.goal-slots { display: flex; flex-wrap: wrap; gap: 5px; align-items: flex-end; margin-bottom: var(--space-3); }
+.goal-slot { width: 12px; height: 34px; border-radius: 2px; border: 1.5px dashed var(--color-border); }
+.goal-slot:nth-child(3n+2) { height: 30px; } .goal-slot:nth-child(4n) { height: 38px; }
+.goal-slot.filled { border: 0; background: var(--color-accent); animation: slot-in .5s var(--ease-out) both; }
+.goal-slot.filled:nth-child(2n) { background: var(--color-ribbon); }
+.goal-slot.filled:nth-child(3n) { background: var(--color-gold); }
+@keyframes slot-in { from { transform: scaleY(.2); transform-origin: bottom; opacity: 0; } }
+.goal-progress-wrap { height: 4px; background: var(--color-rule); border-radius: 2px; overflow: hidden; max-width: 520px; }
+.goal-progress-fill { height: 100%; background: var(--color-accent); transition: width .6s var(--ease-out); }
+.goal-progress-text { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: var(--space-2); }
+.goal-progress-text strong { color: var(--color-ink); }
+.year-stats { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin-top: var(--space-6); }
+.year-stat-value { font-family: var(--font-display); font-weight: 600; font-size: var(--text-lg); line-height: 1.1; }
+.year-stat-label { font-size: var(--text-xs); color: var(--color-ink-muted); }
 
-/* Doc sections */
-.doc-section {
-  padding: var(--space-8) 0;
-  border-top: 1px solid var(--color-border);
+.add-panel {
+  background: var(--color-page); border-radius: var(--radius-lg);
+  padding: var(--space-6); align-self: start;
+  box-shadow: 0 1px 0 var(--color-rule), 0 18px 40px -26px var(--color-shadow-deep);
 }
-.section-title {
-  font-family: var(--font-body);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-  margin-bottom: var(--space-5);
-}
-
-/* ── Search ── */
-.search-wrap {
-  position: relative;
-  margin-bottom: var(--space-2);
-}
-.search-icon {
-  position: absolute;
-  left: var(--space-3);
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-  pointer-events: none;
-  z-index: 1;
-}
+.add-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-md); margin-bottom: var(--space-1); }
+.add-sub { font-size: var(--text-sm); color: var(--color-ink-muted); margin-bottom: var(--space-4); }
+.search-wrap { position: relative; }
+.search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--color-ink-muted); pointer-events: none; }
 .input-search {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-8);
-  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
-}
-.input-search:hover { border-color: var(--color-ink-muted); }
-.input-search:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: var(--shadow-focus-ring);
+  width: 100%; padding: 13px 14px 13px 42px; font-size: var(--text-base);
+  background: var(--color-paper); border: 1.5px solid var(--color-border); border-radius: var(--radius-md);
+  transition: border-color .15s;
 }
 .input-search::placeholder { color: var(--color-ink-muted); }
-
-/* Search dropdown */
+.input-search:focus { outline: none; border-color: var(--color-accent); }
 .search-dropdown {
-  position: absolute;
-  top: calc(100% + var(--space-1));
-  left: 0;
-  right: 0;
-  z-index: 100;
-  display: none;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-dropdown);
-  overflow: hidden;
-  max-height: 280px;
-  overflow-y: auto;
+  display: none; position: absolute; z-index: 50; left: 0; right: 0; top: calc(100% + 6px);
+  background: var(--color-page); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  box-shadow: 0 20px 40px -16px var(--color-shadow-deep); max-height: 380px; overflow-y: auto;
 }
 .search-dropdown.open { display: block; }
-.search-result-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  cursor: pointer;
-  border-bottom: 1px solid var(--color-border);
-  transition: background 0.12s var(--ease-out);
-}
-.search-result-item:last-child { border-bottom: none; }
-.search-result-item:hover { background: var(--color-accent-subtle); }
-.search-result-cover {
-  width: 32px;
-  height: 44px;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
-  background: var(--color-paper-2);
-  flex-shrink: 0;
-}
-.search-result-placeholder {
-  width: 32px;
-  height: 44px;
-  border-radius: var(--radius-sm);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-base);
-  flex-shrink: 0;
-  color: var(--color-ink-muted);
-}
+.search-loading { padding: var(--space-4); font-size: var(--text-sm); display: flex; align-items: center; gap: var(--space-2); }
+.search-result-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); cursor: pointer; border-bottom: 1px solid var(--color-rule); }
+.search-result-item:last-child { border-bottom: 0; }
+.search-result-item:hover, .search-result-item:focus { background: var(--color-paper-2); outline: none; }
+.search-result-cover, .search-result-placeholder { width: 34px; height: 50px; object-fit: cover; border-radius: 2px; flex-shrink: 0; background: var(--spine-0); }
+.search-result-placeholder { display: flex; }
 .search-result-info { flex: 1; min-width: 0; }
-.search-result-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.search-result-title { font-weight: 600; font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-result-meta { font-size: var(--text-xs); color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn-add-result { flex-shrink: 0; border: 1.5px solid var(--color-accent); background: transparent; color: var(--color-accent); font-weight: 700; font-size: var(--text-xs); padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.btn-add-result:hover { background: var(--color-accent); color: var(--color-on-accent); }
+.manual-toggle { margin-top: var(--space-3); border: 0; background: none; color: var(--color-accent); font-weight: 600; font-size: var(--text-sm); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.manual-form { display: none; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+.manual-form.open { display: flex; animation: fade-up .3s var(--ease-out); }
+.field-label { display: block; font-size: var(--text-sm); font-weight: 600; margin-bottom: 4px; }
+.input-sm, .textarea-isbn {
+  width: 100%; padding: 9px 12px; font-size: var(--text-sm);
+  background: var(--color-paper); border: 1.5px solid var(--color-border); border-radius: var(--radius-md);
 }
-.search-result-meta {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 1px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.btn-add-result {
-  flex-shrink: 0;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border: none;
-  border-radius: var(--radius-sm);
-  font-family: var(--font-body);
-  font-size: 10px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: opacity 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-add-result:hover { opacity: 0.82; }
-.btn-add-result:active { opacity: 0.68; }
-.btn-add-result:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.input-sm::placeholder, .textarea-isbn::placeholder { color: var(--color-ink-muted); }
+.input-sm:focus, .textarea-isbn:focus { outline: none; border-color: var(--color-accent); }
+.textarea-isbn { min-height: 110px; resize: vertical; font-family: ui-monospace, Menlo, monospace; }
 
-/* Manual entry */
-.manual-toggle {
-  font-size: var(--text-xs);
-  color: var(--color-accent);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: var(--font-body);
-  display: block;
-  margin-top: var(--space-2);
-  transition: color 0.12s var(--ease-out);
-}
-.manual-toggle:hover { color: var(--color-ink); }
-.manual-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.manual-form {
-  display: none;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border);
-}
-.manual-form.open { display: flex; }
-
-/* Field labels */
-.field-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  color: var(--color-ink-muted);
-  display: block;
-  margin-bottom: var(--space-1);
-}
-
-/* Small inputs */
-.input-sm {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
-}
-.input-sm:hover { border-color: var(--color-ink-muted); }
-.input-sm:focus { outline: none; border-color: var(--color-accent); box-shadow: var(--shadow-focus-ring); }
-.input-sm::placeholder { color: var(--color-ink-muted); }
-
-/* ── Library toolbar ── */
-.library-toolbar {
-  position: sticky;
-  top: 52px;
-  z-index: 50;
-  background: var(--color-paper);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-border);
-  margin-bottom: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.status-tabs {
-  display: flex;
-  gap: var(--space-1);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 3px;
-  width: fit-content;
-}
-.status-tab {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-3);
-  cursor: pointer;
-  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-  white-space: nowrap;
-}
-.status-tab:hover { color: var(--color-ink); }
-.status-tab.active { background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow-card-sm); }
-.status-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-/* Genre chips */
-.genre-chips {
-  display: flex;
-  gap: var(--space-1);
-  flex-wrap: wrap;
-  align-items: center;
-  flex: 1;
-}
-.genre-chip {
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: 100px;
-  padding: 2px var(--space-2);
-  cursor: pointer;
-  transition: color 0.12s var(--ease-out), border-color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-  white-space: nowrap;
-}
-.genre-chip:hover { color: var(--color-accent); border-color: var(--color-accent-line); }
-.genre-chip.active { color: var(--color-accent); background: var(--color-accent-subtle); border-color: var(--color-accent-line); }
-.genre-chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Sort select */
-.sort-select {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-3);
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out);
-}
-.sort-select:hover { border-color: var(--color-ink-muted); }
-.sort-select:focus { outline: none; border-color: var(--color-accent); }
-
-/* ── Book grid ── */
-.book-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--space-4);
-}
-
-.book-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  transition: transform 0.2s var(--ease-out), border-color 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
-  animation: card-in 0.25s var(--ease-out) both;
-}
-.book-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--color-accent-line);
-  box-shadow: var(--shadow-card-lift);
-}
-@keyframes card-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Cover */
-.book-cover-area {
-  height: 140px;
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
-}
-.book-cover-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.book-cover-init {
-  width: 72px;
-  height: 96px;
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 600;
-  color: var(--color-accent);
-  letter-spacing: -0.02em;
-}
-
-/* Status badge */
-.status-badge {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  padding: 2px 7px;
-  border-radius: 100px;
-}
-.status-badge.reading  { background: var(--color-warn-bg); color: var(--color-warn); border: 1px solid var(--color-warn-border); }
-.status-badge.want     { background: var(--color-accent-subtle); color: var(--color-accent); border: 1px solid var(--color-accent-line); }
-.status-badge.finished { background: var(--color-accent-subtle); color: var(--color-success); border: 1px solid var(--color-success-border); }
-
-/* Card body */
-.book-body { padding: var(--space-3) var(--space-4); flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
-.book-title {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-}
-.book-author { font-size: var(--text-xs); color: var(--color-ink-muted); }
-.book-genres { display: flex; gap: var(--space-1); flex-wrap: wrap; }
-.book-genre-chip {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 100px;
-  padding: 1px 6px;
-}
-
-/* Stars */
-.star-row { display: flex; align-items: center; gap: 2px; }
-.star {
-  font-size: var(--text-base);
-  cursor: pointer;
-  color: var(--color-border);
-  transition: color 0.1s var(--ease-out), transform 0.1s var(--ease-out);
-  line-height: 1;
-  user-select: none;
-}
-.star:hover { transform: scale(1.15); }
-.star:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
-.star.filled { color: var(--color-warn); }
-
-/* Progress */
-.progress-wrap {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 100px;
-  height: 6px;
-  overflow: hidden;
-}
-.progress-fill {
-  height: 100%;
-  border-radius: 100px;
-  background: var(--color-accent);
-  transition: width 0.4s var(--ease-out);
-}
-.progress-text { font-size: var(--text-xs); color: var(--color-ink-muted); }
-.page-input-row { display: flex; align-items: center; gap: var(--space-2); }
-.page-input {
-  width: 70px;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-  text-align: center;
-  transition: border-color 0.15s var(--ease-out);
-}
-.page-input:focus { outline: none; border-color: var(--color-accent); }
-.page-input-label { font-size: var(--text-xs); color: var(--color-ink-muted); }
-
-/* Status select */
-.status-select {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-  cursor: pointer;
-  flex: 1;
-  transition: border-color 0.15s var(--ease-out);
-}
-.status-select:hover { border-color: var(--color-ink-muted); }
-.status-select:focus { outline: none; border-color: var(--color-accent); }
-
-/* Sessions */
-.sessions-toggle {
-  font-size: var(--text-xs);
-  color: var(--color-accent);
-  cursor: pointer;
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: var(--font-body);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  text-align: left;
-  transition: color 0.12s var(--ease-out);
-}
-.sessions-toggle:hover { color: var(--color-ink); }
-.sessions-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.sessions-log {
-  display: none;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-.sessions-log.open { display: flex; }
-.session-entry { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-xs); }
-.session-entry-date { color: var(--color-ink-muted); white-space: nowrap; }
-.session-entry-pages { color: var(--color-success); font-weight: 600; }
-.session-entry-note { color: var(--color-ink-muted); font-style: italic; flex: 1; }
-.btn-remove-session {
-  background: none;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: var(--text-xs);
-  padding: 0;
-  line-height: 1;
-  flex-shrink: 0;
-  transition: color 0.12s var(--ease-out);
-}
-.btn-remove-session:hover { color: var(--color-danger); }
-.btn-remove-session:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Card actions + dates */
-.card-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: auto;
-  flex-wrap: wrap;
-}
-.book-dates { font-size: 10px; color: var(--color-ink-muted); }
-
-/* Empty state */
-.empty-state {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-16);
-  text-align: center;
-  gap: var(--space-3);
-}
-.empty-icon { font-size: 3rem; opacity: 0.3; }
-.empty-title {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-}
-.empty-sub { font-size: var(--text-sm); color: var(--color-ink-muted); max-width: 280px; line-height: 1.6; }
-
-/* ── Reading Goal section ── */
-.goal-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-.goal-label { font-size: var(--text-sm); color: var(--color-ink-muted); flex-shrink: 0; }
-.goal-input {
-  width: 64px;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-2);
-  text-align: center;
-  transition: border-color 0.15s var(--ease-out);
-}
-.goal-input:hover { border-color: var(--color-ink-muted); }
-.goal-input:focus { outline: none; border-color: var(--color-accent); }
-.goal-progress-wrap {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 100px;
-  height: 8px;
-  overflow: hidden;
-  margin-bottom: var(--space-2);
-}
-.goal-progress-fill {
-  height: 100%;
-  border-radius: 100px;
-  background: var(--color-accent);
-  transition: width 0.5s var(--ease-out);
-}
-.goal-progress-text {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-5);
-}
-.goal-progress-text strong { color: var(--color-accent); }
-
-/* Year stats */
-.year-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-.year-stat {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-}
-.year-stat-value {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-.year-stat-label {
-  font-size: 10px;
-  color: var(--color-ink-muted);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  margin-top: 3px;
-}
-
-/* ── Genre Breakdown ── */
-.genre-bars { display: flex; flex-direction: column; gap: var(--space-2); }
-.genre-bar-row { display: flex; align-items: center; gap: var(--space-2); }
-.genre-bar-name {
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  width: 110px;
-  flex-shrink: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.genre-bar-track {
-  flex: 1;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 100px;
-  height: 6px;
-  overflow: hidden;
-}
-.genre-bar-fill {
-  height: 100%;
-  border-radius: 100px;
-  background: var(--color-accent);
-  transition: width 0.4s var(--ease-out);
-}
-.genre-bar-count {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  width: 20px;
-  text-align: right;
-}
-
-/* ── ISBN Bulk Import ── */
-.textarea-isbn {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  resize: vertical;
-  min-height: 80px;
-  transition: border-color 0.15s var(--ease-out);
-  display: block;
-  margin-top: var(--space-1);
-}
-.textarea-isbn:hover { border-color: var(--color-ink-muted); }
-.textarea-isbn:focus { outline: none; border-color: var(--color-accent); box-shadow: var(--shadow-focus-ring); }
-.textarea-isbn::placeholder { color: var(--color-ink-muted); }
-
-/* ── Buttons ── */
 .btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out), opacity 0.15s var(--ease-out);
-  white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  padding: 10px 20px; border: 0; border-radius: var(--radius-md);
+  background: var(--color-accent); color: var(--color-on-accent); font-weight: 700; font-size: var(--text-sm); cursor: pointer;
+  transition: background .15s;
 }
-.btn-primary:hover { transform: translateY(-1px); box-shadow: var(--shadow-btn-hover); }
-.btn-primary:active { transform: translateY(0); box-shadow: none; opacity: 0.9; }
-.btn-primary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-primary:hover { background: var(--color-accent-hover); }
+.btn-primary:disabled { opacity: .6; cursor: progress; }
+.btn-ghost { padding: 7px 14px; border: 1.5px solid var(--color-border); background: transparent; border-radius: var(--radius-md); font-weight: 600; font-size: var(--text-sm); cursor: pointer; }
+.btn-ghost:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.btn-danger { width: 32px; height: 32px; border: 0; background: transparent; border-radius: 50%; color: var(--color-ink-muted); font-size: 1.15rem; cursor: pointer; }
+.btn-danger:hover { color: var(--color-danger); background: var(--color-paper-2); }
+.spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } }
 
-.btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-3);
-  background: transparent;
-  color: var(--color-ink-muted);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: color 0.12s var(--ease-out), border-color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-ghost:hover { color: var(--color-ink); border-color: var(--color-ink-muted); background: var(--color-paper-2); }
-.btn-ghost:active { background: var(--color-border); }
-.btn-ghost:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* ── The shelf ── */
+.shelf-section { margin-top: var(--space-4); }
+.shelf-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.section-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); line-height: 1.1; letter-spacing: -0.01em; }
+.library-toolbar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.status-tabs { display: inline-flex; gap: 2px; background: var(--color-paper-2); border-radius: 999px; padding: 3px; flex-wrap: wrap; }
+.status-tab { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-muted); cursor: pointer; }
+.status-tab.active { background: var(--color-ink); color: var(--color-paper); }
+.toolbar-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.genre-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.genre-chip { border: 1px solid var(--color-border); background: transparent; padding: 4px 10px; border-radius: 999px; font-size: var(--text-xs); color: var(--color-ink-muted); cursor: pointer; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.genre-chip:hover { color: var(--color-ink); border-color: var(--color-ink-muted); }
+.genre-chip.active { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+.sort-select { padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-page); font-size: var(--text-sm); }
 
-.btn-danger {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: transparent;
-  color: var(--color-danger);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  border: 1px solid var(--color-danger-border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
-  white-space: nowrap;
+.shelf {
+  position: relative;
+  background: var(--color-wall);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: var(--space-8) var(--space-6) 0;
+  min-height: 290px;
+  display: flex; align-items: flex-end; gap: 4px;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: thin;
 }
-.btn-danger:hover { background: var(--color-danger-hover); border-color: var(--color-danger); }
-.btn-danger:active { background: var(--color-danger-active); }
-.btn-danger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.shelf-ledge { height: 18px; background: var(--color-wood); border-radius: 0 0 var(--radius-md) var(--radius-md); box-shadow: inset 0 -5px 0 var(--color-wood-dark), 0 14px 24px -14px var(--color-shadow-deep); }
+.spine {
+  --h: 200px; --w: 44px; --p: 0%;
+  position: relative; flex-shrink: 0;
+  height: var(--h); width: var(--w);
+  border: 0; border-radius: 3px 3px 1px 1px; cursor: pointer;
+  background: var(--spine-0); color: var(--color-spine-ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 12px 0 10px; overflow: hidden;
+  box-shadow: inset 3px 0 0 var(--spine-hi), inset -4px 0 0 var(--spine-lo);
+  transform-origin: bottom center;
+  transition: transform .25s var(--ease-out);
+  animation: stand .55s var(--ease-out) backwards;
+}
+.spine:hover { transform: translateY(-10px); }
+.spine:nth-child(5n+3) { transform: rotate(-2deg); margin: 0 4px; }
+.spine:nth-child(5n+3):hover { transform: rotate(-2deg) translateY(-10px); }
+.spine.s-1 { background: var(--spine-1); } .spine.s-2 { background: var(--spine-2); } .spine.s-3 { background: var(--spine-3); }
+.spine.s-4 { background: var(--spine-4); } .spine.s-5 { background: var(--spine-5); } .spine.s-6 { background: var(--spine-6); } .spine.s-7 { background: var(--spine-7); }
+.spine-title {
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font-family: var(--font-spine); font-weight: 600; font-size: 0.95rem; letter-spacing: 0.02em; line-height: 1.05;
+  max-height: calc(var(--h) - 56px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.spine-mark { font-family: var(--font-spine); font-size: 0.7rem; letter-spacing: .08em; opacity: .9; }
+.spine-band { position: absolute; left: 0; right: 0; height: 3px; background: currentColor; opacity: .35; }
+.spine-band.top { top: 7px; } .spine-band.bot { bottom: 26px; }
+/* progress: a ribbon rising up the spine edge */
+.spine.reading::after {
+  content: ''; position: absolute; left: 0; bottom: 0; width: 5px; height: var(--p);
+  background: var(--color-ribbon); transition: height .6s var(--ease-out);
+}
+.spine.reading::before {
+  content: ''; position: absolute; top: -2px; right: 8px; width: 8px; height: 22px;
+  background: var(--color-ribbon); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+}
+.spine.want {
+  background: transparent !important; color: var(--color-ink);
+  outline: 1.5px dashed var(--color-border); outline-offset: -1.5px; box-shadow: none;
+}
+.spine.finished .spine-mark { opacity: 1; font-size: .85rem; }
+@keyframes stand { from { transform: translateY(30px); opacity: 0; } }
+.spine.flash { animation: none; }
+.shelf-empty { align-self: center; margin: auto; padding-bottom: var(--space-8); text-align: center; color: var(--color-ink-muted); }
+.shelf-empty strong { display: block; font-family: var(--font-display); font-size: var(--text-md); color: var(--color-ink); font-weight: 600; }
+.shelf-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin-top: var(--space-3); font-size: var(--text-xs); color: var(--color-ink-muted); }
+.shelf-legend span::before { content: ''; display: inline-block; width: 10px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 1px; }
+.lg-reading::before { background: var(--color-ribbon); }
+.lg-want::before { outline: 1.5px dashed var(--color-ink-muted); outline-offset: -1.5px; }
+.lg-finished::before { background: var(--color-gold); }
+
+/* ── Journal entries ── */
+.entries-title { margin: var(--space-12) 0 var(--space-2); }
+.entries-sub { color: var(--color-ink-muted); font-size: var(--text-sm); margin-bottom: var(--space-6); }
+.book-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-10); }
+.book-card {
+  display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--space-5);
+  padding: var(--space-6) 0; border-top: 1px solid var(--color-rule);
+  scroll-margin-top: 90px; animation: fade-up .35s var(--ease-out);
+  border-radius: 2px; transition: background .6s;
+}
+.book-card.flash { background: var(--color-accent-soft); }
+.book-cover-area { position: relative; }
+.book-cover-img, .book-cover-init { width: 84px; height: 124px; object-fit: cover; border-radius: 2px 4px 4px 2px; box-shadow: 0 10px 18px -10px var(--color-shadow-deep); }
+.book-cover-init { display: flex; align-items: center; justify-content: center; background: var(--spine-2); color: var(--color-spine-ink); font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; }
+.status-badge { display: inline-block; margin-top: var(--space-2); font-size: var(--text-xs); font-weight: 700; color: var(--color-ink-muted); }
+.status-badge.reading { color: var(--color-ribbon); }
+.status-badge.finished { color: var(--color-accent); }
+.book-title { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem; line-height: 1.25; overflow-wrap: anywhere; }
+.book-author { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: 2px; }
+.book-genres { display: flex; flex-wrap: wrap; gap: 4px var(--space-3); margin-top: var(--space-2); }
+.book-genre-chip { font-size: var(--text-xs); color: var(--color-ink-muted); font-style: italic; }
+.book-genre-chip + .book-genre-chip::before { content: '· '; }
+.star-row { display: flex; gap: 2px; margin-top: var(--space-2); }
+.star { cursor: pointer; font-size: 1.15rem; color: var(--color-border); line-height: 1; transition: color .1s, transform .1s; }
+.star:hover { transform: scale(1.15); }
+.star.filled { color: var(--color-gold); }
+.progress-wrap { height: 6px; background: var(--color-rule); border-radius: 3px; overflow: hidden; margin-top: var(--space-3); }
+.progress-fill { height: 100%; background: var(--color-ribbon); transition: width .5s var(--ease-out); }
+.page-input-row { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); font-size: var(--text-sm); color: var(--color-ink-muted); }
+.page-input { width: 76px; padding: 4px 8px; border: 1.5px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-paper); }
+.progress-text { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: var(--space-2); }
+.card-actions { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); flex-wrap: wrap; }
+.status-select { padding: 6px 8px; border: 1.5px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-page); font-size: var(--text-sm); font-weight: 600; }
+.book-dates { font-size: var(--text-xs); color: var(--color-ink-muted); margin-top: var(--space-2); }
+.sessions-toggle { margin-top: var(--space-2); border: 0; background: none; font-size: var(--text-xs); font-weight: 700; color: var(--color-accent); cursor: pointer; padding: 0; }
+.sessions-log { display: none; flex-direction: column; gap: 2px; margin-top: var(--space-2); }
+.sessions-log.open { display: flex; }
+.session-entry { display: flex; align-items: baseline; gap: var(--space-3); font-size: var(--text-xs); padding: 4px 0; border-bottom: 1px dotted var(--color-rule); }
+.session-entry-date { color: var(--color-ink-muted); font-variant-numeric: tabular-nums; }
+.session-entry-pages { font-weight: 700; color: var(--color-accent); }
+.session-entry-note { flex: 1; font-family: var(--font-display); font-style: italic; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-remove-session { margin-left: auto; border: 0; background: none; color: var(--color-ink-muted); cursor: pointer; }
+.btn-remove-session:hover { color: var(--color-danger); }
+.empty-state { grid-column: 1 / -1; padding: var(--space-8) 0; border-top: 1px solid var(--color-rule); color: var(--color-ink-muted); }
+.empty-icon { display: none; }
+.empty-title { font-family: var(--font-display); font-size: var(--text-md); color: var(--color-ink); font-weight: 600; }
+
+/* ── Margins: genres + import ── */
+.margins { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--space-10); margin-top: var(--space-12); padding-top: var(--space-10); border-top: 2px solid var(--color-ink); }
+.margins h2 { font-family: var(--font-display); font-weight: 600; font-size: var(--text-lg); margin-bottom: var(--space-4); }
+.genre-bars { display: grid; gap: var(--space-2); }
+.genre-bar-row { display: grid; grid-template-columns: minmax(0, 11rem) 1fr 2rem; gap: var(--space-3); align-items: center; font-size: var(--text-sm); }
+.genre-bar-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.genre-bar-track { height: 14px; background: var(--color-paper-2); border-radius: 2px; overflow: hidden; }
+.genre-bar-fill { height: 100%; background: var(--color-accent); border-radius: 2px; transition: width .6s var(--ease-out); }
+.genre-bar-row:nth-child(2n) .genre-bar-fill { background: var(--spine-1); }
+.genre-bar-row:nth-child(3n) .genre-bar-fill { background: var(--spine-0); }
+.genre-bar-count { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.muted-note { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.import-note { font-size: var(--text-sm); color: var(--color-ink-muted); margin: -8px 0 var(--space-3); }
+
+/* ── Teacher dashboard ── */
+.teacher-section { display: none; margin-top: var(--space-12); background: var(--color-page); border-radius: var(--radius-lg); padding: var(--space-8); box-shadow: 0 18px 40px -30px var(--color-shadow-deep); }
+.teacher-section.visible { display: block; animation: fade-up .35s var(--ease-out); }
+.teacher-section .section-title { margin-bottom: var(--space-6); }
+.class-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin-bottom: var(--space-8); }
+.class-stat-value { font-family: var(--font-display); font-weight: 700; font-size: var(--text-xl); line-height: 1; }
+.class-stat-label { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: 4px; }
+.roster-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-md); margin-bottom: var(--space-3); }
+.roster-add-row { display: flex; gap: var(--space-2); max-width: 460px; margin-bottom: var(--space-5); }
+.student-table-wrap { overflow-x: auto; }
+.student-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.student-table th { text-align: left; font-weight: 700; padding: var(--space-2) var(--space-3); border-bottom: 2px solid var(--color-ink); white-space: nowrap; }
+.student-table td { padding: var(--space-3); border-bottom: 1px solid var(--color-rule); font-variant-numeric: tabular-nums; }
+.student-name-cell { font-weight: 700; }
+.student-progress-pill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--color-accent-soft); color: var(--color-ink); font-weight: 700; }
+.student-table-empty { color: var(--color-ink-muted); text-align: center; }
+.btn-remove-student { border: 0; background: none; color: var(--color-ink-muted); font-size: 1.1rem; cursor: pointer; }
+.btn-remove-student:hover { color: var(--color-danger); }
 
 /* ── Modal ── */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  z-index: 500;
-  padding: var(--space-6);
-  animation: fade-in 0.15s var(--ease-out);
-}
-.modal-overlay.open { display: flex; }
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-.modal {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  width: 100%;
-  max-width: 440px;
-  max-height: 80vh;
-  overflow-y: auto;
-  padding: var(--space-6);
-  position: relative;
-  box-shadow: var(--shadow-modal);
-  animation: modal-in 0.2s var(--ease-out);
-}
-@keyframes modal-in {
-  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-.modal-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  margin-bottom: var(--space-4);
-}
-.modal-close {
-  position: absolute;
-  top: var(--space-4);
-  right: var(--space-4);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  color: var(--color-ink-muted);
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  font-size: var(--text-base);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.12s var(--ease-out), color 0.12s var(--ease-out);
-}
-.modal-close:hover { background: var(--color-border); color: var(--color-ink); }
-.modal-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.modal-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.modal-overlay { display: none; position: fixed; inset: 0; z-index: 400; background: var(--color-overlay); align-items: center; justify-content: center; padding: var(--space-4); }
+.modal-overlay.open { display: flex; animation: fade-in .2s; }
+@keyframes fade-in { from { opacity: 0; } }
+.modal { position: relative; width: 100%; max-width: 460px; background: var(--color-page); border-radius: var(--radius-lg); padding: var(--space-8); box-shadow: 0 30px 70px -20px var(--color-shadow-deep); animation: fade-up .3s var(--ease-out); }
+.modal-close { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--color-paper-2); cursor: pointer; font-size: 1.2rem; }
+.modal-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-lg); margin-bottom: var(--space-5); }
+.modal-form { display: flex; flex-direction: column; gap: var(--space-4); }
 .modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-.modal-actions { display: flex; gap: var(--space-3); margin-top: var(--space-2); flex-wrap: wrap; }
+.modal-actions { display: flex; gap: var(--space-2); }
 
 /* ── Toast ── */
 .toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-5);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-toast);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-  pointer-events: none;
-  max-width: 320px;
+  position: fixed; bottom: var(--space-6); left: var(--space-6); z-index: 600;
+  background: var(--color-ink); color: var(--color-paper); font-weight: 600; font-size: var(--text-sm);
+  padding: 12px 18px; border-radius: var(--radius-md); max-width: min(360px, calc(100vw - 48px));
+  opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s, transform .25s var(--ease-out);
 }
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error   { background: var(--color-danger); }
-.toast.info    { background: var(--color-ink-muted); }
-
-/* ── Spinner ── */
-.spinner {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--color-border);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-  vertical-align: middle;
-  flex-shrink: 0;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-.search-loading {
-  padding: var(--space-3) var(--space-4);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
-/* ── Scrollbar ── */
-::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--color-ink-muted); }
+.toast.show { opacity: 1; transform: none; }
+.toast.success { background: var(--color-accent); color: var(--color-on-accent); }
+.toast.error { background: var(--color-danger); color: var(--color-paper); }
 
 /* ── Responsive ── */
-@media (max-width: 600px) {
-  .page-wrap { padding: 0 var(--space-4); padding-top: calc(52px + var(--space-8)); padding-bottom: var(--space-12); }
-  .app-title { font-size: var(--text-3xl); }
+@media (max-width: 900px) {
+  .journal-head, .margins { grid-template-columns: 1fr; gap: var(--space-8); }
   .book-grid { grid-template-columns: 1fr; }
-  .year-stats { grid-template-columns: 1fr 1fr; }
-  .status-tabs { flex-wrap: wrap; width: 100%; }
-  .modal-row { grid-template-columns: 1fr; }
-  .toast { right: var(--space-4); left: var(--space-4); max-width: none; }
-  .modal-overlay { padding: var(--space-4); }
-}
-@media (max-width: 400px) {
-  .nav-search-pill { display: none; }
-  .year-stats { grid-template-columns: 1fr; }
-}
-
-/* ── Reduced motion ── */
-@media (prefers-reduced-motion: reduce) {
-  .book-card { animation: none; }
-  .modal { animation: none; }
-  .modal-overlay { animation: none; }
-  .btn-primary:hover { transform: none; box-shadow: none; }
-  .goal-progress-fill { transition: none; }
-  .progress-fill { transition: none; }
-}
-
-/* ── Mode toggle (Student / Teacher) ── */
-.mode-toggle {
-  display: flex;
-  gap: 0;
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  padding: 3px;
-  flex-shrink: 0;
-}
-.mode-btn {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  background: transparent;
-  border: none;
-  border-radius: 999px;
-  padding: 3px var(--space-3);
-  cursor: pointer;
-  transition: color 0.15s var(--ease-out), background 0.15s var(--ease-out);
-  white-space: nowrap;
-  line-height: 1.4;
-}
-.mode-btn:hover { color: var(--color-ink); }
-.mode-btn.active { background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow-card-sm); }
-.mode-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Student selector */
-.student-selector {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-.student-select {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-3);
-  cursor: pointer;
-  max-width: 140px;
-  transition: border-color 0.15s var(--ease-out);
-}
-.student-select:hover { border-color: var(--color-ink-muted); }
-.student-select:focus { outline: none; border-color: var(--color-accent); }
-
-/* ── Teacher Dashboard ── */
-.teacher-section { display: none; }
-.teacher-section.visible { display: block; }
-
-.class-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-3);
-  margin-bottom: var(--space-6);
+  .class-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .class-stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .topbar { padding: var(--space-4) 120px var(--space-3) var(--space-4); }
+  .mode-toggle { margin-left: 0; order: 3; }
+  .student-selector { order: 4; }
+  .wrap { padding: 0 var(--space-4) var(--space-12); }
+  .journal-head { padding-top: var(--space-4); }
+  .goal-sentence { font-size: 2rem; }
+  .shelf { padding: var(--space-6) var(--space-3) 0; min-height: 250px; }
+  .book-card { grid-template-columns: 64px minmax(0, 1fr); gap: var(--space-4); }
+  .book-cover-img, .book-cover-init { width: 64px; height: 96px; }
+  .genre-bar-row { grid-template-columns: minmax(0, 7rem) 1fr 1.6rem; }
+  .teacher-section { padding: var(--space-5); }
+  .roster-add-row { flex-direction: column; }
 }
-.class-stat {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 0s !important; }
 }
-.class-stat-value {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-.class-stat-label {
-  font-size: 10px;
-  color: var(--color-ink-muted);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  margin-top: 3px;
-}
-
-/* Roster management */
-.roster-add-row {
-  display: flex;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-  flex-wrap: wrap;
-}
-.roster-add-row .input-sm {
-  flex: 1;
-  min-width: 140px;
-}
-
-/* Student table */
-.student-table-wrap {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-.student-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
-}
-.student-table th {
-  text-align: left;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--color-ink-muted);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  white-space: nowrap;
-}
-.student-table td {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-ink);
-  vertical-align: middle;
-}
-.student-table tr:last-child td { border-bottom: none; }
-.student-table tr:hover td { background: var(--color-paper-2); }
-.student-name-cell {
-  font-weight: 600;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-.student-progress-pill {
-  display: inline-block;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
-  border: 1px solid var(--color-accent-line);
-  border-radius: 100px;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 1px 7px;
-  white-space: nowrap;
-}
-.student-table-empty {
-  text-align: center;
-  padding: var(--space-10) 0;
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-}
-.btn-remove-student {
-  background: none;
-  border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: var(--text-xs);
-  padding: 2px 4px;
-  border-radius: var(--radius-sm);
-  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-  line-height: 1;
-}
-.btn-remove-student:hover { color: var(--color-danger); background: var(--color-danger-hover); }
-.btn-remove-student:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 </style>
 </head>
 <body>
 
-<!-- N13 Nav — Inline ⌘K-pill -->
-<nav class="nav" aria-label="Application navigation">
-  <span class="nav-logo">Shelf<span>.</span></span>
-  <div class="nav-center">
-    <div class="mode-toggle" role="group" aria-label="Switch between student and teacher view">
-      <button class="mode-btn active" id="mode-student" aria-pressed="true">Student</button>
-      <button class="mode-btn" id="mode-teacher" aria-pressed="false">Teacher</button>
-    </div>
+<header class="topbar">
+  <span class="wordmark">Shelf <i>reading journal</i></span>
+  <div class="mode-toggle" role="group" aria-label="Switch between student and teacher view">
+    <button class="mode-btn active" id="mode-student" aria-pressed="true">Student</button>
+    <button class="mode-btn" id="mode-teacher" aria-pressed="false">Teacher</button>
   </div>
-  <div class="student-selector" id="student-selector-wrap">
+  <label class="student-selector" id="student-selector-wrap">
+    <span>Journal of</span>
     <select class="student-select" id="student-select" aria-label="Select current student"></select>
-  </div>
-  <a href="../index.html" class="nav-back">&#8592; All Apps</a>
-</nav>
+  </label>
+</header>
 
-<!-- Long Document wrapper -->
-<div class="page-wrap">
+<div class="wrap">
 
-  <!-- App header -->
-  <header class="app-header">
-    <h1 class="app-title">Reading Tracker</h1>
-    <p class="app-desc">Search Open Library to log books, track your reading progress, and hit your yearly goal.</p>
-    <hr class="section-rule">
-  </header>
-
-  <!-- Section: Add a Book -->
-  <section class="doc-section" aria-label="Add a book to your library">
-    <h2 class="section-title">Add a Book</h2>
-
-    <div class="search-wrap">
-      <span class="search-icon" aria-hidden="true">&#128269;</span>
-      <input
-        type="text"
-        class="input-search"
-        id="book-search-input"
-        placeholder="Search by title or author&#8230;"
-        autocomplete="off"
-        aria-label="Search books on Open Library"
-        aria-controls="book-search-dropdown"
-        aria-expanded="false"
-      >
-      <div class="search-dropdown" id="book-search-dropdown" role="listbox" aria-label="Book search results"></div>
+  <!-- Journal head: yearly goal + add a book -->
+  <section class="journal-head" aria-label="Reading goal">
+    <div>
+      <p class="year-tag" id="year-tag">Reading journal</p>
+      <h1 class="goal-sentence">This year I'll read <input type="number" class="goal-input" id="goal-input" min="1" max="500" value="20" aria-label="Yearly reading goal in books"> books.</h1>
+      <div class="goal-slots" id="goal-slots" aria-hidden="true"></div>
+      <div class="goal-progress-wrap"><div class="goal-progress-fill" id="goal-progress-fill" style="width: 0%"></div></div>
+      <div class="goal-progress-text" id="goal-progress-text">0 / 20 books completed</div>
+      <div class="year-stats" id="year-stats">
+        <div class="year-stat"><div class="year-stat-value" id="ys-read">0</div><div class="year-stat-label">finished this year</div></div>
+        <div class="year-stat"><div class="year-stat-value" id="ys-pages">0</div><div class="year-stat-label">pages logged</div></div>
+        <div class="year-stat"><div class="year-stat-value" id="ys-avgmonth">0</div><div class="year-stat-label">books a month</div></div>
+        <div class="year-stat"><div class="year-stat-value" id="ys-genre">&#8212;</div><div class="year-stat-label">favourite genre</div></div>
+      </div>
     </div>
 
-    <button class="manual-toggle" id="manual-toggle" aria-expanded="false" aria-controls="manual-form">
-      + Enter manually
-    </button>
-
-    <div class="manual-form" id="manual-form" aria-hidden="true">
-      <div>
-        <label class="field-label" for="manual-title">Title</label>
-        <input type="text" class="input-sm" id="manual-title" placeholder="Book title" autocomplete="off">
+    <div class="add-panel" aria-label="Add a book to your library">
+      <h2 class="add-title">Put a book on the shelf</h2>
+      <p class="add-sub">Search Open Library by title or author.</p>
+      <div class="search-wrap">
+        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="text" class="input-search" id="book-search-input" placeholder="e.g. The Hobbit" autocomplete="off" aria-label="Search books on Open Library" aria-controls="book-search-dropdown" aria-expanded="false">
+        <div class="search-dropdown" id="book-search-dropdown" role="listbox" aria-label="Book search results"></div>
       </div>
-      <div>
-        <label class="field-label" for="manual-author">Author</label>
-        <input type="text" class="input-sm" id="manual-author" placeholder="Author name" autocomplete="off">
+      <button class="manual-toggle" id="manual-toggle" aria-expanded="false" aria-controls="manual-form">Not found? Enter it by hand</button>
+      <div class="manual-form" id="manual-form" aria-hidden="true">
+        <div><label class="field-label" for="manual-title">Title</label><input type="text" class="input-sm" id="manual-title" placeholder="Book title" autocomplete="off"></div>
+        <div><label class="field-label" for="manual-author">Author</label><input type="text" class="input-sm" id="manual-author" placeholder="Author name" autocomplete="off"></div>
+        <div><label class="field-label" for="manual-pages">Pages</label><input type="number" class="input-sm" id="manual-pages" placeholder="e.g. 320" min="1"></div>
+        <button class="btn-primary" id="btn-manual-add">Add to shelf</button>
       </div>
-      <div>
-        <label class="field-label" for="manual-pages">Pages</label>
-        <input type="number" class="input-sm" id="manual-pages" placeholder="e.g. 320" min="1">
-      </div>
-      <button class="btn-primary" id="btn-manual-add" style="width:100%;justify-content:center;">Add to Library</button>
     </div>
   </section>
 
-  <!-- Section: Your Library -->
-  <section class="doc-section" aria-label="Your reading list">
-    <h2 class="section-title">Your Library</h2>
-
-    <div class="library-toolbar">
-      <div class="status-tabs" role="tablist" aria-label="Filter by reading status">
-        <button class="status-tab active" data-filter="all" role="tab" aria-selected="true">All</button>
-        <button class="status-tab" data-filter="reading" role="tab" aria-selected="false">Reading</button>
-        <button class="status-tab" data-filter="want" role="tab" aria-selected="false">Want to Read</button>
-        <button class="status-tab" data-filter="finished" role="tab" aria-selected="false">Finished</button>
-      </div>
-      <div class="toolbar-row">
-        <div class="genre-chips" id="genre-chips" aria-label="Filter by genre"></div>
+  <!-- The shelf -->
+  <section class="shelf-section" aria-label="Your reading list">
+    <div class="shelf-head">
+      <h2 class="section-title">My shelf</h2>
+      <div class="library-toolbar">
+        <div class="status-tabs" role="tablist" aria-label="Filter by reading status">
+          <button class="status-tab active" data-filter="all" role="tab" aria-selected="true">All</button>
+          <button class="status-tab" data-filter="reading" role="tab" aria-selected="false">Reading</button>
+          <button class="status-tab" data-filter="want" role="tab" aria-selected="false">Want to read</button>
+          <button class="status-tab" data-filter="finished" role="tab" aria-selected="false">Finished</button>
+        </div>
         <select class="sort-select" id="sort-select" aria-label="Sort books">
-          <option value="dateAdded">Sort: Date Added</option>
-          <option value="title">Sort: Title</option>
-          <option value="author">Sort: Author</option>
-          <option value="progress">Sort: Progress</option>
+          <option value="dateAdded">Newest first</option>
+          <option value="title">By title</option>
+          <option value="author">By author</option>
+          <option value="progress">By progress</option>
         </select>
       </div>
     </div>
-
-    <div class="book-grid" id="book-grid" role="list" aria-label="Your books" aria-live="polite">
-      <!-- populated by JS -->
+    <div class="shelf" id="shelf" aria-label="Book spines"></div>
+    <div class="shelf-ledge" aria-hidden="true"></div>
+    <div class="shelf-legend" aria-hidden="true">
+      <span class="lg-reading">Reading: the red ribbon climbs as you go</span>
+      <span class="lg-want">Want to read</span>
+      <span class="lg-finished">Finished</span>
+      <span>Taller spine = more pages. Click a spine to open its entry.</span>
     </div>
+    <div class="toolbar-row" style="margin-top: var(--space-4);">
+      <div class="genre-chips" id="genre-chips" aria-label="Filter by genre"></div>
+    </div>
+
+    <h2 class="section-title entries-title">Journal entries</h2>
+    <p class="entries-sub">Rate books, change their status, set your page, and log each reading session.</p>
+    <div class="book-grid" id="book-grid" role="list" aria-label="Your books" aria-live="polite"></div>
   </section>
 
-  <!-- Section: Reading Goal -->
-  <section class="doc-section" aria-label="Reading goal">
-    <h2 class="section-title">Reading Goal</h2>
+  <!-- Margins: genre breakdown + ISBN import -->
+  <div class="margins">
+    <section aria-label="Genre breakdown">
+      <h2>What I read</h2>
+      <div class="genre-bars" id="genre-bars"><p class="muted-note">Add books to see genre breakdown.</p></div>
+    </section>
+    <section aria-label="Bulk import books by ISBN">
+      <h2>Import by ISBN</h2>
+      <p class="import-note">Paste ISBNs, one per line, to add a stack at once.</p>
+      <label class="field-label" for="isbn-bulk">ISBNs</label>
+      <textarea class="textarea-isbn" id="isbn-bulk" placeholder="9780385490818&#10;9780316769174&#10;9780743273565"></textarea>
+      <button class="btn-primary" id="btn-isbn-import" style="margin-top: var(--space-3);">Import</button>
+    </section>
+  </div>
 
-    <div class="goal-row">
-      <span class="goal-label">My goal:</span>
-      <input type="number" class="goal-input" id="goal-input" min="1" max="500" value="20" aria-label="Yearly reading goal in books">
-      <span class="goal-label">books this year</span>
-    </div>
-    <div class="goal-progress-wrap">
-      <div class="goal-progress-fill" id="goal-progress-fill" style="width: 0%"></div>
-    </div>
-    <div class="goal-progress-text" id="goal-progress-text">0 / 20 books completed</div>
-
-    <div class="year-stats" id="year-stats">
-      <div class="year-stat">
-        <div class="year-stat-value" id="ys-read">0</div>
-        <div class="year-stat-label">Books Read</div>
-      </div>
-      <div class="year-stat">
-        <div class="year-stat-value" id="ys-pages">0</div>
-        <div class="year-stat-label">Pages Read</div>
-      </div>
-      <div class="year-stat">
-        <div class="year-stat-value" id="ys-avgmonth">0</div>
-        <div class="year-stat-label">Avg / Month</div>
-      </div>
-      <div class="year-stat">
-        <div class="year-stat-value" id="ys-genre">&#8212;</div>
-        <div class="year-stat-label">Top Genre</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Section: Genre Breakdown -->
-  <section class="doc-section" aria-label="Genre breakdown">
-    <h2 class="section-title">Genre Breakdown</h2>
-    <div class="genre-bars" id="genre-bars">
-      <p style="font-size: var(--text-xs); color: var(--color-ink-muted);">Add books to see genre breakdown.</p>
-    </div>
-  </section>
-
-  <!-- Section: Bulk Import -->
-  <section class="doc-section" aria-label="Bulk import books by ISBN">
-    <h2 class="section-title">Bulk Import by ISBN</h2>
-    <label class="field-label" for="isbn-bulk">ISBNs (one per line)</label>
-    <textarea class="textarea-isbn" id="isbn-bulk" placeholder="9780385490818&#10;9780316769174&#10;9780743273565"></textarea>
-    <button class="btn-primary" id="btn-isbn-import" style="margin-top: var(--space-3); width:100%; justify-content:center;">Import</button>
-  </section>
-
-  <!-- Section: Teacher Dashboard -->
-  <section class="doc-section teacher-section" id="teacher-dashboard" aria-label="Teacher class dashboard">
-    <h2 class="section-title">Class Dashboard</h2>
-
-    <!-- Class-wide aggregate stats -->
+  <!-- Teacher dashboard -->
+  <section class="teacher-section" id="teacher-dashboard" aria-label="Teacher class dashboard">
+    <h2 class="section-title">Class dashboard</h2>
     <div class="class-stats-grid" id="class-stats-grid">
-      <div class="class-stat">
-        <div class="class-stat-value" id="cs-students">0</div>
-        <div class="class-stat-label">Students</div>
-      </div>
-      <div class="class-stat">
-        <div class="class-stat-value" id="cs-books-read">0</div>
-        <div class="class-stat-label">Books Finished</div>
-      </div>
-      <div class="class-stat">
-        <div class="class-stat-value" id="cs-pages">0</div>
-        <div class="class-stat-label">Total Pages</div>
-      </div>
-      <div class="class-stat">
-        <div class="class-stat-value" id="cs-avg-books">&#8212;</div>
-        <div class="class-stat-label">Avg Books / Student</div>
-      </div>
+      <div class="class-stat"><div class="class-stat-value" id="cs-students">0</div><div class="class-stat-label">students</div></div>
+      <div class="class-stat"><div class="class-stat-value" id="cs-books-read">0</div><div class="class-stat-label">books finished</div></div>
+      <div class="class-stat"><div class="class-stat-value" id="cs-pages">0</div><div class="class-stat-label">pages read</div></div>
+      <div class="class-stat"><div class="class-stat-value" id="cs-avg-books">&#8212;</div><div class="class-stat-label">books per student</div></div>
     </div>
-
-    <!-- Roster management -->
-    <h3 class="section-title" style="font-size: var(--text-base); margin-bottom: var(--space-3);">Class Roster</h3>
+    <h3 class="roster-title">Class roster</h3>
     <div class="roster-add-row">
-      <input type="text" class="input-sm" id="roster-name-input" placeholder="Student name&#8230;" autocomplete="off" aria-label="New student name">
-      <button class="btn-primary" id="btn-add-student">Add Student</button>
+      <input type="text" class="input-sm" id="roster-name-input" placeholder="Student name" autocomplete="off" aria-label="New student name">
+      <button class="btn-primary" id="btn-add-student">Add student</button>
     </div>
-
-    <!-- Per-student summary table -->
     <div class="student-table-wrap">
       <table class="student-table" id="student-table" aria-label="Per-student reading summary">
-        <thead>
-          <tr>
-            <th>Student</th>
-            <th>Books Finished</th>
-            <th>Currently Reading</th>
-            <th>Pages Read</th>
-            <th>Goal Progress</th>
-            <th>Top Genre</th>
-            <th aria-label="Actions"></th>
-          </tr>
-        </thead>
-        <tbody id="student-table-body">
-          <tr><td colspan="7" class="student-table-empty">Add students to the class roster to begin tracking.</td></tr>
-        </tbody>
+        <thead><tr><th>Student</th><th>Finished</th><th>Reading now</th><th>Pages</th><th>Goal</th><th>Top genre</th><th aria-label="Actions"></th></tr></thead>
+        <tbody id="student-table-body"><tr><td colspan="7" class="student-table-empty">Add students to the class roster to begin tracking.</td></tr></tbody>
       </table>
     </div>
   </section>
 
-</div><!-- /page-wrap -->
+</div>
 
 <!-- Log Session Modal -->
 <div class="modal-overlay" id="session-modal" role="dialog" aria-modal="true" aria-labelledby="session-modal-title">
   <div class="modal">
     <button class="modal-close" id="session-modal-close" aria-label="Close">&#215;</button>
-    <div class="modal-title" id="session-modal-title">Log Reading Session</div>
+    <div class="modal-title" id="session-modal-title">Log a reading session</div>
     <div class="modal-form">
       <div>
         <label class="field-label" for="session-book-title">Book</label>
-        <input type="text" class="input-sm" id="session-book-title" disabled style="color: var(--color-ink-muted);">
+        <input type="text" class="input-sm" id="session-book-title" disabled>
         <input type="hidden" id="session-book-id">
       </div>
       <div class="modal-row">
-        <div>
-          <label class="field-label" for="session-date">Date</label>
-          <input type="date" class="input-sm" id="session-date" aria-label="Session date">
-        </div>
-        <div>
-          <label class="field-label" for="session-pages">Pages Read</label>
-          <input type="number" class="input-sm" id="session-pages" min="1" placeholder="e.g. 30" aria-label="Pages read">
-        </div>
+        <div><label class="field-label" for="session-date">Date</label><input type="date" class="input-sm" id="session-date" aria-label="Session date"></div>
+        <div><label class="field-label" for="session-pages">Pages read</label><input type="number" class="input-sm" id="session-pages" min="1" placeholder="e.g. 30" aria-label="Pages read"></div>
       </div>
       <div>
         <label class="field-label" for="session-note">Notes (optional)</label>
-        <textarea class="textarea-isbn" id="session-note" placeholder="Thoughts on today&#8217;s reading&#8230;" style="min-height:60px;"></textarea>
+        <textarea class="textarea-isbn" id="session-note" placeholder="Thoughts on today&#8217;s reading&#8230;" style="min-height:60px;font-family:var(--font-body);"></textarea>
       </div>
       <div class="modal-actions">
-        <button class="btn-primary" id="btn-log-session">Log Session</button>
+        <button class="btn-primary" id="btn-log-session">Log session</button>
         <button class="btn-ghost" id="btn-cancel-session">Cancel</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Toast -->
 <div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
-
 <script>
 // ─────────────────────────────────────────────
 //  UTILS
@@ -1477,7 +603,7 @@ async function doSearch(q) {
           ? `<img src="${esc(r.coverUrl)}" alt="" class="search-result-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
           : ''
         }
-        <div class="search-result-placeholder" style="${r.coverUrl ? 'display:none' : ''}">&#128214;</div>
+        <div class="search-result-placeholder" style="${r.coverUrl ? 'display:none' : ''}"></div>
         <div class="search-result-info">
           <div class="search-result-title">${esc(r.title)}</div>
           <div class="search-result-meta">${esc(r.author)}${r.year ? ' · ' + r.year : ''}${r.pages ? ' · ' + r.pages + ' pp' : ''}</div>
@@ -1744,6 +870,13 @@ function renderSidebar() {
   document.getElementById('goal-input').value = goalVal;
   document.getElementById('goal-progress-fill').style.width = pct + '%';
   document.getElementById('goal-progress-text').innerHTML = `<strong>${thisYear.length}</strong> / ${goalVal} books completed this year (${pct}%)`;
+  const slots = document.getElementById('goal-slots');
+  if (slots) {
+    const n = Math.min(goalVal, 60);
+    slots.innerHTML = Array.from({ length: n }, (_, i) => `<span class="goal-slot${i < thisYear.length ? ' filled' : ''}"></span>`).join('') + (goalVal > 60 ? `<span class="muted-note">+${goalVal - 60} more</span>` : '');
+  }
+  const yearTag = document.getElementById('year-tag');
+  if (yearTag) yearTag.textContent = `Reading journal \u00b7 ${year}`;
 
   // Year stats
   document.getElementById('ys-read').textContent = thisYear.length;
@@ -1777,7 +910,7 @@ function renderSidebar() {
       </div>
     `).join('');
   } else {
-    genreEl.innerHTML = '<p style="font-size: var(--text-xs); color: var(--color-ink-muted);">Add books to see genre breakdown.</p>';
+    genreEl.innerHTML = '<p class="muted-note">Add books to see which genres you read most.</p>';
   }
 }
 
@@ -1843,11 +976,13 @@ function renderBookGrid() {
   });
   else sorted.sort((a, b) => a.dateAdded < b.dateAdded ? 1 : -1);
 
+  renderShelf(sorted);
+
   if (!sorted.length) {
     el.innerHTML = `
       <div class="empty-state" role="listitem">
-        <div class="empty-icon">&#128218;</div>
-        <div class="empty-title">No books yet</div>
+        
+        <div class="empty-title">No entries here yet</div>
         <p class="empty-sub">Search for a book above or enter one manually to get started.</p>
       </div>`;
     return;
@@ -1868,6 +1003,36 @@ function renderBookGrid() {
   el.querySelectorAll('.page-input').forEach(input => {
     input.addEventListener('change', handlePageChange);
   });
+}
+
+function renderShelf(list) {
+  const shelf = document.getElementById('shelf');
+  if (!shelf) return;
+  if (!list.length) {
+    shelf.innerHTML = '<div class="shelf-empty"><strong>An empty shelf</strong>Search for a book to stand the first one up.</div>';
+    return;
+  }
+  const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+  shelf.innerHTML = list.map((b, i) => {
+    const pages = b.pages || 250;
+    const h = Math.round(170 + Math.min(pages, 900) / 900 * 90);
+    const w = Math.round(34 + Math.min(pages, 1000) / 1000 * 24);
+    const pct = b.pages > 0 ? Math.min(100, Math.round((b.currentPage / b.pages) * 100)) : 0;
+    const last = String(b.author || '').split(',')[0].trim().split(' ').pop() || '';
+    const stateLabel = b.status === 'want' ? 'want to read' : b.status === 'reading' ? `reading, ${pct}%` : 'finished';
+    return `<button class="spine s-${hash(b.title) % 8} ${b.status}" style="--h:${h}px;--w:${w}px;--p:${pct}%;animation-delay:${Math.min(i, 20) * 30}ms" data-jump="${esc(b.id)}" title="${esc(b.title)} by ${esc(b.author)} (${stateLabel})" aria-label="${esc(b.title)}, ${stateLabel}">
+      <span class="spine-band top"></span><span class="spine-title">${esc(b.title)}</span><span class="spine-band bot"></span>
+      <span class="spine-mark">${b.status === 'finished' ? '&#10003;' : esc(last.slice(0, 6).toUpperCase())}</span>
+    </button>`;
+  }).join('');
+  shelf.querySelectorAll('.spine').forEach(sp => sp.addEventListener('click', () => {
+    const card = document.getElementById('card-' + sp.dataset.jump);
+    if (!card) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    card.classList.add('flash');
+    setTimeout(() => card.classList.remove('flash'), 1400);
+  }));
 }
 
 function buildBookCard(b) {
@@ -1907,7 +1072,7 @@ function buildBookCard(b) {
   ).join('');
 
   return `
-  <article class="book-card" role="listitem" aria-label="${esc(b.title)} by ${esc(b.author)}">
+  <article class="book-card" id="card-${b.id}" role="listitem" aria-label="${esc(b.title)} by ${esc(b.author)}">
     <div class="book-cover-area">
       ${coverHTML}
       <span class="status-badge ${b.status}" role="status">${statusLabels[b.status]}</span>

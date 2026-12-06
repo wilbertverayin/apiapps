@@ -1,41 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html data-base-theme="dark" data-default-theme="dark" lang="en">
 <head>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ISS Live Tracker — Pass Time Notifier</title>
+<title>ISS Pass Console — Pass Time Notifier</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <style>
-/* Hallmark · macrostructure: Split-Screen · nav: N12 */
-
-/* ── Local tokens (oklch values promoted to vars) ── */
-:root {
-  --color-accent-bg-dark: oklch(16% 0.06 280);
-  --color-accent-hover: oklch(46% 0.14 155);
-  --color-map-bg: oklch(14% 0.02 240);
-  --color-map-bg-2: oklch(14% 0.03 240);
-  --shadow-toast: 0 8px 24px oklch(10% 0.006 250 / 0.40);
-  /* SVG map color tokens — all inline oklch promoted to vars */
-  --color-map-ocean:        oklch(14% 0.03 240);
-  --color-map-grid:         oklch(25% 0.02 240);
-  --color-map-equator:      oklch(35% 0.04 240);
-  --color-map-land:         oklch(28% 0.03 155);
-  --color-map-land-stroke:  oklch(36% 0.04 155);
-  --color-map-incl:         oklch(60% 0.12 155);
-  --color-map-track-past:   oklch(52% 0.14 155 / 0.25);
-  --color-map-track-future: oklch(62% 0.14 155 / 0.18);
-  --color-map-user:         oklch(62% 0.15 72);
-  --color-map-user-ring:    oklch(62% 0.15 72 / 0.4);
-  --color-map-vis:          oklch(52% 0.14 155 / 0.3);
-  --color-map-iss-glow:     oklch(52% 0.14 155 / 0.15);
-  --color-map-track-line:   oklch(52% 0.14 155 / 0.6);
-  --color-map-legend:       oklch(55% 0.02 240);
-}
-
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { overflow-x: clip; }
 body {
@@ -47,903 +21,494 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
+svg { display: block; max-width: 100%; }
+button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-/* ── N12 Banner nav ── */
-.n12-banner {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 200;
-  height: 56px;
-  background: var(--color-paper);
+/* ── Top bar: mission clock ── */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: 64px;
+  padding: var(--space-3) 150px var(--space-3) var(--space-6);
   border-bottom: 1px solid var(--color-border);
-  transition: height 0.25s var(--ease-out);
+  background: var(--color-paper);
 }
-.n12-banner.is-retracted {
-  height: 40px;
-}
-.nav-inner {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-6);
-  gap: var(--space-4);
-}
-.nav-left {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-}
-.nav-wordmark {
+.mark { display: flex; align-items: baseline; gap: var(--space-3); }
+.mark-iss {
   font-family: var(--font-display);
+  font-weight: 600;
   font-size: var(--text-lg);
+  letter-spacing: 0.08em;
+  color: var(--color-accent);
+}
+.mark-sub {
+  font-family: var(--font-display);
   font-weight: 500;
-  font-style: normal;
-  letter-spacing: -0.02em;
+  font-size: var(--text-md);
   color: var(--color-ink);
-  white-space: nowrap;
 }
-.nav-wordmark .accent { color: var(--color-accent); }
-.nav-center {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-}
-.nav-breadcrumb {
+.clock {
+  margin-left: auto;
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   color: var(--color-ink-muted);
-  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.nav-right {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-.nav-status {
+.clock time { color: var(--color-ink); font-weight: 500; }
+.live {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  font-weight: 700;
-  font-family: var(--font-body);
-  letter-spacing: 0.06em;
-  color: var(--color-accent);
-  background: var(--color-accent-bg-dark);
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-3);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--color-signal);
   white-space: nowrap;
 }
 .live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-accent);
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--color-signal);
+  box-shadow: 0 0 0 3px var(--color-signal-soft);
   animation: live-pulse 1.8s ease-in-out infinite;
 }
-@keyframes live-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.8); }
-}
-.nav-back-link {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
-}
-.nav-back-link:hover { color: var(--color-ink); }
-.nav-back-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.nav-back-link:active { color: var(--color-ink); }
+@keyframes live-pulse { 50% { opacity: 0.35; } }
 
-/* ── Split Shell ── */
-.split-shell {
-  display: flex;
-  margin-top: 56px;
-  height: calc(100dvh - 56px);
-  transition: margin-top 0.25s var(--ease-out);
-}
-
-/* ── Left Panel: Configure ── */
-.panel--configure {
-  width: 42%;
-  flex-shrink: 0;
-  background: var(--color-paper-2);
-  border-right: 1px solid var(--color-border);
-  overflow-y: auto;
-  overflow-x: clip;
-  display: flex;
-  flex-direction: column;
-}
-
-/* ── Right Panel: Results ── */
-.panel--results {
-  flex: 1;
-  background: var(--color-paper);
-  overflow-y: auto;
-  overflow-x: clip;
-  display: flex;
-  flex-direction: column;
-}
-
-/* ── Panel header (eyebrow) ── */
-.panel-header {
-  padding: var(--space-4) var(--space-6);
+/* ── Deck: instrument tiles separated by 1px hairlines ── */
+.deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 1px;
+  background: var(--color-border);
   border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
 }
-.panel-eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-
-/* ── Panel body ── */
-.panel-body {
-  flex: 1;
+.tile {
+  background: var(--color-paper);
   padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-/* ── Section group ── */
-.config-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.group-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-  line-height: 1;
-}
-.group-divider {
-  border: none;
-  border-top: 1px solid var(--color-border);
-  margin: 0;
-}
-
-/* ── Location input ── */
-.location-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.input-city {
-  flex: 1;
   min-width: 0;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  transition: border-color 0.15s var(--ease-out);
 }
-.input-city:focus { outline: none; border-color: var(--color-accent); }
-.input-city:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.input-city::placeholder { color: var(--color-ink-muted); }
-
-/* ── Buttons ── */
-.btn-sm {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  border: 1px solid var(--color-border);
-  background: var(--color-paper);
-  color: var(--color-ink-muted);
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), background 0.15s var(--ease-out);
-  white-space: nowrap;
-  line-height: 1.2;
-}
-.btn-sm:hover:not(:disabled) {
-  border-color: var(--color-accent-line);
-  color: var(--color-accent);
-  background: var(--color-accent-subtle);
-}
-.btn-sm:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-sm:active:not(:disabled) { opacity: 0.85; }
-.btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-sm.primary {
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border-color: var(--color-accent);
-}
-.btn-sm.primary:hover:not(:disabled) {
-  background: var(--color-accent-hover);
-  border-color: var(--color-accent-hover);
-  color: var(--color-paper);
-}
-.btn-full { width: 100%; }
-
-/* ── Location info ── */
-.location-coords {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.5;
-}
-.location-coords strong { color: var(--color-ink); font-weight: 600; }
-
-.dist-row {
+.tile-head {
   display: flex;
   align-items: baseline;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
-.dist-value {
+.tile-title {
   font-family: var(--font-display);
-  font-size: var(--text-2xl);
   font-weight: 500;
-  font-style: normal;
+  font-size: var(--text-md);
+  letter-spacing: 0.01em;
   color: var(--color-ink);
-  letter-spacing: -0.02em;
-  line-height: 1;
 }
-.dist-unit { font-size: var(--text-sm); color: var(--color-ink-muted); }
-
-.visibility-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
+.tile-meta {
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-md);
-  border: 1px solid;
-}
-.visibility-badge.visible {
-  background: var(--color-accent-bg-dark);
-  border-color: var(--color-accent-line);
-  color: var(--color-success);
-}
-.visibility-badge.not-visible {
-  background: var(--color-paper);
-  border-color: var(--color-border);
   color: var(--color-ink-muted);
+  text-align: right;
 }
+.span-2 { grid-column: 1 / -1; }
 
-/* ── Crew ── */
-.crew-count-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-accent-bg-dark);
-  border: 1px solid var(--color-accent-line);
-  color: var(--color-accent);
-  margin-bottom: var(--space-2);
+/* ── Globe ── */
+.globe-tile { grid-row: span 2; display: flex; flex-direction: column; background: var(--color-paper); position: relative; overflow: hidden; }
+.globe-tile::after {
+  content: '';
+  position: absolute; inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, var(--color-scan) 0 1px, transparent 1px 3px);
 }
-.crew-list { display: flex; flex-direction: column; gap: var(--space-2); }
-.crew-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+.region {
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
-  color: var(--color-ink);
-}
-.crew-dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--color-success);
-  flex-shrink: 0;
-}
-
-/* ── ISS Telemetry stats ── */
-.stats-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-}
-.stat-cell {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-}
-.stat-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-bottom: 2px;
-}
-.stat-value {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
+  color: var(--color-accent);
   font-weight: 500;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
 }
-.stat-value small {
+.globe {
+  position: relative;
+  flex: 1;
+  min-height: 420px;
+  display: grid;
+  place-items: center;
+}
+.globe canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+.globe-fallback {
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--color-ink-muted);
-  font-family: var(--font-body);
+  text-align: center;
+  max-width: 28ch;
+  display: none;
+}
+.globe.is-fallback .globe-fallback { display: block; }
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.legend span { display: inline-flex; align-items: center; gap: var(--space-2); }
+.sw { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.sw.iss { background: var(--globe-iss); }
+.sw.you { background: var(--globe-user); }
+.sw.track { width: 18px; height: 2px; border-radius: 0; background: var(--globe-orbit); }
+
+/* ── Telemetry readouts ── */
+.readouts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5) var(--space-6); }
+.ro-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  margin-bottom: var(--space-1);
+}
+.ro-big {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-2xl);
+  line-height: 1;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.ro-big small {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
   font-weight: 400;
+  color: var(--color-ink-muted);
+  margin-left: var(--space-1);
   letter-spacing: 0;
 }
-.stat-updated {
+.ro-val {
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.ro-val.hot { color: var(--color-accent); }
+.ro-rule { grid-column: 1 / -1; height: 1px; background: var(--color-border); }
+.updated {
+  margin-top: var(--space-5);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--color-ink-muted);
-  margin-top: var(--space-2);
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Results panel inner layout ── */
-.results-body {
-  flex: 1;
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-/* ── Map ── */
-.map-section { display: flex; flex-direction: column; gap: var(--space-3); }
-.map-header {
+/* ── Observer station ── */
+.station-form { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.field {
+  flex: 1 1 200px;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  justify-content: space-between;
-}
-.map-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  font-style: normal;
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
-}
-.map-region-tag {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  color: var(--color-ink-muted);
-  letter-spacing: 0.04em;
-}
-.map-container {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: clip;
-  background: var(--color-map-bg);
-}
-#world-map {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-/* ── ISS info strip ── */
-.iss-strip {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: var(--space-2);
-}
-.strip-cell {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-}
-.strip-label {
-  font-size: 10px;
-  font-weight: 600;
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-  color: var(--color-ink-muted);
-  margin-bottom: 4px;
-}
-.strip-value {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 500;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-.strip-value.accent { color: var(--color-accent); }
-
-/* ── Quick facts ── */
-.facts-section { display: flex; flex-direction: column; gap: var(--space-3); }
-.facts-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-  color: var(--color-ink-muted);
-}
-.facts-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-4);
-}
-.fact-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4) var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.fact-icon {
-  font-size: 1.4rem;
-  line-height: 1;
-}
-.fact-text {
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  line-height: 1.55;
-  font-weight: 500;
-}
-.fact-sub {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.5;
-}
-
-/* ── Viewing tips collapsible ── */
-.tips-collapsible {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: clip;
-}
-.tips-trigger {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-4) var(--space-5);
-  background: var(--color-paper-2);
-  border: none;
-  cursor: pointer;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  text-align: left;
-  transition: background 0.15s var(--ease-out);
-  line-height: 1.2;
-}
-.tips-trigger:hover { background: var(--color-paper-2); filter: brightness(0.96); }
-.tips-trigger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.tips-trigger:active { opacity: 0.85; }
-.tips-chevron {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  transition: transform 0.2s var(--ease-out);
-  color: var(--color-ink-muted);
-}
-.tips-trigger[aria-expanded="true"] .tips-chevron { transform: rotate(180deg); }
-.tips-body {
-  display: none;
-  padding: var(--space-4) var(--space-5);
-  background: var(--color-paper);
-  border-top: 1px solid var(--color-border);
-}
-.tips-body.open { display: block; }
-.tips-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.tips-list li {
-  display: flex;
-  gap: var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  line-height: 1.55;
-}
-.tips-list li::before {
-  content: '→';
-  color: var(--color-accent);
-  flex-shrink: 0;
-  font-weight: 700;
-  margin-top: 1px;
-}
-
-/* ── Empty state ── */
-.empty-state {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  color: var(--color-ink-muted);
-  text-align: center;
-  padding: var(--space-10);
-}
-.empty-state svg { opacity: 0.35; }
-.empty-state-text { font-size: var(--text-sm); font-weight: 500; }
-
-/* ── Skeleton ── */
-.skel {
-  display: inline-block;
-  background: linear-gradient(90deg, var(--color-paper-2) 25%, var(--color-border) 50%, var(--color-paper-2) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite;
-  border-radius: var(--radius-sm);
-  height: 1em;
-  min-width: 60px;
-}
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-
-/* ── Spinner ── */
-.spinner {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--color-border);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
-  vertical-align: middle;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-
-/* ── Toast ── */
-.toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-toast);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-  pointer-events: none;
-  max-width: 320px;
-}
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error { background: var(--color-danger); }
-
-/* ── Section title shared ── */
-.section-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  font-style: normal;
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
-}
-
-/* ── Upcoming Passes section ── */
-.passes-section { display: flex; flex-direction: column; gap: var(--space-3); }
-.passes-header {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-.passes-subtitle {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-.passes-list { display: flex; flex-direction: column; gap: var(--space-2); }
-.pass-row {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr 1.2fr auto;
   gap: var(--space-2);
   background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-2);
   border-radius: var(--radius-md);
+  padding: 0 var(--space-3);
+  transition: border-color var(--dur-fast);
+}
+.field:focus-within { border-color: var(--color-accent); }
+.field-prompt { font-family: var(--font-mono); color: var(--color-accent); font-weight: 600; }
+.field input {
+  flex: 1; min-width: 0;
+  background: transparent; border: 0;
+  padding: var(--space-3) 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.field input:focus { outline: none; }
+.field input::placeholder { color: var(--color-ink-muted); }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  align-items: center;
-}
-.pass-date {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-}
-.pass-time {
   font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 500;
-  font-style: normal;
-  color: var(--color-accent);
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-2);
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
 }
-.pass-meta {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-.pass-el-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-xs);
-  font-weight: 700;
+.btn:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn.primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
+.btn.primary:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); color: var(--color-accent-ink); }
+.station-out { margin-top: var(--space-4); min-height: 3.2rem; }
+.location-coords { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-ink-muted); }
+.location-coords strong { color: var(--color-ink); font-weight: 500; }
+.dist-row { display: flex; align-items: baseline; gap: var(--space-3); margin-top: var(--space-2); flex-wrap: wrap; }
+.dist-value { font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); line-height: 1; font-variant-numeric: tabular-nums; }
+.dist-unit { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-ink-muted); }
+.visibility-badge {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
-  background: var(--color-accent-bg-dark);
-  border: 1px solid var(--color-accent-line);
-  color: var(--color-accent);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
 }
-.passes-empty {
-  text-align: center;
-  padding: var(--space-8);
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
-  line-height: 1.6;
-}
+.visibility-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.visibility-badge.visible { color: var(--color-success); background: var(--color-signal-soft); }
+.visibility-badge.not-visible { color: var(--color-ink-muted); background: var(--color-paper-2); }
 
-/* ── Alert / subscribe section ── */
-.alert-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5) var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.alert-card-header { display: flex; flex-direction: column; gap: var(--space-2); }
-.alert-desc {
-  font-size: var(--text-sm);
+/* ── Pass schedule (departure board) ── */
+.board { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: var(--text-sm); }
+.board th {
+  text-align: left; font-weight: 500; font-size: var(--text-xs);
   color: var(--color-ink-muted);
-  line-height: 1.55;
+  padding: 0 var(--space-3) var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-2);
 }
-.alert-form { display: flex; flex-direction: column; gap: var(--space-3); }
-.alert-form-row { display: flex; gap: var(--space-2); }
-.input-alert-email {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  transition: border-color 0.15s var(--ease-out);
+.board td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom: 1px solid var(--color-border); vertical-align: baseline; font-variant-numeric: tabular-nums; }
+.board tr { animation: row-in var(--dur-base) var(--ease-out) both; }
+@keyframes row-in { from { opacity: 0; transform: translateY(4px); } }
+.board .t { color: var(--color-accent); font-weight: 600; font-size: var(--text-base); }
+.board .el { text-align: right; padding-right: 0; }
+.el-bar { display: inline-block; vertical-align: middle; width: 54px; height: 6px; background: var(--color-paper-3); border-radius: 1px; margin-right: var(--space-2); overflow: hidden; }
+.el-bar i { display: block; height: 100%; background: var(--color-signal); }
+.board .first td { background: var(--color-accent-soft); }
+.board .first td:first-child { padding-left: var(--space-3); }
+.board-note, .passes-empty {
+  font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-ink-muted);
+  padding: var(--space-6) 0; line-height: 1.6;
 }
-.input-alert-email:focus { outline: none; border-color: var(--color-accent); }
-.input-alert-email:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.input-alert-email::placeholder { color: var(--color-ink-muted); }
-.input-alert-email:disabled { opacity: 0.5; cursor: not-allowed; }
-.alert-note {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.5;
-}
+.board-wrap { overflow-x: auto; }
+
+/* ── Alert form ── */
+.alert-desc { font-size: var(--text-sm); color: var(--color-ink-muted); margin-bottom: var(--space-4); max-width: 46ch; }
+.alert-form-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.alert-form-row .field { flex-basis: 220px; }
+.input-alert-email:disabled { opacity: 0.6; cursor: not-allowed; }
+.alert-note { margin-top: var(--space-3); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-ink-muted); }
 .alert-note.success { color: var(--color-success); }
 .alert-note.error-note { color: var(--color-danger); }
 
-/* ── Mobile ── */
-@media (max-width: 767px) {
-  html, body { overflow-x: clip; }
-
-  .split-shell {
-    flex-direction: column;
-    height: auto;
-    margin-top: 56px;
-  }
-
-  .panel--configure {
-    width: 100%;
-    flex-shrink: 1;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-    overflow: visible;
-  }
-
-  .panel--results {
-    overflow: visible;
-  }
-
-  .iss-strip { grid-template-columns: repeat(3, 1fr); }
-  .facts-grid { grid-template-columns: 1fr; }
-  .stats-grid { grid-template-columns: 1fr 1fr; }
-
-  .nav-breadcrumb { display: none; }
-  .nav-center { flex: 0; }
-
-  .pass-row { grid-template-columns: 1fr 1fr; row-gap: var(--space-2); }
-  .alert-form-row { flex-direction: column; }
-  .alert-form-row .btn-sm { width: 100%; }
+/* ── Crew manifest ── */
+.crew-count-badge { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-accent); font-weight: 600; }
+.crew-list { list-style: none; counter-reset: crew; columns: 2 200px; column-gap: var(--space-6); }
+.crew-item {
+  counter-increment: crew;
+  break-inside: avoid;
+  display: flex; gap: var(--space-3); align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: 1px dashed var(--color-border);
+  font-size: var(--text-sm);
 }
+.crew-item::before { content: counter(crew, decimal-leading-zero); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-ink-muted); }
+.crew-empty { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-ink-muted); }
 
-@media (max-width: 480px) {
-  .iss-strip { grid-template-columns: repeat(2, 1fr); }
-  .nav-back-link { display: none; }
+/* ── Ground track ── */
+.map-frame { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-map-ocean); }
+#world-map { width: 100%; height: auto; }
+
+/* ── Briefing notes ── */
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); margin-bottom: var(--space-6); }
+.fact-fig { font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); color: var(--color-accent); line-height: 1.1; }
+.fact-text { font-weight: 600; font-size: var(--text-sm); margin-top: var(--space-2); }
+.fact-sub { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: var(--space-1); }
+.tips-trigger {
+  width: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+  padding: var(--space-4) 0;
+  background: none; border: 0; border-top: 1px solid var(--color-border);
+  cursor: pointer; text-align: left;
+  font-family: var(--font-display); font-weight: 500; font-size: var(--text-md);
 }
+.tips-trigger:hover { color: var(--color-accent); }
+.tips-chevron { width: 18px; height: 18px; transition: transform var(--dur-base) var(--ease-out); color: var(--color-ink-muted); }
+.tips-trigger[aria-expanded="true"] .tips-chevron { transform: rotate(180deg); }
+.tips-body { display: none; padding-bottom: var(--space-4); }
+.tips-body.open { display: block; }
+.tips-list { list-style: none; counter-reset: tip; display: grid; gap: var(--space-3); max-width: 72ch; }
+.tips-list li { counter-increment: tip; display: flex; gap: var(--space-3); font-size: var(--text-sm); }
+.tips-list li::before { content: 'T-' counter(tip); font-family: var(--font-mono); color: var(--color-accent); font-weight: 600; flex-shrink: 0; width: 2.5em; }
 
-/* ── Reduced motion ── */
+/* ── Spinner / skeleton / toast ── */
+.skel { display: inline-block; height: 1em; min-width: 60px; background: var(--color-paper-3); border-radius: var(--radius-sm); animation: skel 1.2s ease-in-out infinite; }
+@keyframes skel { 50% { opacity: 0.5; } }
+.spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.toast {
+  position: fixed; bottom: var(--space-6); right: var(--space-6); z-index: 600;
+  background: var(--color-ink); color: var(--color-paper);
+  font-family: var(--font-mono); font-size: var(--text-sm);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-toast);
+  opacity: 0; transform: translateY(6px);
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+  pointer-events: none; max-width: 340px;
+}
+.toast.show { opacity: 1; transform: none; }
+.toast.success { background: var(--color-success); color: var(--color-paper); }
+.toast.error { background: var(--color-danger); color: var(--color-paper); }
+
+.footer-note { padding: var(--space-4) var(--space-6); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-ink-muted); }
+
+/* ── Responsive ── */
+@media (max-width: 960px) {
+  .deck { grid-template-columns: minmax(0, 1fr); }
+  .globe-tile { grid-row: auto; }
+  .globe { min-height: 340px; }
+  .facts { grid-template-columns: 1fr; gap: var(--space-4); }
+}
+@media (max-width: 560px) {
+  .topbar { padding: var(--space-3) 96px var(--space-3) var(--space-4); flex-wrap: wrap; row-gap: var(--space-1); gap: var(--space-3); }
+  .mark-sub { font-size: var(--text-base); }
+  .clock { margin-left: 0; order: 3; width: 100%; }
+  .tile { padding: var(--space-5) var(--space-4); }
+  .globe { min-height: 300px; }
+  .ro-big { font-size: var(--text-xl); }
+  .board .dur, .board th.dur { display: none; }
+  .el-bar { width: 32px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .live-dot { animation: none; opacity: 1; }
-  .skel { animation: none; }
-  .spinner { animation: none; }
-  .n12-banner { transition: none; }
+  .live-dot, .skel, .spinner, .board tr { animation: none; }
+  .tips-chevron, .toast { transition: none; }
 }
 </style>
 </head>
 <body>
 
-<!-- N12 Banner nav -->
-<nav class="n12-banner" id="app-nav" aria-label="Application navigation">
-  <div class="nav-inner">
-    <div class="nav-left">
-      <span class="nav-wordmark">ISS<span class="accent">.</span></span>
-    </div>
-    <div class="nav-center">
-      <span class="nav-breadcrumb">Live Tracker</span>
-    </div>
-    <div class="nav-right">
-      <span class="nav-status" id="live-badge" aria-live="polite">
-        <span class="live-dot" aria-hidden="true"></span>
-        LIVE
-      </span>
-      <a href="../index.html" class="nav-back-link" aria-label="Back to all apps">← All Apps</a>
-    </div>
-  </div>
-</nav>
+<header class="topbar">
+  <div class="mark"><span class="mark-iss">ISS</span><span class="mark-sub">Pass Console</span></div>
+  <div class="clock">UTC <time id="utc-clock">--:--:--</time></div>
+  <span class="live" id="live-badge" aria-live="polite"><span class="live-dot" aria-hidden="true"></span>LIVE</span>
+</header>
 
-<div class="split-shell">
+<main class="deck">
 
-  <!-- Left panel: Configure -->
-  <aside class="panel--configure" aria-label="Location and crew configuration">
-    <div class="panel-header">
-      <span class="panel-eyebrow">Configure</span>
+  <!-- Globe -->
+  <section class="tile globe-tile" aria-label="ISS position on a 3D globe">
+    <div class="tile-head">
+      <h1 class="tile-title">Where the station is now</h1>
+      <span class="region" id="map-region" aria-live="polite">—</span>
     </div>
-    <div class="panel-body">
+    <div class="globe" id="globe" aria-hidden="true">
+      <p class="globe-fallback">3D globe unavailable. The ground-track map below shows the same position.</p>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="sw iss"></i>ISS</span>
+      <span><i class="sw you"></i>Your station</span>
+      <span><i class="sw track"></i>Predicted track, next 90 min</span>
+    </div>
+  </section>
 
-      <!-- Location group -->
-      <div class="config-group">
-        <div class="group-label">Your Location</div>
-        <div class="location-row">
-          <input
-            type="text"
-            class="input-city"
-            id="city-input"
-            placeholder="City name…"
-            autocomplete="off"
-            aria-label="Enter your city"
-          >
-          <button class="btn-sm primary" id="btn-geocode" aria-label="Search city">Go</button>
-        </div>
-        <button class="btn-sm btn-full" id="btn-geolocate" aria-label="Use my current GPS location">
-          Use my location
-        </button>
-        <div id="location-info" aria-live="polite">
-          <p class="location-coords">Enter a city or use GPS to see distance to the ISS.</p>
-        </div>
+  <!-- Telemetry -->
+  <section class="tile" aria-label="ISS telemetry">
+    <div class="tile-head">
+      <h2 class="tile-title">Telemetry</h2>
+      <span class="tile-meta">wheretheiss.at · 5 s</span>
+    </div>
+    <div class="readouts">
+      <div>
+        <div class="ro-label">altitude</div>
+        <div class="ro-big" id="sb-altitude"><span class="skel" style="width:90px"></span></div>
       </div>
-
-      <hr class="group-divider">
-
-      <!-- Crew group -->
-      <div class="config-group">
-        <div class="group-label">Currently Aboard the ISS</div>
-        <div id="crew-badge" class="crew-count-badge">
-          <span class="skel" style="width:80px;"></span>
-        </div>
-        <div class="crew-list" id="crew-list">
-          <div class="skel" style="height:32px;border-radius:8px;"></div>
-          <div class="skel" style="height:32px;border-radius:8px;"></div>
-          <div class="skel" style="height:32px;border-radius:8px;"></div>
-        </div>
+      <div>
+        <div class="ro-label">velocity</div>
+        <div class="ro-big" id="sb-velocity"><span class="skel" style="width:110px"></span></div>
       </div>
+      <div class="ro-rule"></div>
+      <div><div class="ro-label">latitude</div><div class="ro-val hot" id="strip-lat">—</div></div>
+      <div><div class="ro-label">longitude</div><div class="ro-val hot" id="strip-lon">—</div></div>
+      <div><div class="ro-label">over</div><div class="ro-val" id="strip-over">—</div></div>
+      <div><div class="ro-label">lighting</div><div class="ro-val" id="strip-sunlit">—</div></div>
+    </div>
+    <div class="updated" id="sb-updated" aria-live="polite">Connecting…</div>
+  </section>
 
-      <hr class="group-divider">
+  <!-- Observer station -->
+  <section class="tile" aria-label="Your observing location">
+    <div class="tile-head">
+      <h2 class="tile-title">Your station</h2>
+      <span class="tile-meta">school or home</span>
+    </div>
+    <div class="station-form">
+      <label class="field">
+        <span class="field-prompt" aria-hidden="true">&gt;</span>
+        <input type="text" id="city-input" placeholder="City or town" autocomplete="off" aria-label="Enter your city">
+      </label>
+      <button class="btn primary" id="btn-geocode" aria-label="Search city">Set station</button>
+      <button class="btn" id="btn-geolocate" aria-label="Use my current GPS location">Use GPS</button>
+    </div>
+    <div class="station-out" id="location-info" aria-live="polite">
+      <p class="location-coords">Set a location to see your distance to the ISS and the next visible passes.</p>
+    </div>
+  </section>
 
-      <!-- Telemetry group -->
-      <div class="config-group">
-        <div class="group-label">ISS Telemetry</div>
-        <div class="stats-grid">
-          <div class="stat-cell">
-            <div class="stat-label">Altitude</div>
-            <div class="stat-value" id="sb-altitude"><span class="skel" style="width:50px;"></span></div>
-            <div class="stat-label" style="margin-top:2px;">km</div>
-          </div>
-          <div class="stat-cell">
-            <div class="stat-label">Velocity</div>
-            <div class="stat-value" id="sb-velocity"><span class="skel" style="width:56px;"></span></div>
-            <div class="stat-label" style="margin-top:2px;">km/h</div>
-          </div>
-        </div>
-        <div class="stat-updated" id="sb-updated" aria-live="polite">Connecting…</div>
+  <!-- Pass schedule -->
+  <section class="tile span-2" id="passes-section" aria-label="Upcoming ISS pass times">
+    <div class="tile-head">
+      <h2 class="tile-title">Visible passes</h2>
+      <span class="tile-meta">next 10 days · local time · elevation ≥ 10°</span>
+    </div>
+    <div class="board-wrap" id="passes-list" aria-live="polite">
+      <p class="board-note">No station set yet. Enter your city above and the next ten visible passes will be listed here, with the direction to look.</p>
+    </div>
+  </section>
+
+  <!-- Alerts -->
+  <section class="tile" aria-label="ISS pass time alerts">
+    <div class="tile-head"><h2 class="tile-title">Pass alerts</h2></div>
+    <p class="alert-desc">An email 60 minutes before each pass over your station, with a viewing guide and classroom discussion prompts.</p>
+    <form class="alert-form" id="alert-form" novalidate>
+      <div class="alert-form-row">
+        <label class="field">
+          <span class="field-prompt" aria-hidden="true">@</span>
+          <input type="email" class="input-alert-email" id="alert-email" placeholder="teacher@school.edu" autocomplete="email" aria-label="Your email address" required>
+        </label>
+        <button type="submit" class="btn primary" id="btn-subscribe" disabled>Get alerts</button>
       </div>
+      <p class="alert-note" id="alert-note">Set your station first to enable alerts.</p>
+    </form>
+  </section>
 
+  <!-- Crew -->
+  <section class="tile" aria-label="Crew currently aboard the ISS">
+    <div class="tile-head">
+      <h2 class="tile-title">Crew aboard</h2>
+      <span id="crew-badge" class="crew-count-badge"><span class="skel" style="width:80px"></span></span>
     </div>
-  </aside>
+    <ol class="crew-list" id="crew-list">
+      <li class="skel" style="display:block;height:28px;margin-bottom:6px"></li>
+      <li class="skel" style="display:block;height:28px;margin-bottom:6px"></li>
+      <li class="skel" style="display:block;height:28px"></li>
+    </ol>
+  </section>
 
-  <!-- Right panel: Results -->
-  <main class="panel--results" aria-label="ISS live tracker results">
-    <div class="panel-header">
-      <span class="panel-eyebrow">Results</span>
+  <!-- Ground track -->
+  <section class="tile span-2" aria-label="ISS world position map">
+    <div class="tile-head">
+      <h2 class="tile-title">Ground track</h2>
+      <span class="tile-meta">equirectangular · ±51.6° orbital limits</span>
     </div>
-    <div class="results-body">
-
-      <!-- World map section -->
-      <section class="map-section" aria-label="ISS world position map">
-        <div class="map-header">
-          <h1 class="map-title">Live ISS Position</h1>
-          <span class="map-region-tag" id="map-region" aria-live="polite">—</span>
-        </div>
-
-        <div class="map-container">
-          <svg id="world-map" viewBox="0 0 700 350" xmlns="http://www.w3.org/2000/svg"
-               role="img" aria-label="Equirectangular world map showing the live ISS position and orbital track">
-            <title>ISS Live World Position</title>
-
-            <!-- Ocean background -->
-            <rect width="700" height="350" style="fill: var(--color-map-ocean)"/>
-
-            <!-- Grid lines (15° intervals) -->
-            <g style="stroke: var(--color-map-grid)" stroke-width="0.4" opacity="0.6">
-              <!-- Latitude lines -->
-              <line x1="0" y1="58.3" x2="700" y2="58.3"/>
-              <line x1="0" y1="116.7" x2="700" y2="116.7"/>
-              <line x1="0" y1="175" x2="700" y2="175"/>
-              <line x1="0" y1="233.3" x2="700" y2="233.3"/>
-              <line x1="0" y1="291.7" x2="700" y2="291.7"/>
-              <!-- Longitude lines -->
-              <line x1="58.3" y1="0" x2="58.3" y2="350"/>
-              <line x1="116.7" y1="0" x2="116.7" y2="350"/>
-              <line x1="175" y1="0" x2="175" y2="350"/>
-              <line x1="233.3" y1="0" x2="233.3" y2="350"/>
-              <line x1="291.7" y1="0" x2="291.7" y2="350"/>
-              <line x1="350" y1="0" x2="350" y2="350"/>
-              <line x1="408.3" y1="0" x2="408.3" y2="350"/>
-              <line x1="466.7" y1="0" x2="466.7" y2="350"/>
-              <line x1="525" y1="0" x2="525" y2="350"/>
-              <line x1="583.3" y1="0" x2="583.3" y2="350"/>
-              <line x1="641.7" y1="0" x2="641.7" y2="350"/>
-            </g>
-
-            <!-- Equator -->
-            <line x1="0" y1="175" x2="700" y2="175" style="stroke: var(--color-map-equator)" stroke-width="0.8"/>
-
+    <div class="map-frame">
+      <svg id="world-map" viewBox="0 0 700 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="World map showing the live ISS position and orbital track">
+        <title>ISS live world position</title>
+        <rect width="700" height="350" style="fill: var(--color-map-ocean)"/>
+        <g style="stroke: var(--color-map-grid)" stroke-width="0.4" opacity="0.8">
+          <line x1="0" y1="58.3" x2="700" y2="58.3"/><line x1="0" y1="116.7" x2="700" y2="116.7"/>
+          <line x1="0" y1="233.3" x2="700" y2="233.3"/><line x1="0" y1="291.7" x2="700" y2="291.7"/>
+          <line x1="58.3" y1="0" x2="58.3" y2="350"/><line x1="116.7" y1="0" x2="116.7" y2="350"/>
+          <line x1="175" y1="0" x2="175" y2="350"/><line x1="233.3" y1="0" x2="233.3" y2="350"/>
+          <line x1="291.7" y1="0" x2="291.7" y2="350"/><line x1="350" y1="0" x2="350" y2="350"/>
+          <line x1="408.3" y1="0" x2="408.3" y2="350"/><line x1="466.7" y1="0" x2="466.7" y2="350"/>
+          <line x1="525" y1="0" x2="525" y2="350"/><line x1="583.3" y1="0" x2="583.3" y2="350"/>
+          <line x1="641.7" y1="0" x2="641.7" y2="350"/>
+        </g>
+        <line x1="0" y1="175" x2="700" y2="175" style="stroke: var(--color-map-equator)" stroke-width="0.8"/>
             <!-- Continent landmasses -->
-            <g style="fill: var(--color-map-land); stroke: var(--color-map-land-stroke)" stroke-width="0.6">
+            <g class="land" style="fill: var(--color-map-land); stroke: var(--color-map-land-stroke)" stroke-width="0.6">
 
               <!-- North America -->
               <path d="
@@ -1041,284 +606,149 @@ a { color: inherit; text-decoration: none; }
                 L 540,22 L 480,18 L 432,22 L 394,28 L 366,36 Z
               "/>
             </g>
-
-            <!-- ISS orbital inclination reference line (51.6°N and S) -->
-            <g opacity="0.2" style="stroke: var(--color-map-incl)" stroke-width="0.5" fill="none" stroke-dasharray="3 4">
-              <line x1="0" y1="74.9" x2="700" y2="74.9"/>
-              <line x1="0" y1="275.1" x2="700" y2="275.1"/>
-            </g>
-
-            <!-- Orbital ground track - behind (past positions) -->
-            <polyline id="track-behind" points="" style="stroke: var(--color-map-track-past)" stroke-width="1.5" fill="none" stroke-dasharray="4 3"/>
-
-            <!-- Orbital ground track - ahead (future positions) -->
-            <polyline id="track-ahead" points="" style="stroke: var(--color-map-track-future)" stroke-width="1.5" fill="none" stroke-dasharray="3 5"/>
-
-            <!-- User location marker -->
-            <g id="user-marker" display="none">
-              <circle id="user-ring-outer" cx="350" cy="175" r="10" fill="none" style="stroke: var(--color-map-user-ring)" stroke-width="1.5"/>
-              <circle id="user-dot" cx="350" cy="175" r="4" style="fill: var(--color-map-user); stroke: var(--color-paper)" stroke-width="1.5"/>
-            </g>
-
-            <!-- Visibility footprint -->
-            <ellipse id="vis-circle" cx="350" cy="175" rx="0" ry="0" fill="none" style="stroke: var(--color-map-vis)" stroke-width="1" stroke-dasharray="3 3" display="none"/>
-
-            <!-- ISS marker -->
-            <g id="iss-marker">
-              <!-- Outer glow ring (animated) -->
-              <circle id="iss-glow" cx="350" cy="175" r="14" style="fill: var(--color-map-iss-glow)">
-                <animate attributeName="r" values="10;18;10" dur="2.2s" repeatCount="indefinite"/>
-                <animate attributeName="opacity" values="0.3;0.08;0.3" dur="2.2s" repeatCount="indefinite"/>
-              </circle>
-              <!-- ISS dot -->
-              <circle id="iss-dot" cx="350" cy="175" r="5" stroke-width="1.5"
-                style="fill: var(--color-accent); stroke: var(--color-paper); transition: cx 0.8s ease, cy 0.8s ease;"/>
-              <!-- Crosshairs -->
-              <line id="iss-h1" x1="342" y1="175" x2="348" y2="175" stroke-width="1.2" opacity="0.7"
-                style="stroke: var(--color-accent); transition: all 0.8s ease;"/>
-              <line id="iss-h2" x1="352" y1="175" x2="358" y2="175" stroke-width="1.2" opacity="0.7"
-                style="stroke: var(--color-accent); transition: all 0.8s ease;"/>
-              <line id="iss-v1" x1="350" y1="167" x2="350" y2="173" stroke-width="1.2" opacity="0.7"
-                style="stroke: var(--color-accent); transition: all 0.8s ease;"/>
-              <line id="iss-v2" x1="350" y1="177" x2="350" y2="183" stroke-width="1.2" opacity="0.7"
-                style="stroke: var(--color-accent); transition: all 0.8s ease;"/>
-            </g>
-
-            <!-- Legend -->
-            <g transform="translate(8,336)" font-size="8" style="fill: var(--color-map-legend)" font-family="sans-serif">
-              <circle cx="5" cy="-2" r="4" style="fill: var(--color-accent)"/>
-              <text x="12" y="0">ISS</text>
-              <circle cx="46" cy="-2" r="3.5" style="fill: var(--color-map-user)"/>
-              <text x="53" y="0">You</text>
-              <line x1="88" y1="-2" x2="104" y2="-2" style="stroke: var(--color-map-track-line)" stroke-width="1.5" stroke-dasharray="3 2"/>
-              <text x="108" y="0">Ground track</text>
-              <line x1="186" y1="-2" x2="202" y2="-2" style="stroke: var(--color-map-vis)" stroke-width="1" stroke-dasharray="2 3"/>
-              <text x="206" y="0">Orbital limits ±51.6°</text>
-            </g>
-          </svg>
-        </div>
-      </section>
-
-      <!-- ISS Info Strip -->
-      <section aria-label="ISS position details">
-        <div class="iss-strip">
-          <div class="strip-cell">
-            <div class="strip-label">Latitude</div>
-            <div class="strip-value accent" id="strip-lat">—</div>
-          </div>
-          <div class="strip-cell">
-            <div class="strip-label">Longitude</div>
-            <div class="strip-value accent" id="strip-lon">—</div>
-          </div>
-          <div class="strip-cell">
-            <div class="strip-label">Altitude</div>
-            <div class="strip-value" id="strip-alt">—</div>
-          </div>
-          <div class="strip-cell">
-            <div class="strip-label">Velocity</div>
-            <div class="strip-value" id="strip-vel">—</div>
-          </div>
-          <div class="strip-cell">
-            <div class="strip-label">Over</div>
-            <div class="strip-value" id="strip-over" style="font-size:var(--text-sm);">—</div>
-          </div>
-          <div class="strip-cell">
-            <div class="strip-label">Sunlit</div>
-            <div class="strip-value" id="strip-sunlit">—</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Upcoming ISS Passes -->
-      <section class="passes-section" id="passes-section" aria-label="Upcoming ISS pass times" style="display:none">
-        <div class="passes-header">
-          <h2 class="section-title">Upcoming ISS Passes</h2>
-          <span class="passes-subtitle">Next 10 days for your location</span>
-        </div>
-        <div id="passes-list" class="passes-list" aria-live="polite">
-          <!-- populated by JS after location is set -->
-        </div>
-      </section>
-
-      <!-- Alert & subscribe -->
-      <section aria-label="ISS pass time alerts">
-        <div class="alert-card">
-          <div class="alert-card-header">
-            <h2 class="section-title">Get Pass Alerts</h2>
-            <p class="alert-desc">Receive an email 60 minutes before the ISS passes your school. Each alert includes a viewing guide and classroom discussion prompts.</p>
-          </div>
-          <form class="alert-form" id="alert-form" novalidate>
-            <div class="alert-form-row">
-              <input
-                type="email"
-                class="input-alert-email"
-                id="alert-email"
-                placeholder="teacher@school.edu"
-                autocomplete="email"
-                aria-label="Your email address"
-                required
-              >
-              <button type="submit" class="btn-sm primary" id="btn-subscribe" disabled>Get Alerts</button>
-            </div>
-            <p class="alert-note" id="alert-note">Set your school location above to enable alerts.</p>
-          </form>
-        </div>
-      </section>
-
-      <!-- Classroom resources -->
-      <section class="facts-section" aria-label="ISS classroom resources">
-        <div class="facts-title">Quick Facts</div>
-        <div class="facts-grid">
-          <div class="fact-card">
-            <div class="fact-icon">🕐</div>
-            <div class="fact-text">ISS orbits Earth every 90 minutes</div>
-            <div class="fact-sub">At ~408 km altitude, one orbit takes roughly 92 minutes, meaning about 16 sunrises and sunsets per day.</div>
-          </div>
-          <div class="fact-card">
-            <div class="fact-icon">🚀</div>
-            <div class="fact-text">ISS travels at ~28,000 km/h</div>
-            <div class="fact-sub">That's about 8 km per second — fast enough to cross the United States in under 10 minutes.</div>
-          </div>
-          <div class="fact-card">
-            <div class="fact-icon">🏠</div>
-            <div class="fact-text">Continuously occupied since November 2, 2000</div>
-            <div class="fact-sub">Humans have lived aboard the International Space Station for over 25 years without interruption.</div>
-          </div>
-        </div>
-
-        <!-- Viewing tips collapsible -->
-        <div class="tips-collapsible">
-          <button class="tips-trigger" id="tips-trigger" aria-expanded="false" aria-controls="tips-body">
-            <span>Viewing Tips — How to spot the ISS</span>
-            <svg class="tips-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <polyline points="4 6 8 10 12 6"/>
-            </svg>
-          </button>
-          <div class="tips-body" id="tips-body" role="region" aria-label="ISS viewing tips">
-            <ul class="tips-list">
-              <li>Look just after sunset or just before sunrise — the ISS is lit by the sun but the sky is dark enough to see it.</li>
-              <li>It looks like a very bright, fast-moving star — brighter than most stars and with no blinking lights.</li>
-              <li>It moves steadily across the sky over 1–6 minutes, much faster than aircraft but not as fast as a meteor.</li>
-              <li>Use this tracker to know when it will pass your location. Check "distance to ISS" — under ~2,500 km means it may be in your sky.</li>
-              <li>No special equipment needed — naked eye is all you need. But binoculars can reveal its cross-shaped silhouette.</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
+        <g opacity="0.5" style="stroke: var(--color-map-incl)" stroke-width="0.5" fill="none" stroke-dasharray="3 4">
+          <line x1="0" y1="74.9" x2="700" y2="74.9"/>
+          <line x1="0" y1="275.1" x2="700" y2="275.1"/>
+        </g>
+        <polyline id="track-behind" points="" style="stroke: var(--color-map-track-past)" stroke-width="1.5" fill="none" stroke-dasharray="4 3"/>
+        <polyline id="track-ahead" points="" style="stroke: var(--color-map-track-future)" stroke-width="1.5" fill="none" stroke-dasharray="3 5"/>
+        <g id="user-marker" display="none">
+          <circle id="user-ring-outer" cx="350" cy="175" r="10" fill="none" style="stroke: var(--color-map-user-ring)" stroke-width="1.5"/>
+          <circle id="user-dot" cx="350" cy="175" r="4" style="fill: var(--color-map-user); stroke: var(--color-paper)" stroke-width="1.5"/>
+        </g>
+        <ellipse id="vis-circle" cx="350" cy="175" rx="0" ry="0" fill="none" style="stroke: var(--color-map-vis)" stroke-width="1" stroke-dasharray="3 3" display="none"/>
+        <g id="iss-marker">
+          <circle id="iss-glow" cx="350" cy="175" r="14" style="fill: var(--color-map-iss-glow)">
+            <animate attributeName="r" values="10;18;10" dur="2.2s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0.6;0.15;0.6" dur="2.2s" repeatCount="indefinite"/>
+          </circle>
+          <circle id="iss-dot" cx="350" cy="175" r="5" stroke-width="1.5" style="fill: var(--color-accent); stroke: var(--color-paper)"/>
+          <line id="iss-h1" x1="342" y1="175" x2="348" y2="175" stroke-width="1.2" style="stroke: var(--color-accent)"/>
+          <line id="iss-h2" x1="352" y1="175" x2="358" y2="175" stroke-width="1.2" style="stroke: var(--color-accent)"/>
+          <line id="iss-v1" x1="350" y1="167" x2="350" y2="173" stroke-width="1.2" style="stroke: var(--color-accent)"/>
+          <line id="iss-v2" x1="350" y1="177" x2="350" y2="183" stroke-width="1.2" style="stroke: var(--color-accent)"/>
+        </g>
+        <g transform="translate(8,338)" font-size="7.5" style="fill: var(--color-map-legend); font-family: var(--font-mono)">
+          <circle cx="5" cy="-3" r="4" style="fill: var(--color-accent)"/><text x="12" y="0">ISS</text>
+          <circle cx="46" cy="-3" r="3.5" style="fill: var(--color-map-user)"/><text x="53" y="0">You</text>
+          <line x1="88" y1="-3" x2="104" y2="-3" style="stroke: var(--color-map-track-line)" stroke-width="1.5" stroke-dasharray="3 2"/><text x="108" y="0">Ground track</text>
+          <line x1="186" y1="-3" x2="202" y2="-3" style="stroke: var(--color-map-vis)" stroke-width="1" stroke-dasharray="2 3"/><text x="206" y="0">Visibility ~2,500 km</text>
+        </g>
+      </svg>
     </div>
-  </main>
-</div>
+  </section>
 
-<!-- Toast -->
+  <!-- Briefing -->
+  <section class="tile span-2" aria-label="ISS classroom resources">
+    <div class="tile-head"><h2 class="tile-title">Classroom briefing</h2></div>
+    <div class="facts">
+      <div>
+        <div class="fact-fig">92 min</div>
+        <div class="fact-text">One orbit of Earth</div>
+        <div class="fact-sub">At ~408 km altitude the crew sees about 16 sunrises and sunsets every day.</div>
+      </div>
+      <div>
+        <div class="fact-fig">28,000 km/h</div>
+        <div class="fact-text">About 8 km every second</div>
+        <div class="fact-sub">Fast enough to cross the United States in under 10 minutes.</div>
+      </div>
+      <div>
+        <div class="fact-fig">Since 2000</div>
+        <div class="fact-text">Continuously occupied</div>
+        <div class="fact-sub">People have lived aboard without a break since 2 November 2000.</div>
+      </div>
+    </div>
+    <button class="tips-trigger" id="tips-trigger" aria-expanded="false" aria-controls="tips-body">
+      <span>Viewing tips: how to spot the ISS</span>
+      <svg class="tips-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="4 6 8 10 12 6"/></svg>
+    </button>
+    <div class="tips-body" id="tips-body" role="region" aria-label="ISS viewing tips">
+      <ul class="tips-list">
+        <li>Look just after sunset or just before sunrise: the ISS is lit by the sun while your sky is dark.</li>
+        <li>It looks like a very bright, fast-moving star, brighter than most stars and with no blinking lights.</li>
+        <li>It crosses the sky steadily over 1–6 minutes, faster than aircraft but slower than a meteor.</li>
+        <li>Use the pass list above for the time and direction. Under ~2,500 km away means it may be in your sky.</li>
+        <li>No equipment needed. Binoculars can reveal its cross-shaped silhouette.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<p class="footer-note">Position: wheretheiss.at · Crew: Open Notify · Geocoding: OpenStreetMap Nominatim · Pass times are estimated from a simplified orbit model.</p>
+
 <div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
-/* Hallmark · macrostructure: Workbench · theme: Garden · nav: N9 */
 (function () {
   'use strict';
 
-  // ── Constants ───────────────────────────────────────────────
   const ISS_API    = 'https://api.wheretheiss.at/v1/satellites/25544';
   const ASTROS_API = 'https://api.open-notify.org/astros.json';
   const NOM_API    = 'https://nominatim.openstreetmap.org/search';
-  const EARTH_R    = 6371;      // km
-  const ORBIT_INCL = 51.6;     // degrees
-  const ORBIT_MIN  = 92.68;    // minutes
+  const EARTH_R    = 6371;
+  const ORBIT_INCL = 51.6;
+  const ORBIT_MIN  = 92.68;
   const SVG_W      = 700;
   const SVG_H      = 350;
-  const VIS_KM     = 2500;     // visibility radius threshold
+  const VIS_KM     = 2500;
+  const REDUCE     = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // ── State ───────────────────────────────────────────────────
-  let issData    = null;
-  let userLat    = null;
-  let userLon    = null;
-  let fetchTimer = null;
+  let issData = null;
+  let userLat = null;
+  let userLon = null;
+  let passesPending = false;
 
-  // ── DOM ─────────────────────────────────────────────────────
   const $ = id => document.getElementById(id);
+  const issDot = $('iss-dot'), issGlow = $('iss-glow');
+  const issH1 = $('iss-h1'), issH2 = $('iss-h2'), issV1 = $('iss-v1'), issV2 = $('iss-v2');
+  const trackBehind = $('track-behind'), trackAhead = $('track-ahead');
+  const userMarker = $('user-marker'), userDot = $('user-dot'), userRingOuter = $('user-ring-outer');
+  const visCircle = $('vis-circle');
 
-  // Map elements
-  const issDot      = $('iss-dot');
-  const issGlow     = $('iss-glow');
-  const issH1       = $('iss-h1');
-  const issH2       = $('iss-h2');
-  const issV1       = $('iss-v1');
-  const issV2       = $('iss-v2');
-  const trackBehind = $('track-behind');
-  const trackAhead  = $('track-ahead');
-  const userMarker  = $('user-marker');
-  const userDot     = $('user-dot');
-  const userRingOuter = $('user-ring-outer');
-  const visCircle   = $('vis-circle');
+  if (REDUCE) issGlow.querySelectorAll('animate').forEach(a => a.remove());
 
-  // ── Coordinate → SVG ────────────────────────────────────────
+  // ── Mission clock ──
+  function tickClock() {
+    const d = new Date();
+    $('utc-clock').textContent = d.toISOString().slice(11, 19);
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
   function toSVG(lat, lon) {
-    return {
-      x: ((lon + 180) / 360) * SVG_W,
-      y: ((90 - lat) / 180) * SVG_H,
-    };
+    return { x: ((lon + 180) / 360) * SVG_W, y: ((90 - lat) / 180) * SVG_H };
   }
 
-  // ── Move ISS marker ──────────────────────────────────────────
   function placeISS(lat, lon) {
     const { x, y } = toSVG(lat, lon);
-
-    issDot.setAttribute('cx', x);
-    issDot.setAttribute('cy', y);
-    issGlow.setAttribute('cx', x);
-    issGlow.setAttribute('cy', y);
-
-    // Crosshairs
-    issH1.setAttribute('x1', x - 8); issH1.setAttribute('x2', x - 2);
-    issH1.setAttribute('y1', y);     issH1.setAttribute('y2', y);
-    issH2.setAttribute('x1', x + 2); issH2.setAttribute('x2', x + 8);
-    issH2.setAttribute('y1', y);     issH2.setAttribute('y2', y);
-    issV1.setAttribute('x1', x);     issV1.setAttribute('x2', x);
-    issV1.setAttribute('y1', y - 8); issV1.setAttribute('y2', y - 2);
-    issV2.setAttribute('x1', x);     issV2.setAttribute('x2', x);
-    issV2.setAttribute('y1', y + 2); issV2.setAttribute('y2', y + 8);
+    issDot.setAttribute('cx', x); issDot.setAttribute('cy', y);
+    issGlow.setAttribute('cx', x); issGlow.setAttribute('cy', y);
+    issH1.setAttribute('x1', x - 8); issH1.setAttribute('x2', x - 2); issH1.setAttribute('y1', y); issH1.setAttribute('y2', y);
+    issH2.setAttribute('x1', x + 2); issH2.setAttribute('x2', x + 8); issH2.setAttribute('y1', y); issH2.setAttribute('y2', y);
+    issV1.setAttribute('x1', x); issV1.setAttribute('x2', x); issV1.setAttribute('y1', y - 8); issV1.setAttribute('y2', y - 2);
+    issV2.setAttribute('x1', x); issV2.setAttribute('x2', x); issV2.setAttribute('y1', y + 2); issV2.setAttribute('y2', y + 8);
   }
 
-  // ── Predict ISS position at t minutes ahead ──────────────────
   function predictPos(baseLat, baseLon, minutesAhead) {
-    // Simplified orbital mechanics:
-    // Ground track moves westward relative to Earth's rotation
-    const degPerMin  = 360 / ORBIT_MIN;           // ISS angular speed
-    const earthDeg   = 360 / (24 * 60);           // Earth rotation deg/min
-    const lonShift   = (degPerMin - earthDeg) * minutesAhead;
-    const predLon    = ((baseLon + lonShift + 540) % 360) - 180;
-
-    // Latitude oscillates sinusoidally within ±51.6°
-    const phase0     = Math.asin(Math.max(-1, Math.min(1, baseLat / ORBIT_INCL)));
-    const predPhase  = phase0 + (minutesAhead / ORBIT_MIN) * 2 * Math.PI;
-    const predLat    = ORBIT_INCL * Math.sin(predPhase);
-
-    return { lat: predLat, lon: predLon };
+    const degPerMin = 360 / ORBIT_MIN;
+    const earthDeg  = 360 / (24 * 60);
+    const lonShift  = (degPerMin - earthDeg) * minutesAhead;
+    const predLon   = ((baseLon + lonShift + 540) % 360) - 180;
+    const phase0    = Math.asin(Math.max(-1, Math.min(1, baseLat / ORBIT_INCL)));
+    const predPhase = phase0 + (minutesAhead / ORBIT_MIN) * 2 * Math.PI;
+    return { lat: ORBIT_INCL * Math.sin(predPhase), lon: predLon };
   }
 
-  // ── Draw ground track ────────────────────────────────────────
   function drawTrack(lat, lon) {
-    // Past track: 45 minutes behind in 2-min steps
     const behind = [];
-    for (let m = 45; m >= 2; m -= 2) {
-      const p = predictPos(lat, lon, -m);
-      behind.push(toSVG(p.lat, p.lon));
-    }
-    // Wrap-safe: split if longitude jump > 180
+    for (let m = 45; m >= 2; m -= 2) { const p = predictPos(lat, lon, -m); behind.push(toSVG(p.lat, p.lon)); }
     trackBehind.setAttribute('points', ptsToStr(behind));
-
-    // Ahead track: 90 minutes ahead in 2-min steps
     const ahead = [];
-    for (let m = 2; m <= 90; m += 2) {
-      const p = predictPos(lat, lon, m);
-      ahead.push(toSVG(p.lat, p.lon));
-    }
+    for (let m = 2; m <= 90; m += 2) { const p = predictPos(lat, lon, m); ahead.push(toSVG(p.lat, p.lon)); }
     trackAhead.setAttribute('points', ptsToStr(ahead));
   }
 
   function ptsToStr(pts) {
-    // Split on longitude wraps > 300 SVG units
     const segments = [];
     let seg = [];
     for (let i = 0; i < pts.length; i++) {
@@ -1329,41 +759,44 @@ a { color: inherit; text-decoration: none; }
       seg.push(pts[i]);
     }
     if (seg.length > 1) segments.push(seg.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
-    return segments[0] || '';  // SVG polyline only takes one segment; use first
+    return segments[0] || '';
   }
 
-  // ── Place user marker ────────────────────────────────────────
+  // ── Feed the 3D globe (module script listens; it may load later) ──
+  function publishGlobe() {
+    if (!issData) return;
+    const track = [];
+    for (let m = -45; m <= 90; m += 1.5) track.push(Object.assign({ m }, predictPos(issData.latitude, issData.longitude, m)));
+    const detail = {
+      lat: issData.latitude, lon: issData.longitude, track,
+      user: userLat === null ? null : { lat: userLat, lon: userLon },
+    };
+    window.__issLast = detail;
+    document.dispatchEvent(new CustomEvent('iss:update', { detail }));
+  }
+
   function placeUser(lat, lon) {
     const { x, y } = toSVG(lat, lon);
-    userDot.setAttribute('cx', x);
-    userDot.setAttribute('cy', y);
-    userRingOuter.setAttribute('cx', x);
-    userRingOuter.setAttribute('cy', y);
+    userDot.setAttribute('cx', x); userDot.setAttribute('cy', y);
+    userRingOuter.setAttribute('cx', x); userRingOuter.setAttribute('cy', y);
     userMarker.setAttribute('display', 'block');
-
-    // Visibility ellipse: 2500 km radius
     const kmsPerDegLat = 111.32;
     const kmsPerDegLon = Math.cos(lat * Math.PI / 180) * 111.32;
     const rx = (VIS_KM / kmsPerDegLon) * (SVG_W / 360);
     const ry = (VIS_KM / kmsPerDegLat) * (SVG_H / 180);
-    visCircle.setAttribute('cx', x);
-    visCircle.setAttribute('cy', y);
+    visCircle.setAttribute('cx', x); visCircle.setAttribute('cy', y);
     visCircle.setAttribute('rx', Math.min(rx, SVG_W / 2));
     visCircle.setAttribute('ry', Math.min(ry, SVG_H / 2));
     visCircle.setAttribute('display', 'block');
   }
 
-  // ── Haversine distance ───────────────────────────────────────
   function haversine(lat1, lon1, lat2, lon2) {
     const toR = d => d * Math.PI / 180;
-    const dLat = toR(lat2 - lat1);
-    const dLon = toR(lon2 - lon1);
-    const a = Math.sin(dLat / 2) ** 2 +
-              Math.cos(toR(lat1)) * Math.cos(toR(lat2)) * Math.sin(dLon / 2) ** 2;
+    const dLat = toR(lat2 - lat1), dLon = toR(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toR(lat1)) * Math.cos(toR(lat2)) * Math.sin(dLon / 2) ** 2;
     return 2 * EARTH_R * Math.asin(Math.sqrt(a));
   }
 
-  // ── Region name ──────────────────────────────────────────────
   function regionName(lat, lon) {
     if (lat > 66) return 'Arctic';
     if (lat < -66) return 'Antarctic';
@@ -1384,290 +817,198 @@ a { color: inherit; text-decoration: none; }
     return 'Pacific Ocean';
   }
 
-  // ── Sunlit check ─────────────────────────────────────────────
   function isSunlit(lon) {
     const now = new Date();
     const utcHour = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
-    // Solar noon longitude
     const solarNoonLon = 180 - (utcHour / 24) * 360;
-    const diff = Math.abs(((lon - solarNoonLon + 540) % 360) - 180);
-    return diff < 90;
+    return Math.abs(((lon - solarNoonLon + 540) % 360) - 180) < 90;
   }
 
-  // ── Update ISS info strip ────────────────────────────────────
   function updateStrip(data) {
-    const lat = data.latitude;
-    const lon = data.longitude;
-    const latDir = lat >= 0 ? 'N' : 'S';
-    const lonDir = lon >= 0 ? 'E' : 'W';
-
-    $('strip-lat').textContent = `${Math.abs(lat).toFixed(2)}° ${latDir}`;
-    $('strip-lon').textContent = `${Math.abs(lon).toFixed(2)}° ${lonDir}`;
-    $('strip-alt').textContent = `${data.altitude.toFixed(1)} km`;
-    $('strip-vel').textContent = `${Math.round(data.velocity).toLocaleString()} km/h`;
+    const lat = data.latitude, lon = data.longitude;
+    $('strip-lat').textContent = `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}`;
+    $('strip-lon').textContent = `${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`;
     $('strip-over').textContent = regionName(lat, lon);
     $('strip-sunlit').textContent = isSunlit(lon) ? 'Sunlit' : 'Eclipse';
-
-    $('map-region').textContent = regionName(lat, lon);
+    $('map-region').textContent = 'over ' + regionName(lat, lon);
   }
 
-  // ── Update sidebar stats ─────────────────────────────────────
   function updateSidebarStats(data) {
-    $('sb-altitude').innerHTML = `${data.altitude.toFixed(1)} <small>km</small>`;
-    $('sb-velocity').innerHTML = `${Math.round(data.velocity).toLocaleString()} <small>km/h</small>`;
-    const now = new Date();
-    $('sb-updated').textContent = `Updated ${now.toLocaleTimeString()}`;
+    $('sb-altitude').innerHTML = `${data.altitude.toFixed(1)}<small>km</small>`;
+    $('sb-velocity').innerHTML = `${Math.round(data.velocity).toLocaleString()}<small>km/h</small>`;
+    $('sb-updated').textContent = `Last fix ${new Date().toLocaleTimeString()}`;
   }
 
-  // ── Update distance / visibility ─────────────────────────────
   function updateLocationInfo(issLat, issLon) {
     if (userLat === null || userLon === null) return;
     const dist = Math.round(haversine(userLat, userLon, issLat, issLon));
     const visible = dist < VIS_KM;
-    const infoEl = $('location-info');
-    infoEl.innerHTML = `
-      <div class="location-coords">
-        <strong>${userLat.toFixed(4)}°, ${userLon.toFixed(4)}°</strong>
-      </div>
+    $('location-info').innerHTML = `
+      <div class="location-coords">station <strong>${userLat.toFixed(4)}°, ${userLon.toFixed(4)}°</strong></div>
       <div class="dist-row">
         <span class="dist-value">${dist.toLocaleString()}</span>
-        <span class="dist-unit">km from ISS</span>
-      </div>
-      <div class="visibility-badge ${visible ? 'visible' : 'not-visible'}">
-        ${visible ? 'Potentially visible now' : 'ISS out of range'}
-      </div>
-    `;
+        <span class="dist-unit">km to the ISS</span>
+        <span class="visibility-badge ${visible ? 'visible' : 'not-visible'}">${visible ? 'Potentially visible now' : 'Out of range'}</span>
+      </div>`;
   }
 
-  // ── Fetch ISS ────────────────────────────────────────────────
   async function fetchISS() {
     try {
       const res = await fetch(ISS_API);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       issData = data;
-
-      const lat = data.latitude;
-      const lon = data.longitude;
-
-      placeISS(lat, lon);
-      drawTrack(lat, lon);
+      placeISS(data.latitude, data.longitude);
+      drawTrack(data.latitude, data.longitude);
       updateStrip(data);
       updateSidebarStats(data);
-
       if (userLat !== null) {
-        updateLocationInfo(lat, lon);
+        updateLocationInfo(data.latitude, data.longitude);
         placeUser(userLat, userLon);
+        if (passesPending) { passesPending = false; renderPasses(findUpcomingPasses()); }
       }
-
-      $('live-badge').innerHTML = '<span class="live-dot" aria-hidden="true"></span> LIVE';
+      publishGlobe();
+      $('live-badge').innerHTML = '<span class="live-dot" aria-hidden="true"></span>LIVE';
     } catch (err) {
+      $('live-badge').textContent = 'NO SIGNAL';
       showToast(`ISS data unavailable: ${err.message}`, 'error');
     }
   }
 
-  // ── Fetch crew ───────────────────────────────────────────────
   async function fetchCrew() {
     try {
       const res = await fetch(ASTROS_API);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const issCrew = (data.people || []).filter(p => p.craft === 'ISS');
-
       $('crew-badge').textContent = `${issCrew.length} astronaut${issCrew.length !== 1 ? 's' : ''}`;
-
       const list = $('crew-list');
       list.innerHTML = '';
-      if (!issCrew.length) {
-        list.innerHTML = '<p style="font-size:var(--text-xs);color:var(--color-ink-muted);">No crew data available.</p>';
-        return;
-      }
+      if (!issCrew.length) { list.innerHTML = '<li class="crew-empty">No crew data available.</li>'; return; }
       for (const person of issCrew) {
-        const item = document.createElement('div');
+        const item = document.createElement('li');
         item.className = 'crew-item';
-        item.innerHTML = `<span class="crew-dot" aria-hidden="true"></span>${escHtml(person.name)}`;
+        item.textContent = person.name;
         list.appendChild(item);
       }
     } catch {
-      $('crew-badge').textContent = 'Crew data unavailable';
-      $('crew-list').innerHTML = '';
+      $('crew-badge').textContent = 'unavailable';
+      $('crew-list').innerHTML = '<li class="crew-empty">Crew list could not be loaded.</li>';
     }
   }
 
-  // ── Geocode city (Nominatim) ─────────────────────────────────
   async function geocodeCity(city) {
     const url = `${NOM_API}?q=${encodeURIComponent(city)}&format=json&limit=1`;
-    const res = await fetch(url, {
-      headers: { 'Accept-Language': 'en', 'User-Agent': 'ISS-Tracker-App/1.0' }
-    });
+    const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
     if (!res.ok) throw new Error(`Geocode HTTP ${res.status}`);
     const data = await res.json();
     if (!data.length) throw new Error('City not found');
     return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), name: data[0].display_name };
   }
 
-  // ── Set user location ────────────────────────────────────────
   function setLocation(lat, lon) {
-    userLat = lat;
-    userLon = lon;
+    userLat = lat; userLon = lon;
     placeUser(lat, lon);
     if (issData) updateLocationInfo(issData.latitude, issData.longitude);
-    // Enable alert subscription and compute passes
-    const subBtn = $('btn-subscribe');
-    const alertEmail = $('alert-email');
-    if (subBtn) { subBtn.disabled = false; }
-    if (alertEmail) { alertEmail.disabled = false; }
+    else $('location-info').innerHTML = `<div class="location-coords">station <strong>${lat.toFixed(4)}°, ${lon.toFixed(4)}°</strong> · waiting for ISS fix…</div>`;
+    $('btn-subscribe').disabled = false;
+    $('alert-email').disabled = false;
     const note = $('alert-note');
-    if (note && !note.classList.contains('success')) {
-      note.textContent = 'Enter your email address to receive pass alerts.';
-    }
+    if (!note.classList.contains('success')) note.textContent = 'Enter your email address to receive pass alerts.';
     renderPasses(findUpcomingPasses());
+    publishGlobe();
   }
 
-  // ── Event: Geocode button ────────────────────────────────────
   $('btn-geocode').addEventListener('click', async () => {
     const city = $('city-input').value.trim();
     if (!city) { showToast('Enter a city name first', 'error'); return; }
     if (city.length < 2) { showToast('City name is too short', 'error'); return; }
     if (/^[0-9\s]+$/.test(city)) { showToast('Enter a city name, not numbers', 'error'); return; }
-
     const btn = $('btn-geocode');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span>';
-
+    btn.innerHTML = '<span class="spinner"></span> Locating';
     try {
       const { lat, lon } = await geocodeCity(city);
       setLocation(lat, lon);
-      showToast(`Location set to ${city}`, 'success');
+      showToast(`Station set to ${city}`, 'success');
     } catch (err) {
       showToast(`Could not find city: ${err.message}`, 'error');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Go';
+      btn.textContent = 'Set station';
     }
   });
 
-  $('city-input').addEventListener('keydown', e => {
-    if (e.key === 'Enter') $('btn-geocode').click();
-  });
+  $('city-input').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-geocode').click(); });
 
-  // ── Event: Geolocation button ────────────────────────────────
   $('btn-geolocate').addEventListener('click', () => {
-    if (!navigator.geolocation) {
-      showToast('Geolocation not supported by your browser', 'error');
-      return;
-    }
+    if (!navigator.geolocation) { showToast('Geolocation not supported by your browser', 'error'); return; }
     const btn = $('btn-geolocate');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> Locating…';
-
+    btn.innerHTML = '<span class="spinner"></span> Locating';
     navigator.geolocation.getCurrentPosition(
       pos => {
-        btn.disabled = false;
-        btn.textContent = 'Use my location';
-        const lat = parseFloat(pos.coords.latitude.toFixed(6));
-        const lon = parseFloat(pos.coords.longitude.toFixed(6));
+        btn.disabled = false; btn.textContent = 'Use GPS';
         $('city-input').value = '';
-        setLocation(lat, lon);
-        showToast('Location set from GPS', 'success');
+        setLocation(parseFloat(pos.coords.latitude.toFixed(6)), parseFloat(pos.coords.longitude.toFixed(6)));
+        showToast('Station set from GPS', 'success');
       },
       err => {
-        btn.disabled = false;
-        btn.textContent = 'Use my location';
-        const msgs = {
-          1: 'Permission denied. Please allow location access.',
-          2: 'Position unavailable. Try again or use city search.',
-          3: 'Location request timed out.',
-        };
+        btn.disabled = false; btn.textContent = 'Use GPS';
+        const msgs = { 1: 'Permission denied. Please allow location access.', 2: 'Position unavailable. Try city search.', 3: 'Location request timed out.' };
         showToast(msgs[err.code] || 'Geolocation failed', 'error');
       },
       { timeout: 12000, maximumAge: 60000 }
     );
   });
 
-  // ── Pass time finder ────────────────────────────────────────
-  const ISS_ALT_KM  = 408;
-  const MIN_EL_DEG  = 10;
-  const PASS_DAYS   = 10;
+  // ── Pass finder ──
+  const ISS_ALT_KM = 408, MIN_EL_DEG = 10, PASS_DAYS = 10;
 
   function elevationAngle(uLat, uLon, iLat, iLon) {
-    const d   = haversine(uLat, uLon, iLat, iLon);
-    const R   = EARTH_R;
-    const H   = ISS_ALT_KM;
-    const rho = d / R;
+    const d = haversine(uLat, uLon, iLat, iLon);
+    const rho = d / EARTH_R;
     if (rho < 0.001) return 90;
-    return Math.atan((Math.cos(rho) - R / (R + H)) / Math.sin(rho)) * 180 / Math.PI;
+    return Math.atan((Math.cos(rho) - EARTH_R / (EARTH_R + ISS_ALT_KM)) / Math.sin(rho)) * 180 / Math.PI;
   }
-
   function isObserverDark(uLon, date) {
     const utcH = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
     const solarNoonLon = 180 - (utcH / 24) * 360;
-    const diff = Math.abs(((uLon - solarNoonLon + 540) % 360) - 180);
-    return diff > 84; // civil twilight or darker
+    return Math.abs(((uLon - solarNoonLon + 540) % 360) - 180) > 84;
   }
-
   function bearingTo(lat1, lon1, lat2, lon2) {
     const dLon = (lon2 - lon1) * Math.PI / 180;
     const y = Math.sin(dLon) * Math.cos(lat2 * Math.PI / 180);
-    const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180)
-            - Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLon);
+    const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) - Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLon);
     return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
   }
-
   function cardinalDir(deg) {
-    return ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][
-      Math.round(deg / 22.5) % 16];
+    return ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(deg / 22.5) % 16];
   }
 
   function findUpcomingPasses() {
     if (!issData || userLat === null) return [];
-    const passes    = [];
-    const totalMin  = PASS_DAYS * 24 * 60;
-    const baseTs    = issData.timestamp;
-    const baseLat   = issData.latitude;
-    const baseLon   = issData.longitude;
-    let inPass      = false;
-    let passStart   = null;
-    let maxEl       = 0;
-    let maxElDir    = null;
-    let passStartDir = null;
-    let lastVisibleT = null;
-
+    const passes = [];
+    const totalMin = PASS_DAYS * 24 * 60;
+    const baseTs = issData.timestamp, baseLat = issData.latitude, baseLon = issData.longitude;
+    let inPass = false, passStart = null, maxEl = 0, maxElDir = null, passStartDir = null, lastVisibleT = null;
     for (let m = 0; m <= totalMin; m++) {
-      const t   = new Date((baseTs + m * 60) * 1000);
+      const t = new Date((baseTs + m * 60) * 1000);
       const pos = predictPos(baseLat, baseLon, m);
-      const el  = elevationAngle(userLat, userLon, pos.lat, pos.lon);
-      const lit = isSunlit(pos.lon);
-      const dark = isObserverDark(userLon, t);
-      const visible = el >= MIN_EL_DEG && lit && dark;
-
+      const el = elevationAngle(userLat, userLon, pos.lat, pos.lon);
+      const visible = el >= MIN_EL_DEG && isSunlit(pos.lon) && isObserverDark(userLon, t);
       if (visible && !inPass) {
-        inPass      = true;
-        passStart   = t;
-        const dir   = cardinalDir(bearingTo(userLat, userLon, pos.lat, pos.lon));
-        passStartDir = dir;
-        maxEl       = el;
-        maxElDir    = dir;
-        lastVisibleT = t;
+        inPass = true; passStart = t;
+        const dir = cardinalDir(bearingTo(userLat, userLon, pos.lat, pos.lon));
+        passStartDir = dir; maxEl = el; maxElDir = dir; lastVisibleT = t;
       } else if (visible && inPass) {
-        if (el > maxEl) {
-          maxEl    = el;
-          maxElDir = cardinalDir(bearingTo(userLat, userLon, pos.lat, pos.lon));
-        }
+        if (el > maxEl) { maxEl = el; maxElDir = cardinalDir(bearingTo(userLat, userLon, pos.lat, pos.lon)); }
         lastVisibleT = t;
       } else if (!visible && inPass) {
         inPass = false;
         if (lastVisibleT && passes.length < 10) {
           const dur = Math.round((lastVisibleT - passStart) / 60000);
-          if (dur >= 1) {
-            passes.push({
-              start:    passStart,
-              duration: dur,
-              maxEl:    Math.round(maxEl),
-              apexDir:  maxElDir,
-              startDir: passStartDir,
-            });
-          }
+          if (dur >= 1) passes.push({ start: passStart, duration: dur, maxEl: Math.round(maxEl), apexDir: maxElDir, startDir: passStartDir });
         }
         lastVisibleT = null;
       }
@@ -1676,74 +1017,57 @@ a { color: inherit; text-decoration: none; }
   }
 
   function renderPasses(passes) {
-    const section = $('passes-section');
-    const list    = $('passes-list');
-    if (!section || !list) return;
-    section.style.display = '';
-
-    if (!passes.length) {
-      list.innerHTML = '<div class="passes-empty">No visible passes found in the next 10 days for your location. The ISS may be passing during daylight hours at your latitude.</div>';
+    const list = $('passes-list');
+    if (!issData) {
+      passesPending = true;
+      list.innerHTML = '<p class="board-note">Station set. Waiting for the first ISS position fix to compute passes…</p>';
       return;
     }
-
+    if (!passes.length) {
+      list.innerHTML = '<div class="passes-empty">No visible passes in the next 10 days for this station. The ISS may be crossing during daylight at your latitude.</div>';
+      return;
+    }
     const dateFmt = { weekday: 'short', month: 'short', day: 'numeric' };
     const timeFmt = { hour: '2-digit', minute: '2-digit' };
-
-    list.innerHTML = passes.map(p => `
-      <div class="pass-row">
-        <div>
-          <div class="pass-date">${p.start.toLocaleDateString(undefined, dateFmt)}</div>
-          <div class="pass-meta">${p.duration} min duration</div>
-        </div>
-        <div>
-          <div class="pass-time">${p.start.toLocaleTimeString(undefined, timeFmt)}</div>
-          <div class="pass-meta">local time</div>
-        </div>
-        <div>
-          <div class="pass-meta">Direction</div>
-          <div class="pass-date">${escHtml(p.startDir)} → ${escHtml(p.apexDir)}</div>
-        </div>
-        <div class="pass-el-badge">${p.maxEl}° max</div>
-      </div>
-    `).join('');
+    list.innerHTML = `<table class="board">
+      <thead><tr><th>Date</th><th>Time</th><th class="dur">Duration</th><th>Look</th><th class="el">Max elevation</th></tr></thead>
+      <tbody>${passes.map((p, i) => `
+        <tr class="${i === 0 ? 'first' : ''}" style="animation-delay:${i * 40}ms">
+          <td>${p.start.toLocaleDateString(undefined, dateFmt)}</td>
+          <td class="t">${p.start.toLocaleTimeString(undefined, timeFmt)}</td>
+          <td class="dur">${p.duration} min</td>
+          <td>${escHtml(p.startDir)} → ${escHtml(p.apexDir)}</td>
+          <td class="el"><span class="el-bar" aria-hidden="true"><i style="width:${Math.min(100, Math.round(p.maxEl / 90 * 100))}%"></i></span>${p.maxEl}°</td>
+        </tr>`).join('')}</tbody></table>`;
   }
 
-  // ── Alert subscription ───────────────────────────────────────
   $('alert-form').addEventListener('submit', e => {
     e.preventDefault();
     const emailEl = $('alert-email');
-    const email   = emailEl.value.trim();
-    const note    = $('alert-note');
-    const btn     = $('btn-subscribe');
-
+    const email = emailEl.value.trim();
+    const note = $('alert-note');
+    const btn = $('btn-subscribe');
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       note.textContent = 'Please enter a valid email address.';
-      note.className   = 'alert-note error-note';
+      note.className = 'alert-note error-note';
       emailEl.focus();
       return;
     }
-    if (userLat === null) {
-      showToast('Set your school location first', 'error');
-      return;
-    }
-
-    btn.disabled    = true;
+    if (userLat === null) { showToast('Set your school location first', 'error'); return; }
+    btn.disabled = true;
     btn.textContent = 'Subscribed';
     emailEl.disabled = true;
-    note.textContent = `Pass alerts will be sent to ${escHtml(email)} — 60 minutes before each ISS pass.`;
-    note.className   = 'alert-note success';
+    note.textContent = `Pass alerts will be sent to ${email}, 60 minutes before each ISS pass.`;
+    note.className = 'alert-note success';
   });
 
-  // ── Viewing tips toggle ──────────────────────────────────────
   $('tips-trigger').addEventListener('click', () => {
     const trigger = $('tips-trigger');
-    const body    = $('tips-body');
-    const open    = trigger.getAttribute('aria-expanded') === 'true';
+    const open = trigger.getAttribute('aria-expanded') === 'true';
     trigger.setAttribute('aria-expanded', String(!open));
-    body.classList.toggle('open', !open);
+    $('tips-body').classList.toggle('open', !open);
   });
 
-  // ── Toast ────────────────────────────────────────────────────
   let toastTimer;
   function showToast(msg, type = '') {
     const el = $('toast');
@@ -1753,36 +1077,174 @@ a { color: inherit; text-decoration: none; }
     toastTimer = setTimeout(() => { el.className = 'toast'; }, 3500);
   }
 
-  // ── Helpers ──────────────────────────────────────────────────
   function escHtml(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // ── Init ─────────────────────────────────────────────────────
   fetchISS();
   fetchCrew();
-  fetchTimer = setInterval(fetchISS, 5000);
-  // Refresh crew every 5 minutes
+  setInterval(fetchISS, 5000);
   setInterval(fetchCrew, 5 * 60 * 1000);
-
 })();
 </script>
 
-<script>
-/* N12 banner retract on scroll */
-(function () {
-  'use strict';
-  const nav = document.getElementById('app-nav');
-  if (!nav) return;
-  window.addEventListener('scroll', function () {
-    if (window.scrollY > 80) {
-      nav.classList.add('is-retracted');
-    } else {
-      nav.classList.remove('is-retracted');
-    }
-  }, { passive: true });
-})();
-</script>
+<script type="module">
+// 3D globe: Earth with the predicted ISS track and its live position. Fails silently.
+const host = document.getElementById('globe');
+try {
+  const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+  initGlobe(THREE);
+} catch (e) {
+  host.classList.add('is-fallback');
+}
 
+function initGlobe(THREE) {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  host.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+  camera.position.set(0, 0, 4.4);
+
+  const ambient = new THREE.AmbientLight(0xffffff, 1.05);
+  const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+  sun.position.set(-3, 2, 4);
+  scene.add(ambient, sun);
+
+  const tilt = new THREE.Group();
+  tilt.rotation.x = 0.32;
+  const earth = new THREE.Group();
+  tilt.add(earth);
+  scene.add(tilt);
+
+  // texture drawn from the ground-track SVG land paths (same equirectangular frame)
+  const tex = document.createElement('canvas');
+  tex.width = 2048; tex.height = 1024;
+  const texture = new THREE.CanvasTexture(tex);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const globeMat = new THREE.MeshLambertMaterial({ map: texture });
+  earth.add(new THREE.Mesh(new THREE.SphereGeometry(1, 72, 48), globeMat));
+
+  const atmoMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.1, side: THREE.BackSide });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.045, 48, 32), atmoMat));
+
+  const futureMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.95 });
+  const pastMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.6 });
+  const futureLine = new THREE.Line(new THREE.BufferGeometry(), futureMat);
+  const pastLine = new THREE.Line(new THREE.BufferGeometry(), pastMat);
+  earth.add(futureLine, pastLine);
+
+  const issMat = new THREE.MeshBasicMaterial();
+  const iss = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), issMat);
+  const haloMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.25 });
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), haloMat);
+  const userMat = new THREE.MeshBasicMaterial();
+  const user = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), userMat);
+  iss.visible = halo.visible = user.visible = false;
+  earth.add(iss, halo, user);
+
+  const ORBIT_R = 1.064; // 408 km over 6371 km
+  function vec(lat, lon, r) {
+    const phi = (lon + 180) / 360 * Math.PI * 2;
+    const theta = (90 - lat) / 180 * Math.PI;
+    return new THREE.Vector3(-r * Math.cos(phi) * Math.sin(theta), r * Math.cos(theta), r * Math.sin(phi) * Math.sin(theta));
+  }
+
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function paintTexture() {
+    const g = tex.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = css('--globe-ocean');
+    g.fillRect(0, 0, tex.width, tex.height);
+    g.strokeStyle = css('--globe-grid');
+    g.lineWidth = 2;
+    for (let lon = 0; lon <= 360; lon += 15) { const x = lon / 360 * tex.width; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, tex.height); g.stroke(); }
+    for (let lat = 15; lat < 180; lat += 15) { const y = lat / 180 * tex.height; g.beginPath(); g.moveTo(0, y); g.lineTo(tex.width, y); g.stroke(); }
+    g.setTransform(tex.width / 700, 0, 0, tex.height / 350, 0, 0);
+    g.fillStyle = css('--globe-land');
+    g.strokeStyle = css('--globe-land-edge');
+    g.lineWidth = 0.6;
+    document.querySelectorAll('#world-map .land path').forEach(p => {
+      const path = new Path2D(p.getAttribute('d'));
+      g.fill(path); g.stroke(path);
+    });
+    texture.needsUpdate = true;
+  }
+
+  function applyTheme() {
+    paintTexture();
+    atmoMat.color.set(css('--globe-atmo'));
+    futureMat.color.set(css('--globe-orbit'));
+    pastMat.color.set(css('--globe-orbit-past'));
+    issMat.color.set(css('--globe-iss'));
+    haloMat.color.set(css('--globe-iss'));
+    userMat.color.set(css('--globe-user'));
+    render();
+  }
+
+  let baseSpin = 0, issLon = 0, issLat = 0;
+  function update(d) {
+    if (!d) return;
+    issLat = d.lat; issLon = d.lon;
+    const fut = d.track.filter(p => p.m >= 0).map(p => vec(p.lat, p.lon, ORBIT_R));
+    const past = d.track.filter(p => p.m <= 0).map(p => vec(p.lat, p.lon, ORBIT_R));
+    futureLine.geometry.dispose(); futureLine.geometry = new THREE.BufferGeometry().setFromPoints(fut);
+    pastLine.geometry.dispose(); pastLine.geometry = new THREE.BufferGeometry().setFromPoints(past);
+    const p = vec(d.lat, d.lon, ORBIT_R);
+    iss.position.copy(p); halo.position.copy(p);
+    iss.visible = halo.visible = true;
+    if (d.user) { user.position.copy(vec(d.user.lat, d.user.lon, 1.003)); user.visible = true; }
+    if (reduce || !started) faceIss();
+    started = true;
+    render();
+  }
+  let started = false;
+  function faceIss() {
+    const v = vec(issLat, issLon, 1);
+    baseSpin = -Math.atan2(v.x, v.z);
+    earth.rotation.y = baseSpin;
+    tilt.rotation.x = Math.max(-0.6, Math.min(0.6, issLat * Math.PI / 180 * 0.8));
+    spinT0 = performance.now();
+  }
+
+  function resize() {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.position.z = w / h < 1 ? 4.4 / (w / h) * 0.9 : 4.4;
+    camera.updateProjectionMatrix();
+    render();
+  }
+  function render() { renderer.render(scene, camera); }
+
+  let visible = true, onScreen = true, raf = 0, spinT0 = performance.now();
+  function loop(t) {
+    raf = 0;
+    if (!visible || !onScreen || reduce) return;
+    earth.rotation.y = baseSpin + (t - spinT0) * 0.00005; // ~2 minutes per turn
+    halo.scale.setScalar(1 + 0.25 * Math.sin(t / 400));
+    render();
+    raf = requestAnimationFrame(loop);
+  }
+  function kick() { if (!raf && visible && onScreen && !reduce) raf = requestAnimationFrame(loop); }
+
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; kick(); });
+  new IntersectionObserver(es => { onScreen = es[0].isIntersecting; kick(); }).observe(host);
+  new ResizeObserver(resize).observe(host);
+  document.addEventListener('apiapps:theme', () => requestAnimationFrame(applyTheme));
+  new MutationObserver(() => applyTheme()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  document.addEventListener('iss:update', e => update(e.detail));
+
+  resize();
+  applyTheme();
+  update(window.__issLast);
+  kick();
+}
+</script>
 </body>
 </html>

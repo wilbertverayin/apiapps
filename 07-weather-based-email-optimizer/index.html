@@ -1,42 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html data-base-theme="light" data-default-theme="light" lang="en">
 <head>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Stormcast — Weather Email Optimizer</title>
+<title>Stormcast — Weather-Based Email Send Optimizer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400;1,500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <style>
-/* Hallmark · macrostructure: Split-Screen · nav: N12 */
+/* Concept: a mail client. The campaign is a draft in a composer; the forecast strip beside it suggests when to hit send. */
 
-/* ── Design tokens (local extensions) ── */
-:root {
-  --color-amber:        oklch(65% 0.16 72);
-  --color-amber-bg:     oklch(20% 0.07 72);
-  --color-amber-line:   oklch(32% 0.10 72);
-  --color-green-subtle: oklch(20% 0.05 155);
-  --nav-height:         56px;
-  --nav-height-sm:      40px;
-  /* Heatmap bands — dark-theme, token-bound (no raw inline colors) */
-  --heatmap-band-0: var(--color-paper-2);
-  --heatmap-band-1: oklch(20% 0.06 72);
-  --heatmap-band-2: oklch(38% 0.12 72);
-  --heatmap-band-3: oklch(52% 0.18 155);
-}
-
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-html {
-  height: 100%;
-  overflow-x: clip;
-}
-
+html { overflow-x: clip; }
 body {
-  height: 100%;
   overflow-x: clip;
+  min-height: 100vh;
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-body);
@@ -44,1130 +24,476 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+svg { display: block; flex-shrink: 0; }
 
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-
-:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-/* ── N12 Banner nav ── */
+/* ── App bar ── */
 .nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 200;
-  height: var(--nav-height);
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
-  transition: height 0.25s var(--ease-out);
-  overflow: hidden;
-}
-
-.nav.is-retracted {
-  height: var(--nav-height-sm);
-}
-
-.nav-inner {
-  height: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  padding: 0 var(--space-6);
-  gap: var(--space-4);
-}
-
-.nav-left {
   display: flex;
   align-items: center;
-  gap: var(--space-5);
-  min-width: 0;
+  gap: var(--space-6);
+  height: 64px;
+  padding: 0 150px 0 var(--space-6);
+  max-width: 1440px;
+  margin: 0 auto;
 }
-
-.nav-logo {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  font-style: normal;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  white-space: nowrap;
-  flex-shrink: 0;
+.nav-logo { display: flex; align-items: center; gap: var(--space-2); font-weight: 700; font-size: var(--text-md); letter-spacing: -0.01em; }
+.nav-logo i { width: 26px; height: 26px; border-radius: 8px; background: var(--color-accent); color: var(--color-accent-ink); display: grid; place-items: center; font-style: normal; }
+.panel-tabs { display: flex; gap: var(--space-1); background: var(--color-paper-3); border: 1px solid var(--color-border); border-radius: 999px; padding: 3px; }
+.panel-tab {
+  background: none; border: none; cursor: pointer;
+  padding: 6px 16px; border-radius: 999px;
+  font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-muted);
 }
-.nav-logo span { color: var(--color-accent); }
+.panel-tab:hover { color: var(--color-ink); }
+.panel-tab.active { background: var(--color-paper-2); color: var(--color-ink); box-shadow: 0 1px 3px var(--color-shadow); }
+.nav-status { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--color-ink-muted); margin-left: auto; }
+.nav-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-border-2); }
+.nav-status-dot.active { background: var(--color-success); }
+.nav-status-dot.loading { background: var(--color-accent); animation: pulse 1s ease-in-out infinite; }
 
-.nav-back {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
-  flex-shrink: 0;
-}
-.nav-back:hover { color: var(--color-ink); }
-.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
-
-.nav-center {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.nav-breadcrumb {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  letter-spacing: 0.01em;
-}
-
-.nav-right {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.nav-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-border);
-  flex-shrink: 0;
-  transition: background 0.3s var(--ease-out);
-}
-.nav-status-dot.active  { background: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-bg); }
-.nav-status-dot.loading { background: var(--color-amber); animation: pulse-dot 1s ease infinite; }
-
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.4; }
-}
-
-/* ── Split-Screen shell ── */
+/* ── Workspace ── */
 .split-screen {
-  display: flex;
-  margin-top: var(--nav-height);
-  height: calc(100dvh - var(--nav-height));
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(360px, 440px) minmax(0, 1fr);
+  gap: var(--space-6);
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--space-6) var(--space-10);
+  align-items: start;
 }
 
-/* ── Left panel — Configure ── */
-.panel-left {
-  width: 42%;
-  flex-shrink: 0;
+/* Composer window */
+.panel-left { position: sticky; top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); }
+.composer {
   background: var(--color-paper-2);
-  border-right: 1px solid var(--color-border);
-  overflow-y: auto;
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-/* ── Right panel — Results ── */
-.panel-right {
-  flex: 1;
-  background: var(--color-paper);
-  overflow-y: auto;
-  position: relative;
-}
-
-/* ── Panel eyebrow ── */
-.panel-eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-1);
-}
-
-/* ── Configure sections ── */
-.config-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.config-section-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-  line-height: 1.4;
-}
-
-.section-divider {
-  height: 1px;
-  background: var(--color-border);
-  margin: var(--space-1) 0;
-  flex-shrink: 0;
-}
-
-.field-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  display: block;
-  margin-bottom: var(--space-2);
-}
-
-.input-field {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
-}
-.input-field:hover { border-color: var(--color-accent-line); }
-.input-field:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-bg);
-}
-.input-field:focus-visible {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-bg);
-}
-.input-field::placeholder { color: var(--color-ink-muted); }
-
-select.input-field {
-  cursor: pointer;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23697870' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right var(--space-3) center;
-  padding-right: var(--space-8);
-}
-
-.location-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.location-row .input-field { flex: 1; min-width: 0; }
-
-.btn-geo {
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: 16px;
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), background 0.15s var(--ease-out);
-}
-.btn-geo:hover { border-color: var(--color-accent); background: var(--color-accent-subtle); }
-.btn-geo:active { background: var(--color-accent-bg); }
-.btn-geo:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.radio-group {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.radio-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: 100px;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  background: var(--color-paper);
-  cursor: pointer;
-  transition: all 0.12s var(--ease-out);
-  user-select: none;
-}
-.radio-pill input { display: none; }
-.radio-pill:has(input:checked),
-.radio-pill.selected {
-  border-color: var(--color-accent);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
-}
-.radio-pill:hover { border-color: var(--color-accent-line); color: var(--color-ink); }
-.radio-pill:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.btn-cta {
-  width: 100%;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out), opacity 0.15s var(--ease-out);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  white-space: nowrap;
-}
-.btn-cta:hover { transform: translateY(-1px); box-shadow: 0 4px 12px var(--color-accent-bg); }
-.btn-cta:active { transform: translateY(0); box-shadow: none; }
-.btn-cta:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-cta:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
-
-/* ── Saved campaigns ── */
-.campaigns-header {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  padding-top: var(--space-1);
-}
-
-.campaigns-empty {
-  padding: var(--space-4) 0;
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.7;
-}
-
-.campaign-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-3);
-  cursor: pointer;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
-  margin: 0 calc(-1 * var(--space-1));
-}
-.campaign-item:hover { background: var(--color-paper-3); border-color: var(--color-border); }
-.campaign-item.active {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-accent-line);
-}
-.campaign-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; border-radius: var(--radius-md); }
-
-.campaign-icon { width: 20px; height: 20px; flex-shrink: 0; color: var(--color-ink-muted); display: flex; align-items: center; }
-.campaign-info { flex: 1; min-width: 0; }
-.campaign-name {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  white-space: nowrap;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px var(--color-shadow);
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-.campaign-meta {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 2px;
+.composer-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px var(--space-4);
+  background: var(--color-ink);
+  color: var(--color-paper-2);
+  font-size: var(--text-sm); font-weight: 600;
 }
-
-.campaign-score {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 100px;
-  flex-shrink: 0;
-}
-.campaign-score.high { background: var(--color-green-subtle); color: var(--color-accent); }
-.campaign-score.mid  { background: var(--color-amber-bg); color: var(--color-amber); }
-.campaign-score.low  { background: var(--color-paper-2); color: var(--color-ink-muted); }
-
-/* ── Empty state (right panel) ── */
-.panel-empty {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
+.composer-bar span:last-child { font-weight: 500; opacity: 0.8; font-size: var(--text-xs); }
+.hdr-row {
+  display: grid;
+  grid-template-columns: 86px 1fr auto;
   align-items: center;
-  justify-content: center;
-  padding: var(--space-16);
-  text-align: center;
-  gap: var(--space-4);
-  color: var(--color-ink-muted);
-}
-
-.panel-empty-icon {
-  color: var(--color-border);
-}
-
-.panel-empty-title {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  margin-top: var(--space-2);
-}
-
-.panel-empty-sub {
-  font-size: var(--text-base);
-  color: var(--color-ink-muted);
-  max-width: 360px;
-  line-height: 1.65;
-}
-
-/* ── Results ── */
-#results {
-  display: none;
-  flex-direction: column;
-  min-height: 100%;
-}
-#results.visible { display: flex; }
-
-.results-scroll {
-  flex: 1;
-  padding: var(--space-6) var(--space-8);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-}
-
-.results-eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-
-/* Campaign header */
-.campaign-header {
-  padding-bottom: var(--space-6);
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
   border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
+  min-height: 46px;
 }
-.campaign-name-display {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-}
-.campaign-meta-display {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  margin-top: var(--space-1);
-}
-.campaign-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-shrink: 0;
-}
-
-.btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-paper-2);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s var(--ease-out), background 0.15s var(--ease-out), color 0.15s var(--ease-out);
-}
-.btn-secondary:hover { border-color: var(--color-accent-line); background: var(--color-accent-subtle); color: var(--color-accent); }
-.btn-secondary:active { background: var(--color-accent-bg); }
-.btn-secondary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Section heading */
-.section-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-.section-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-}
-.section-sub {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-}
-
-/* 7-day forecast grid */
-.forecast-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: var(--space-3);
-}
-
-.day-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3);
-  text-align: center;
-  cursor: default;
-  transition: border-color 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-  position: relative;
-  overflow: hidden;
-}
-.day-card::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 3px;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--day-accent, var(--color-border));
-}
-.day-card.score-high { --day-accent: var(--color-accent); border-color: var(--color-accent-line); }
-.day-card.score-mid  { --day-accent: var(--color-amber); border-color: var(--color-amber-line); }
-.day-card.score-low  { opacity: 0.7; }
-.day-card:hover { transform: translateY(-2px); }
-
-.day-name {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  margin-bottom: 2px;
-}
-.day-date {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-2);
-}
-.day-icon { display: flex; align-items: center; justify-content: center; height: 2rem; margin-bottom: var(--space-1); color: var(--color-ink-muted); }
-.day-icon svg { width: 1.75rem; height: 1.75rem; }
-.day-temp {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-2);
-  font-variant-numeric: tabular-nums;
-}
-.day-score-val {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 500;
-  font-style: normal;
-  line-height: 1;
-  margin-bottom: 2px;
-}
-.day-score-val.score-high { color: var(--color-accent); }
-.day-score-val.score-mid  { color: var(--color-amber); }
-.day-score-val.score-low  { color: var(--color-ink-muted); }
-.day-score-label {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-
-/* Best send windows */
-.windows-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.window-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  transition: border-color 0.15s var(--ease-out);
-  animation: item-in 0.2s ease both;
-}
-.window-item:hover { border-color: var(--color-accent-line); }
-
-@keyframes item-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.window-rank {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 300;
-  font-style: normal;
-  color: var(--color-ink-muted);
-  min-width: 32px;
-  text-align: center;
-  flex-shrink: 0;
-}
-
-.window-icon { flex-shrink: 0; display: flex; align-items: center; color: var(--color-ink-muted); }
-.window-icon svg { width: 1.5rem; height: 1.5rem; }
-.window-body { flex: 1; min-width: 0; }
-.window-datetime {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  margin-bottom: 2px;
-}
-.window-reason {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.45;
-}
-
-.window-score-block { text-align: right; flex-shrink: 0; }
-.window-score-num {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  font-style: normal;
-  line-height: 1;
-  color: var(--color-accent);
-}
-.window-score-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
-.score-bar {
-  height: 4px;
-  background: var(--color-border);
-  border-radius: 2px;
-  overflow: hidden;
-  margin-top: var(--space-2);
-  width: 60px;
-  margin-left: auto;
-}
-.score-bar-fill {
-  height: 100%;
-  border-radius: 2px;
-  background: var(--color-accent);
-  transition: width 0.5s var(--ease-out);
-}
-
-/* Heatmap */
-.heatmap-wrap { overflow-x: auto; }
-
-.heatmap {
-  display: grid;
-  grid-template-columns: 44px repeat(7, 1fr);
-  gap: 2px;
-  min-width: 560px;
-}
-
-.heatmap-hour-label {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding-right: var(--space-2);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink-muted);
-  height: 24px;
-}
-
-.heatmap-day-header {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-ink-muted);
-  text-align: center;
-  padding: var(--space-1) 0;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.heatmap-cell {
-  height: 24px;
-  border-radius: 3px;
-  background: var(--cell-bg, var(--color-paper-2));
-  border: 1px solid var(--color-border);
-  transition: transform 0.1s var(--ease-out);
-  cursor: default;
-  position: relative;
-}
-.heatmap-cell:hover { transform: scale(1.15); z-index: 10; }
-
-/* Recommendations */
-.rec-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.rec-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  border-left: 3px solid var(--rec-accent, var(--color-border));
-}
-.rec-item.positive { --rec-accent: var(--color-accent); }
-.rec-item.caution  { --rec-accent: var(--color-amber); }
-.rec-item.negative { --rec-accent: var(--color-danger); }
-
-.rec-icon { flex-shrink: 0; margin-top: 2px; display: flex; align-items: flex-start; }
-.rec-icon svg { width: 1rem; height: 1rem; }
-.rec-item.positive .rec-icon { color: var(--color-accent); }
-.rec-item.caution  .rec-icon { color: var(--color-amber); }
-.rec-item.negative .rec-icon { color: var(--color-danger); }
-.rec-body { flex: 1; }
-.rec-text {
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  line-height: 1.55;
-}
-
-/* Results action bar */
-.results-bar {
-  padding: var(--space-4) var(--space-8);
-  border-top: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-shrink: 0;
-  background: var(--color-paper);
-}
-
-/* Loading overlay */
-.loading-overlay {
-  display: none;
-  position: absolute;
-  inset: 0;
+.hdr-row > label { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.hdr-row .input-field { border: none; background: transparent; padding: 10px 0; border-radius: 0; }
+.hdr-row .input-field:focus { outline: none; }
+.hdr-row:focus-within { background: var(--color-paper-3); }
+.hdr-row.subject .input-field { font-weight: 600; }
+.hdr-suffix { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.input-field {
+  width: 100%; min-width: 0;
   background: var(--color-paper-3);
-  backdrop-filter: blur(4px);
-  z-index: 100;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: var(--text-sm);
+}
+.input-field::placeholder { color: var(--color-faint); }
+.input-field:focus { outline: 2px solid var(--color-focus); outline-offset: -1px; }
+select.input-field { cursor: pointer; }
+.btn-geo {
+  width: 32px; height: 32px; display: grid; place-items: center;
+  background: none; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  color: var(--color-ink-muted); cursor: pointer;
+}
+.btn-geo:hover { color: var(--color-accent); border-color: var(--color-accent); }
+#geo-hint { font-size: var(--text-xs); color: var(--color-ink-muted); padding: 0 var(--space-4); }
+#geo-hint:empty { display: none; }
+
+.composer-body { padding: var(--space-5) var(--space-4) var(--space-4); }
+.draft-copy { font-family: var(--font-display); font-size: var(--text-md); line-height: 1.45; color: var(--color-ink-muted); }
+.draft-copy em { color: var(--color-ink); }
+.window-label { display: block; font-size: var(--text-sm); font-weight: 600; margin: var(--space-5) 0 var(--space-2); }
+.radio-group { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; }
+.radio-pill {
+  position: relative;
+  text-align: center;
+  padding: 8px 4px;
+  font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-muted);
+  cursor: pointer;
+}
+.radio-pill + .radio-pill { box-shadow: inset 1px 0 0 var(--color-border); }
+.radio-pill input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.radio-pill:hover { color: var(--color-ink); background: var(--color-paper-3); }
+.radio-pill.selected { background: var(--color-accent-bg); color: var(--color-accent); }
+.radio-pill:focus-within { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+
+.composer-foot { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
+.btn-cta {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: 11px 22px;
+  background: var(--color-accent); color: var(--color-accent-ink);
+  border: none; border-radius: 999px;
+  font-size: var(--text-base); font-weight: 700; white-space: nowrap; flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 4px 14px var(--color-shadow);
+  transition: background var(--dur-fast), transform var(--dur-fast);
+}
+.btn-cta:hover:not(:disabled) { background: var(--color-accent-hover); }
+.btn-cta:active:not(:disabled) { transform: scale(0.98); }
+.btn-cta:disabled { opacity: 0.6; cursor: progress; }
+.foot-hint { font-size: var(--text-xs); color: var(--color-ink-muted); line-height: 1.35; }
+
+/* Connections (collapsible) */
+.conn { background: var(--color-paper-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.conn summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; padding: var(--space-3) var(--space-4); font-size: var(--text-sm); font-weight: 600; }
+.conn summary::-webkit-details-marker { display: none; }
+.conn summary::after { content: "+"; font-size: var(--text-md); color: var(--color-ink-muted); }
+.conn[open] summary::after { content: "–"; }
+.conn summary small { font-weight: 400; color: var(--color-ink-muted); margin-left: var(--space-2); }
+.integrations-section { display: flex; flex-direction: column; gap: var(--space-3); padding: 0 var(--space-4) var(--space-4); }
+.field-label { display: block; font-size: var(--text-xs); font-weight: 600; margin-bottom: 4px; }
+.field-label span { font-weight: 400; color: var(--color-ink-muted); }
+.btn-secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 14px;
+  background: var(--color-paper-2); color: var(--color-ink);
+  border: 1px solid var(--color-border-2); border-radius: 999px;
+  font-size: var(--text-sm); font-weight: 600; cursor: pointer;
+}
+.btn-secondary:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+.btn-secondary:disabled { opacity: 0.6; }
+.mc-status-msg { font-size: var(--text-xs); color: var(--color-ink-muted); }
+.mc-status-msg:empty { display: none; }
+.mc-status-msg.connected { color: var(--color-success); font-weight: 600; }
+
+/* Drafts */
+.drafts { background: var(--color-paper-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-2) 0; }
+.campaigns-header { font-size: var(--text-sm); font-weight: 600; padding: var(--space-2) var(--space-4); display: flex; justify-content: space-between; }
+.campaigns-empty { font-size: var(--text-sm); color: var(--color-ink-muted); padding: var(--space-1) var(--space-4) var(--space-3); }
+.campaign-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); cursor: pointer; }
+.campaign-item:hover, .campaign-item.active { background: var(--color-accent-bg); }
+.campaign-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.campaign-icon { color: var(--color-ink-muted); }
+.campaign-info { min-width: 0; }
+.campaign-name { font-size: var(--text-sm); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.campaign-meta { font-size: var(--text-xs); color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: capitalize; }
+.campaign-score { font-family: var(--font-display); font-size: var(--text-lg); line-height: 1; font-variant-numeric: tabular-nums; }
+.campaign-score.high { color: var(--color-score-high); }
+.campaign-score.mid  { color: var(--color-score-mid); }
+.campaign-score.low  { color: var(--color-score-low); }
+
+/* ── Right: forecast + schedule ── */
+.panel-right { position: relative; min-width: 0; min-height: 560px; }
+.loading-overlay {
+  position: absolute; inset: 0; z-index: 5;
+  display: none; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3);
+  background: color-mix(in oklch, var(--color-paper) 82%, transparent);
+  border-radius: var(--radius-lg);
 }
 .loading-overlay.active { display: flex; }
+.spinner { width: 28px; height: 28px; border: 3px solid var(--color-border); border-top-color: var(--color-accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+.loading-text { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-muted); }
 
-.spinner {
-  width: 36px;
-  height: 36px;
-  border: 3px solid var(--color-border);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.75s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
+.panel-empty { display: flex; flex-direction: column; gap: var(--space-6); }
+.ghost-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-2); }
+.ghost-strip i { height: 150px; border-radius: var(--radius-md); background: var(--color-paper-2); border: 1px dashed var(--color-border-2); }
+.ghost-strip i:nth-child(odd) { background: var(--color-paper-3); }
+.panel-empty-card { background: var(--color-paper-2); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-8); display: grid; grid-template-columns: auto 1fr; gap: var(--space-6); align-items: center; box-shadow: 0 8px 24px var(--color-shadow); }
+.panel-empty-icon { color: var(--color-rain); }
+.panel-empty-title { font-family: var(--font-display); font-size: var(--text-xl); line-height: 1.05; }
+.panel-empty-sub { color: var(--color-ink-muted); margin-top: var(--space-2); max-width: 52ch; }
 
-.loading-text {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
+#results { display: none; }
+#results.visible { display: block; animation: rise var(--dur-base) var(--ease-out); }
+.results-scroll { display: flex; flex-direction: column; gap: var(--space-8); }
+.results-eyebrow { display: none; }
+
+.campaign-header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.campaign-name-display { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1; letter-spacing: -0.01em; }
+.campaign-meta-display { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: var(--space-2); text-transform: capitalize; }
+.campaign-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); flex-wrap: wrap; }
+.section-title { font-size: var(--text-base); font-weight: 700; }
+.section-sub { font-size: var(--text-sm); color: var(--color-ink-muted); }
+
+/* Forecast strip */
+.forecast-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); }
+.day-card {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: var(--space-3) var(--space-2) var(--space-3);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  text-align: center;
+  overflow: hidden;
+  animation: rise var(--dur-base) var(--ease-out) both;
 }
+.day-card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--heatmap-band-0); }
+.day-card.score-mid::after { background: var(--heatmap-band-2); }
+.day-card.score-high::after { background: var(--heatmap-band-3); }
+.day-card.score-high { border-color: var(--color-score-high); }
+.day-card:nth-child(2) { animation-delay: 30ms; } .day-card:nth-child(3) { animation-delay: 60ms; } .day-card:nth-child(4) { animation-delay: 90ms; }
+.day-card:nth-child(5) { animation-delay: 120ms; } .day-card:nth-child(6) { animation-delay: 150ms; } .day-card:nth-child(7) { animation-delay: 180ms; }
+.day-name { font-size: var(--text-sm); font-weight: 700; }
+.day-date { font-size: var(--text-xs); color: var(--color-ink-muted); }
+.day-icon { color: var(--color-rain); margin: var(--space-2) 0; }
+.day-card.score-low .day-icon { color: var(--color-score-low); }
+.day-temp { font-size: var(--text-xs); color: var(--color-ink-muted); font-variant-numeric: tabular-nums; }
+.day-score-val { font-family: var(--font-display); font-size: var(--text-xl); line-height: 1; margin-top: var(--space-1); font-variant-numeric: tabular-nums; }
+.day-score-val.score-high { color: var(--color-score-high); }
+.day-score-val.score-mid  { color: var(--color-score-mid); }
+.day-score-val.score-low  { color: var(--color-score-low); }
+.day-score-label { font-size: 0.68rem; color: var(--color-ink-muted); }
+
+/* Schedule-send menu */
+.windows-list {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px var(--color-shadow);
+  padding: var(--space-2) 0;
+}
+.window-item {
+  display: grid;
+  grid-template-columns: 28px 28px minmax(0, 1fr) 150px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  animation: rise var(--dur-base) var(--ease-out) both;
+}
+.window-item + .window-item { border-top: 1px solid var(--color-border); }
+.window-item:first-child { background: var(--color-accent-bg); }
+.window-item:first-child .window-datetime::after { content: "Suggested"; margin-left: var(--space-2); padding: 1px 8px; border-radius: 999px; background: var(--color-accent); color: var(--color-accent-ink); font-size: var(--text-xs); font-weight: 700; vertical-align: 2px; }
+.window-rank { font-family: var(--font-display); font-size: var(--text-lg); color: var(--color-ink-muted); text-align: center; }
+.window-icon { color: var(--color-rain); }
+.window-datetime { font-weight: 700; }
+.window-reason { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.window-score-block { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: var(--space-2); }
+.window-score-num { font-family: var(--font-display); font-size: var(--text-xl); line-height: 1; grid-row: span 2; color: var(--color-score-high); font-variant-numeric: tabular-nums; }
+.window-score-label { font-size: var(--text-xs); color: var(--color-ink-muted); }
+.score-bar { height: 6px; border-radius: 999px; background: var(--heatmap-band-0); overflow: hidden; align-self: center; }
+.score-bar-fill { height: 100%; background: var(--heatmap-band-3); border-radius: 999px; }
+
+/* Week grid + notes */
+.week-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.heatmap-wrap { background: var(--color-paper-2); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4); overflow-x: auto; }
+.heatmap { display: grid; grid-template-columns: 44px repeat(7, minmax(26px, 1fr)); gap: 2px; min-width: 300px; }
+.heatmap-day-header { font-size: var(--text-xs); font-weight: 700; text-align: center; padding-bottom: 4px; }
+.heatmap-hour-label { font-size: 0.66rem; color: var(--color-ink-muted); text-align: right; padding-right: 6px; line-height: 12px; font-variant-numeric: tabular-nums; }
+.heatmap-cell { height: 12px; border-radius: 2px; }
+.heat-legend { display: flex; align-items: center; gap: 4px; margin-top: var(--space-3); font-size: var(--text-xs); color: var(--color-ink-muted); }
+.heat-legend i { width: 18px; height: 10px; border-radius: 2px; }
+.heat-legend i:nth-of-type(1) { background: var(--heatmap-band-0); } .heat-legend i:nth-of-type(2) { background: var(--heatmap-band-1); }
+.heat-legend i:nth-of-type(3) { background: var(--heatmap-band-2); } .heat-legend i:nth-of-type(4) { background: var(--heatmap-band-3); }
+
+.rec-list { display: flex; flex-direction: column; gap: var(--space-3); }
+.rec-item { display: grid; grid-template-columns: 22px 1fr; gap: var(--space-3); padding: var(--space-4); background: var(--color-paper-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.rec-item.negative { background: var(--color-warn-bg); }
+.rec-icon { color: var(--color-accent); width: 20px; height: 20px; }
+.rec-icon svg { width: 20px; height: 20px; }
+.rec-item.negative .rec-icon { color: var(--color-score-low); }
+.rec-text { font-size: var(--text-sm); line-height: 1.55; }
+
+.results-bar {
+  position: sticky; bottom: var(--space-4);
+  display: flex; align-items: center; gap: var(--space-4);
+  margin-top: var(--space-6);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+  background: var(--color-ink); color: var(--color-paper-2);
+  border-radius: 999px;
+  box-shadow: 0 12px 30px var(--color-shadow-lg);
+}
+#results-status { font-size: var(--text-sm); font-weight: 600; flex: 1; }
+.btn-schedule { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; background: var(--color-paper-2); color: var(--color-ink); border: none; border-radius: 999px; font-size: var(--text-sm); font-weight: 700; cursor: pointer; }
+.btn-schedule:hover:not(:disabled) { background: var(--color-accent-bg); }
+
+/* Sent log */
+.history-view { background: var(--color-paper-2); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-6); }
+.history-view .panel-empty { align-items: center; text-align: center; gap: var(--space-2); }
+.history-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.history-table th { text-align: left; font-size: var(--text-xs); color: var(--color-ink-muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--color-border-2); }
+.history-table td { padding: 10px; border-bottom: 1px solid var(--color-border); }
+.history-table tr:hover td { background: var(--color-paper-3); }
+#history-table-wrap { overflow-x: auto; }
+.history-note { font-size: var(--text-sm); color: var(--color-ink-muted); margin-top: var(--space-4); max-width: 70ch; }
 
 /* Toast */
 .toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-  pointer-events: none;
+  position: fixed; left: 50%; bottom: var(--space-6); z-index: 600;
+  background: var(--color-ink); color: var(--color-toast-ink);
+  font-size: var(--text-sm); font-weight: 600;
+  padding: var(--space-3) var(--space-5); border-radius: 999px;
+  box-shadow: 0 8px 24px var(--color-shadow-lg);
+  opacity: 0; transform: translate(-50%, 8px);
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+  pointer-events: none; max-width: calc(100vw - 32px);
 }
-.toast.show { opacity: 1; transform: translateY(0); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.success { background: var(--color-success); }
-.toast.error   { background: var(--color-danger); }
+.toast.error { background: var(--color-danger); }
 
-/* ── Panel tabs ── */
-.panel-tabs {
-  display: flex;
-  border-bottom: 1px solid var(--color-border);
-  padding: 0 var(--space-6);
-  flex-shrink: 0;
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  background: var(--color-paper);
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { opacity: 0.3; } }
+
+/* ── Responsive ── */
+@media (max-width: 1180px) {
+  .week-row { grid-template-columns: 1fr; }
+  .window-item { grid-template-columns: 24px 24px minmax(0, 1fr); }
+  .window-score-block { grid-column: 3; }
+}
+@media (max-width: 900px) {
+  .split-screen { grid-template-columns: 1fr; padding: 0 var(--space-3) var(--space-8); }
+  .panel-left { position: static; }
+  .forecast-grid { grid-template-columns: repeat(7, minmax(84px, 1fr)); overflow-x: auto; padding-bottom: var(--space-2); scroll-snap-type: x mandatory; }
+  .day-card { scroll-snap-align: start; }
+  .ghost-strip i { height: 90px; }
+  .panel-empty-card { grid-template-columns: 1fr; padding: var(--space-5); gap: var(--space-3); }
+}
+@media (max-width: 560px) {
+  .nav { padding: 0 96px 0 var(--space-3); gap: var(--space-3); height: 56px; }
+  .nav-logo span, .nav-status span { display: none; }
+  .panel-tab { padding: 5px 12px; }
+  .hdr-row { grid-template-columns: 70px 1fr auto; }
+  .campaign-name-display { font-size: var(--text-xl); }
+  .window-item { padding: var(--space-3); gap: var(--space-2); }
+  .results-bar { border-radius: var(--radius-lg); flex-wrap: wrap; }
+  .foot-hint { display: none; }
 }
 
-.panel-tab {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  padding: var(--space-3) var(--space-4);
-  cursor: pointer;
-  transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
-  margin-bottom: -1px;
-  white-space: nowrap;
-}
-.panel-tab:hover { color: var(--color-ink); }
-.panel-tab.active { color: var(--color-accent); border-bottom-color: var(--color-accent); }
-.panel-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; border-radius: 2px; }
-
-/* ── History view ── */
-.history-view {
-  padding: var(--space-6) var(--space-8);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.history-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-.history-table th {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-  text-align: left;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-.history-table td {
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-ink);
-  vertical-align: middle;
-}
-.history-table tr:hover td { background: var(--color-paper-2); }
-.history-note {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.6;
-  padding: var(--space-3) var(--space-3);
-  background: var(--color-paper-2);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-}
-
-/* ── Integrations section ── */
-.integrations-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.mc-status-msg {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.55;
-  margin-top: var(--space-1);
-}
-.mc-status-msg.connected { color: var(--color-success); }
-.mc-status-msg a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
-
-.btn-schedule {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out), opacity 0.15s var(--ease-out);
-}
-.btn-schedule:hover { transform: translateY(-1px); box-shadow: 0 4px 12px var(--color-accent-bg); }
-.btn-schedule:active { transform: translateY(0); box-shadow: none; }
-.btn-schedule:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-schedule:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
-
-/* ── Mobile ── */
-@media (max-width: 768px) {
-  html, body { height: auto; }
-
-  .split-screen {
-    flex-direction: column;
-    height: auto;
-    overflow: visible;
-  }
-
-  .panel-left {
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-    overflow-y: visible;
-  }
-
-  .panel-right {
-    overflow-y: visible;
-    min-height: 60vh;
-  }
-
-  .results-scroll { padding: var(--space-4); }
-
-  .forecast-grid { grid-template-columns: repeat(4, 1fr); }
-
-  .results-bar { padding: var(--space-4); flex-wrap: wrap; }
-  .campaign-header { flex-direction: column; gap: var(--space-3); }
-
-  .nav-center { display: none; }
-}
-
-@media (max-width: 480px) {
-  .forecast-grid { grid-template-columns: repeat(2, 1fr); }
-}
-
-/* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
-  .window-item { animation: none; }
-  .btn-cta:hover { transform: none; box-shadow: none; }
-  .toast { transition: opacity 0.15s var(--ease-out); transform: translateY(0); }
-  .nav { transition: none; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 </style>
 </head>
 <body>
 
-<!-- N12 Banner nav -->
 <nav class="nav" id="main-nav" aria-label="Application navigation">
-  <div class="nav-inner">
-    <div class="nav-left">
-      <span class="nav-logo">STORMCAST<span>.</span></span>
-      <a href="../index.html" class="nav-back" aria-label="Back to all apps">← All Apps</a>
-    </div>
-    <div class="nav-center">
-      <span class="nav-breadcrumb">Weather Email Optimizer</span>
-    </div>
-    <div class="nav-right">
-      <span class="nav-status-dot" id="nav-status-dot" aria-label="Status: idle" title="Status"></span>
-    </div>
+  <span class="nav-logo"><i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></i><span>Stormcast</span></span>
+  <div class="panel-tabs" role="tablist" aria-label="View">
+    <button class="panel-tab active" id="tab-analysis" role="tab" aria-selected="true" aria-controls="results" data-tab="analysis">Compose</button>
+    <button class="panel-tab" id="tab-history" role="tab" aria-selected="false" aria-controls="history-pane" data-tab="history">Sent log</button>
   </div>
+  <span class="nav-status"><span class="nav-status-dot" id="nav-status-dot" title="Status"></span><span>Forecast: Open-Meteo</span></span>
 </nav>
 
-<!-- Split-Screen layout -->
 <div class="split-screen">
 
-  <!-- LEFT PANEL — Configure -->
+  <!-- Composer -->
   <aside class="panel-left" id="panel-left" aria-label="Campaign setup">
-    <p class="panel-eyebrow">Configure</p>
+    <div class="composer">
+      <div class="composer-bar"><span>New campaign</span><span>Draft · not sent</span></div>
 
-    <!-- Location -->
-    <div class="config-section">
-      <p class="config-section-title">Location</p>
-      <div class="location-row">
-        <input
-          type="text"
-          class="input-field"
-          id="location-input"
-          placeholder="City or address…"
-          aria-label="Location"
-          autocomplete="off"
-        >
+      <div class="hdr-row subject">
+        <label for="campaign-name">Subject</label>
+        <input type="text" class="input-field" id="campaign-name" placeholder="Summer Sale Launch" maxlength="80">
+      </div>
+      <div class="hdr-row">
+        <label for="location-input">Where</label>
+        <input type="text" class="input-field" id="location-input" placeholder="City or address" autocomplete="off">
         <button class="btn-geo" id="btn-geo" title="Use my location" aria-label="Use my current location">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
         </button>
       </div>
-      <p id="geo-hint" style="font-size:var(--text-xs);color:var(--color-ink-muted);line-height:1.5;"></p>
-    </div>
-
-    <div class="section-divider"></div>
-
-    <!-- Campaign details -->
-    <div class="config-section">
-      <p class="config-section-title">Campaign</p>
-
-      <div>
-        <label class="field-label" for="campaign-name">Campaign name</label>
-        <input
-          type="text"
-          class="input-field"
-          id="campaign-name"
-          placeholder="e.g. Summer Sale Launch"
-          maxlength="80"
-          aria-label="Campaign name"
-        >
+      <p id="geo-hint"></p>
+      <div class="hdr-row">
+        <label for="audience-size">To</label>
+        <input type="number" class="input-field" id="audience-size" placeholder="12000" min="1">
+        <span class="hdr-suffix">recipients</span>
       </div>
-
-      <div>
-        <label class="field-label" for="audience-size">Audience size</label>
-        <input
-          type="number"
-          class="input-field"
-          id="audience-size"
-          placeholder="e.g. 12000"
-          min="1"
-          aria-label="Audience size"
-        >
-      </div>
-
-      <div>
-        <label class="field-label" for="category">Category</label>
-        <select class="input-field" id="category" aria-label="Campaign category">
+      <div class="hdr-row">
+        <label for="category">List type</label>
+        <select class="input-field" id="category">
           <option value="ecommerce">E-commerce</option>
           <option value="newsletter">Newsletter</option>
           <option value="saas">SaaS</option>
           <option value="dtc">DTC Brand</option>
         </select>
       </div>
-    </div>
 
-    <div class="section-divider"></div>
+      <div class="composer-body">
+        <p class="draft-copy">Stormcast reads the <em>7-day forecast</em> for your audience and finds the hours when rain, cloud or cold keep people <em>indoors and reading email</em>.</p>
+        <span class="window-label" id="window-label">Send window length</span>
+        <div class="radio-group" role="radiogroup" aria-labelledby="window-label">
+          <label class="radio-pill selected" id="pill-1h"><input type="radio" name="window" value="1" checked> 1h</label>
+          <label class="radio-pill" id="pill-2h"><input type="radio" name="window" value="2"> 2h</label>
+          <label class="radio-pill" id="pill-4h"><input type="radio" name="window" value="4"> 4h</label>
+          <label class="radio-pill" id="pill-hd"><input type="radio" name="window" value="12"> Half-day</label>
+        </div>
+      </div>
 
-    <!-- Window length -->
-    <div class="config-section">
-      <p class="config-section-title">Optimal window length</p>
-      <div class="radio-group" role="radiogroup" aria-label="Window length">
-        <label class="radio-pill selected" id="pill-1h">
-          <input type="radio" name="window" value="1" checked> 1h
-        </label>
-        <label class="radio-pill" id="pill-2h">
-          <input type="radio" name="window" value="2"> 2h
-        </label>
-        <label class="radio-pill" id="pill-4h">
-          <input type="radio" name="window" value="4"> 4h
-        </label>
-        <label class="radio-pill" id="pill-hd">
-          <input type="radio" name="window" value="12"> Half-day
-        </label>
+      <div class="composer-foot">
+        <button class="btn-cta" id="btn-analyze" aria-label="Find best send times">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          Find Best Times
+        </button>
+        <span class="foot-hint">Ranks every hour of the coming week.</span>
       </div>
     </div>
 
-    <!-- CTA -->
-    <button class="btn-cta" id="btn-analyze" aria-label="Find best send times">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
-      Find Best Times
-    </button>
-
-    <div class="section-divider"></div>
-
-    <!-- Integrations -->
-    <div class="integrations-section">
-      <p class="config-section-title">Integrations</p>
-
-      <div>
-        <label class="field-label" for="owm-api-key">
-          OpenWeatherMap Key
-          <span style="font-weight:400;color:var(--color-ink-muted)"> (optional — uses Open-Meteo if blank)</span>
-        </label>
-        <input
-          type="password"
-          class="input-field"
-          id="owm-api-key"
-          placeholder="Paste your OWM API key…"
-          autocomplete="off"
-          aria-label="OpenWeatherMap API key"
-        >
+    <details class="conn">
+      <summary><span>Connections<small>OpenWeatherMap, Mailchimp</small></span></summary>
+      <div class="integrations-section">
+        <div>
+          <label class="field-label" for="owm-api-key">OpenWeatherMap key <span>(optional, Open-Meteo is used when blank)</span></label>
+          <input type="password" class="input-field" id="owm-api-key" placeholder="Paste your OWM API key" autocomplete="off">
+        </div>
+        <div>
+          <label class="field-label" for="mc-api-key">Mailchimp API key</label>
+          <input type="password" class="input-field" id="mc-api-key" placeholder="xxxxxxxxxxxxxxxx-us1" autocomplete="off">
+        </div>
+        <div>
+          <label class="field-label" for="mc-list-id">Mailchimp audience ID</label>
+          <input type="text" class="input-field" id="mc-list-id" placeholder="abc123def4" autocomplete="off">
+        </div>
+        <button class="btn-secondary" id="btn-mc-connect">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          Connect Mailchimp
+        </button>
+        <p class="mc-status-msg" id="mc-status-msg"></p>
       </div>
+    </details>
 
-      <div>
-        <label class="field-label" for="mc-api-key">Mailchimp API Key</label>
-        <input
-          type="password"
-          class="input-field"
-          id="mc-api-key"
-          placeholder="xxxxxxxxxxxxxxxx-us1"
-          autocomplete="off"
-          aria-label="Mailchimp API key"
-        >
-      </div>
-
-      <div>
-        <label class="field-label" for="mc-list-id">Mailchimp Audience ID</label>
-        <input
-          type="text"
-          class="input-field"
-          id="mc-list-id"
-          placeholder="e.g. abc123def4"
-          autocomplete="off"
-          aria-label="Mailchimp audience list ID"
-        >
-      </div>
-
-      <button class="btn-secondary" id="btn-mc-connect" style="width:100%;justify-content:center;">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-        Connect Mailchimp
-      </button>
-      <p class="mc-status-msg" id="mc-status-msg"></p>
+    <div class="drafts">
+      <p class="campaigns-header">Drafts</p>
+      <div id="campaigns-list" role="list" aria-label="Saved campaigns"></div>
     </div>
-
-    <div class="section-divider"></div>
-
-    <!-- Saved campaigns -->
-    <div class="config-section" style="flex:1;min-height:0;">
-      <p class="campaigns-header">Saved campaigns</p>
-      <div id="campaigns-list" role="list" aria-label="Saved campaigns">
-        <!-- populated by JS -->
-      </div>
-    </div>
-
   </aside>
 
-  <!-- RIGHT PANEL — Results -->
-  <main class="panel-right" id="panel-right" role="main">
+  <!-- Forecast + schedule -->
+  <main class="panel-right" id="panel-right">
 
-    <!-- Panel tabs -->
-    <div class="panel-tabs" role="tablist" aria-label="View">
-      <button class="panel-tab active" id="tab-analysis" role="tab" aria-selected="true" aria-controls="analysis-pane" data-tab="analysis">Analysis</button>
-      <button class="panel-tab" id="tab-history" role="tab" aria-selected="false" aria-controls="history-pane" data-tab="history">
-        History
-      </button>
-    </div>
-
-    <!-- Loading overlay -->
-    <div class="loading-overlay" id="loading-overlay" aria-live="polite" aria-label="Loading">
+    <div class="loading-overlay" id="loading-overlay" aria-live="polite">
       <div class="spinner" aria-hidden="true"></div>
       <p class="loading-text" id="loading-text">Fetching forecast…</p>
     </div>
 
-    <!-- Empty state -->
     <div class="panel-empty" id="main-empty">
-      <div class="panel-empty-icon">
-        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M12 17v4M8 19l2-2M16 19l-2-2"/></svg>
+      <div class="ghost-strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="panel-empty-card">
+        <div class="panel-empty-icon">
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M12 17v4M8 19l2-2M16 19l-2-2"/></svg>
+        </div>
+        <div>
+          <p class="panel-empty-title">When should this one go out?</p>
+          <p class="panel-empty-sub">Fill in the draft on the left with where your audience lives, then press <strong>Find Best Times</strong>. The week's forecast lands here with your top five send windows.</p>
+        </div>
       </div>
-      <p class="panel-empty-title">Find your send window</p>
-      <p class="panel-empty-sub">Enter a location, configure your campaign, and click <strong>Find Best Times</strong> to see when your audience is most likely to be indoors — and reading email.</p>
     </div>
 
-    <!-- Results -->
-    <div id="results" role="region" aria-label="Analysis results">
+    <div id="results" role="tabpanel" aria-labelledby="tab-analysis">
       <div class="results-scroll">
-
-        <!-- Eyebrow -->
         <p class="results-eyebrow">Results</p>
 
-        <!-- Campaign header -->
         <div class="campaign-header">
           <div class="campaign-title-block">
             <p class="campaign-name-display" id="result-campaign-name">Campaign</p>
@@ -1180,52 +506,47 @@ select.input-field {
             </button>
             <button class="btn-secondary" id="btn-save-campaign">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-              Save
+              Save draft
             </button>
           </div>
         </div>
 
-        <!-- 7-day forecast -->
-        <div>
+        <section>
           <div class="section-head">
-            <span class="section-title">7-Day Forecast</span>
+            <span class="section-title">The week ahead</span>
             <span class="section-sub" id="result-location-label"></span>
           </div>
           <div class="forecast-grid" id="forecast-grid" aria-label="7-day forecast"></div>
-        </div>
+        </section>
 
-        <!-- Best send windows -->
-        <div>
+        <section>
           <div class="section-head">
-            <span class="section-title">Best Send Windows</span>
-            <span class="section-sub">Top 5 ranked by Send Score</span>
+            <span class="section-title">Schedule send</span>
+            <span class="section-sub">Top 5 windows by Send Score</span>
           </div>
           <div class="windows-list" id="windows-list" aria-label="Best send windows"></div>
-        </div>
+        </section>
 
-        <!-- Heatmap -->
-        <div>
-          <div class="section-head">
-            <span class="section-title">Hourly Send Score</span>
-            <span class="section-sub">Color = engagement potential (green = send)</span>
-          </div>
-          <div class="heatmap-wrap">
-            <div class="heatmap" id="heatmap" aria-label="Hourly send score heatmap"></div>
-          </div>
+        <div class="week-row">
+          <section>
+            <div class="section-head">
+              <span class="section-title">Hour by hour</span>
+              <span class="section-sub">Darker blue = better time to send</span>
+            </div>
+            <div class="heatmap-wrap">
+              <div class="heatmap" id="heatmap" aria-label="Hourly send score heatmap"></div>
+              <div class="heat-legend" aria-hidden="true">Outdoors <i></i><i></i><i></i><i></i> Indoors</div>
+            </div>
+          </section>
+          <section>
+            <div class="section-head"><span class="section-title">Notes for this send</span></div>
+            <div class="rec-list" id="rec-list" aria-label="Campaign recommendations"></div>
+          </section>
         </div>
-
-        <!-- Recommendations -->
-        <div>
-          <div class="section-head">
-            <span class="section-title">Recommendations</span>
-          </div>
-          <div class="rec-list" id="rec-list" aria-label="Campaign recommendations"></div>
-        </div>
-
       </div>
 
       <div class="results-bar">
-        <p style="font-size:var(--text-sm);color:var(--color-ink-muted);flex:1" id="results-status"></p>
+        <p id="results-status"></p>
         <button class="btn-schedule" id="btn-schedule-mc" style="display:none" aria-label="Schedule campaign with Mailchimp">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
           Schedule with Mailchimp
@@ -1233,46 +554,24 @@ select.input-field {
       </div>
     </div>
 
-    <!-- History view -->
     <div id="history-pane" role="tabpanel" aria-labelledby="tab-history" style="display:none">
       <div class="history-view">
         <div class="section-head">
-          <span class="section-title">Campaign History</span>
+          <span class="section-title">Sent log</span>
           <span class="section-sub">Past analyses saved to this browser</span>
         </div>
         <div id="history-table-wrap"></div>
-        <p class="history-note">
-          Open rate correlation requires ESP integration. Connect Mailchimp in the sidebar to import historical send metrics and enable weather-vs-open-rate analysis.
-        </p>
+        <p class="history-note">Open-rate correlation needs ESP data. Connect Mailchimp under Connections to bring in past send metrics and compare weather against open rates.</p>
       </div>
     </div>
 
   </main>
 </div>
 
-<!-- Toast -->
 <div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
 function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
-
-// N12 nav scroll retract — listen on right panel (split-screen, panel scrolls)
-(function() {
-  const nav = document.getElementById('main-nav');
-  const panel = document.getElementById('panel-right');
-  const leftPanel = document.getElementById('panel-left');
-  function onScroll(e) {
-    if (e.target.scrollTop > 80) nav.classList.add('is-retracted');
-    else nav.classList.remove('is-retracted');
-  }
-  panel.addEventListener('scroll', onScroll, { passive: true });
-  leftPanel.addEventListener('scroll', onScroll, { passive: true });
-  // Also handle window scroll for mobile stacked layout
-  window.addEventListener('scroll', function() {
-    if (window.scrollY > 80) nav.classList.add('is-retracted');
-    else nav.classList.remove('is-retracted');
-  }, { passive: true });
-})();
 </script>
 
 <script>

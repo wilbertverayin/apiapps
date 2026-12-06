@@ -1,1187 +1,338 @@
 <!DOCTYPE html>
-<html lang="en">
+<html data-base-theme="light" data-default-theme="light" lang="en">
 <head>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Domain Scout — Availability Checker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <style>
-/* Hallmark · macrostructure: Workbench · nav: N5 */
-
-/* ── Derived alpha tokens (extend tokens.css with alpha variants) ── */
-:root {
-  --color-accent-glow-10:   color-mix(in oklch, var(--color-accent) 10%, transparent);
-  --color-accent-glow-28:   color-mix(in oklch, var(--color-accent) 28%, transparent);
-  --color-accent-badge-bg:  color-mix(in oklch, var(--color-accent) 12%, transparent);
-  --color-accent-badge-brd: color-mix(in oklch, var(--color-accent) 25%, transparent);
-  --color-accent-spinner:   color-mix(in oklch, var(--color-accent) 25%, transparent);
-  --color-accent-dim-30:    color-mix(in oklch, var(--color-accent-dim) 30%, transparent);
-  --color-danger-bg:        color-mix(in oklch, var(--color-danger) 8%, transparent);
-  --color-danger-badge-bg:  color-mix(in oklch, var(--color-danger) 8%, transparent);
-  --color-danger-badge-brd: color-mix(in oklch, var(--color-danger) 20%, transparent);
-  --color-danger-half:      color-mix(in oklch, var(--color-danger) 50%, transparent);
-  --color-card-shadow:      color-mix(in oklch, var(--color-ink) 6%, transparent);
-  --color-toast-shadow:     color-mix(in oklch, var(--color-ink) 20%, transparent);
-  --color-pill-shadow:      color-mix(in oklch, black 8%, transparent);
-}
-
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { height: 100%; overflow-x: clip; }
 body {
-  height: 100%;
-  overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-ui); font-size: 15px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased; min-height: 100vh;
 }
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+button:disabled { cursor: not-allowed; opacity: .6; }
+a { color: inherit; }
+:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 
-/* ── N5 Floating pill ── */
-.nav-pill {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 200;
-  height: 40px;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  padding: 0 var(--space-4);
-  box-shadow: 0 2px 8px var(--color-pill-shadow);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  pointer-events: auto;
-}
-.nav-pill-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-.nav-pill-wordmark span { color: var(--color-accent); }
-.nav-pill-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-.nav-pill-back {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
-}
-.nav-pill-back:hover { color: var(--color-ink); }
-.nav-pill-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
+/* ── Search hero ── */
+.hero { background: var(--hero); color: var(--hero-ink); padding: 26px 32px 30px; }
+.hero-in { max-width: 1080px; margin: 0 auto; }
+.logo { font-weight: 800; font-size: 19px; letter-spacing: -.02em; display: inline-flex; align-items: center; gap: 8px; }
+.logo i { width: 12px; height: 12px; border-radius: 3px; background: var(--go); display: inline-block; }
+.hero h1 { font-weight: 800; font-size: clamp(2.2rem, 5.6vw, 4.4rem); letter-spacing: -.045em; line-height: .95; margin-top: 42px; max-width: 14ch; }
+.hero h1 em { font-style: normal; color: var(--go); }
 
-/* ── App shell ── */
-.app-shell {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  height: 100vh;
-  overflow: hidden;
-}
+.mode-tabs { display: inline-flex; gap: 4px; margin-top: 30px; }
+.mode-tab { padding: 7px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--hero-ink-2); }
+.mode-tab.active { background: var(--hero-ink); color: var(--hero); }
 
-/* ── Sidebar ── */
-.sidebar {
-  border-right: 2px solid var(--color-border);
-  background: var(--color-paper-2);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+.searchbar {
+  margin-top: 12px; display: flex; align-items: stretch; background: var(--field); border-radius: 18px;
+  box-shadow: 0 18px 50px -20px var(--shadow); overflow: hidden;
 }
-.sidebar-app-name {
-  padding: var(--space-3) var(--space-4) 0;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--color-ink-muted);
-  text-transform: uppercase;
-  flex-shrink: 0;
-}
-.sidebar-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-/* ── Sidebar sections ── */
-.sb-section { display: flex; flex-direction: column; gap: var(--space-3); }
-.sb-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  border-left: 3px solid var(--color-accent);
-  padding-left: var(--space-2);
-  color: var(--color-ink-muted);
-}
-
-/* Inputs */
+.searchbar:focus-within { box-shadow: 0 0 0 4px var(--go-soft), 0 18px 50px -20px var(--shadow); }
+.search-fields { flex: 1; min-width: 0; display: flex; }
+#brand-panel, #bulk-panel { flex: 1; min-width: 0; }
 .input-brand {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+  width: 100%; border: 0; outline: none; background: transparent; color: var(--ink);
+  font-family: var(--font-mono); font-size: clamp(22px, 3.4vw, 34px); padding: 22px 26px; letter-spacing: -.01em;
 }
-.input-brand:hover { border-color: var(--color-accent-line); }
-.input-brand:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-glow-10);
-}
-.input-brand::placeholder { color: var(--color-ink-muted); }
-
-/* Preset pills */
-.preset-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.preset-chip {
-  padding: var(--space-1) var(--space-3);
-  border-radius: 20px;
-  border: 1px solid var(--color-border);
-  background: var(--color-paper);
-  color: var(--color-ink-muted);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s var(--ease-out);
-  user-select: none;
-}
-.preset-chip:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.preset-chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.preset-chip.active {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-accent-line);
-  color: var(--color-accent);
-}
-
-/* TLD checkboxes */
-.tld-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.tld-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-paper);
-  cursor: pointer;
-  transition: all 0.12s var(--ease-out);
-  user-select: none;
-}
-.tld-toggle:hover { border-color: var(--color-accent-line); }
-.tld-toggle:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.tld-toggle.selected {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-accent-line);
-}
-.tld-toggle input[type="checkbox"] { display: none; }
-.tld-toggle-label {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-}
-.tld-toggle.selected .tld-toggle-label { color: var(--color-accent); }
-
-/* Bulk textarea */
-.textarea-bulk {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  min-height: 100px;
-  resize: vertical;
-  line-height: 1.7;
-  transition: border-color 0.15s var(--ease-out);
-}
-.textarea-bulk:hover { border-color: var(--color-accent-line); }
-.textarea-bulk:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-glow-10);
-}
-.textarea-bulk::placeholder { color: var(--color-ink-muted); font-family: var(--font-body); }
-
-/* Divider */
-.sb-divider {
-  height: 1px;
-  background: var(--color-border);
-  margin: 0 calc(-1 * var(--space-4));
-}
-
-/* Mode tabs (brand / bulk) */
-.mode-tabs {
-  display: flex;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-.mode-tab {
-  flex: 1;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper);
-  border: none;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: all 0.15s var(--ease-out);
-  text-align: center;
-}
-.mode-tab + .mode-tab { border-left: 1px solid var(--color-border); }
-.mode-tab:hover:not(.active) { color: var(--color-ink); background: var(--color-paper-2); }
-.mode-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.mode-tab.active {
-  background: var(--color-accent);
-  color: var(--color-paper);
-}
-
-/* Sidebar footer — check button */
-.sidebar-footer {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-
-/* Buttons */
+.input-brand::placeholder, .textarea-bulk::placeholder { color: var(--ink-3); }
+.textarea-bulk { width: 100%; min-height: 128px; border: 0; outline: none; resize: vertical; background: transparent; color: var(--ink); font-family: var(--font-mono); font-size: 15px; line-height: 1.6; padding: 18px 22px; }
 .btn-check {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out), opacity 0.15s var(--ease-out);
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 17px; padding: 0 30px; margin: 8px; border-radius: 12px;
+  transition: background .15s ease, transform .15s ease;
 }
-.btn-check:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px var(--color-accent-glow-28);
-}
-.btn-check:active:not(:disabled) { transform: translateY(0); box-shadow: none; }
-.btn-check:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-check:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-check:hover:not(:disabled) { background: var(--accent-2); }
+.btn-check:active:not(:disabled) { transform: scale(.98); }
+.progress-bar-wrap { display: none; height: 4px; background: var(--hero-line); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+.progress-bar-fill { height: 100%; width: 0; background: var(--go); transition: width .3s ease; }
+.hint { font-size: 13.5px; color: var(--hero-ink-2); margin-top: 12px; }
+.bulk-actions { display: flex; gap: 8px; padding: 0 16px 14px; }
 
-.btn-sm-ghost {
-  padding: var(--space-1) var(--space-2);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: all 0.12s var(--ease-out);
-}
-.btn-sm-ghost:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.btn-sm-ghost:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.tld-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 20px; }
+.tld-bar-k { font-size: 13px; color: var(--hero-ink-2); }
+.preset-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.preset-chip { padding: 6px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--hero-ink); border: 1px solid var(--hero-line); }
+.preset-chip:hover { border-color: var(--hero-ink-2); }
+.preset-chip.active { background: var(--go); color: var(--on-go); border-color: var(--go); }
+.tld-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.tld-toggle { position: relative; display: inline-flex; cursor: pointer; }
+.tld-toggle input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.tld-toggle-label { font-family: var(--font-mono); font-size: 13px; padding: 4px 10px; border-radius: 8px; color: var(--hero-ink-2); background: var(--hero-chip); }
+.tld-toggle.selected .tld-toggle-label { color: var(--hero-ink); background: var(--hero-chip-on); box-shadow: inset 0 0 0 1.5px var(--go); }
+.tld-toggle input:focus-visible + .tld-toggle-label { outline: 2.5px solid var(--go); outline-offset: 2px; }
 
-/* Progress bar */
-.progress-bar-wrap {
-  height: 3px;
-  background: var(--color-border);
-  border-radius: 2px;
-  overflow: hidden;
-  margin-top: var(--space-3);
-  display: none;
-}
-.progress-bar-fill {
-  height: 100%;
-  background: var(--color-accent);
-  border-radius: 2px;
-  width: 0%;
-  transition: width 0.2s var(--ease-out);
-}
+/* ── Body ── */
+.body { max-width: 1080px; margin: 0 auto; padding: 26px 32px 72px; }
+.main-view-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); }
+.view-tab { padding: 10px 0; font-weight: 600; font-size: 15px; color: var(--ink-2); border-bottom: 2.5px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; }
+.view-tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+.tab-badge { font-family: var(--font-mono); font-size: 11.5px; padding: 0 6px; border-radius: 999px; background: var(--chip); color: var(--ink-2); }
+.tab-badge:empty { display: none; }
 
-/* ── Main panel ── */
-.main {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--color-paper);
-}
+.lists-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: var(--ink-2); }
+#shortlist-sidebar-list { display: contents; }
+#shortlist-sidebar-list p { padding: 0 !important; }
+.shortlist-list-item { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border-radius: 999px; background: var(--chip); color: var(--ink); cursor: pointer; font-size: 13px; font-weight: 500; }
+.shortlist-list-item.active { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.shortlist-list-count { font-family: var(--font-mono); color: var(--ink-2); font-size: 12px; }
+.btn-new-shortlist { width: 26px; height: 26px; border-radius: 50%; background: var(--chip); font-weight: 700; color: var(--ink); }
 
-/* Breadcrumb */
-.main-breadcrumb {
-  padding: var(--space-3) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-shrink: 0;
-  min-height: 44px;
-}
-.breadcrumb-item {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-}
-.breadcrumb-sep {
-  font-size: var(--text-xs);
-  color: var(--color-border);
-  user-select: none;
-}
-.breadcrumb-current {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink);
-}
+.stats-bar { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 22px; align-items: baseline; }
+.stat-item { display: flex; gap: 8px; align-items: baseline; }
+.stat-value { font-weight: 800; font-size: 28px; letter-spacing: -.03em; }
+.stat-value.green { color: var(--avail); }
+.stat-value.red { color: var(--taken); }
+.stat-value.muted { color: var(--ink-2); }
+.stat-label { font-size: 14px; color: var(--ink-2); order: 2; }
 
-/* Main toolbar */
-.main-toolbar {
-  padding: var(--space-3) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-shrink: 0;
-  background: var(--color-paper);
-  min-height: 48px;
-}
-.main-toolbar-title {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
-}
+.tld-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.tld-strip:empty { display: none; }
+.tld-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; font-family: var(--font-mono); font-size: 15px; background: var(--chip); color: var(--ink-2); }
+.tld-chip b { font-weight: 500; color: var(--ink); }
+.tld-chip small { font-family: var(--font-ui); font-size: 12px; font-weight: 700; }
+.tld-chip.available { background: var(--avail-soft); }
+.tld-chip.available small { color: var(--avail); }
+.tld-chip.registered b { text-decoration: line-through; text-decoration-color: var(--taken); color: var(--ink-2); }
+.tld-chip.registered small { color: var(--taken); }
+@keyframes pop { from { transform: scale(.94); opacity: .4; } to { transform: none; opacity: 1; } }
 
-/* Filter chips */
-.filter-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-left: auto;
-}
-.filter-chip {
-  padding: var(--space-1) var(--space-3);
-  border-radius: 20px;
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-ink-muted);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.12s var(--ease-out);
-}
-.filter-chip:hover { border-color: var(--color-accent-line); color: var(--color-ink); }
-.filter-chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.filter-chip.active {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-accent-line);
-  color: var(--color-accent);
-}
+.main-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 22px; padding-bottom: 8px; }
+.main-toolbar-title { font-weight: 700; font-size: 17px; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-chip { padding: 5px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.filter-chip:hover { color: var(--ink); background: var(--chip); }
+.filter-chip.active { background: var(--ink); color: var(--bg); }
+.btn-sm-ghost { padding: 6px 12px; border-radius: 8px; font-size: 13.5px; font-weight: 600; border: 1px solid var(--line-2); color: var(--ink); background: transparent; }
+.btn-sm-ghost:hover { background: var(--chip); }
+.hero .btn-sm-ghost { color: var(--ink); }
 
-/* Main scroll area */
-.main-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-6);
-}
-
-/* Empty state */
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  min-height: 360px;
-  gap: var(--space-4);
-  text-align: center;
-}
-.empty-icon {
-  width: 56px; height: 56px;
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-}
-.empty-title {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-}
-.empty-sub {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  max-width: 320px;
-  line-height: 1.65;
-}
-
-/* Stats bar */
-.stats-bar {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-6);
-  background: var(--color-paper-2);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-.stat-item { display: flex; flex-direction: column; gap: 2px; }
-.stat-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-}
-.stat-value {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
-  line-height: 1.1;
-}
-.stat-value.green { color: var(--color-success); }
-.stat-value.red   { color: var(--color-danger); }
-.stat-value.muted { color: var(--color-ink-muted); }
-
-/* Domain results grid */
-.results-grid {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-/* Domain card */
+/* Results */
+.results-grid { display: flex; flex-direction: column; }
 .domain-card {
-  display: grid;
-  grid-template-columns: 1fr auto auto auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-5);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
-  animation: card-in 0.2s ease both;
+  display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 16px; align-items: center;
+  padding: 14px 4px; border-top: 1px solid var(--line); animation: slidein .3s ease both;
 }
-.domain-card:hover {
-  border-color: var(--color-accent-line);
-  box-shadow: 0 2px 8px var(--color-card-shadow);
-}
-.domain-card.available { border-left: 3px solid var(--color-success); }
-.domain-card.registered { border-left: 3px solid var(--color-danger-half); }
-.domain-card.unknown { border-left: 3px solid var(--color-border); }
-.domain-card.checking { opacity: 0.6; }
+.domain-card:last-child { border-bottom: 1px solid var(--line); }
+@keyframes slidein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.domain-name-mono { font-family: var(--font-mono); font-size: 19px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.domain-card.registered .domain-name-mono { color: var(--ink-2); }
+.tld-part { color: var(--accent-text); font-weight: 500; }
+.domain-meta { font-size: 13px; color: var(--ink-2); margin-top: 2px; min-height: 1em; }
+.domain-meta .ready { color: var(--avail); font-weight: 600; }
+.badge { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 700; color: var(--ink-2); }
+.badge-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.badge-available { color: var(--avail); }
+.badge-registered { color: var(--taken); }
+.badge-unknown { color: var(--ink-2); }
+.badge-checking { color: var(--ink-2); font-weight: 500; }
+.domain-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.btn-shortlist { width: 34px; height: 34px; border-radius: 10px; font-size: 18px; color: var(--ink-2); }
+.btn-shortlist:hover { background: var(--chip); }
+.btn-shortlist.saved { color: var(--star); }
+.btn-register { padding: 8px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 700; text-decoration: none; color: var(--ink); border: 1px solid var(--line-2); white-space: nowrap; }
+.btn-register:hover { background: var(--chip); }
+.btn-register.primary-register { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn-register.primary-register:hover { background: var(--accent-2); }
 
-@keyframes card-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
+.empty-state { padding: 54px 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.empty-icon { color: var(--ink-3); }
+.empty-title { font-weight: 800; font-size: 22px; letter-spacing: -.02em; }
+.empty-sub { color: var(--ink-2); max-width: 46ch; }
 
-.domain-name-mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-  min-width: 0;
-}
-.domain-name-mono .tld-part { color: var(--color-accent); }
-
-.domain-meta {
-  margin-top: 2px;
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-/* Status badges */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 10px;
-  border-radius: 20px;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.badge-available {
-  background: var(--color-accent-badge-bg);
-  color: var(--color-success);
-  border: 1px solid var(--color-accent-badge-brd);
-}
-.badge-registered {
-  background: var(--color-danger-badge-bg);
-  color: var(--color-danger);
-  border: 1px solid var(--color-danger-badge-brd);
-}
-.badge-unknown {
-  background: var(--color-paper-2);
-  color: var(--color-ink-muted);
-  border: 1px solid var(--color-border);
-}
-.badge-checking {
-  background: var(--color-paper-2);
-  color: var(--color-ink-muted);
-  border: 1px solid var(--color-border);
-}
-.badge-dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  flex-shrink: 0;
-}
-
-/* Domain actions */
-.domain-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-/* Shortlist button */
-.btn-shortlist {
-  width: 28px; height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  transition: all 0.12s var(--ease-out);
-  flex-shrink: 0;
-}
-.btn-shortlist:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.btn-shortlist:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-shortlist.saved {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-accent-line);
-  color: var(--color-accent);
-}
-
-/* Register link */
-.btn-register {
-  padding: 4px var(--space-3);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  transition: all 0.12s var(--ease-out);
-  flex-shrink: 0;
-}
-.btn-register:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.btn-register:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-register.primary-register {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-paper);
-}
-.btn-register.primary-register:hover { opacity: 0.85; }
-
-/* ── Shortlist panel ── */
-.shortlist-panel {
-  display: none;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.shortlist-panel.visible { display: flex; }
-
-.shortlist-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-.shortlist-title {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-
-.shortlist-item {
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-.shortlist-domain {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  flex-shrink: 0;
-}
-.shortlist-note {
-  flex: 1;
-  min-width: 120px;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  padding: 3px var(--space-2);
-  transition: border-color 0.12s var(--ease-out);
-}
-.shortlist-note:focus { outline: none; border-color: var(--color-accent-line); background: var(--color-paper); }
-.shortlist-note::placeholder { color: var(--color-ink-muted); }
-
-.shortlist-stars {
-  display: flex;
-  gap: 2px;
-}
-.star-btn {
-  background: none;
-  border: none;
-  font-size: var(--text-base);
-  cursor: pointer;
-  color: var(--color-border);
-  line-height: 1;
-  padding: 0;
-  transition: color 0.1s var(--ease-out), transform 0.1s var(--ease-out);
-}
-.star-btn:hover { transform: scale(1.15); }
-.star-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
-.star-btn.lit { color: var(--color-warn); }
-
-.btn-remove-shortlist {
-  width: 24px; height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  color: var(--color-ink-muted);
-  font-size: var(--text-lg);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  transition: color 0.12s var(--ease-out), background 0.12s var(--ease-out);
-  flex-shrink: 0;
-}
-.btn-remove-shortlist:hover {
-  color: var(--color-danger);
-  background: var(--color-danger-bg);
-}
-.btn-remove-shortlist:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Brand name generator ── */
-.generator-panel {
-  display: none;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.generator-panel.visible { display: flex; }
-
-.gen-input-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.gen-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-.gen-chip {
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  transition: all 0.12s var(--ease-out);
-  user-select: none;
-}
-.gen-chip:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.gen-chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.gen-chip .chip-tld { color: var(--color-accent); }
-.gen-chip .chip-status { font-size: 10px; }
-.gen-chip.avail { border-color: var(--color-accent-dim-30); }
-.gen-chip.taken { opacity: 0.6; }
-
-/* ── Section tabs (Results / Shortlist / Generator) ── */
-.main-view-tabs {
-  display: flex;
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-  background: var(--color-paper);
-}
-.view-tab {
-  padding: var(--space-3) var(--space-5);
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
-  margin-bottom: -1px;
-}
-.view-tab:hover { color: var(--color-ink); }
-.view-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.view-tab.active {
-  color: var(--color-accent);
-  border-bottom-color: var(--color-accent);
-}
-.view-tab .tab-badge {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 1px 5px;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
-  border-radius: 10px;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-/* ── Spinner ── */
-.spinner {
-  width: 14px; height: 14px;
-  border: 2px solid var(--color-accent-spinner);
-  border-top-color: var(--color-paper);
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
-  display: inline-block;
-  flex-shrink: 0;
-}
-.spinner.dark {
-  border-color: var(--color-accent-spinner);
-  border-top-color: var(--color-accent);
-}
-
+.spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--on-accent); border-top-color: transparent; display: inline-block; animation: spin .7s linear infinite; vertical-align: -2px; }
+.spinner.dark { border-color: var(--ink-2); border-top-color: transparent; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ── Toast ── */
+/* Shortlist view */
+.shortlist-panel { margin-top: 22px; }
+.shortlist-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--ink); }
+.input-shortlist-name { border: 0; background: transparent; font-weight: 800; font-size: 22px; letter-spacing: -.02em; min-width: 0; flex: 1; }
+.input-shortlist-name:focus { outline: none; box-shadow: 0 2px 0 var(--accent); }
+.shortlist-item { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 1.4fr) auto auto; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.shortlist-domain { font-family: var(--font-mono); font-size: 16px; }
+.shortlist-note { border: 1px solid var(--line); background: var(--field); border-radius: 8px; padding: 6px 10px; font-size: 13.5px; min-width: 0; }
+.shortlist-stars { display: flex; }
+.star-btn { font-size: 18px; color: var(--ink-3); padding: 0 2px; }
+.star-btn.lit { color: var(--star); }
+.btn-remove-shortlist { width: 30px; height: 30px; border-radius: 8px; font-size: 18px; color: var(--ink-2); }
+.btn-remove-shortlist:hover { background: var(--chip); color: var(--taken); }
+
+/* Generator */
+.generator-panel { margin-top: 26px; display: flex; flex-direction: column; gap: 16px; }
+.gen-head .empty-title { text-align: left; }
+.gen-input-row { display: flex; gap: 0; background: var(--field); border: 1px solid var(--line-2); border-radius: 14px; overflow: hidden; max-width: 640px; }
+.gen-input-row .input-brand { font-size: 20px; padding: 14px 18px; }
+.gen-input-row .btn-check { font-size: 15px; padding: 0 20px; margin: 6px; }
+.gen-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gen-chip { display: inline-flex; align-items: center; gap: 4px; padding: 9px 14px; border-radius: 12px; background: var(--chip); font-family: var(--font-mono); font-size: 15px; cursor: pointer; animation: pop .3s ease both; }
+.gen-chip .chip-tld { color: var(--ink-2); }
+.gen-chip .chip-status { margin-left: 6px; font-weight: 700; }
+.gen-chip.avail { background: var(--avail-soft); }
+.gen-chip.avail .chip-status { color: var(--avail); }
+.gen-chip.taken .chip-status { color: var(--taken); }
+.gen-chip:hover { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
 .toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-toast-shadow);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-  pointer-events: none;
+  position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+  background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; max-width: calc(100vw - 32px);
+  transition: opacity .18s ease, transform .18s ease; z-index: 50;
 }
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error   { background: var(--color-danger); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.success { background: var(--go); color: var(--on-go); }
+.toast.error { background: var(--taken); color: var(--on-accent); }
 
-/* ── Saved shortlists sidebar section ── */
-.shortlist-list-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: background 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
-  border: 1px solid transparent;
+@media (max-width: 700px) {
+  .hero { padding: 14px 16px 24px; }
+  .hero h1 { margin-top: 30px; }
+  .searchbar { flex-direction: column; border-radius: 14px; }
+  .input-brand { padding: 16px 18px; }
+  .btn-check { padding: 14px; }
+  .body { padding: 20px 16px 56px; }
+  .domain-card { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+  .domain-card .badge { grid-row: 2; grid-column: 1; }
+  .domain-card .domain-actions { grid-row: 1 / span 2; grid-column: 2; }
+  .domain-name-mono { font-size: 16px; }
+  .shortlist-item { grid-template-columns: 1fr auto; }
+  .shortlist-note { grid-column: 1 / -1; grid-row: 2; }
+  .main-view-tabs { gap: 16px; overflow-x: auto; }
 }
-.shortlist-list-item:hover { background: var(--color-paper); border-color: var(--color-border); }
-.shortlist-list-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.shortlist-list-item.active { background: var(--color-accent-subtle); border-color: var(--color-accent-line); }
-.shortlist-list-name {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink);
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.shortlist-list-count {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  flex-shrink: 0;
-}
-.btn-new-shortlist {
-  width: 24px; height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-size: 16px;
-  line-height: 1;
-  transition: opacity 0.15s var(--ease-out);
-  flex-shrink: 0;
-}
-.btn-new-shortlist:hover { opacity: 0.85; }
-.btn-new-shortlist:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Input name inline */
-.input-shortlist-name {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 3px var(--space-2);
-  width: 100%;
-  transition: border-color 0.12s var(--ease-out);
-}
-.input-shortlist-name:hover { border-color: var(--color-accent-line); }
-.input-shortlist-name:focus { outline: none; border-color: var(--color-accent); }
-
-/* ── Mobile ── */
-@media (max-width: 768px) {
-  html, body { height: auto; }
-  .app-shell {
-    grid-template-columns: 1fr;
-    height: auto;
-    overflow: visible;
-  }
-  .sidebar {
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-    overflow: visible;
-  }
-  .sidebar-scroll { overflow: visible; }
-  .main { overflow: visible; }
-  .main-scroll { overflow: visible; }
-
-  .domain-card {
-    grid-template-columns: 1fr auto;
-    gap: var(--space-3);
-  }
-  .domain-card .badge { grid-column: 1; }
-  .domain-card .domain-actions { grid-column: 2; grid-row: 1 / 3; }
-
-  .stats-bar { grid-template-columns: 1fr 1fr; }
-  .filter-row { flex-wrap: wrap; }
-
-  .nav-pill { top: 12px; right: 12px; }
-}
-
-@media (max-width: 414px) {
-  .stats-bar { grid-template-columns: 1fr 1fr; }
-  .domain-actions { flex-direction: column; }
-}
-
-/* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
-  .domain-card { animation: none; }
-  .btn-check:hover { transform: none; box-shadow: none; }
-  .toast { transition: opacity 0.15s var(--ease-out); transform: translateY(0); }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
 /* ── Print / PDF export ── */
 @media print {
   @page { margin: 1.2cm 1.5cm; }
-  html, body { background: #fff; color: #111; height: auto; overflow: visible; }
-  .nav-pill, .sidebar, .main-view-tabs, .main-toolbar, .toast, .btn-shortlist, .btn-register, .domain-actions { display: none !important; }
-  .app-shell { grid-template-columns: 1fr; height: auto; overflow: visible; }
-  .main { overflow: visible; }
-  .main-breadcrumb { border-bottom: 2px solid #ccc; padding: 0 0 0.5rem; margin-bottom: 0.75rem; }
-  .main-scroll { overflow: visible; padding: 0; }
-  .stats-bar { display: grid !important; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 1rem; page-break-inside: avoid; background: #f8f8f8; }
-  .stat-label { color: #555; }
-  .stat-value { color: #111; }
-  .stat-value.green { color: #166534; }
-  .stat-value.red   { color: #991b1b; }
-  .results-grid { display: flex; flex-direction: column; gap: 0.4rem; }
-  .domain-card { page-break-inside: avoid; break-inside: avoid; border: 1px solid #ddd; border-radius: 4px; padding: 0.5rem 0.75rem; background: #fff; }
-  .domain-card.available { border-left: 3px solid #166534; }
-  .domain-card.registered { border-left: 3px solid #991b1b; }
-  .domain-name-mono { color: #111; }
-  .domain-name-mono .tld-part { color: #166534; }
-  .badge-available { background: #dcfce7; color: #166534; border-color: #86efac; }
-  .badge-registered { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
-  .badge-unknown, .badge-checking { background: #f3f4f6; color: #6b7280; border-color: #d1d5db; }
-  .print-header { display: block !important; }
+  html, body { background: var(--print-bg); color: var(--print-ink); }
+  .hero, .main-view-tabs, .lists-row, .main-toolbar, .toast, .btn-shortlist, .btn-register, .domain-actions, .aa-chrome { display: none !important; }
+  .body { padding: 0; max-width: none; }
+  .print-header { display: block !important; font-weight: 800; font-size: 18px; margin-bottom: 8px; }
+  .stats-bar { display: flex !important; }
+  .domain-card { grid-template-columns: 1fr 150px; break-inside: avoid; animation: none; }
 }
 .print-header { display: none; }
 </style>
 </head>
 <body>
 
-<!-- N5 Floating pill -->
-<nav class="nav-pill" aria-label="Site navigation">
-  <span class="nav-pill-wordmark">Domain<span>Scout</span></span>
-  <span class="nav-pill-sep" aria-hidden="true"></span>
-  <a href="../index.html" class="nav-pill-back">← All Apps</a>
-</nav>
+<section class="hero" aria-label="Domain search">
+  <div class="hero-in">
+    <span class="logo"><i aria-hidden="true"></i>Domain Scout</span>
+    <h1>Find a name that is <em>still free.</em></h1>
 
-<div class="app-shell">
-
-  <!-- ── Sidebar ── -->
-  <aside class="sidebar" aria-label="Check configuration">
-    <p class="sidebar-app-name">Domain Checker</p>
-    <div class="sidebar-scroll">
-
-      <!-- Mode selector -->
-      <div class="sb-section">
-        <span class="sb-label">Input mode</span>
-        <div class="mode-tabs" role="tablist">
-          <button class="mode-tab active" id="mode-brand" role="tab" aria-selected="true" aria-controls="brand-panel">Brand name</button>
-          <button class="mode-tab" id="mode-bulk" role="tab" aria-selected="false" aria-controls="bulk-panel">Bulk domains</button>
-        </div>
-      </div>
-
-      <!-- Brand name mode -->
-      <div id="brand-panel" class="sb-section">
-        <span class="sb-label">Brand name</span>
-        <input
-          type="text"
-          class="input-brand"
-          id="brand-input"
-          placeholder="e.g. acme, nova, spark…"
-          autocomplete="off"
-          aria-label="Brand name to generate domain variations"
-          maxlength="40"
-        >
-        <p style="font-size: var(--text-xs); color: var(--color-ink-muted); line-height: 1.5;">
-          Generates variations: getbrand.com, brandhq.com, usebrand.com, etc.
-        </p>
-
-        <!-- TLD presets -->
-        <span class="sb-label">TLD presets</span>
-        <div class="preset-group" role="group" aria-label="TLD preset selections">
-          <button class="preset-chip active" data-preset="startup" aria-pressed="true">Startup</button>
-          <button class="preset-chip" data-preset="business" aria-pressed="false">Business</button>
-          <button class="preset-chip" data-preset="creative" aria-pressed="false">Creative</button>
-          <button class="preset-chip" data-preset="global" aria-pressed="false">Global</button>
-          <button class="preset-chip" data-preset="all" aria-pressed="false">All popular</button>
-        </div>
-
-        <!-- Custom TLD select -->
-        <span class="sb-label">Custom TLDs</span>
-        <div class="tld-grid" id="tld-grid" role="group" aria-label="Select TLD extensions">
-          <!-- Populated by JS -->
-        </div>
-      </div>
-
-      <!-- Bulk mode -->
-      <div id="bulk-panel" class="sb-section" style="display:none;">
-        <span class="sb-label">Domains to check</span>
-        <textarea
-          class="textarea-bulk"
-          id="bulk-input"
-          placeholder="One domain per line:&#10;mycompany.com&#10;startup.io&#10;mybrand.co.uk"
-          aria-label="Paste domain names, one per line"
-          spellcheck="false"
-        ></textarea>
-        <div style="display:flex; gap:var(--space-2);">
-          <button class="btn-sm-ghost" id="btn-load-example">Load example</button>
-          <button class="btn-sm-ghost" id="btn-clear-bulk">Clear</button>
-        </div>
-      </div>
-
-      <div class="sb-divider"></div>
-
-      <!-- Saved shortlists -->
-      <div class="sb-section">
-        <div style="display:flex; align-items:center; justify-content:space-between;">
-          <span class="sb-label">Saved shortlists</span>
-          <button class="btn-new-shortlist" id="btn-new-shortlist" aria-label="Create new shortlist" title="New shortlist">+</button>
-        </div>
-        <div id="shortlist-sidebar-list">
-          <!-- Populated by JS -->
-        </div>
-      </div>
-
+    <div class="mode-tabs" role="tablist" aria-label="Input mode">
+      <button class="mode-tab active" id="mode-brand" role="tab" aria-selected="true" aria-controls="brand-panel">Brand name</button>
+      <button class="mode-tab" id="mode-bulk" role="tab" aria-selected="false" aria-controls="bulk-panel">Bulk domains</button>
     </div>
 
-    <!-- Footer: Check button -->
-    <div class="sidebar-footer">
-      <button class="btn-check" id="btn-check" aria-label="Check domain availability">
-        <span id="btn-check-content">Check availability</span>
-      </button>
-      <div class="progress-bar-wrap" id="progress-wrap" aria-hidden="true">
-        <div class="progress-bar-fill" id="progress-fill"></div>
-      </div>
-    </div>
-  </aside>
-
-  <!-- ── Main panel ── -->
-  <main class="main" aria-label="Domain results">
-
-    <!-- Breadcrumb -->
-    <div class="main-breadcrumb" aria-label="Breadcrumb">
-      <span class="breadcrumb-item">DomainScout</span>
-      <span class="breadcrumb-sep" aria-hidden="true">/</span>
-      <span class="breadcrumb-current">Availability Checker</span>
-      <div class="print-header" style="margin-left:auto;font-size:var(--text-xs);color:var(--color-ink-muted);" id="print-date"></div>
-    </div>
-
-    <!-- View tabs -->
-    <div class="main-view-tabs" role="tablist">
-      <button class="view-tab active" data-view="results" role="tab" aria-selected="true">Results <span class="tab-badge" id="results-badge" style="display:none"></span></button>
-      <button class="view-tab" data-view="shortlist" role="tab" aria-selected="false">Shortlist <span class="tab-badge" id="shortlist-badge"></span></button>
-      <button class="view-tab" data-view="generator" role="tab" aria-selected="false">Brand generator</button>
-    </div>
-
-    <!-- Stats bar (hidden until results) -->
-    <div class="stats-bar" id="stats-bar" style="display:none;" aria-live="polite">
-      <div class="stat-item">
-        <span class="stat-label">Checked</span>
-        <span class="stat-value" id="stat-total">—</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Available</span>
-        <span class="stat-value green" id="stat-available">—</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Registered</span>
-        <span class="stat-value red" id="stat-registered">—</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Unknown</span>
-        <span class="stat-value muted" id="stat-unknown">—</span>
-      </div>
-    </div>
-
-    <!-- Main toolbar (filter + export) -->
-    <div class="main-toolbar" id="main-toolbar" style="display:none;">
-      <span class="main-toolbar-title" id="toolbar-title">Results</span>
-      <div class="filter-row" id="filter-row">
-        <button class="filter-chip active" data-filter="all">All</button>
-        <button class="filter-chip" data-filter="available">Available</button>
-        <button class="filter-chip" data-filter="registered">Registered</button>
-        <button class="filter-chip" data-filter="unknown">Unknown</button>
-        <button class="btn-sm-ghost" id="btn-export-csv">Export CSV</button>
-        <button class="btn-sm-ghost" id="btn-export-pdf" style="white-space:nowrap;">Export PDF</button>
-      </div>
-    </div>
-
-    <!-- Main scroll -->
-    <div class="main-scroll" id="main-scroll">
-
-      <!-- Results view -->
-      <div id="view-results">
-        <!-- Empty state -->
-        <div class="empty-state" id="empty-state">
-          <div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24" style="color:var(--color-ink-muted)"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
-          <p class="empty-title">No results yet</p>
-          <p class="empty-sub">Enter a brand name in the sidebar, select TLD presets, then click "Check availability".</p>
+    <div class="searchbar">
+      <div class="search-fields">
+        <div id="brand-panel">
+          <input type="text" class="input-brand" id="brand-input" placeholder="yourbrand" autocomplete="off" spellcheck="false" aria-label="Brand name to generate domain variations" maxlength="40">
         </div>
-
-        <!-- Results grid -->
-        <div class="results-grid" id="results-grid" role="list" aria-label="Domain results" aria-live="polite">
-          <!-- Populated by JS -->
-        </div>
-      </div>
-
-      <!-- Shortlist view -->
-      <div id="view-shortlist" style="display:none;">
-        <div class="shortlist-panel visible" id="shortlist-panel">
-          <!-- Populated by JS -->
-        </div>
-      </div>
-
-      <!-- Generator view -->
-      <div id="view-generator" style="display:none;">
-        <div class="generator-panel visible" id="generator-panel">
-          <div>
-            <p class="empty-title" style="font-size:var(--text-xl);">Brand name generator</p>
-            <p class="empty-sub" style="margin-top:var(--space-2);">Enter an industry or category and get 10 brandable name suggestions with domain availability pre-checked.</p>
-          </div>
-          <div class="gen-input-row">
-            <input
-              type="text"
-              class="input-brand"
-              id="gen-category-input"
-              placeholder="e.g. fintech, fitness, legal, gaming…"
-              autocomplete="off"
-              aria-label="Industry or category for brand name generation"
-              maxlength="40"
-            >
-            <button class="btn-check" style="width:auto;padding:var(--space-2) var(--space-4);" id="btn-generate" aria-label="Generate brand name suggestions">
-              <span id="btn-generate-content">Generate</span>
-            </button>
-          </div>
-          <div class="gen-suggestions" id="gen-suggestions" role="list" aria-label="Generated brand name suggestions" aria-live="polite">
-            <!-- Populated by JS -->
+        <div id="bulk-panel" style="display:none;">
+          <textarea class="textarea-bulk" id="bulk-input" placeholder="One domain per line:&#10;mycompany.com&#10;startup.io&#10;mybrand.co.uk" aria-label="Paste domain names, one per line" spellcheck="false"></textarea>
+          <div class="bulk-actions">
+            <button class="btn-sm-ghost" id="btn-load-example">Load example</button>
+            <button class="btn-sm-ghost" id="btn-clear-bulk">Clear</button>
           </div>
         </div>
       </div>
-
+      <button class="btn-check" id="btn-check" aria-label="Check domain availability"><span id="btn-check-content">Check availability</span></button>
     </div>
-  </main>
-</div>
+    <div class="progress-bar-wrap" id="progress-wrap" aria-hidden="true"><div class="progress-bar-fill" id="progress-fill"></div></div>
+    <p class="hint">Brand mode also tries variations like get-, use-, -hq and -app. Bulk mode checks up to 100 domains. Lookups use public RDAP registries.</p>
 
-<!-- Toast -->
+    <div class="tld-bar">
+      <span class="tld-bar-k">Extensions</span>
+      <div class="preset-group" role="group" aria-label="TLD preset selections">
+        <button class="preset-chip active" data-preset="startup" aria-pressed="true">Startup</button>
+        <button class="preset-chip" data-preset="business" aria-pressed="false">Business</button>
+        <button class="preset-chip" data-preset="creative" aria-pressed="false">Creative</button>
+        <button class="preset-chip" data-preset="global" aria-pressed="false">Global</button>
+        <button class="preset-chip" data-preset="all" aria-pressed="false">All popular</button>
+      </div>
+    </div>
+    <div class="tld-grid" id="tld-grid" role="group" aria-label="Select TLD extensions"></div>
+  </div>
+</section>
+
+<main class="body" aria-label="Domain results">
+  <div class="print-header" id="print-date"></div>
+
+  <div class="main-view-tabs" role="tablist">
+    <button class="view-tab active" data-view="results" role="tab" aria-selected="true">Results <span class="tab-badge" id="results-badge" style="display:none"></span></button>
+    <button class="view-tab" data-view="shortlist" role="tab" aria-selected="false">Shortlist <span class="tab-badge" id="shortlist-badge"></span></button>
+    <button class="view-tab" data-view="generator" role="tab" aria-selected="false">Name ideas</button>
+  </div>
+
+  <div class="lists-row" aria-label="Saved shortlists">
+    <span>Shortlists</span>
+    <div id="shortlist-sidebar-list"></div>
+    <button class="btn-new-shortlist" id="btn-new-shortlist" aria-label="Create new shortlist" title="New shortlist">+</button>
+  </div>
+
+  <div class="stats-bar" id="stats-bar" style="display:none;" aria-live="polite">
+    <div class="stat-item"><span class="stat-label">checked</span><span class="stat-value" id="stat-total">—</span></div>
+    <div class="stat-item"><span class="stat-label">available</span><span class="stat-value green" id="stat-available">—</span></div>
+    <div class="stat-item"><span class="stat-label">taken</span><span class="stat-value red" id="stat-registered">—</span></div>
+    <div class="stat-item"><span class="stat-label">unknown</span><span class="stat-value muted" id="stat-unknown">—</span></div>
+  </div>
+  <div class="tld-strip" id="tld-strip" aria-label="Exact-name availability by extension"></div>
+
+  <div class="main-toolbar" id="main-toolbar" style="display:none;">
+    <span class="main-toolbar-title" id="toolbar-title">All variations</span>
+    <div class="filter-row" id="filter-row">
+      <button class="filter-chip active" data-filter="all">All</button>
+      <button class="filter-chip" data-filter="available">Available</button>
+      <button class="filter-chip" data-filter="registered">Taken</button>
+      <button class="filter-chip" data-filter="unknown">Unknown</button>
+      <button class="btn-sm-ghost" id="btn-export-csv">Export CSV</button>
+      <button class="btn-sm-ghost" id="btn-export-pdf">Export PDF</button>
+    </div>
+  </div>
+
+  <div class="main-scroll" id="main-scroll">
+    <div id="view-results">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="36" height="36"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
+        <p class="empty-title">Type a name and press Check</p>
+        <p class="empty-sub">Each extension lights up green when it is free to register, with a direct link to Namecheap.</p>
+      </div>
+      <div class="results-grid" id="results-grid" role="list" aria-label="Domain results" aria-live="polite"></div>
+    </div>
+
+    <div id="view-shortlist" style="display:none;">
+      <div class="shortlist-panel visible" id="shortlist-panel"></div>
+    </div>
+
+    <div id="view-generator" style="display:none;">
+      <div class="generator-panel visible" id="generator-panel">
+        <div class="gen-head">
+          <p class="empty-title">Name ideas</p>
+          <p class="empty-sub" style="margin-top:4px">Give an industry or category and get 10 brandable names, each with its .com checked. Click one to search every extension.</p>
+        </div>
+        <div class="gen-input-row">
+          <input type="text" class="input-brand" id="gen-category-input" placeholder="fintech, fitness, legal…" autocomplete="off" aria-label="Industry or category for brand name generation" maxlength="40">
+          <button class="btn-check" id="btn-generate" aria-label="Generate brand name suggestions"><span id="btn-generate-content">Generate</span></button>
+        </div>
+        <div class="gen-suggestions" id="gen-suggestions" role="list" aria-label="Generated brand name suggestions" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
 <div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
@@ -1462,7 +613,7 @@ function renderDomainCard(item) {
     if (item.expiry) parts.push(`Expires ${esc(item.expiry)}`);
     if (parts.length) metaHtml = `<span>${parts.join(' · ')}</span>`;
   } else if (status === 'available') {
-    metaHtml = `<span style="color:var(--color-success); font-weight:600;">Ready to register</span>`;
+    metaHtml = `<span class="ready">Ready to register</span>`;
   }
 
   const inShortlist = isInAnyShortlist(domain);
@@ -1567,6 +718,21 @@ function updateStats() {
   document.getElementById('stat-available').textContent = avail;
   document.getElementById('stat-registered').textContent = reg;
   document.getElementById('stat-unknown').textContent = unk;
+  renderTldStrip();
+}
+
+// Exact-name availability chips (brand mode) or the first results (bulk mode)
+function renderTldStrip() {
+  const strip = document.getElementById('tld-strip');
+  if (!strip) return;
+  if (!results.length || activeView !== 'results') { strip.innerHTML = ''; return; }
+  const base = mode === 'brand' ? document.getElementById('brand-input').value.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+  const picks = base ? results.filter(r => r.domain.slice(0, r.domain.indexOf('.')) === base) : results.slice(0, 12);
+  strip.innerHTML = picks.map(r => {
+    const label = base ? r.domain.slice(r.domain.indexOf('.')) : r.domain;
+    const word = r.status === 'available' ? 'free' : r.status === 'registered' ? 'taken' : r.status === 'checking' ? 'checking' : 'unknown';
+    return `<span class="tld-chip ${esc(r.status)}"><b>${esc(label)}</b><small>${word}</small></span>`;
+  }).join('');
 }
 
 // Update a single card in-place
@@ -1700,7 +866,7 @@ function renderShortlistSidebar() {
   container.innerHTML = '';
 
   if (!shortlists.length) {
-    container.innerHTML = `<p style="font-size:var(--text-xs);color:var(--color-ink-muted);padding:var(--space-2) 0;">No shortlists yet. Add domains from results.</p>`;
+    container.innerHTML = `<span>none yet, star a result to start one</span>`;
     return;
   }
 
@@ -1727,7 +893,7 @@ function renderShortlistView() {
   if (!shortlists.length) {
     panel.innerHTML = `
       <div class="empty-state" style="min-height:280px;">
-        <div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24" style="color:var(--color-ink-muted)"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></div>
+        <div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="36" height="36"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></div>
         <p class="empty-title">No shortlists yet</p>
         <p class="empty-sub">Click the bookmark icon on any domain to save it. Shortlists are stored locally.</p>
       </div>`;
@@ -1736,7 +902,7 @@ function renderShortlistView() {
 
   shortlists.forEach(sl => {
     const section = document.createElement('div');
-    section.style.marginBottom = 'var(--space-8)';
+    section.style.marginBottom = '32px';
 
     // Header row
     const header = document.createElement('div');
@@ -1748,9 +914,9 @@ function renderShortlistView() {
         aria-label="Shortlist name"
         maxlength="40"
       >
-      <div style="display:flex;gap:var(--space-2);">
+      <div style="display:flex;gap:8px;">
         <button class="btn-sm-ghost" data-action="export" data-id="${esc(sl.id)}">Export CSV</button>
-        <button class="btn-sm-ghost" style="color:var(--color-danger);" data-action="delete-sl" data-id="${esc(sl.id)}">Delete</button>
+        <button class="btn-sm-ghost" style="color:var(--taken);" data-action="delete-sl" data-id="${esc(sl.id)}">Delete</button>
       </div>
     `;
 
@@ -1780,7 +946,7 @@ function renderShortlistView() {
 
     if (!sl.domains.length) {
       const empty = document.createElement('p');
-      empty.style.cssText = 'font-size:var(--text-sm);color:var(--color-ink-muted);padding:var(--space-4) 0;';
+      empty.style.cssText = 'font-size:14px;color:var(--ink-2);padding:16px 0;';
       empty.textContent = 'No domains saved yet.';
       section.appendChild(empty);
     } else {
@@ -1998,6 +1164,7 @@ function switchView(view) {
   const toolbarVisible = view === 'results' && results.length > 0;
   document.getElementById('main-toolbar').style.display = toolbarVisible ? '' : 'none';
   document.getElementById('stats-bar').style.display = toolbarVisible ? '' : 'none';
+  renderTldStrip();
 }
 
 // ── Filter ─────────────────────────────────────────────────────────────

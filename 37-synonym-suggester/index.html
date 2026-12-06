@@ -1,1280 +1,307 @@
 <!DOCTYPE html>
-<html lang="en">
+<html data-base-theme="light" data-default-theme="light" lang="en">
 <head>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Synonym Suggester — App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400;1,9..144,600&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <style>
-/* Hallmark · macrostructure: Split-Screen · nav: N12 */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--color-paper);color:var(--color-ink);font-family:var(--font-body);font-size:var(--text-base);line-height:1.55;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px;border-radius:var(--radius-sm)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* ── Reset ── */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { overflow-x: clip; }
-body {
-  overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* ── Masthead ── */
+.masthead{display:flex;align-items:baseline;gap:var(--space-3);padding:var(--space-5) 150px var(--space-3) clamp(1rem,4vw,3rem);max-width:1280px;margin:0 auto}
+.wordmark{font-family:var(--font-display);font-weight:800;font-size:1.6rem;letter-spacing:-0.02em}
+.wordmark i{font-weight:400;color:var(--color-accent)}
+.masthead-tag{font-family:var(--font-display);font-style:italic;color:var(--color-muted);font-size:var(--text-sm)}
 
-/* ── Custom tokens (oklch values isolated here) ── */
-:root {
-  --color-score-high:    oklch(50% 0.16 52);
-  --color-score-mid:     oklch(62% 0.15 72);
-  --color-chip-light:    oklch(97% 0.008 72);
-  --color-ant-label:     oklch(62% 0.15 72);
-  --color-ant-line:      oklch(30% 0.04 72);
-  --color-ant-border:    oklch(35% 0.04 72);
-  --color-ant-bg:        oklch(18% 0.03 72);
-  --color-ant-bg-hover:  oklch(22% 0.04 72);
-  --color-ant-badge-bg:  oklch(92% 0.04 72);
-  --color-ant-badge-br:  oklch(80% 0.08 72);
-  --color-ant-badge-txt: oklch(48% 0.12 72);
-  --color-word-hover-bg: oklch(22% 0.04 155);
-  --color-btn-shadow:    oklch(50% 0.16 52 / 0.28);
-  --color-chip-shadow:   oklch(50% 0.16 52 / 0.10);
-  --color-err-bg:        oklch(55% 0.20 25 / 0.08);
-  --color-err-border:    oklch(55% 0.20 25 / 0.25);
-}
+/* ── Lookup ── */
+.lookup{max-width:1280px;margin:0 auto;padding:var(--space-4) clamp(1rem,4vw,3rem) 0}
+.lookup-label{display:block;font-weight:700;font-size:var(--text-sm);color:var(--color-muted);margin-bottom:var(--space-2)}
+.lookup-row{display:flex;gap:var(--space-4);align-items:flex-end;flex-wrap:wrap}
+.word-input-wrap{position:relative;flex:1 1 320px;display:flex;align-items:center;border-bottom:2px solid var(--color-ink)}
+.word-input{flex:1;min-width:0;border:0;background:transparent;font-family:var(--font-display);font-size:clamp(1.8rem,4vw,2.6rem);font-weight:600;padding:var(--space-1) 2.5rem var(--space-2) 0;letter-spacing:-0.01em}
+.word-input::placeholder{color:var(--color-faint);font-style:italic;font-weight:400}
+.word-input:focus{outline:none}
+.word-input-wrap:focus-within{border-bottom-color:var(--color-accent)}
+.clear-input{position:absolute;right:0;bottom:var(--space-3);width:32px;height:32px;border-radius:50%;color:var(--color-muted);font-size:1rem}
+.clear-input:hover{background:var(--color-paper-2);color:var(--color-ink)}
+.btn-search{background:var(--color-accent);color:var(--color-accent-ink);font-weight:700;padding:0.85rem 1.5rem;border-radius:var(--radius-pill);font-size:var(--text-base);transition:transform var(--dur-fast),filter var(--dur-fast);white-space:nowrap}
+.btn-search:hover{filter:brightness(1.07)}
+.btn-search:active{transform:translateY(1px)}
+.btn-search:disabled{opacity:.6;cursor:wait}
+.lookup-meta{display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap;margin-top:var(--space-3);font-size:var(--text-sm);color:var(--color-muted)}
+.quota-counter{font-variant-numeric:tabular-nums}
+.quota-counter.quota-low{color:var(--color-warn);font-weight:700}
+.quota-counter.quota-empty{color:var(--color-danger);font-weight:700}
+.btn-upgrade-nav{color:var(--color-accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 
-/* ── N12 Nav ── */
-.nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 200;
-  height: 56px;
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  padding: 0 var(--space-6);
-  gap: var(--space-4);
-  transition: height 0.2s var(--ease-out);
-  overflow: hidden;
-}
-.nav.is-retracted { height: 40px; }
+/* ── View switch ── */
+.views{max-width:1280px;margin:var(--space-6) auto 0;padding:0 clamp(1rem,4vw,3rem);display:flex;gap:var(--space-6);border-bottom:1px solid var(--color-line);overflow-x:auto}
+.main-tab{padding:var(--space-3) 0;font-family:var(--font-display);font-size:var(--text-md);color:var(--color-muted);border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.main-tab:hover{color:var(--color-ink)}
+.main-tab.active{color:var(--color-ink);border-bottom-color:var(--color-accent);font-weight:600}
 
-.nav-left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-.nav-back {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: color 0.15s var(--ease-out);
-}
-.nav-back:hover { color: var(--color-ink); }
-.nav-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.nav-sep {
-  width: 1px; height: 16px;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-.nav-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-.nav-wordmark span { color: var(--color-accent); }
+/* ── Page ── */
+.page{max-width:1280px;margin:0 auto;padding:var(--space-8) clamp(1rem,4vw,3rem) var(--space-16);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-10)}
+@media(min-width:980px){.page{grid-template-columns:minmax(0,1fr) 290px}}
+.results-view,.compare-view,.replace-view{display:none}
+.results-view.active,.compare-view.active,.replace-view.active{display:block;animation:rise var(--dur-base) var(--ease-out)}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-.nav-center {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-}
-.nav-breadcrumb-sep { color: var(--color-border); }
+/* ── Empty state ── */
+.main-empty{padding:var(--space-8) 0}
+.empty-title{font-family:var(--font-display);font-style:italic;font-size:clamp(2rem,5vw,3.4rem);line-height:1.1;letter-spacing:-0.02em;max-width:16ch}
+.empty-sub{margin-top:var(--space-4);color:var(--color-muted);max-width:52ch}
+.try-row{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-6);align-items:center}
+.try-row span{color:var(--color-muted);font-size:var(--text-sm);margin-right:var(--space-1)}
+.try-word{font-family:var(--font-display);font-size:var(--text-md);padding:var(--space-1) var(--space-3);border-radius:var(--radius-pill);background:var(--color-paper-2);transition:background var(--dur-fast)}
+.try-word:hover{background:var(--color-accent-soft)}
+.empty-graph{margin-top:var(--space-8);max-width:560px;color:var(--color-line-2)}
 
-.nav-right {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-.status-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--color-success);
-  flex-shrink: 0;
-}
-.status-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
+/* ── Entry head ── */
+.results-scroll{flex-direction:column;gap:var(--space-8)}
+.entry-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2) var(--space-6)}
+.def-word-display{font-family:var(--font-display);font-weight:800;font-size:var(--text-head);line-height:.95;letter-spacing:-0.035em;overflow-wrap:anywhere}
+.def-body{flex:1 1 260px;padding-bottom:var(--space-2)}
+.pos-badge{font-family:var(--font-display);font-style:italic;color:var(--color-accent);font-size:var(--text-md)}
+.def-text{color:var(--color-muted);max-width:56ch}
+.btn-save-word{padding:var(--space-2) var(--space-4);border-radius:var(--radius-pill);border:1.5px solid var(--color-ink);font-weight:700;font-size:var(--text-sm);margin-bottom:var(--space-2)}
+.btn-save-word:hover{background:var(--color-paper-2)}
+.btn-save-word.saved{background:var(--color-ink);color:var(--color-paper)}
 
-/* ── Split-Screen Shell ── */
-.split-shell {
-  display: flex;
-  margin-top: 56px;
-  height: calc(100dvh - 56px);
-}
+/* ── Word graph ── */
+.graph-wrap{position:relative;background:var(--color-paper-2);border-radius:var(--radius-md);padding:var(--space-2)}
+.graph-wrap svg{display:block;width:100%;height:auto}
+.graph-caption{display:flex;flex-wrap:wrap;gap:var(--space-4);font-size:var(--text-xs);color:var(--color-muted);padding:var(--space-1) var(--space-3) var(--space-2)}
+.graph-caption i{display:inline-block;width:18px;height:0;vertical-align:middle;margin-right:6px;border-top:2px solid var(--color-accent)}
+.graph-caption i.ant{border-top:2px dashed var(--color-ant)}
+.g-edge{stroke:var(--color-accent);opacity:.55;fill:none}
+.g-edge.ant{stroke:var(--color-ant);stroke-dasharray:5 5}
+.g-center circle{fill:var(--color-ink)}
+.g-center text{fill:var(--color-paper);font-family:var(--font-display);font-weight:800}
+.g-node{cursor:pointer}
+.g-node text{fill:var(--color-ink);font-family:var(--font-display);paint-order:stroke;stroke:var(--color-paper-2);stroke-width:6px;stroke-linejoin:round}
+.g-node.ant text{fill:var(--color-ant);font-style:italic}
+.g-node circle{fill:var(--color-accent)}
+.g-node.ant circle{fill:var(--color-ant)}
+.g-node:hover text,.g-node:focus text{fill:var(--color-accent);text-decoration:underline}
+.g-node.ant:hover text,.g-node.ant:focus text{fill:var(--color-ant)}
+.g-node:focus{outline:none}
+.g-node{animation:pop var(--dur-slow) var(--ease-out) backwards}
+.g-edge{animation:draw var(--dur-slow) var(--ease-out) backwards}
+@keyframes pop{from{opacity:0}to{opacity:1}}
+@keyframes draw{from{opacity:0}}
 
-/* ── Left Panel (Configure) ── */
-.panel-left {
-  width: 42%;
-  flex-shrink: 0;
-  background: var(--color-paper-2);
-  border-right: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  padding: var(--space-6);
-  gap: var(--space-5);
-}
+/* ── Usage notes (nuance) ── */
+.nuance-hdr,.group-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-3);margin-bottom:var(--space-3)}
+.nuance-lbl,.group-label{font-family:var(--font-display);font-size:var(--text-lg);font-weight:600;letter-spacing:-0.01em}
+.nuance-badge,.group-count{font-size:var(--text-xs);color:var(--color-muted)}
+.nuance-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:var(--space-6)}
+.nuance-card{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--color-line-2)}
+.nuance-card-top{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-2)}
+.nuance-num{font-family:var(--font-display);color:var(--color-accent);font-weight:800;margin-right:var(--space-2)}
+.nuance-word{font-family:var(--font-display);font-size:var(--text-lg);font-weight:600}
+.nuance-formality-badge{font-size:var(--text-xs);font-weight:700;padding:1px 8px;border-radius:var(--radius-pill);background:var(--color-paper-3);color:var(--color-ink)}
+.nuance-formality-badge.formal{background:var(--color-accent-soft)}
+.nuance-formality-badge.informal,.nuance-formality-badge.slang{background:var(--color-ant-soft)}
+.nuance-note{font-size:var(--text-sm);color:var(--color-muted)}
+.nuance-contexts{font-size:var(--text-xs);color:var(--color-muted);font-style:italic}
+.btn-nuance-use{align-self:flex-start;font-weight:700;font-size:var(--text-sm);color:var(--color-accent);text-decoration:underline;text-underline-offset:3px;margin-top:auto}
 
-.panel-eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--color-ink-muted);
-  text-transform: uppercase;
-  margin-bottom: var(--space-1);
-}
+/* ── Senses ── */
+.senses{display:flex;flex-direction:column;gap:var(--space-6)}
+.sense{display:grid;grid-template-columns:2.2rem minmax(0,1fr);gap:var(--space-1) var(--space-3);animation:rise var(--dur-base) var(--ease-out) backwards}
+.sense:nth-child(2){animation-delay:60ms}.sense:nth-child(3){animation-delay:120ms}.sense:nth-child(4){animation-delay:180ms}
+.sense-n{font-family:var(--font-display);font-weight:800;font-size:var(--text-xl);line-height:1;color:var(--color-accent)}
+.sense.ant-group .sense-n{color:var(--color-ant)}
+.sense-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1) var(--space-3)}
+.sense-pos{font-family:var(--font-display);font-style:italic;font-size:var(--text-md)}
+.sense-gloss{color:var(--color-muted);font-size:var(--text-sm)}
+.sense-count{font-size:var(--text-xs);color:var(--color-faint)}
+.words-grid{grid-column:2;font-size:1.08rem;line-height:2}
+.w{position:relative;display:inline}
+.w:not(:last-child)::after{content:",";color:var(--color-faint);margin-right:.35em}
+.w-btn{font-family:var(--font-display);font-size:1.12rem;padding:0 1px;border-radius:2px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:4px;transition:text-decoration-color var(--dur-fast),color var(--dur-fast)}
+.w-btn:hover{text-decoration-color:currentColor;color:var(--color-accent)}
+.w.s-hi .w-btn{font-weight:600}
+.w.s-lo .w-btn{color:var(--color-muted)}
+.w.ant .w-btn{color:var(--color-ant);font-style:italic}
+.w-tag{font-size:var(--text-xs);color:var(--color-muted);font-style:italic;margin-left:3px}
+.w-acts{display:none;gap:2px;margin-left:4px;vertical-align:middle}
+.w:hover .w-acts,.w:focus-within .w-acts{display:inline-flex}
+.chip-action-btn{font-size:var(--text-xs);font-weight:700;padding:0 6px;line-height:1.6;border-radius:var(--radius-pill);background:var(--color-paper-3);color:var(--color-ink)}
+.chip-action-btn:hover{background:var(--color-accent);color:var(--color-accent-ink)}
+@media (hover:none){.w-acts{display:inline-flex}.w-acts .copy-btn{display:none}}
 
-/* Word input */
-.word-input-wrap {
-  position: relative;
-}
-.word-input {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  padding: var(--space-3) 40px var(--space-3) var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink);
-  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
-  letter-spacing: -0.01em;
-}
-.word-input:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-bg);
-}
-.word-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.word-input::placeholder { color: var(--color-ink-muted); font-weight: 400; }
-.clear-input {
-  position: absolute;
-  right: 10px; top: 50%;
-  transform: translateY(-50%);
-  background: none; border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  font-size: 14px;
-  padding: 2px 4px; line-height: 1;
-  opacity: 0;
-  transition: opacity 0.15s, color 0.15s;
-  border-radius: var(--radius-sm);
-}
-.word-input:not(:placeholder-shown) ~ .clear-input { opacity: 1; }
-.clear-input:hover { color: var(--color-ink); }
-.clear-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.note{font-size:var(--text-sm);color:var(--color-muted);padding:var(--space-4) 0}
+.err-box{padding:var(--space-4);background:var(--color-danger-soft);color:var(--color-danger);border-radius:var(--radius-md);font-size:var(--text-sm);font-weight:700}
 
-.btn-search {
-  width: 100%;
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-chip-light);
-  border: none;
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s var(--ease-out), opacity 0.15s;
-  margin-top: var(--space-2);
-}
-.btn-search:hover { transform: translateY(-1px); box-shadow: 0 4px 12px var(--color-btn-shadow); }
-.btn-search:active { transform: translateY(0); box-shadow: none; }
-.btn-search:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-search:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+/* skeleton */
+.skel{display:flex;flex-direction:column;gap:var(--space-3)}
+.skel i{display:block;height:14px;border-radius:7px;background:var(--color-paper-3);animation:shimmer 1.2s ease-in-out infinite}
+.skel i:nth-child(1){height:64px;width:45%}
+.skel i:nth-child(2){width:70%}.skel i:nth-child(3){height:220px}.skel i:nth-child(4){width:85%}.skel i:nth-child(5){width:60%}
+@keyframes shimmer{50%{opacity:.45}}
+.spinner{width:22px;height:22px;border:2px solid var(--color-line);border-top-color:var(--color-accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
 
-/* Divider */
-.config-divider {
-  height: 1px;
-  background: var(--color-border);
-  margin: 0 calc(-1 * var(--space-6));
-}
+/* ── Aside: refine ── */
+.panel-left{display:flex;flex-direction:column;gap:var(--space-6);align-self:start}
+@media(min-width:980px){.panel-left{position:sticky;top:var(--space-6)}}
+.aside-block{display:flex;flex-direction:column;gap:var(--space-3)}
+.aside-title{font-family:var(--font-display);font-size:var(--text-md);font-weight:600}
+.tab-row{display:grid;grid-template-columns:repeat(3,1fr);background:var(--color-paper-2);border-radius:var(--radius-pill);padding:3px}
+.tab-btn{padding:var(--space-2) var(--space-1);border-radius:var(--radius-pill);font-size:var(--text-sm);font-weight:700;color:var(--color-muted)}
+.tab-btn.active{background:var(--color-ink);color:var(--color-paper)}
+.filter-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);font-size:var(--text-sm)}
+.filter-label{color:var(--color-muted)}
+.filter-select{background:var(--color-paper);border:1px solid var(--color-line-2);border-radius:var(--radius-sm);padding:var(--space-1) var(--space-2);font-size:var(--text-sm);max-width:62%}
+.slider-wrap{display:flex;align-items:center;gap:var(--space-2)}
+.slider-wrap input{accent-color:var(--color-accent);width:120px}
+.slider-val{font-variant-numeric:tabular-nums;min-width:2ch;text-align:right;font-weight:700}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);font-size:var(--text-sm);color:var(--color-muted)}
+.toggle-switch{position:relative;display:inline-block;width:40px;height:22px;flex-shrink:0}
+.toggle-switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.toggle-track{position:absolute;inset:0;background:var(--color-line-2);border-radius:11px;transition:background var(--dur-fast)}
+.toggle-track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--color-paper);transition:transform var(--dur-base) var(--ease-out)}
+.toggle-switch input:checked+.toggle-track{background:var(--color-accent)}
+.toggle-switch input:checked+.toggle-track::after{transform:translateX(18px)}
+.toggle-switch input:focus-visible+.toggle-track{outline:2px solid var(--color-focus);outline-offset:2px}
+.chip-list{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-family:var(--font-display);padding:2px var(--space-3);border-radius:var(--radius-pill);background:var(--color-paper-2);cursor:pointer;font-size:var(--text-sm)}
+.chip:hover{background:var(--color-accent-soft)}
+.chip-remove{font-size:11px;color:var(--color-muted);width:18px;height:18px;border-radius:50%}
+.chip-remove:hover{color:var(--color-danger)}
+.empty-sidebar{font-size:var(--text-sm);color:var(--color-faint);font-style:italic}
+.aside-rule{height:1px;background:var(--color-line)}
 
-/* Field group */
-.field-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.field-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--color-ink-muted);
-}
+/* ── Compare ── */
+.compare-scroll{display:flex;flex-direction:column;gap:var(--space-8)}
+.compare-intro{font-family:var(--font-display);font-size:var(--text-xl);line-height:1.2;max-width:24ch}
+.compare-inputs{display:flex;align-items:flex-end;gap:var(--space-4);flex-wrap:wrap;margin-top:var(--space-4)}
+.input-compare{flex:1 1 180px;min-width:0;border:0;border-bottom:2px solid var(--color-ink);background:transparent;font-family:var(--font-display);font-size:var(--text-lg);padding:var(--space-1) 0}
+.input-compare:focus{outline:none;border-bottom-color:var(--color-accent)}
+.compare-vs{font-family:var(--font-display);font-style:italic;color:var(--color-accent);font-size:var(--text-lg);padding-bottom:var(--space-1)}
+.btn-compare{background:var(--color-ink);color:var(--color-paper);font-weight:700;padding:var(--space-3) var(--space-5);border-radius:var(--radius-pill)}
+.btn-compare:hover{filter:brightness(1.15)}
+.compare-results{display:grid;grid-template-columns:1fr;gap:var(--space-6)}
+@media(min-width:760px){.compare-results{grid-template-columns:1fr 1.1fr 1fr}}
+.compare-col-title,.shared-label{font-family:var(--font-display);font-size:var(--text-lg);font-weight:600;margin-bottom:var(--space-3)}
+.compare-shared{background:var(--color-accent-soft);border-radius:var(--radius-md);padding:var(--space-4)}
+.compare-shared .chip{background:var(--color-paper)}
 
-/* Result type tabs */
-.tab-row {
-  display: flex;
-  gap: var(--space-1);
-}
-.tab-btn {
-  flex: 1;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  text-align: center;
-  transition: all 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.tab-btn:hover { color: var(--color-ink); border-color: var(--color-accent-line); }
-.tab-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.tab-btn.active {
-  background: var(--color-accent);
-  color: var(--color-chip-light);
-  border-color: var(--color-accent);
-}
+/* ── Rewrite ── */
+.replace-scroll{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-8)}
+@media(min-width:760px){.replace-scroll{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+.replace-editor-col,.replace-syns-col{display:flex;flex-direction:column;gap:var(--space-3)}
+.replace-label{font-weight:700;font-size:var(--text-sm);color:var(--color-muted)}
+.replace-textarea{min-height:150px;resize:vertical;background:var(--color-paper);border:1px solid var(--color-line-2);border-radius:var(--radius-md);padding:var(--space-4);font-family:var(--font-display);font-size:var(--text-md);line-height:1.6}
+.replace-textarea:focus{outline:none;border-color:var(--color-accent)}
+.replace-text-display{min-height:120px;font-family:var(--font-display);font-size:var(--text-md);line-height:1.9;padding:var(--space-4);background:var(--color-paper-2);border-radius:var(--radius-md);white-space:pre-wrap}
+.replace-text-display:empty::before{content:attr(data-placeholder);color:var(--color-faint);font-style:italic}
+.clickable-word{cursor:pointer;border-radius:3px;padding:0 1px;text-decoration:underline dotted var(--color-line-2);text-underline-offset:5px}
+.clickable-word:hover{background:var(--color-accent-soft)}
+.clickable-word.selected{background:var(--color-accent);color:var(--color-accent-ink);text-decoration:none}
+.replace-syn-list{display:flex;flex-direction:column}
+.replace-syn-item{display:flex;align-items:center;justify-content:space-between;padding:var(--space-2) 0;border-bottom:1px solid var(--color-line)}
+.replace-syn-word{font-family:var(--font-display);font-size:var(--text-md)}
+.btn-replace-word{font-weight:700;font-size:var(--text-sm);color:var(--color-accent);padding:var(--space-1) var(--space-2);border-radius:var(--radius-pill)}
+.btn-replace-word:hover{background:var(--color-accent-soft)}
 
-/* Filter rows */
-.filter-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.filter-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-  flex-shrink: 0;
-  min-width: 56px;
-}
-.filter-select {
-  flex: 1;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink);
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out);
-}
-.filter-select:focus { outline: none; border-color: var(--color-accent); }
-.filter-select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.filter-select:hover { border-color: var(--color-accent-line); }
+/* ── Modal & toast ── */
+.modal-overlay{position:fixed;inset:0;background:var(--color-scrim);display:none;align-items:center;justify-content:center;padding:var(--space-4);z-index:200}
+.modal-overlay.show{display:flex}
+.modal-card{background:var(--color-paper);color:var(--color-ink);border-radius:var(--radius-md);padding:var(--space-8);max-width:440px;width:100%;box-shadow:0 20px 60px var(--color-shadow);animation:rise var(--dur-base) var(--ease-out)}
+.modal-title{font-family:var(--font-display);font-size:var(--text-xl);font-weight:800;letter-spacing:-0.02em}
+.modal-sub{color:var(--color-muted);margin-top:var(--space-2)}
+.modal-features{list-style:none;margin:var(--space-5) 0;display:flex;flex-direction:column;gap:var(--space-2);font-size:var(--text-sm)}
+.modal-features li::before{content:"— ";color:var(--color-accent);font-weight:700}
+.modal-price{font-family:var(--font-display);font-size:var(--text-xl);font-weight:800}
+.modal-price span{font-size:var(--text-base);font-weight:400;color:var(--color-muted)}
+.modal-actions{display:flex;flex-direction:column;gap:var(--space-2);margin-top:var(--space-4)}
+.btn-modal-upgrade{background:var(--color-accent);color:var(--color-accent-ink);font-weight:700;padding:var(--space-3);border-radius:var(--radius-pill)}
+.btn-modal-dismiss{color:var(--color-muted);padding:var(--space-2);text-decoration:underline}
+.toast{position:fixed;bottom:var(--space-6);left:50%;transform:translate(-50%,20px);background:var(--color-ink);color:var(--color-paper);padding:var(--space-3) var(--space-5);border-radius:var(--radius-pill);font-size:var(--text-sm);font-weight:700;opacity:0;pointer-events:none;transition:opacity var(--dur-base),transform var(--dur-base) var(--ease-out);z-index:300;max-width:calc(100vw - 2rem)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.error{background:var(--color-danger);color:var(--color-paper)}
 
-.slider-wrap {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: 1;
-}
-.slider-wrap input[type="range"] {
-  flex: 1;
-  accent-color: var(--color-accent);
-  cursor: pointer;
-}
-.slider-val {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-variant-numeric: tabular-nums;
-  min-width: 28px;
-}
-
-/* Toggle */
-.toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.toggle-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  font-weight: 500;
-  line-height: 1.4;
-}
-.toggle-switch {
-  position: relative;
-  width: 36px; height: 20px;
-  flex-shrink: 0;
-}
-.toggle-switch input { opacity: 0; width: 0; height: 0; }
-.toggle-track {
-  position: absolute;
-  cursor: pointer;
-  inset: 0;
-  background: var(--color-border);
-  border-radius: 20px;
-  transition: background 0.2s var(--ease-out);
-}
-.toggle-track::after {
-  content: '';
-  position: absolute;
-  left: 2px; top: 2px;
-  width: 16px; height: 16px;
-  background: var(--color-white);
-  border-radius: 50%;
-  transition: transform 0.2s var(--ease-out);
-}
-.toggle-switch input:checked + .toggle-track { background: var(--color-accent); }
-.toggle-switch input:checked + .toggle-track::after { transform: translateX(16px); }
-
-/* Chip lists */
-.chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 20px;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink);
-  cursor: pointer;
-  transition: all 0.15s var(--ease-out);
-}
-.chip:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.chip .chip-remove {
-  background: none; border: none;
-  color: var(--color-ink-muted);
-  cursor: pointer; font-size: 10px;
-  padding: 0; line-height: 1;
-  transition: color 0.15s;
-}
-.chip .chip-remove:hover { color: var(--color-danger); }
-.chip .chip-remove:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.empty-sidebar {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  padding: var(--space-1) 0;
-}
-
-/* ── Right Panel (Results) ── */
-.panel-right {
-  flex: 1;
-  min-width: 0;
-  background: var(--color-paper);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.panel-right-header {
-  padding: var(--space-4) var(--space-6) 0;
-  flex-shrink: 0;
-}
-
-/* Main panel tabs */
-.main-tabs {
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-  background: var(--color-paper-2);
-  gap: 0;
-}
-.main-tab {
-  padding: var(--space-3) var(--space-4);
-  background: none; border: none;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  transition: color 0.15s ease, border-color 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.main-tab:hover { color: var(--color-ink); }
-.main-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.main-tab.active { color: var(--color-accent); border-bottom-color: var(--color-accent); }
-
-/* Views */
-.results-view { display: none; flex-direction: column; overflow: hidden; flex: 1; }
-.results-view.active { display: flex; }
-.compare-view { display: none; flex-direction: column; overflow: hidden; flex: 1; }
-.compare-view.active { display: flex; }
-.replace-view { display: none; flex-direction: column; overflow: hidden; flex: 1; }
-.replace-view.active { display: flex; }
-
-.results-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-/* Definition panel */
-.def-panel {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-start;
-  animation: fadeUp 0.22s var(--ease-out);
-}
-.def-word-display {
-  font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  margin-right: var(--space-2);
-  flex-shrink: 0;
-}
-.def-body { flex: 1; min-width: 0; }
-.pos-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  color: var(--color-accent);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  margin-bottom: var(--space-2);
-}
-.def-text {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.6;
-}
-.btn-save-word {
-  flex-shrink: 0;
-  padding: var(--space-1) var(--space-3);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: all 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-save-word:hover { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); }
-.btn-save-word:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-save-word.saved { background: var(--color-accent-subtle); border-color: var(--color-accent-line); color: var(--color-accent); }
-
-/* Results groups */
-.results-group { display: flex; flex-direction: column; gap: var(--space-3); animation: fadeUp 0.22s var(--ease-out); }
-.group-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.group-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-}
-.group-line { flex: 1; height: 1px; background: var(--color-border); }
-.group-count {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-}
-
-/* Word chips grid */
-.words-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.word-chip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink);
-  cursor: pointer;
-  transition: all 0.15s var(--ease-out);
-  user-select: none;
-}
-.word-chip:hover {
-  border-color: var(--color-accent-line);
-  background: var(--color-accent-subtle);
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px var(--color-chip-shadow);
-}
-.word-chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.word-chip.high-score {
-  border-color: var(--color-accent-line);
-  background: var(--color-accent-bg);
-}
-.word-chip .score-dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.word-chip .chip-tags {
-  font-size: 10px;
-  color: var(--color-ink-muted);
-  font-weight: 400;
-}
-.word-chip .chip-actions {
-  display: none;
-  position: absolute;
-  right: -2px; top: -2px;
-  gap: 2px;
-}
-.word-chip:hover .chip-actions { display: flex; }
-.chip-action-btn {
-  padding: 2px 6px;
-  background: var(--color-ink);
-  color: var(--color-chip-light);
-  border: none;
-  border-radius: 3px;
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.1s;
-}
-.chip-action-btn:hover { background: var(--color-accent); }
-.chip-action-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.chip-action-btn.save-btn { background: var(--color-accent); }
-.chip-action-btn.save-btn:hover { background: var(--color-success); }
-
-/* Antonyms */
-.ant-group .group-label { color: var(--color-ant-label); }
-.ant-group .group-line { background: var(--color-ant-line); }
-.word-chip.ant {
-  border-color: var(--color-ant-border);
-  background: var(--color-ant-bg);
-}
-.word-chip.ant:hover {
-  border-color: var(--color-ant-label);
-  background: var(--color-ant-bg-hover);
-}
-
-/* Empty / loading */
-.main-empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  padding: var(--space-16);
-  text-align: center;
-  color: var(--color-ink-muted);
-}
-.empty-icon {
-  opacity: 0.25;
-}
-.empty-title {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-}
-.empty-sub { font-size: var(--text-base); color: var(--color-ink-muted); max-width: 320px; line-height: 1.7; }
-
-.spinner {
-  width: 32px; height: 32px;
-  border: 3px solid var(--color-border);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-
-/* ── Compare view ── */
-.compare-scroll {
-  flex: 1; overflow-y: auto;
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-.compare-inputs {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: var(--space-4);
-  align-items: center;
-}
-.compare-vs {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  color: var(--color-ink-muted);
-  font-weight: 300;
-  text-align: center;
-}
-.input-compare {
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  font-weight: 600;
-  padding: var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out);
-}
-.input-compare:focus { outline: none; border-color: var(--color-accent); }
-.input-compare:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.input-compare::placeholder { color: var(--color-ink-muted); font-weight: 400; }
-.btn-compare {
-  align-self: flex-start;
-  padding: var(--space-2) var(--space-6);
-  background: var(--color-accent);
-  color: var(--color-chip-light);
-  border: none;
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.15s var(--ease-out), opacity 0.15s;
-}
-.btn-compare:hover { transform: translateY(-1px); }
-.btn-compare:active { transform: translateY(0); }
-.btn-compare:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.compare-results {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: var(--space-4);
-  align-items: start;
-}
-.compare-col-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-2);
-}
-.compare-shared {
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-}
-.shared-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--color-accent);
-  margin-bottom: var(--space-2);
-  text-align: center;
-}
-
-/* ── Replace view ── */
-.replace-scroll {
-  flex: 1; overflow-y: auto;
-  padding: var(--space-6);
-  display: flex;
-  gap: var(--space-6);
-}
-.replace-editor-col {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.replace-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-}
-.replace-textarea {
-  flex: 1;
-  min-height: 200px;
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: 1.8;
-  padding: var(--space-4);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink);
-  resize: none;
-  transition: border-color 0.15s var(--ease-out);
-}
-.replace-textarea:focus { outline: none; border-color: var(--color-accent); }
-.replace-textarea:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.replace-textarea::placeholder { color: var(--color-ink-muted); }
-
-.replace-text-display {
-  flex: 1;
-  min-height: 200px;
-  font-size: var(--text-base);
-  line-height: 1.8;
-  padding: var(--space-4);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-ink);
-  overflow-y: auto;
-  cursor: text;
-}
-.replace-text-display:empty::before {
-  content: attr(data-placeholder);
-  color: var(--color-ink-muted);
-}
-.clickable-word {
-  border-radius: 3px;
-  padding: 1px 2px;
-  cursor: pointer;
-  transition: background 0.12s;
-}
-.clickable-word:hover { background: var(--color-word-hover-bg); }
-.clickable-word:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-.clickable-word.selected {
-  background: var(--color-accent);
-  color: var(--color-chip-light);
-  border-radius: 3px;
-}
-.replace-syns-col {
-  width: 220px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.replace-syn-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.replace-syn-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: all 0.12s var(--ease-out);
-}
-.replace-syn-item:hover { border-color: var(--color-accent-line); background: var(--color-accent-subtle); }
-.replace-syn-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.replace-syn-word { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
-.btn-replace-word {
-  padding: 2px 8px;
-  background: var(--color-accent);
-  color: var(--color-chip-light);
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: opacity 0.1s;
-}
-.btn-replace-word:hover { opacity: 0.85; }
-.btn-replace-word:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Toast ── */
-.toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-  pointer-events: none;
-}
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error { background: var(--color-danger); }
-
-/* ── Animations ── */
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-/* ── Quota counter ── */
-.quota-counter {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.quota-counter.quota-low  { color: var(--color-warn); font-weight: 600; }
-.quota-counter.quota-empty { color: var(--color-danger); font-weight: 700; }
-
-/* ── Upgrade nav button ── */
-.btn-upgrade-nav {
-  padding: 4px var(--space-3);
-  background: var(--color-accent);
-  color: var(--color-chip-light);
-  border: none;
-  border-radius: var(--radius-sm);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: opacity 0.15s;
-}
-.btn-upgrade-nav:hover { opacity: 0.85; }
-.btn-upgrade-nav:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Nuance cards ── */
-.nuance-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  animation: fadeUp 0.22s var(--ease-out);
-}
-.nuance-hdr {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.nuance-lbl {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-}
-.nuance-badge {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: 1px 8px;
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent-line);
-  color: var(--color-accent);
-  border-radius: var(--radius-sm);
-  white-space: nowrap;
-}
-.nuance-hdr-line { flex: 1; height: 1px; background: var(--color-border); }
-.nuance-cards {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-3);
-}
-.nuance-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  transition: border-color 0.15s var(--ease-out);
-}
-.nuance-card:hover { border-color: var(--color-accent-line); }
-.nuance-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.nuance-word {
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  font-weight: 400;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-}
-.nuance-formality-badge {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 20px;
-  white-space: nowrap;
-}
-.nuance-formality-badge.formal   { background: var(--color-accent-subtle); border: 1px solid var(--color-accent-line); color: var(--color-accent); }
-.nuance-formality-badge.informal { background: oklch(15% 0.05 155); border: 1px solid oklch(32% 0.12 155); color: var(--color-success); }
-.nuance-formality-badge.slang    { background: oklch(15% 0.05 75); border: 1px solid oklch(32% 0.10 75); color: var(--color-warn); }
-.nuance-formality-badge.neutral  { background: var(--color-paper-3); border: 1px solid var(--color-border); color: var(--color-ink-muted); }
-.nuance-note {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.55;
-  flex: 1;
-}
-.nuance-contexts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.nuance-ctx-chip {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 6px;
-  background: var(--color-paper-3);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  color: var(--color-ink-muted);
-}
-.btn-nuance-use {
-  margin-top: var(--space-1);
-  padding: 3px var(--space-3);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: all 0.15s var(--ease-out);
-  text-align: center;
-}
-.btn-nuance-use:hover { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); }
-.btn-nuance-use:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-nuance-use:active { transform: scale(0.97); }
-
-/* ── Upgrade modal ── */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 800;
-  background: oklch(0% 0 0 / 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s var(--ease-out);
-}
-.modal-overlay.show { opacity: 1; pointer-events: auto; }
-.modal-card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-8);
-  max-width: 440px;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  transform: translateY(12px);
-  transition: transform 0.2s var(--ease-out);
-  box-shadow: 0 24px 64px var(--color-shadow);
-}
-.modal-overlay.show .modal-card { transform: translateY(0); }
-.modal-title {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  font-style: normal;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-}
-.modal-sub {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  line-height: 1.6;
-  margin-top: calc(-1 * var(--space-2));
-}
-.modal-features {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.modal-features li {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-.modal-features li::before {
-  content: '';
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  flex-shrink: 0;
-  margin-top: 6px;
-}
-.modal-price {
-  font-size: var(--text-xl);
-  font-weight: 600;
-  color: var(--color-ink);
-}
-.modal-price span { font-size: var(--text-sm); font-weight: 400; color: var(--color-ink-muted); }
-.modal-actions {
-  display: flex;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-.btn-modal-upgrade {
-  flex: 1;
-  min-width: 120px;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-chip-light);
-  border: none;
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.15s;
-  white-space: nowrap;
-}
-.btn-modal-upgrade:hover { opacity: 0.85; }
-.btn-modal-upgrade:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-modal-dismiss {
-  padding: var(--space-3) var(--space-4);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: all 0.15s;
-  white-space: nowrap;
-}
-.btn-modal-dismiss:hover { color: var(--color-ink); border-color: var(--color-border-2); }
-.btn-modal-dismiss:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Mobile ── */
-@media (max-width: 768px) {
-  .split-shell {
-    flex-direction: column;
-    height: auto;
-    overflow: visible;
-    margin-top: 56px;
-  }
-  .panel-left {
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .panel-right {
-    height: 100dvh;
-    overflow: hidden;
-  }
-  .compare-inputs { grid-template-columns: 1fr; }
-  .compare-results { grid-template-columns: 1fr; }
-  .compare-vs { display: none; }
-  .replace-scroll { flex-direction: column; }
-  .replace-syns-col { width: 100%; }
-  .nav-center { display: none; }
-  .status-label { display: none; }
-  .quota-counter { display: none; }
-  .btn-upgrade-nav { display: none; }
-  .nuance-cards { grid-template-columns: 1fr; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .word-chip, .btn-search, .btn-compare { transition: none; }
-  .word-chip:hover { transform: none; box-shadow: none; }
-  .spinner { animation: none; border-color: var(--color-accent); }
-  @keyframes fadeUp { from { opacity: 1; } }
+@media(max-width:600px){
+  .masthead{padding-right:130px}
+  .masthead-tag{display:none}
+  .btn-search{width:100%}
+  .views{gap:var(--space-4)}
+  .main-tab{font-size:var(--text-base)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
 }
 </style>
 </head>
 <body>
 
-<!-- N12 Nav -->
-<nav class="nav" id="nav" aria-label="Application navigation">
-  <div class="nav-left">
-    <a href="../index.html" class="nav-back" aria-label="Back to all apps">← All Apps</a>
-    <span class="nav-sep" aria-hidden="true"></span>
-    <span class="nav-wordmark">Synonym<span>.</span></span>
+<header class="masthead">
+  <span class="wordmark">Synonym<i>y</i></span>
+  <span class="masthead-tag">a thesaurus for writing in English</span>
+</header>
+
+<section class="lookup" aria-label="Look up a word">
+  <label class="lookup-label" for="word-input">Which word are you trying to replace?</label>
+  <div class="lookup-row">
+    <div class="word-input-wrap">
+      <input type="text" class="word-input" id="word-input" placeholder="e.g. important" autocomplete="off" spellcheck="false" autofocus>
+      <button class="clear-input" id="clear-input" aria-label="Clear input">✕</button>
+    </div>
+    <button class="btn-search" id="btn-search">Look up synonyms</button>
   </div>
-  <div class="nav-center" aria-label="Breadcrumb">
-    <span>All Apps</span>
-    <span class="nav-breadcrumb-sep" aria-hidden="true">/</span>
-    <span>Synonym Suggester</span>
-  </div>
-  <div class="nav-right">
+  <div class="lookup-meta">
     <span class="quota-counter" id="quota-counter" aria-live="polite">30 lookups left today</span>
-    <button class="btn-upgrade-nav" id="btn-upgrade-nav" onclick="showUpgradeModal('nav')" aria-label="Upgrade to Pro">Upgrade to Pro</button>
+    <button class="btn-upgrade-nav" id="btn-upgrade-nav" onclick="showUpgradeModal('nav')">Upgrade to Pro</button>
   </div>
+</section>
+
+<nav class="views" role="tablist" aria-label="Mode">
+  <button class="main-tab active" data-view="results" role="tab" aria-selected="true">Thesaurus</button>
+  <button class="main-tab" data-view="compare" role="tab" aria-selected="false">Compare two words</button>
+  <button class="main-tab" data-view="replace" role="tab" aria-selected="false">Rewrite a passage</button>
 </nav>
 
-<div class="split-shell">
+<div class="page">
+  <main aria-label="Results">
 
-  <!-- LEFT PANEL: Configure -->
-  <aside class="panel-left" aria-label="Configure synonym search">
-
-    <div>
-      <div class="panel-eyebrow">Configure</div>
-      <div class="word-input-wrap">
-        <input
-          type="text"
-          class="word-input"
-          id="word-input"
-          placeholder="Enter a word…"
-          autocomplete="off"
-          spellcheck="false"
-          autofocus
-          aria-label="Word to look up"
-        >
-        <button class="clear-input" id="clear-input" aria-label="Clear input">✕</button>
-      </div>
-      <button class="btn-search" id="btn-search" aria-label="Look up synonyms">Look up synonyms</button>
-    </div>
-
-    <div class="config-divider" aria-hidden="true"></div>
-
-    <div class="field-group">
-      <div class="field-label">Result Type</div>
-      <div class="tab-row" role="group" aria-label="Result type">
-        <button class="tab-btn active" data-tab="synonyms" aria-pressed="true">Synonyms</button>
-        <button class="tab-btn" data-tab="similar" aria-pressed="false">Similar</button>
-        <button class="tab-btn" data-tab="antonyms" aria-pressed="false">Antonyms</button>
-      </div>
-    </div>
-
-    <div class="field-group">
-      <div class="field-label">Filters</div>
-      <div class="filter-row">
-        <span class="filter-label">Show</span>
-        <select class="filter-select" id="count-filter" aria-label="Number of results to show">
-          <option value="20">Top 20</option>
-          <option value="50">Top 50</option>
-          <option value="all">All</option>
-        </select>
-      </div>
-      <div class="filter-row">
-        <span class="filter-label">Min score</span>
-        <div class="slider-wrap">
-          <input type="range" id="score-slider" min="0" max="100" value="0" step="5" aria-label="Minimum score threshold">
-          <span class="slider-val" id="score-val">0</span>
-        </div>
-      </div>
-      <div class="filter-row">
-        <span class="filter-label">Register</span>
-        <select class="filter-select" id="formality-filter" aria-label="Formality register filter">
-          <option value="all">All registers</option>
-          <option value="formal">Formal — Business / Academic</option>
-          <option value="informal">Informal — Casual / Blog</option>
-          <option value="slang">Slang — Colloquial only</option>
-        </select>
-      </div>
-      <div class="toggle-row">
-        <span class="toggle-label" id="context-toggle-label">Context mode (adjectives/nouns)</span>
-        <label class="toggle-switch" aria-label="Enable context mode">
-          <input type="checkbox" id="context-toggle" aria-labelledby="context-toggle-label">
-          <span class="toggle-track"></span>
-        </label>
-      </div>
-    </div>
-
-    <div class="config-divider" aria-hidden="true"></div>
-
-    <div class="field-group">
-      <div class="field-label">Recent Searches</div>
-      <div class="chip-list" id="recent-searches">
-        <span class="empty-sidebar">No recent searches</span>
-      </div>
-    </div>
-
-    <div class="field-group">
-      <div class="field-label">My Collection</div>
-      <div class="chip-list" id="word-collection">
-        <span class="empty-sidebar">Saved words appear here</span>
-      </div>
-    </div>
-
-  </aside>
-
-  <!-- RIGHT PANEL: Results -->
-  <main class="panel-right" aria-label="Results">
-
-    <div class="panel-right-header">
-      <div class="panel-eyebrow">Results</div>
-    </div>
-
-    <!-- Main tabs -->
-    <div class="main-tabs" role="tablist">
-      <button class="main-tab active" data-view="results" role="tab" aria-selected="true">Results</button>
-      <button class="main-tab" data-view="compare" role="tab" aria-selected="false">Compare Words</button>
-      <button class="main-tab" data-view="replace" role="tab" aria-selected="false">Writing Assistant</button>
-    </div>
-
-    <!-- RESULTS VIEW -->
+    <!-- THESAURUS -->
     <div class="results-view active" id="view-results" role="tabpanel">
-      <!-- Empty state -->
       <div class="main-empty" id="results-empty">
-        <div class="empty-icon" aria-hidden="true">
-          <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="24" cy="24" r="20" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/>
-            <path d="M16 24h16M24 16v16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
+        <h1 class="empty-title">Every word has neighbours.</h1>
+        <p class="empty-sub">Type a word above. You will see it at the centre of its closest alternatives, then every option grouped by meaning, with notes on which one sounds natural in a business email, an essay or a chat.</p>
+        <div class="try-row"><span>Try</span>
+          <button class="try-word" onclick="chipClick('important')">important</button>
+          <button class="try-word" onclick="chipClick('happy')">happy</button>
+          <button class="try-word" onclick="chipClick('show')">show</button>
+          <button class="try-word" onclick="chipClick('quick')">quick</button>
         </div>
-        <div class="empty-title">Look up a word</div>
-        <div class="empty-sub">Type any English word in the panel on the left and press "Look up synonyms" to explore.</div>
+        <svg class="empty-graph" viewBox="0 0 560 200" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="1.5">
+            <line x1="280" y1="100" x2="90" y2="40"/><line x1="280" y1="100" x2="120" y2="165"/>
+            <line x1="280" y1="100" x2="460" y2="45"/><line x1="280" y1="100" x2="480" y2="150"/>
+            <line x1="280" y1="100" x2="280" y2="20"/><line x1="280" y1="100" x2="300" y2="185" stroke-dasharray="5 5"/>
+          </g>
+          <g fill="currentColor"><circle cx="280" cy="100" r="22"/><circle cx="90" cy="40" r="5"/><circle cx="120" cy="165" r="5"/><circle cx="460" cy="45" r="5"/><circle cx="480" cy="150" r="5"/><circle cx="280" cy="20" r="5"/><circle cx="300" cy="185" r="5"/></g>
+        </svg>
       </div>
 
-      <!-- Loaded results -->
       <div class="results-scroll" id="results-content" style="display:none" aria-live="polite">
         <div id="def-panel"></div>
+        <div id="graph-panel"></div>
         <div id="nuance-section"></div>
         <div id="results-groups"></div>
         <div id="antonyms-section"></div>
@@ -1282,54 +309,92 @@ a { color: inherit; text-decoration: none; }
       </div>
     </div>
 
-    <!-- COMPARE VIEW -->
+    <!-- COMPARE -->
     <div class="compare-view" id="view-compare" role="tabpanel">
       <div class="compare-scroll">
         <div>
-          <div class="field-label" style="margin-bottom:var(--space-3)">Compare synonym sets of two words</div>
+          <p class="compare-intro">Which synonyms do two words share?</p>
           <div class="compare-inputs">
-            <input type="text" class="input-compare" id="compare-word-a" placeholder="First word…" autocomplete="off" spellcheck="false" aria-label="First word to compare">
-            <div class="compare-vs" aria-hidden="true">vs</div>
-            <input type="text" class="input-compare" id="compare-word-b" placeholder="Second word…" autocomplete="off" spellcheck="false" aria-label="Second word to compare">
-          </div>
-          <div style="margin-top:var(--space-3)">
-            <button class="btn-compare" id="btn-compare" aria-label="Compare words">Compare</button>
+            <input type="text" class="input-compare" id="compare-word-a" placeholder="first word" autocomplete="off" spellcheck="false" aria-label="First word to compare">
+            <span class="compare-vs" aria-hidden="true">and</span>
+            <input type="text" class="input-compare" id="compare-word-b" placeholder="second word" autocomplete="off" spellcheck="false" aria-label="Second word to compare">
+            <button class="btn-compare" id="btn-compare">Compare</button>
           </div>
         </div>
         <div id="compare-results" aria-live="polite"></div>
       </div>
     </div>
 
-    <!-- REPLACE / WRITING ASSISTANT VIEW -->
+    <!-- REWRITE -->
     <div class="replace-view" id="view-replace" role="tabpanel">
       <div class="replace-scroll">
         <div class="replace-editor-col">
-          <span class="replace-label">Paste or type your text</span>
-          <textarea
-            class="replace-textarea"
-            id="replace-textarea"
-            placeholder="Paste a sentence or paragraph here, then click 'Make words clickable'…"
-            aria-label="Text for synonym replacement"
-          ></textarea>
-          <button class="btn-compare" id="btn-tokenize" style="align-self:flex-start" aria-label="Make words clickable">Make words clickable</button>
-          <span class="replace-label" style="margin-top:var(--space-2)">Click any word to see synonyms</span>
-          <div
-            class="replace-text-display"
-            id="replace-display"
-            data-placeholder="Tokenized text appears here — click any word to look up synonyms"
-            aria-label="Tokenized text, click words to look up synonyms"
-          ></div>
+          <label class="replace-label" for="replace-textarea">Paste your sentence or paragraph</label>
+          <textarea class="replace-textarea" id="replace-textarea" placeholder="We are very happy to show you our important new results…"></textarea>
+          <button class="btn-compare" id="btn-tokenize" style="align-self:flex-start">Make words clickable</button>
+          <span class="replace-label" style="margin-top:var(--space-2)">Click any word to swap it</span>
+          <div class="replace-text-display" id="replace-display" data-placeholder="Your text appears here with every word clickable" aria-label="Tokenized text, click words to look up synonyms"></div>
         </div>
         <div class="replace-syns-col">
-          <span class="replace-label">Synonyms</span>
+          <span class="replace-label">Alternatives</span>
           <div id="replace-syns-list" aria-live="polite">
-            <div style="font-size:var(--text-xs);color:var(--color-ink-muted);padding:var(--space-2) 0">Click a word in the text to see its synonyms here</div>
+            <p class="note">Click a word in your text to see alternatives here.</p>
           </div>
         </div>
       </div>
     </div>
-
   </main>
+
+  <aside class="panel-left" aria-label="Refine results">
+    <div class="aside-block">
+      <span class="aside-title">Show</span>
+      <div class="tab-row" role="group" aria-label="Result type">
+        <button class="tab-btn active" data-tab="synonyms" aria-pressed="true">Synonyms</button>
+        <button class="tab-btn" data-tab="similar" aria-pressed="false">Similar</button>
+        <button class="tab-btn" data-tab="antonyms" aria-pressed="false">Opposites</button>
+      </div>
+      <div class="filter-row">
+        <label class="filter-label" for="count-filter">How many</label>
+        <select class="filter-select" id="count-filter">
+          <option value="20">Top 20</option>
+          <option value="50">Top 50</option>
+          <option value="all">All</option>
+        </select>
+      </div>
+      <div class="filter-row">
+        <label class="filter-label" for="score-slider">Minimum fit</label>
+        <div class="slider-wrap">
+          <input type="range" id="score-slider" min="0" max="100" value="0" step="5">
+          <span class="slider-val" id="score-val">0</span>
+        </div>
+      </div>
+      <div class="filter-row">
+        <label class="filter-label" for="formality-filter">Register</label>
+        <select class="filter-select" id="formality-filter">
+          <option value="all">All registers</option>
+          <option value="formal">Formal: business, academic</option>
+          <option value="informal">Informal: casual, blog</option>
+          <option value="slang">Slang only</option>
+        </select>
+      </div>
+      <div class="toggle-row">
+        <span id="context-toggle-label">Show words that go with it</span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="context-toggle" aria-labelledby="context-toggle-label">
+          <span class="toggle-track"></span>
+        </label>
+      </div>
+    </div>
+    <div class="aside-rule" aria-hidden="true"></div>
+    <div class="aside-block">
+      <span class="aside-title">Recent</span>
+      <div class="chip-list" id="recent-searches"><span class="empty-sidebar">No recent searches</span></div>
+    </div>
+    <div class="aside-block">
+      <span class="aside-title">My word list</span>
+      <div class="chip-list" id="word-collection"><span class="empty-sidebar">Saved words appear here</span></div>
+    </div>
+  </aside>
 </div>
 
 <!-- Upgrade modal -->
@@ -1338,96 +403,67 @@ a { color: inherit; text-decoration: none; }
     <div class="modal-title" id="modal-title-text">Daily limit reached</div>
     <div class="modal-sub" id="modal-sub-text">You've used your 30 free lookups for today. Upgrade to Pro for unlimited lookups and advanced nuance explanations.</div>
     <ul class="modal-features">
-      <li>Unlimited synonym lookups — no daily cap</li>
+      <li>Unlimited synonym lookups, no daily cap</li>
       <li>Nuance explanations: formality level, connotation note, and context guidance for every result</li>
       <li>Writing context modes: Business email, Academic, and Casual</li>
       <li>Full writing history and word collection sync across devices</li>
     </ul>
     <div class="modal-price">$9<span>/month</span></div>
     <div class="modal-actions">
-      <button class="btn-modal-upgrade" onclick="handleUpgradeClick()" aria-label="Upgrade to Pro for $9 per month">Upgrade to Pro — $9/mo</button>
-      <button class="btn-modal-dismiss" onclick="closeUpgradeModal()" aria-label="Continue with free plan">Continue free</button>
+      <button class="btn-modal-upgrade" onclick="handleUpgradeClick()">Upgrade to Pro — $9/mo</button>
+      <button class="btn-modal-dismiss" onclick="closeUpgradeModal()">Continue free</button>
     </div>
   </div>
 </div>
 
-<!-- Toast -->
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-
-<script>
-function __liveOrKept(id){var k=window.__keepEl||(window.__keepEl={});var e=document.getElementById(id);if(e)k[id]=e;return e||k[id]||null}
-
-// N12 retract
-(function () {
-  const nav = document.getElementById('nav');
-  window.addEventListener('scroll', () => nav.classList.toggle('is-retracted', window.scrollY > 80));
-  // Also retract on panel scroll for split-screen layouts
-  document.querySelectorAll('.results-scroll, .compare-scroll, .replace-scroll, .panel-left').forEach(el => {
-    el.addEventListener('scroll', () => nav.classList.toggle('is-retracted', el.scrollTop > 80));
-  });
-}());
-</script>
 
 <script>
 'use strict';
 
-/* ─── Hallmark · macrostructure: Workbench · theme: Garden · nav: N9 ─── */
-
-// ─── Constants ───────────────────────────────────────────────────────────────
 const QUOTA_KEY   = 'syn_quota';
 const QUOTA_LIMIT = 30;
 
-// ─── State ───────────────────────────────────────────────────────────────────
 const state = {
-  word: '',
-  tab: 'synonyms',       // synonyms | similar | antonyms
-  countFilter: 20,
-  scoreThreshold: 0,
-  formalityFilter: 'all',
-  contextMode: false,
-  synonyms: [],
-  antonyms: [],
-  similar: [],
-  contextWords: [],
-  definition: null,
-  loading: false,
+  word: '', tab: 'synonyms', countFilter: 20, scoreThreshold: 0, formalityFilter: 'all',
+  contextMode: false, synonyms: [], antonyms: [], similar: [], contextWords: [], definition: null, loading: false,
 };
 
-let recentSearches = [];     // max 8
-let wordCollection = [];     // saved words
+let recentSearches = [];
+let wordCollection = [];
 let selectedReplaceSpan = null;
 let toastTimer = null;
 
 try { recentSearches = JSON.parse(localStorage.getItem('syn_recent') || '[]'); } catch {}
 try { wordCollection = JSON.parse(localStorage.getItem('syn_collection') || '[]'); } catch {}
 
-// ─── DOM refs ─────────────────────────────────────────────────────────────────
-const wordInput      = document.getElementById('word-input');
-const clearInputBtn  = document.getElementById('clear-input');
-const btnSearch      = document.getElementById('btn-search');
-const scoreSlider    = document.getElementById('score-slider');
-const scoreVal       = document.getElementById('score-val');
-const formalityFilt  = document.getElementById('formality-filter');
-const countFilt      = document.getElementById('count-filter');
-const contextToggle  = document.getElementById('context-toggle');
-const recentEl       = document.getElementById('recent-searches');
-const collectionEl   = document.getElementById('word-collection');
-const resultsEmpty   = __liveOrKept('results-empty');
-const resultsContent = document.getElementById('results-content');
-const defPanel       = document.getElementById('def-panel');
-const resultsGroups  = document.getElementById('results-groups');
-const nuanceSection  = document.getElementById('nuance-section');
-const antonymsSection= document.getElementById('antonyms-section');
-const contextSection = document.getElementById('context-section');
-const compareResults = document.getElementById('compare-results');
-const replaceSynsList= document.getElementById('replace-syns-list');
-const replaceTextarea= document.getElementById('replace-textarea');
-const replaceDisplay = document.getElementById('replace-display');
-const toastEl        = document.getElementById('toast');
+const $ = (id) => document.getElementById(id);
+const wordInput      = $('word-input');
+const clearInputBtn  = $('clear-input');
+const btnSearch      = $('btn-search');
+const scoreSlider    = $('score-slider');
+const scoreVal       = $('score-val');
+const formalityFilt  = $('formality-filter');
+const countFilt      = $('count-filter');
+const contextToggle  = $('context-toggle');
+const recentEl       = $('recent-searches');
+const collectionEl   = $('word-collection');
+const resultsEmpty   = $('results-empty');
+const resultsContent = $('results-content');
+const defPanel       = $('def-panel');
+const graphPanel     = $('graph-panel');
+const resultsGroups  = $('results-groups');
+const nuanceSection  = $('nuance-section');
+const antonymsSection= $('antonyms-section');
+const contextSection = $('context-section');
+const compareResults = $('compare-results');
+const replaceSynsList= $('replace-syns-list');
+const replaceTextarea= $('replace-textarea');
+const replaceDisplay = $('replace-display');
+const toastEl        = $('toast');
 
-// ─── Utilities ────────────────────────────────────────────────────────────────
 const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const escAttr = (s) => String(s ?? '').replace(/'/g,'&#39;').replace(/"/g,'&quot;');
+const escAttr = (s) => String(s ?? '').replace(/\\/g,'\\\\').replace(/'/g,'&#39;').replace(/"/g,'&quot;');
 
 function showToast(msg, type = '') {
   toastEl.textContent = msg;
@@ -1437,17 +473,19 @@ function showToast(msg, type = '') {
 }
 
 function copyToClipboard(text) {
-  navigator.clipboard.writeText(text).then(() => showToast(`Copied "${text}"`)).catch(() => {
-    // fallback
+  const fallback = () => {
     const ta = document.createElement('textarea');
     ta.value = text; ta.style.position = 'fixed'; ta.style.top = '-9999px';
     document.body.appendChild(ta); ta.select();
-    document.execCommand('copy'); document.body.removeChild(ta);
+    try { document.execCommand('copy'); } catch {}
+    document.body.removeChild(ta);
     showToast(`Copied "${text}"`);
-  });
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => showToast(`Copied "${text}"`)).catch(fallback);
+  else fallback();
 }
 
-// ─── Quota management ─────────────────────────────────────────────────────────
+// ── Quota ──
 function getQuota() {
   try {
     const data = JSON.parse(localStorage.getItem(QUOTA_KEY) || '{}');
@@ -1456,72 +494,52 @@ function getQuota() {
     return data;
   } catch { return { date: new Date().toISOString().slice(0, 10), count: 0 }; }
 }
-
 function incrementQuota() {
-  const q = getQuota();
-  q.count += 1;
+  const q = getQuota(); q.count += 1;
   try { localStorage.setItem(QUOTA_KEY, JSON.stringify(q)); } catch {}
   updateQuotaUI();
   return q.count;
 }
-
 function updateQuotaUI() {
   const q = getQuota();
   const remaining = Math.max(0, QUOTA_LIMIT - q.count);
-  const el = document.getElementById('quota-counter');
+  const el = $('quota-counter');
   if (!el) return;
-  el.textContent = `${remaining} of ${QUOTA_LIMIT} lookups left today`;
-  el.className = 'quota-counter' +
-    (remaining <= 5 && remaining > 0 ? ' quota-low' : '') +
-    (remaining === 0 ? ' quota-empty' : '');
+  el.textContent = `${remaining} of ${QUOTA_LIMIT} free lookups left today`;
+  el.className = 'quota-counter' + (remaining <= 5 && remaining > 0 ? ' quota-low' : '') + (remaining === 0 ? ' quota-empty' : '');
 }
 
-// ─── Upgrade modal ────────────────────────────────────────────────────────────
+// ── Upgrade modal ──
 function showUpgradeModal(reason) {
-  const modal = document.getElementById('upgrade-modal');
+  const modal = $('upgrade-modal');
   if (reason === 'daily-limit') {
-    document.getElementById('modal-title-text').textContent = 'Daily limit reached';
-    document.getElementById('modal-sub-text').textContent =
-      `You've used your ${QUOTA_LIMIT} free lookups for today. Upgrade to Pro for unlimited lookups and advanced nuance explanations.`;
+    $('modal-title-text').textContent = 'Daily limit reached';
+    $('modal-sub-text').textContent = `You've used your ${QUOTA_LIMIT} free lookups for today. Upgrade to Pro for unlimited lookups and advanced nuance explanations.`;
   } else {
-    document.getElementById('modal-title-text').textContent = 'Upgrade to Pro';
-    document.getElementById('modal-sub-text').textContent =
-      'Unlock unlimited lookups, richer nuance explanations, and full writing history across devices.';
+    $('modal-title-text').textContent = 'Upgrade to Pro';
+    $('modal-sub-text').textContent = 'Unlock unlimited lookups, richer nuance explanations, and full writing history across devices.';
   }
   modal.classList.add('show');
   document.addEventListener('keydown', onModalKeydown);
 }
+function closeUpgradeModal() { $('upgrade-modal').classList.remove('show'); document.removeEventListener('keydown', onModalKeydown); }
+function onModalKeydown(e) { if (e.key === 'Escape') closeUpgradeModal(); }
+function handleUpgradeClick() { showToast('Pro upgrade coming soon — thank you for your interest!', 'success'); closeUpgradeModal(); }
 
-function closeUpgradeModal() {
-  document.getElementById('upgrade-modal').classList.remove('show');
-  document.removeEventListener('keydown', onModalKeydown);
-}
-
-function onModalKeydown(e) {
-  if (e.key === 'Escape') closeUpgradeModal();
-}
-
-function handleUpgradeClick() {
-  showToast('Pro upgrade coming soon — thank you for your interest!', 'success');
-  closeUpgradeModal();
-}
-
-// ─── Nuance generation ────────────────────────────────────────────────────────
-const FORMAL_SUFFIXES = ['tion', 'sion', 'ance', 'ence', 'ment', 'ical', 'ative', 'ize', 'ise', 'ious', 'uous', 'ility'];
-
+// ── Nuance ──
+const FORMAL_SUFFIXES = ['tion','sion','ance','ence','ment','ical','ative','ize','ise','ious','uous','ility'];
 function detectFormality(wordObj) {
   const w = (wordObj.word || '').toLowerCase();
   const tags = wordObj.tags || [];
-  if (tags.includes('slang'))    return 'slang';
+  if (tags.includes('slang')) return 'slang';
   if (tags.includes('informal')) return 'informal';
-  if (tags.includes('formal'))   return 'formal';
+  if (tags.includes('formal')) return 'formal';
   if (tags.includes('rare') || tags.includes('archaic')) return 'formal';
   if (FORMAL_SUFFIXES.some(s => w.endsWith(s))) return 'formal';
   if (w.length <= 3) return 'informal';
   if (w.length >= 11) return 'formal';
   return 'neutral';
 }
-
 function generateNuance(wordObj, searchedWord, rank) {
   const formality = detectFormality(wordObj);
   const fmtMap = {
@@ -1532,22 +550,14 @@ function generateNuance(wordObj, searchedWord, rank) {
   };
   const cfg = fmtMap[formality];
   let note;
-  if (rank === 0) {
-    note = `The closest match — generally interchangeable with "${searchedWord}" across most writing contexts.`;
-  } else if (formality === 'formal') {
-    note = `More elevated register than "${searchedWord}". Preferred in business correspondence, academic writing, and official documents.`;
-  } else if (formality === 'slang') {
-    note = `Colloquial tone. Avoid in professional emails or academic work; natural in informal speech and social media.`;
-  } else if (formality === 'informal') {
-    note = `Conversational alternative to "${searchedWord}". Works well in blogs, casual email, and everyday writing.`;
-  } else {
-    note = `Similar meaning with a slightly different nuance. Appropriate across most registers — verify fit in high-stakes writing.`;
-  }
+  if (rank === 0) note = `The closest match — generally interchangeable with "${searchedWord}" across most writing contexts.`;
+  else if (formality === 'formal') note = `More elevated register than "${searchedWord}". Preferred in business correspondence, academic writing, and official documents.`;
+  else if (formality === 'slang') note = `Colloquial tone. Avoid in professional emails or academic work; natural in informal speech and social media.`;
+  else if (formality === 'informal') note = `Conversational alternative to "${searchedWord}". Works well in blogs, casual email, and everyday writing.`;
+  else note = `Similar meaning with a slightly different nuance. Appropriate across most registers — verify fit in high-stakes writing.`;
   return { formality, label: cfg.label, contexts: cfg.contexts, note };
 }
-
 function renderNuanceCards(words, searchedWord) {
-  if (!nuanceSection) return;
   const top3 = words.slice(0, 3);
   if (!top3.length) { nuanceSection.innerHTML = ''; return; }
   const cardsHtml = top3.map((w, i) => {
@@ -1555,28 +565,22 @@ function renderNuanceCards(words, searchedWord) {
     return `
       <div class="nuance-card">
         <div class="nuance-card-top">
-          <span class="nuance-word">${esc(w.word)}</span>
+          <span><span class="nuance-num">${i + 1}</span><span class="nuance-word">${esc(w.word)}</span></span>
           <span class="nuance-formality-badge ${n.formality}">${n.label}</span>
         </div>
         <div class="nuance-note">${esc(n.note)}</div>
-        <div class="nuance-contexts">
-          ${n.contexts.map(c => `<span class="nuance-ctx-chip">${esc(c)}</span>`).join('')}
-        </div>
-        <button class="btn-nuance-use" onclick="chipClick('${escAttr(w.word)}')" aria-label="Look up ${esc(w.word)} for more synonyms">Use this word</button>
+        <div class="nuance-contexts">Fits: ${n.contexts.map(esc).join(', ')}</div>
+        <button class="btn-nuance-use" onclick="chipClick('${escAttr(w.word)}')">Look up “${esc(w.word)}”</button>
       </div>`;
   }).join('');
   nuanceSection.innerHTML = `
-    <div class="nuance-section">
-      <div class="nuance-hdr">
-        <span class="nuance-lbl">Top 3 — Nuance Guide</span>
-        <span class="nuance-hdr-line" aria-hidden="true"></span>
-        <span class="nuance-badge">Context-aware</span>
-      </div>
+    <section class="nuance-section">
+      <div class="nuance-hdr"><h2 class="nuance-lbl">Usage notes</h2><span class="nuance-badge">the three closest choices, compared</span></div>
       <div class="nuance-cards">${cardsHtml}</div>
-    </div>`;
+    </section>`;
 }
 
-// ─── Datamuse API ────────────────────────────────────────────────────────────
+// ── Datamuse API ──
 async function fetchWords(params) {
   const url = 'https://api.datamuse.com/words?' + new URLSearchParams(params);
   const res = await fetch(url);
@@ -1586,20 +590,11 @@ async function fetchWords(params) {
 
 async function lookupWord(word) {
   if (!word || state.loading) return;
-
-  // Input validation
-  if (word.length > 80 || !/^[a-zA-Z][a-zA-Z' -]*$/.test(word)) {
-    showError('Please enter a valid English word (letters only).');
-    return;
-  }
-
-  // Quota check
+  if (word.length > 80 || !/^[a-zA-Z][a-zA-Z' -]*$/.test(word)) { showError('Please enter a valid English word (letters only).'); return; }
   const quota = getQuota();
-  if (quota.count >= QUOTA_LIMIT) {
-    showUpgradeModal('daily-limit');
-    return;
-  }
+  if (quota.count >= QUOTA_LIMIT) { showUpgradeModal('daily-limit'); return; }
 
+  switchMainView('results');
   state.word = word;
   state.loading = true;
   btnSearch.disabled = true;
@@ -1610,21 +605,16 @@ async function lookupWord(word) {
     const [synRes, antRes, mlRes, defRes] = await Promise.allSettled([
       fetchWords({ rel_syn: word, max: 50, md: 'dp' }),
       fetchWords({ rel_ant: word, max: 20 }),
-      fetchWords({ ml: word, max: 40, md: 'd' }),
+      fetchWords({ ml: word, max: 40, md: 'dp' }),
       fetchWords({ sp: word, md: 'd', max: 1 }),
     ]);
-
-    state.synonyms  = synRes.status === 'fulfilled'  ? synRes.value  : [];
-    state.antonyms  = antRes.status === 'fulfilled'  ? antRes.value  : [];
-    state.similar   = mlRes.status === 'fulfilled'   ? mlRes.value   : [];
+    if ([synRes, antRes, mlRes, defRes].every(r => r.status === 'rejected')) throw new Error('Could not reach the word service. Check your connection and try again.');
+    state.synonyms   = synRes.status === 'fulfilled' ? synRes.value : [];
+    state.antonyms   = antRes.status === 'fulfilled' ? antRes.value : [];
+    state.similar    = mlRes.status === 'fulfilled'  ? mlRes.value  : [];
     state.definition = (defRes.status === 'fulfilled' && defRes.value.length) ? defRes.value[0] : null;
     state.contextWords = [];
-
-    // If context mode is on, fetch context words
-    if (state.contextMode) {
-      await fetchContextWords(word);
-    }
-
+    if (state.contextMode) await fetchContextWords(word);
     incrementQuota();
     addToRecent(word);
     renderResults();
@@ -1638,44 +628,35 @@ async function lookupWord(word) {
 }
 
 async function fetchContextWords(word) {
-  // Try adjectives for noun and nouns for adjective
   const [jjbRes, jjaRes] = await Promise.allSettled([
     fetchWords({ rel_jjb: word, max: 15 }),
     fetchWords({ rel_jja: word, max: 15 }),
   ]);
   const jjb = jjbRes.status === 'fulfilled' ? jjbRes.value : [];
   const jja = jjaRes.status === 'fulfilled' ? jjaRes.value : [];
-  state.contextWords = [
-    ...jjb.map(w => ({ ...w, _ctx: 'adjective' })),
-    ...jja.map(w => ({ ...w, _ctx: 'noun' })),
-  ];
+  state.contextWords = [...jjb.map(w => ({ ...w, _ctx: 'adjective' })), ...jja.map(w => ({ ...w, _ctx: 'noun' }))];
 }
 
-// ─── Parsing helpers ──────────────────────────────────────────────────────────
+// ── Parsing ──
+function splitDef(raw) {
+  const tabIdx = raw.indexOf('\t');
+  return tabIdx === -1 ? { pos: '', text: raw } : { pos: raw.slice(0, tabIdx), text: raw.slice(tabIdx + 1) };
+}
 function parseDef(wordEntry) {
   if (!wordEntry || !wordEntry.defs || !wordEntry.defs.length) return null;
-  const raw = wordEntry.defs[0];
-  const tabIdx = raw.indexOf('\t');
-  if (tabIdx === -1) return { pos: '', text: raw };
-  const pos = raw.slice(0, tabIdx);
-  const text = raw.slice(tabIdx + 1);
-  return { pos, text };
+  return splitDef(wordEntry.defs[0]);
 }
-
 const POS_LABELS = { n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb', prep: 'preposition', conj: 'conjunction', u: 'general' };
 function posLabel(p) { return POS_LABELS[p] || p; }
-
-function normalizeScore(score) {
-  // Datamuse scores range 0–100000+, normalize to 0–100
-  return Math.min(100, Math.round((score / 150000) * 100));
+function normalizeScore(score) { return Math.min(100, Math.round((score / 150000) * 100)); }
+// Visual weight: relative to the strongest word in the same list; rank order when the API gives no scores.
+let visMap = new WeakMap();
+function setVis(list) {
+  const maxS = Math.max(0, ...list.map(w => w.score || 0));
+  list.forEach((w, i) => visMap.set(w, maxS > 0 ? Math.round(((w.score || 0) / maxS) * 100) : Math.round(100 * (1 - i / Math.max(list.length, 1)))));
 }
-
-function scoreColor(norm) {
-  if (norm >= 60) return 'oklch(50% 0.16 52)';    // green-ish accent
-  if (norm >= 30) return 'oklch(62% 0.15 72)';     // amber
-  return 'var(--color-border)';
-}
-
+function visScore(w) { return visMap.has(w) ? visMap.get(w) : 50; }
+function scoreClass(norm) { return norm >= 60 ? 's-hi' : norm >= 30 ? 's-mid' : 's-lo'; }
 function getFormalityTag(wordObj) {
   const tags = wordObj.tags || [];
   if (tags.includes('slang')) return 'slang';
@@ -1683,233 +664,195 @@ function getFormalityTag(wordObj) {
   if (tags.includes('formal')) return 'formal';
   return null;
 }
-
 function getInterestingTags(wordObj) {
-  const tags = wordObj.tags || [];
   const keep = ['slang', 'informal', 'formal', 'rare', 'archaic', 'vulgar'];
-  return tags.filter(t => keep.includes(t));
+  return (wordObj.tags || []).filter(t => keep.includes(t));
+}
+function wordPos(w) {
+  const tags = w.tags || [];
+  const p = ['adj', 'n', 'v', 'adv'].find(t => tags.includes(t));
+  if (p) return p;
+  if (w.defs && w.defs.length) { const d = splitDef(w.defs[0]).pos; if (d) return d; }
+  return 'other';
+}
+function glossFor(pos) {
+  const defs = (state.definition && state.definition.defs) || [];
+  const hit = defs.map(splitDef).find(d => d.pos === pos);
+  return hit ? hit.text : '';
 }
 
-// ─── Filtering ────────────────────────────────────────────────────────────────
 function filterWords(words) {
   let out = words;
-
-  // Formality filter
-  if (state.formalityFilter !== 'all') {
-    out = out.filter(w => {
-      const tag = getFormalityTag(w);
-      return tag === state.formalityFilter;
-    });
-  }
-
-  // Score threshold
-  if (state.scoreThreshold > 0) {
-    out = out.filter(w => normalizeScore(w.score || 0) >= state.scoreThreshold);
-  }
-
-  // Count filter
-  if (state.countFilter !== 'all') {
-    out = out.slice(0, Number(state.countFilter));
-  }
-
+  if (state.formalityFilter !== 'all') out = out.filter(w => getFormalityTag(w) === state.formalityFilter);
+  if (state.scoreThreshold > 0) out = out.filter(w => normalizeScore(w.score || 0) >= state.scoreThreshold);
+  if (state.countFilter !== 'all') out = out.slice(0, Number(state.countFilter));
   return out;
 }
 
-// ─── Rendering ────────────────────────────────────────────────────────────────
+// ── Rendering ──
 function showLoading() {
   resultsEmpty.style.display = 'none';
   resultsContent.style.display = 'flex';
-  defPanel.innerHTML = '';
-  if (nuanceSection) nuanceSection.innerHTML = '';
-  resultsGroups.innerHTML = `<div class="main-empty" style="flex:1"><div class="spinner" aria-label="Loading"></div></div>`;
-  antonymsSection.innerHTML = '';
-  contextSection.innerHTML = '';
+  defPanel.innerHTML = `<div class="skel" aria-label="Loading"><i></i><i></i><i></i><i></i><i></i></div>`;
+  graphPanel.innerHTML = ''; nuanceSection.innerHTML = ''; resultsGroups.innerHTML = '';
+  antonymsSection.innerHTML = ''; contextSection.innerHTML = '';
 }
-
 function showError(msg) {
   resultsEmpty.style.display = 'none';
   resultsContent.style.display = 'flex';
-  defPanel.innerHTML = '';
-  if (nuanceSection) nuanceSection.innerHTML = '';
-  resultsGroups.innerHTML = `<div style="padding:var(--space-4);background:var(--color-err-bg);border:1px solid var(--color-err-border);border-radius:var(--radius-md);font-size:var(--text-sm);color:var(--color-danger)">Error: ${esc(msg)}</div>`;
-  antonymsSection.innerHTML = '';
-  contextSection.innerHTML = '';
+  defPanel.innerHTML = ''; graphPanel.innerHTML = ''; nuanceSection.innerHTML = '';
+  resultsGroups.innerHTML = `<div class="err-box" role="alert">${esc(msg)}</div>`;
+  antonymsSection.innerHTML = ''; contextSection.innerHTML = '';
+}
+
+function currentWords() {
+  return state.tab === 'synonyms' ? state.synonyms : state.tab === 'antonyms' ? state.antonyms : state.similar;
 }
 
 function renderResults() {
   resultsEmpty.style.display = 'none';
   resultsContent.style.display = 'flex';
-
-  // Definition panel
   renderDefPanel();
-
-  // Main words based on tab
-  const tab = state.tab;
-  let words = tab === 'synonyms' ? state.synonyms
-            : tab === 'antonyms' ? state.antonyms
-            : state.similar;
-
-  const filtered = filterWords(words);
-
-  // Nuance guide cards (synonyms tab only, top 3)
-  if (tab === 'synonyms' && filtered.length) {
-    renderNuanceCards(filtered, state.word);
-  } else if (nuanceSection) {
-    nuanceSection.innerHTML = '';
-  }
-
-  renderWordGroups(filtered, tab === 'antonyms');
-
-  // Antonyms section (always shown below synonyms when in synonyms tab)
-  if (tab === 'synonyms' && state.antonyms.length) {
-    const filteredAnts = filterWords(state.antonyms);
-    renderAntonymsSection(filteredAnts);
-  } else {
-    antonymsSection.innerHTML = '';
-  }
-
-  // Context words
-  if (state.contextMode && state.contextWords.length) {
-    renderContextSection();
-  } else {
-    contextSection.innerHTML = '';
-  }
+  const filtered = filterWords(currentWords());
+  const ants = state.tab === 'synonyms' ? filterWords(state.antonyms) : [];
+  visMap = new WeakMap(); setVis(filtered); setVis(ants); setVis(state.contextWords);
+  renderGraph(filtered, ants);
+  if (state.tab === 'synonyms' && filtered.length) renderNuanceCards(filtered, state.word);
+  else nuanceSection.innerHTML = '';
+  renderWordGroups(filtered, state.tab === 'antonyms');
+  if (state.tab === 'synonyms' && ants.length) renderAntonymsSection(ants);
+  else antonymsSection.innerHTML = '';
+  if (state.contextMode && state.contextWords.length) renderContextSection();
+  else contextSection.innerHTML = '';
 }
 
 function renderDefPanel() {
   const def = parseDef(state.definition);
   const isSaved = wordCollection.includes(state.word);
-  if (!def) {
-    defPanel.innerHTML = `
-      <div class="def-panel">
-        <div class="def-word-display">${esc(state.word)}</div>
-        <div class="def-body">
-          <div class="def-text">No definition found.</div>
-        </div>
-        <button class="btn-save-word${isSaved ? ' saved' : ''}" onclick="toggleSaveWord('${escAttr(state.word)}')" aria-label="Save word to collection">
-          ${isSaved ? '✓ Saved' : '+ Save'}
-        </button>
-      </div>`;
-    return;
-  }
-
   defPanel.innerHTML = `
-    <div class="def-panel">
-      <div class="def-word-display">${esc(state.word)}</div>
+    <div class="entry-head">
+      <h1 class="def-word-display">${esc(state.word)}</h1>
       <div class="def-body">
-        ${def.pos ? `<div class="pos-badge">${esc(posLabel(def.pos))}</div>` : ''}
-        <div class="def-text">${esc(def.text)}</div>
+        ${def && def.pos ? `<div class="pos-badge">${esc(posLabel(def.pos))}</div>` : ''}
+        <div class="def-text">${def ? esc(def.text) : 'No definition found.'}</div>
       </div>
-      <button class="btn-save-word${isSaved ? ' saved' : ''}" id="save-word-btn" onclick="toggleSaveWord('${escAttr(state.word)}')" aria-label="Save word to collection">
-        ${isSaved ? '✓ Saved' : '+ Save'}
-      </button>
+      <button class="btn-save-word${isSaved ? ' saved' : ''}" id="save-word-btn" onclick="toggleSaveWord('${escAttr(state.word)}')">${isSaved ? '✓ Saved' : '+ Save word'}</button>
     </div>`;
 }
 
+// Word graph: the headword in the middle, closest alternatives around it.
+function renderGraph(words, ants) {
+  const syn = words.slice(0, 8);
+  const an = ants.slice(0, 3);
+  if (!syn.length && !an.length) { graphPanel.innerHTML = ''; return; }
+  const narrow = (graphPanel.clientWidth || 700) < 560;
+  const W = narrow ? 400 : 720, H = narrow ? 380 : 340;
+  const cx = W / 2, cy = H / 2;
+  const rx = narrow ? 105 : 270, ry = narrow ? 150 : 125;
+  const nodes = [...syn.map(w => ({ w, kind: state.tab === 'antonyms' ? 'ant' : 'syn' })), ...an.map(w => ({ w, kind: 'ant' }))];
+  const n = nodes.length;
+  const centreR = Math.max(34, Math.min(58, 14 + state.word.length * 5));
+  const centreFont = Math.max(14, Math.min(22, 220 / Math.max(state.word.length, 1)));
+  let edges = '', dots = '';
+  nodes.forEach((node, i) => {
+    const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
+    const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
+    const norm = visScore(node.w);
+    const sw = (1 + norm / 28).toFixed(1);
+    const fs = Math.round((narrow ? 14 : 15) + norm / (narrow ? 25 : 14));
+    const anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : (Math.cos(a) > 0 ? 'start' : 'end');
+    const tx = x + (anchor === 'start' ? 10 : anchor === 'end' ? -10 : 0);
+    const ty = y + (Math.sin(a) < -0.8 ? -12 : Math.sin(a) > 0.8 ? 22 : 5);
+    const cls = node.kind === 'ant' ? ' ant' : '';
+    const delay = `style="animation-delay:${i * 45}ms"`;
+    edges += `<line class="g-edge${cls}" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke-width="${sw}" ${delay}/>`;
+    dots += `<g class="g-node${cls}" tabindex="0" role="button" data-word="${esc(node.w.word)}" aria-label="Look up ${esc(node.w.word)}" ${delay}>
+      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"/>
+      <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${fs}" font-weight="${norm >= 60 ? 600 : 400}">${esc(node.w.word)}</text></g>`;
+  });
+  graphPanel.innerHTML = `
+    <figure class="graph-wrap">
+      <svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Word map of ${esc(state.word)}">
+        ${edges}
+        <g class="g-center"><circle cx="${cx}" cy="${cy}" r="${centreR}"/><text x="${cx}" y="${cy + centreFont / 3}" text-anchor="middle" font-size="${centreFont.toFixed(0)}">${esc(state.word)}</text></g>
+        ${dots}
+      </svg>
+      <figcaption class="graph-caption"><span><i></i>${state.tab === 'similar' ? 'similar meaning' : state.tab === 'antonyms' ? '' : 'synonym'}</span>${an.length || state.tab === 'antonyms' ? '<span><i class="ant"></i>opposite</span>' : ''}<span>Thicker line = closer fit. Click a word to follow it.</span></figcaption>
+    </figure>`;
+}
+graphPanel.addEventListener('click', e => { const g = e.target.closest('.g-node'); if (g) chipClick(g.dataset.word); });
+graphPanel.addEventListener('keydown', e => {
+  const g = e.target.closest('.g-node');
+  if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); chipClick(g.dataset.word); }
+});
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (state.word && !state.loading && graphPanel.innerHTML) renderGraph(filterWords(currentWords()), state.tab === 'synonyms' ? filterWords(state.antonyms) : []); }, 200);
+});
+
+// Senses: words grouped by part of speech, each with the headword's gloss for that sense.
 function renderWordGroups(words, isAntonyms = false) {
   if (!words.length) {
-    resultsGroups.innerHTML = `<div style="padding:var(--space-4);font-size:var(--text-sm);color:var(--color-ink-muted)">No results found${state.formalityFilter !== 'all' ? ' for this formality filter' : ''}. Try adjusting your filters.</div>`;
+    resultsGroups.innerHTML = `<p class="note">No results found${state.formalityFilter !== 'all' ? ' for this register' : ''}. Try loosening the filters on the right.</p>`;
     return;
   }
-
-  // Group: best (top 10), good (11-30), more (rest)
-  const best = words.slice(0, 10);
-  const good = words.slice(10, 30);
-  const more = words.slice(30);
-
-  let html = '';
-
-  if (best.length) html += buildGroup('Best matches', best, isAntonyms);
-  if (good.length) html += buildGroup('Good matches', good, isAntonyms);
-  if (more.length) html += buildGroup('More options', more, isAntonyms);
-
-  resultsGroups.innerHTML = html;
+  const groups = new Map();
+  words.forEach(w => {
+    const p = isAntonyms ? 'opp' : wordPos(w);
+    if (!groups.has(p)) groups.set(p, []);
+    groups.get(p).push(w);
+  });
+  const order = [...groups.entries()].sort((a, b) => (a[0] === 'other') - (b[0] === 'other') || b[1].length - a[1].length);
+  const title = state.tab === 'synonyms' ? 'Synonyms by sense' : state.tab === 'similar' ? 'Similar meanings by sense' : 'Opposites';
+  resultsGroups.innerHTML = `
+    <section>
+      <div class="group-header"><h2 class="group-label">${title}</h2><span class="group-count">${words.length} words · bold = closest fit</span></div>
+      <div class="senses">${order.map(([pos, list], i) => buildGroup(pos, list, isAntonyms, i + 1)).join('')}</div>
+    </section>`;
 }
 
-function buildGroup(label, words, isAntonyms) {
-  const chips = words.map(w => buildWordChip(w, isAntonyms)).join('');
-  const antClass = isAntonyms ? ' ant-group' : '';
+function buildGroup(pos, words, isAntonyms, n) {
+  const label = pos === 'opp' ? 'opposite in meaning' : pos === 'other' ? 'other uses' : posLabel(pos);
+  const head = parseDef(state.definition);
+  let gloss = pos === 'opp' || pos === 'other' ? '' : glossFor(pos);
+  if (head && gloss === head.text) gloss = 'the sense defined above';
   return `
-    <div class="results-group${antClass}">
-      <div class="group-header">
-        <span class="group-label">${esc(label)}</span>
-        <span class="group-line" aria-hidden="true"></span>
-        <span class="group-count">${words.length}</span>
-      </div>
-      <div class="words-grid" role="list">
-        ${chips}
-      </div>
+    <div class="sense results-group${isAntonyms ? ' ant-group' : ''}">
+      <span class="sense-n" aria-hidden="true">${n}</span>
+      <div class="sense-head"><span class="sense-pos">${esc(label)}</span>${gloss ? `<span class="sense-gloss">${esc(gloss)}</span>` : ''}<span class="sense-count">${words.length}</span></div>
+      <div class="words-grid" role="list">${words.map(w => buildWordChip(w, isAntonyms)).join('')}</div>
     </div>`;
 }
 
 function buildWordChip(w, isAntonym = false) {
   const norm = normalizeScore(w.score || 0);
-  const color = scoreColor(norm);
-  const highScore = norm >= 60;
-  const interestingTags = getInterestingTags(w);
-  const tagsHtml = interestingTags.length
-    ? `<span class="chip-tags">${interestingTags.slice(0, 2).map(t => esc(t)).join(' · ')}</span>`
-    : '';
-  const antClass = isAntonym ? ' ant' : '';
-  const highClass = highScore && !isAntonym ? ' high-score' : '';
-
-  return `<div class="word-chip${antClass}${highClass}" role="listitem" title="Score: ${w.score || 0}" onclick="chipClick('${escAttr(w.word)}')">
-    <span class="score-dot" style="background:${color}" aria-hidden="true"></span>
-    <span>${esc(w.word)}</span>
-    ${tagsHtml}
-    <span class="chip-actions" role="group" aria-label="Word actions">
-      <button class="chip-action-btn" onclick="event.stopPropagation();copyToClipboard('${escAttr(w.word)}')" aria-label="Copy ${esc(w.word)}">Copy</button>
-      <button class="chip-action-btn save-btn" onclick="event.stopPropagation();saveWordToCollection('${escAttr(w.word)}')" aria-label="Save ${esc(w.word)}">Save</button>
-    </span>
-  </div>`;
+  const vis = visScore(w);
+  const tags = getInterestingTags(w);
+  const tagsHtml = tags.length ? `<span class="w-tag">${tags.slice(0, 2).map(esc).join(', ')}</span>` : '';
+  return `<span class="w word-chip ${scoreClass(vis)}${isAntonym ? ' ant' : ''}" role="listitem"><button class="w-btn" title="Fit ${norm}/100 — click to look up" onclick="chipClick('${escAttr(w.word)}')">${esc(w.word)}</button>${tagsHtml}<span class="w-acts"><button class="chip-action-btn copy-btn" onclick="copyToClipboard('${escAttr(w.word)}')" aria-label="Copy ${esc(w.word)}">copy</button><button class="chip-action-btn save-btn" onclick="saveWordToCollection('${escAttr(w.word)}')" aria-label="Save ${esc(w.word)}">+</button></span></span>`;
 }
 
 function renderAntonymsSection(ants) {
-  if (!ants.length) { antonymsSection.innerHTML = ''; return; }
-  const chips = ants.map(w => buildWordChip(w, true)).join('');
   antonymsSection.innerHTML = `
-    <div class="results-group ant-group" style="animation:fadeUp 0.22s ease">
-      <div class="group-header">
-        <span class="group-label">Antonyms</span>
-        <span class="group-line" aria-hidden="true"></span>
-        <span class="group-count" style="background:var(--color-ant-badge-bg);border:1px solid var(--color-ant-badge-br);border-radius:var(--radius-sm);padding:1px 8px;font-size:10px;font-weight:700;color:var(--color-ant-badge-txt)">${ants.length}</span>
-      </div>
-      <div class="words-grid" role="list">${chips}</div>
-    </div>`;
+    <section>
+      <div class="group-header"><h2 class="group-label">Opposites</h2><span class="group-count">${ants.length}</span></div>
+      <div class="senses">${buildGroup('opp', ants, true, '↔')}</div>
+    </section>`;
 }
 
 function renderContextSection() {
   const adjs = state.contextWords.filter(w => w._ctx === 'adjective');
   const nouns = state.contextWords.filter(w => w._ctx === 'noun');
-  let html = '';
-
-  if (adjs.length) {
-    const chips = adjs.map(w => buildWordChip(w)).join('');
-    html += `
-      <div class="results-group" style="animation:fadeUp 0.22s ease">
-        <div class="group-header">
-          <span class="group-label">Describing adjectives</span>
-          <span class="group-line"></span>
-          <span class="group-count">${adjs.length}</span>
-        </div>
-        <div class="words-grid" role="list">${chips}</div>
-      </div>`;
-  }
-
-  if (nouns.length) {
-    const chips = nouns.map(w => buildWordChip(w)).join('');
-    html += `
-      <div class="results-group" style="animation:fadeUp 0.22s ease">
-        <div class="group-header">
-          <span class="group-label">Related nouns</span>
-          <span class="group-line"></span>
-          <span class="group-count">${nouns.length}</span>
-        </div>
-        <div class="words-grid" role="list">${chips}</div>
-      </div>`;
-  }
-
-  contextSection.innerHTML = html;
+  const block = (label, list) => `
+    <div class="sense results-group"><span class="sense-n" aria-hidden="true">·</span>
+      <div class="sense-head"><span class="sense-pos">${label}</span><span class="sense-count">${list.length}</span></div>
+      <div class="words-grid" role="list">${list.map(w => buildWordChip(w)).join('')}</div></div>`;
+  contextSection.innerHTML = `
+    <section>
+      <div class="group-header"><h2 class="group-label">Words that go with “${esc(state.word)}”</h2></div>
+      <div class="senses">${adjs.length ? block('adjectives that describe it', adjs) : ''}${nouns.length ? block('nouns it describes', nouns) : ''}</div>
+    </section>`;
 }
 
 function chipClick(word) {
@@ -1918,92 +861,48 @@ function chipClick(word) {
   showToast(`Looking up "${word}"…`);
 }
 
-// ─── Word collection ──────────────────────────────────────────────────────────
+// ── Collection ──
 function toggleSaveWord(word) {
-  if (wordCollection.includes(word)) {
-    wordCollection = wordCollection.filter(w => w !== word);
-    showToast(`"${word}" removed from collection`);
-  } else {
-    wordCollection = [word, ...wordCollection];
-    showToast(`"${word}" saved to collection`, 'success');
-  }
-  saveCollection();
-  renderCollection();
-  // Refresh the save button in the def panel
-  const btn = document.getElementById('save-word-btn');
-  if (btn) {
-    const isSaved = wordCollection.includes(word);
-    btn.className = 'btn-save-word' + (isSaved ? ' saved' : '');
-    btn.textContent = isSaved ? '✓ Saved' : '+ Save';
-  }
+  if (wordCollection.includes(word)) { wordCollection = wordCollection.filter(w => w !== word); showToast(`"${word}" removed from collection`); }
+  else { wordCollection = [word, ...wordCollection]; showToast(`"${word}" saved to collection`, 'success'); }
+  saveCollection(); renderCollection();
+  const btn = $('save-word-btn');
+  if (btn) { const s = wordCollection.includes(word); btn.className = 'btn-save-word' + (s ? ' saved' : ''); btn.textContent = s ? '✓ Saved' : '+ Save word'; }
 }
-
 function saveWordToCollection(word) {
-  if (!wordCollection.includes(word)) {
-    wordCollection = [word, ...wordCollection];
-    saveCollection();
-    renderCollection();
-    showToast(`"${word}" saved to collection`, 'success');
-  } else {
-    showToast(`"${word}" already in collection`);
-  }
+  if (!wordCollection.includes(word)) { wordCollection = [word, ...wordCollection]; saveCollection(); renderCollection(); showToast(`"${word}" saved to collection`, 'success'); }
+  else showToast(`"${word}" already in collection`);
 }
-
-function saveCollection() {
-  try { localStorage.setItem('syn_collection', JSON.stringify(wordCollection)); } catch {}
-}
-
+function saveCollection() { try { localStorage.setItem('syn_collection', JSON.stringify(wordCollection)); } catch {} }
 function renderCollection() {
-  if (!wordCollection.length) {
-    collectionEl.innerHTML = '<span class="empty-sidebar">Saved words appear here</span>';
-    return;
-  }
+  if (!wordCollection.length) { collectionEl.innerHTML = '<span class="empty-sidebar">Saved words appear here</span>'; return; }
   collectionEl.innerHTML = wordCollection.map(w => `
-    <div class="chip" onclick="chipClick('${escAttr(w)}')" aria-label="Look up ${esc(w)}">
-      ${esc(w)}
-      <button class="chip-remove" onclick="event.stopPropagation();removeFromCollection('${escAttr(w)}')" aria-label="Remove ${esc(w)}">✕</button>
-    </div>`).join('');
+    <span class="chip" role="button" tabindex="0" onclick="chipClick('${escAttr(w)}')" onkeydown="if(event.key==='Enter')chipClick('${escAttr(w)}')">${esc(w)}<button class="chip-remove" onclick="event.stopPropagation();removeFromCollection('${escAttr(w)}')" aria-label="Remove ${esc(w)}">✕</button></span>`).join('');
 }
+function removeFromCollection(word) { wordCollection = wordCollection.filter(w => w !== word); saveCollection(); renderCollection(); showToast(`"${word}" removed`); }
 
-function removeFromCollection(word) {
-  wordCollection = wordCollection.filter(w => w !== word);
-  saveCollection();
-  renderCollection();
-  showToast(`"${word}" removed`);
-}
-
-// ─── Recent searches ──────────────────────────────────────────────────────────
+// ── Recent ──
 function addToRecent(word) {
   recentSearches = [word, ...recentSearches.filter(w => w !== word)].slice(0, 8);
   try { localStorage.setItem('syn_recent', JSON.stringify(recentSearches)); } catch {}
   renderRecent();
 }
-
 function renderRecent() {
-  if (!recentSearches.length) {
-    recentEl.innerHTML = '<span class="empty-sidebar">No recent searches</span>';
-    return;
-  }
-  recentEl.innerHTML = recentSearches.map(w => `
-    <div class="chip" onclick="chipClick('${escAttr(w)}')" aria-label="Search again for ${esc(w)}">${esc(w)}</div>`
-  ).join('');
+  if (!recentSearches.length) { recentEl.innerHTML = '<span class="empty-sidebar">No recent searches</span>'; return; }
+  recentEl.innerHTML = recentSearches.map(w => `<button class="chip" onclick="chipClick('${escAttr(w)}')">${esc(w)}</button>`).join('');
 }
 
-// ─── View tabs ────────────────────────────────────────────────────────────────
+// ── Views ──
 function switchMainView(view) {
   document.querySelectorAll('.main-tab').forEach(btn => {
     const active = btn.dataset.view === view;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', active);
   });
-  document.querySelectorAll('.results-view, .compare-view, .replace-view').forEach(el => {
-    el.classList.remove('active');
-  });
-  const target = document.getElementById('view-' + view);
+  document.querySelectorAll('.results-view, .compare-view, .replace-view').forEach(el => el.classList.remove('active'));
+  const target = $('view-' + view);
   if (target) target.classList.add('active');
 }
-
-// ─── Result type tabs ─────────────────────────────────────────────────────────
 function switchTab(tab) {
   state.tab = tab;
   document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -2011,169 +910,102 @@ function switchTab(tab) {
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', active);
   });
-  if (state.word) renderResults();
+  if (state.word && !state.loading) renderResults();
 }
 
-// ─── Compare feature ──────────────────────────────────────────────────────────
+// ── Compare ──
 async function doCompare() {
-  const wordA = document.getElementById('compare-word-a').value.trim().toLowerCase();
-  const wordB = document.getElementById('compare-word-b').value.trim().toLowerCase();
+  const wordA = $('compare-word-a').value.trim().toLowerCase();
+  const wordB = $('compare-word-b').value.trim().toLowerCase();
   if (!wordA || !wordB) { showToast('Enter two words to compare', 'error'); return; }
-
-  compareResults.innerHTML = `<div class="main-empty" style="padding:var(--space-8)"><div class="spinner"></div></div>`;
-
-  const [resA, resB] = await Promise.allSettled([
-    fetchWords({ rel_syn: wordA, max: 50 }),
-    fetchWords({ rel_syn: wordB, max: 50 }),
-  ]);
-
+  compareResults.innerHTML = `<div class="note"><span class="spinner"></span></div>`;
+  const [resA, resB] = await Promise.allSettled([fetchWords({ rel_syn: wordA, max: 50 }), fetchWords({ rel_syn: wordB, max: 50 })]);
+  if (resA.status === 'rejected' && resB.status === 'rejected') { compareResults.innerHTML = `<div class="err-box" role="alert">Could not reach the word service.</div>`; return; }
   const synsA = resA.status === 'fulfilled' ? resA.value.map(w => w.word) : [];
   const synsB = resB.status === 'fulfilled' ? resB.value.map(w => w.word) : [];
   const shared = synsA.filter(w => synsB.includes(w));
-
   const chipHtml = (words) => words.length
-    ? words.map(w => `<div class="chip" onclick="chipClick('${escAttr(w)}')" style="cursor:pointer">${esc(w)}</div>`).join('')
-    : '<span style="font-size:var(--text-xs);color:var(--color-ink-muted)">None found</span>';
-
+    ? words.map(w => `<button class="chip" onclick="chipClick('${escAttr(w)}')">${esc(w)}</button>`).join('')
+    : '<span class="empty-sidebar">None found</span>';
   compareResults.innerHTML = `
     <div class="compare-results">
-      <div>
-        <div class="compare-col-title">${esc(wordA)}</div>
-        <div class="chip-list">${chipHtml(synsA.slice(0, 20))}</div>
-      </div>
-      <div class="compare-shared">
-        <div class="shared-label">Shared (${shared.length})</div>
-        <div class="chip-list">${chipHtml(shared)}</div>
-      </div>
-      <div>
-        <div class="compare-col-title">${esc(wordB)}</div>
-        <div class="chip-list">${chipHtml(synsB.slice(0, 20))}</div>
-      </div>
+      <div><div class="compare-col-title">Only “${esc(wordA)}”</div><div class="chip-list">${chipHtml(synsA.filter(w => !shared.includes(w)).slice(0, 20))}</div></div>
+      <div class="compare-shared"><div class="shared-label">Shared by both (${shared.length})</div><div class="chip-list">${chipHtml(shared)}</div></div>
+      <div><div class="compare-col-title">Only “${esc(wordB)}”</div><div class="chip-list">${chipHtml(synsB.filter(w => !shared.includes(w)).slice(0, 20))}</div></div>
     </div>`;
 }
 
-// ─── Writing assistant / Replace feature ─────────────────────────────────────
+// ── Rewrite ──
 function tokenizeText() {
   const text = replaceTextarea.value;
   if (!text.trim()) { showToast('Paste some text first', 'error'); return; }
   const tokens = text.split(/(\s+|[^\w'-]+)/);
   let html = '';
   tokens.forEach(token => {
-    if (/^[\w'-]+$/.test(token) && token.length > 1) {
-      html += `<span class="clickable-word" tabindex="0" role="button" aria-label="Look up ${esc(token)}">${esc(token)}</span>`;
-    } else {
-      html += esc(token);
-    }
+    if (/^[\w'-]+$/.test(token) && token.length > 1) html += `<span class="clickable-word" tabindex="0" role="button" aria-label="Look up ${esc(token)}">${esc(token)}</span>`;
+    else html += esc(token);
   });
   replaceDisplay.innerHTML = html;
   attachReplaceHandlers();
   showToast('Click any word to see synonyms');
 }
-
 function attachReplaceHandlers() {
   replaceDisplay.querySelectorAll('.clickable-word').forEach(span => {
     span.addEventListener('click', onReplaceWordClick);
-    span.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onReplaceWordClick.call(span, e); }
-    });
+    span.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onReplaceWordClick.call(span, e); } });
   });
 }
-
 async function onReplaceWordClick(e) {
   const span = e.currentTarget || this;
   const word = span.textContent.trim().toLowerCase().replace(/[^a-z'-]/g, '');
   if (!word || word.length < 2) return;
-
-  // Deselect previous
   replaceDisplay.querySelectorAll('.clickable-word').forEach(s => s.classList.remove('selected'));
   span.classList.add('selected');
   selectedReplaceSpan = span;
-
-  replaceSynsList.innerHTML = `<div class="main-empty" style="padding:var(--space-4)"><div class="spinner" style="width:24px;height:24px;border-width:2px"></div></div>`;
-
+  replaceSynsList.innerHTML = `<div class="note"><span class="spinner"></span></div>`;
   try {
     const syns = await fetchWords({ rel_syn: word, max: 20 });
-    if (!syns.length) {
-      replaceSynsList.innerHTML = `<div style="font-size:var(--text-xs);color:var(--color-ink-muted);padding:var(--space-2) 0">No synonyms found for "${esc(word)}"</div>`;
-      return;
-    }
-    replaceSynsList.innerHTML = `
-      <div class="replace-syn-list" role="list">
-        ${syns.slice(0, 15).map(w => `
-          <div class="replace-syn-item" role="listitem">
-            <span class="replace-syn-word">${esc(w.word)}</span>
-            <button class="btn-replace-word" onclick="replaceSelectedWord('${escAttr(w.word)}')" aria-label="Replace with ${esc(w.word)}">↩ Use</button>
-          </div>`).join('')}
-      </div>`;
+    if (!syns.length) { replaceSynsList.innerHTML = `<p class="note">No synonyms found for “${esc(word)}”.</p>`; return; }
+    replaceSynsList.innerHTML = `<div class="replace-syn-list" role="list">${syns.slice(0, 15).map(w => `
+      <div class="replace-syn-item" role="listitem"><span class="replace-syn-word">${esc(w.word)}</span>
+      <button class="btn-replace-word" onclick="replaceSelectedWord('${escAttr(w.word)}')" aria-label="Replace with ${esc(w.word)}">Use ↩</button></div>`).join('')}</div>`;
   } catch {
-    replaceSynsList.innerHTML = `<div style="font-size:var(--text-xs);color:var(--color-danger)">Error fetching synonyms</div>`;
+    replaceSynsList.innerHTML = `<div class="err-box" role="alert">Error fetching synonyms</div>`;
   }
 }
-
 function replaceSelectedWord(replacement) {
   if (!selectedReplaceSpan) return;
   const original = selectedReplaceSpan.textContent;
   let rep = replacement;
-  // Preserve capitalisation
-  if (original.length && original[0] === original[0].toUpperCase() && original[0] !== original[0].toLowerCase()) {
-    rep = rep[0].toUpperCase() + rep.slice(1);
-  }
+  if (original.length && original[0] === original[0].toUpperCase() && original[0] !== original[0].toLowerCase()) rep = rep[0].toUpperCase() + rep.slice(1);
   selectedReplaceSpan.textContent = rep;
   selectedReplaceSpan.classList.remove('selected');
   selectedReplaceSpan = null;
-  replaceSynsList.innerHTML = `<div style="font-size:var(--text-xs);color:var(--color-ink-muted);padding:var(--space-2) 0">Click a word in the text to see its synonyms here</div>`;
+  replaceSynsList.innerHTML = `<p class="note">Click a word in your text to see alternatives here.</p>`;
   showToast(`Replaced with "${rep}"`, 'success');
 }
 
-// ─── Event wiring ─────────────────────────────────────────────────────────────
-// Word input
+// ── Wiring ──
 wordInput.addEventListener('keydown', e => { if (e.key === 'Enter') lookupWord(wordInput.value.trim().toLowerCase()); });
 clearInputBtn.addEventListener('click', () => { wordInput.value = ''; wordInput.focus(); });
 btnSearch.addEventListener('click', () => lookupWord(wordInput.value.trim().toLowerCase()));
-
-// Result type tabs
-document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-});
-
-// Main view tabs
-document.querySelectorAll('.main-tab').forEach(btn => {
-  btn.addEventListener('click', () => switchMainView(btn.dataset.view));
-});
-
-// Filters — re-render on change
-scoreSlider.addEventListener('input', () => {
-  state.scoreThreshold = Number(scoreSlider.value);
-  scoreVal.textContent = scoreSlider.value;
-  if (state.word) renderResults();
-});
-formalityFilt.addEventListener('change', () => {
-  state.formalityFilter = formalityFilt.value;
-  if (state.word) renderResults();
-});
-countFilt.addEventListener('change', () => {
-  state.countFilter = countFilt.value === 'all' ? 'all' : Number(countFilt.value);
-  if (state.word) renderResults();
-});
+document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+document.querySelectorAll('.main-tab').forEach(btn => btn.addEventListener('click', () => switchMainView(btn.dataset.view)));
+scoreSlider.addEventListener('input', () => { state.scoreThreshold = Number(scoreSlider.value); scoreVal.textContent = scoreSlider.value; if (state.word && !state.loading) renderResults(); });
+formalityFilt.addEventListener('change', () => { state.formalityFilter = formalityFilt.value; if (state.word && !state.loading) renderResults(); });
+countFilt.addEventListener('change', () => { state.countFilter = countFilt.value === 'all' ? 'all' : Number(countFilt.value); if (state.word && !state.loading) renderResults(); });
 contextToggle.addEventListener('change', async () => {
   state.contextMode = contextToggle.checked;
-  if (state.word) {
-    if (state.contextMode && !state.contextWords.length) {
-      await fetchContextWords(state.word);
-    }
+  if (state.word && !state.loading) {
+    if (state.contextMode && !state.contextWords.length) await fetchContextWords(state.word);
     renderResults();
   }
 });
+$('btn-compare').addEventListener('click', doCompare);
+$('compare-word-a').addEventListener('keydown', e => { if (e.key === 'Enter') doCompare(); });
+$('compare-word-b').addEventListener('keydown', e => { if (e.key === 'Enter') doCompare(); });
+$('btn-tokenize').addEventListener('click', tokenizeText);
 
-// Compare
-document.getElementById('btn-compare').addEventListener('click', doCompare);
-document.getElementById('compare-word-a').addEventListener('keydown', e => { if (e.key === 'Enter') doCompare(); });
-document.getElementById('compare-word-b').addEventListener('keydown', e => { if (e.key === 'Enter') doCompare(); });
-
-// Tokenize
-document.getElementById('btn-tokenize').addEventListener('click', tokenizeText);
-
-// ─── Init ─────────────────────────────────────────────────────────────────────
 renderRecent();
 renderCollection();
 updateQuotaUI();

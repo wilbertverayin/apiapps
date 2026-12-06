@@ -1,1044 +1,369 @@
 <!DOCTYPE html>
-<html lang="en">
+<html data-base-theme="light" data-default-theme="light" lang="en">
 <head>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VATwatch — EU VAT Rate Compliance Monitor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <style>
-/* Hallmark · macrostructure: Workbench · nav: N5 */
-
-/* ── Local tokens ── */
-:root {
-  --table-row-hover-bg: var(--color-paper-3);
-  --table-row-expanded-bg: var(--color-accent-bg);
-  --bar-fill-orange-color: var(--color-warn);
-  --color-success-bg: oklch(60% 0.20 155 / 0.10);
-  --color-overlay: oklch(0% 0 0 / 0.32);
-}
-
-/* ── Reset ── */
+/* VATwatch · an official register of EU VAT rates, set like an accountant's ledger */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { height: 100%; overflow-x: clip; }
+html { overflow-x: clip; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body {
-  height: 100%;
   overflow-x: clip;
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-body);
   font-size: var(--text-base);
-  line-height: 1.5;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums lining-nums;
   -webkit-font-smoothing: antialiased;
 }
-img, svg { display: block; max-width: 100%; }
-a { color: inherit; text-decoration: none; }
+button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-/* ── N5 floating pill ── */
-.pill-nav {
-  position: fixed;
-  top: var(--space-4);
-  right: var(--space-6);
-  z-index: 200;
-  height: 40px;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  padding: 0 var(--space-4);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  box-shadow: 0 2px 8px var(--color-shadow-card);
-}
-.pill-wordmark {
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  white-space: nowrap;
-}
-.pill-wordmark span { color: var(--color-accent); }
-.pill-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--color-border);
-  flex-shrink: 0;
-}
-.pill-back {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  transition: color 0.15s var(--ease-out);
-}
-.pill-back:hover { color: var(--color-ink); }
-.pill-back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
+.page { max-width: 1240px; margin: 0 auto; padding: 0 var(--space-8); }
 
-/* ── App shell: Workbench — full viewport ── */
-.app-shell {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  height: 100vh;
-  overflow: hidden;
-}
-
-/* ── Sidebar ── */
-.sidebar {
-  border-right: 2px solid var(--color-border);
-  background: var(--color-paper-2);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.sidebar-brand {
-  padding: var(--space-4) var(--space-4) var(--space-3);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-.sidebar-brand span { color: var(--color-accent); }
-
-.sidebar-section {
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-.sidebar-section-head {
-  padding: var(--space-3) var(--space-4);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.sidebar-section-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-}
-.sidebar-body {
-  padding: var(--space-3) var(--space-4);
-}
-
-/* VAT Validator */
-.input-row {
-  display: flex;
-  gap: var(--space-2);
-  align-items: stretch;
-}
-.input-field {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
-}
-.input-field:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-bg);
-}
-.input-field::placeholder { color: var(--color-ink-muted); }
-.btn-sm {
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border: none;
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: opacity 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
-  white-space: nowrap;
-}
-.btn-sm:hover { opacity: 0.85; }
-.btn-sm:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-sm:active { opacity: 0.7; }
-.btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
-.vat-result {
-  margin-top: var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background: var(--color-paper);
-  font-size: var(--text-xs);
-  line-height: 1.6;
-  display: none;
-}
-.vat-result.visible { display: block; }
-.vat-result-name {
-  font-weight: 600;
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  margin-bottom: var(--space-1);
-}
-.vat-result-address {
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-2);
-}
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px var(--space-2);
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-.badge-valid   { background: var(--color-accent-bg); color: var(--color-success); }
-.badge-invalid { background: var(--color-danger-subtle); color: var(--color-danger); }
-.badge-unknown { background: var(--color-warn-subtle); color: var(--color-warn); }
-.badge-oss     { background: var(--color-accent-bg); color: var(--color-accent); }
-
-/* Country list */
-.country-list {
-  overflow-y: auto;
-  flex: 1;
-  padding: var(--space-1) 0;
-  min-height: 0;
-}
-.country-list-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  cursor: pointer;
-  border-left: 2px solid transparent;
-  transition: background 0.1s var(--ease-out), border-color 0.1s var(--ease-out);
+/* ── Masthead: gazette style ── */
+.masthead { padding: 64px 0 0; }
+.mast-top {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2) var(--space-6);
+  padding-bottom: var(--space-2);
   font-size: var(--text-sm);
   color: var(--color-ink-muted);
 }
-.country-list-item:hover {
-  background: var(--color-paper-3);
-  color: var(--color-ink);
-}
-.country-list-item:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-}
-.country-list-item:active { background: var(--color-paper-3); }
-.country-list-item.active {
-  background: var(--color-paper-3);
-  border-left-color: var(--color-accent);
-  color: var(--color-ink);
-}
-.country-list-flag { font-size: 16px; line-height: 1; }
-.country-list-rate {
-  margin-left: auto;
-  font-weight: 600;
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-.rate-low  { color: var(--color-success); }
-.rate-mid  { color: var(--color-warn); }
-.rate-high { color: var(--color-warn); }
-
-/* Sidebar filters */
-.filter-group {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-.select-field {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out);
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23808080' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right var(--space-3) center;
-  padding-right: var(--space-8);
-}
-.select-field:focus { outline: none; border-color: var(--color-accent); }
-.select-field:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* Toggle: B2B / B2C */
-.toggle-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.toggle-btn {
-  flex: 1;
-  padding: var(--space-2);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
+.mast-title-row { border-top: 3px double var(--color-ink); border-bottom: 1px solid var(--color-ink); padding: var(--space-4) 0 var(--space-3); display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+.mast-title { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.1rem, 4.5vw, 3.4rem); line-height: 1; letter-spacing: -0.02em; }
+.mast-title em { font-weight: 400; font-style: italic; color: var(--color-accent); }
+.mast-sub { font-family: var(--font-display); font-style: italic; font-size: var(--text-md); color: var(--color-ink-muted); }
+.status-stamp {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: 4px 12px;
+  border: 1.5px solid var(--color-ledger);
   border-radius: var(--radius-sm);
-  font-family: var(--font-body);
+  color: var(--color-ledger);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: all 0.15s var(--ease-out);
-  text-align: center;
+  letter-spacing: 0.04em;
+  transform: rotate(-1.5deg);
 }
-.toggle-btn:hover { background: var(--color-paper-3); color: var(--color-ink); }
-.toggle-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.toggle-btn:active { opacity: 0.8; }
-.toggle-btn.active {
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border-color: var(--color-accent);
-}
+.ts-loading { color: var(--color-ink-muted); }
 
-/* Alert toggles per country */
-.alert-hint {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  padding: var(--space-2) var(--space-4);
-  flex-shrink: 0;
-  line-height: 1.5;
-}
+/* ── Layout: register + margin ── */
+.folio { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-10); padding-top: var(--space-8); align-items: start; }
+.margin { position: sticky; top: var(--space-6); display: flex; flex-direction: column; gap: var(--space-8); }
 
-/* ── Hamburger (mobile) ── */
-.btn-hamburger {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
+.section-num { font-family: var(--font-display); font-style: italic; font-size: var(--text-md); color: var(--color-accent); }
+.section-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-xl); line-height: 1.1; letter-spacing: -0.01em; }
+.section-sub { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.section-head-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+
+/* Controls line */
+.register-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); padding: var(--space-3) 0; border-top: 1px solid var(--color-ink); }
+.control { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.control-label { color: var(--color-ink-muted); }
+.select-field, .input-field {
+  padding: 7px 10px;
   background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background 0.15s var(--ease-out);
-}
-.btn-hamburger:hover { background: var(--color-paper-3); }
-.btn-hamburger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-hamburger svg { pointer-events: none; }
-
-/* ── Main panel ── */
-.main {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--color-paper);
-}
-
-.main-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-paper-2);
-  flex-shrink: 0;
-}
-.main-breadcrumb {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.main-breadcrumb strong {
-  color: var(--color-ink);
-  font-weight: 600;
-}
-.main-breadcrumb-sep { color: var(--color-border); }
-.main-refresh-ts {
-  margin-left: auto;
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-3);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.main-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-6) var(--space-8);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-}
-
-/* Section headers */
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-4);
-}
-.section-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 400;
-  font-style: normal;
-  letter-spacing: -0.015em;
-  color: var(--color-ink);
-}
-.section-sub {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
-/* ── VAT Rate Table ── */
-.rate-table-wrap {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-.rate-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.rate-table thead { background: var(--color-paper-2); }
-.rate-table th {
-  padding: var(--space-2) var(--space-4);
-  text-align: left;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  border-bottom: 1px solid var(--color-border);
-}
-.rate-table th.right { text-align: right; }
-.rate-table td {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-  font-size: var(--text-sm);
-}
-.rate-table tbody tr:last-child td { border-bottom: none; }
-.rate-table tbody tr {
-  cursor: pointer;
-  transition: background 0.1s var(--ease-out);
-}
-.rate-table tbody tr:hover { background: var(--table-row-hover-bg); }
-.rate-table tbody tr.expanded { background: var(--table-row-expanded-bg); }
-
-.country-cell {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.country-flag-lg { font-size: 20px; line-height: 1; }
-.country-name { font-weight: 600; color: var(--color-ink); }
-.country-code {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: 1px;
-}
-
-.rate-num {
-  font-size: var(--text-base);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  display: inline-block;
-  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border-2);
   border-radius: var(--radius-sm);
-  text-align: center;
-}
-.rate-green  { background: var(--color-accent-bg); color: var(--color-success); }
-.rate-amber  { background: var(--color-warn-subtle); color: var(--color-warn); }
-.rate-orange { background: var(--color-warn-subtle); color: var(--color-warn); }
-
-.rate-sm {
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink-muted);
-}
-.rate-cell { text-align: right; }
-.td-center { text-align: center; }
-
-/* Expand row */
-.expand-row td {
-  padding: 0;
-  background: var(--color-paper-2);
-  border-bottom: 1px solid var(--color-border);
-}
-.expand-content {
-  display: none;
-  padding: var(--space-4) var(--space-6);
-  animation: expand-in 0.18s var(--ease-out);
-}
-.expand-content.open { display: block; }
-@keyframes expand-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.expand-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-4);
-  margin-bottom: var(--space-3);
-}
-.expand-item { display: flex; flex-direction: column; gap: 2px; }
-.expand-label {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--color-ink-muted);
-}
-.expand-value {
   font-size: var(--text-sm);
-  color: var(--color-ink);
-  font-weight: 500;
 }
-.expand-note {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.6;
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-3);
-  margin-top: var(--space-1);
-}
-.alert-toggle-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-.alert-toggle-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-.btn-alert-toggle {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: 2px var(--space-3);
-  border-radius: 20px;
-  border: 1px solid var(--color-border);
-  background: var(--color-paper);
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  transition: all 0.15s var(--ease-out);
-}
-.btn-alert-toggle:hover { background: var(--color-paper-3); }
-.btn-alert-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-alert-toggle:active { opacity: 0.8; }
-.btn-alert-toggle.on {
-  background: var(--color-accent);
-  color: var(--color-paper);
-  border-color: var(--color-accent);
-}
+.select-field:hover, .input-field:hover { border-color: var(--color-ink-muted); }
+.input-field { width: 100%; min-width: 0; }
+.input-field:focus, .select-field:focus { outline: 2px solid var(--color-focus); outline-offset: 0; }
+.toggle-row { display: inline-flex; border: 1px solid var(--color-border-2); border-radius: var(--radius-sm); overflow: hidden; }
+.toggle-btn { padding: 6px 14px; background: var(--color-paper-2); border: none; cursor: pointer; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-muted); }
+.toggle-btn + .toggle-btn { border-left: 1px solid var(--color-border-2); }
+.toggle-btn.active { background: var(--color-ink); color: var(--color-paper); }
 
-/* ── Bar Chart ── */
-.bar-chart {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.bar-row {
-  display: grid;
-  grid-template-columns: 140px 1fr 40px;
-  align-items: center;
-  gap: var(--space-3);
-  font-size: var(--text-xs);
-}
-.bar-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bar-track {
-  height: 8px;
-  background: var(--color-paper-2);
-  border-radius: 4px;
-  overflow: hidden;
-}
-.bar-fill {
-  height: 100%;
-  border-radius: 4px;
-  transition: width 0.4s var(--ease-out);
-}
-.bar-fill-green  { background: var(--color-success); }
-.bar-fill-amber  { background: var(--color-warn); }
-.bar-fill-orange { background: var(--bar-fill-orange-color); }
-.bar-value {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink);
-  text-align: right;
-}
-
-/* ── Digital Services Calculator ── */
-.calc-panel {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-}
-.calc-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr auto;
-  gap: var(--space-4);
-  align-items: end;
-  margin-bottom: var(--space-6);
-}
-.field-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  display: block;
-  margin-bottom: var(--space-2);
-}
-.calc-result {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
-  display: none;
-}
-.calc-result.visible { display: block; }
-.calc-result-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1fr;
-  gap: var(--space-4);
-}
-.calc-stat { display: flex; flex-direction: column; gap: 4px; }
-.calc-stat-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-.calc-stat-value {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  font-style: normal;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-}
-.calc-oss-note {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: var(--space-3);
-  line-height: 1.6;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
-/* ── Timeline ── */
-.timeline {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  position: relative;
-  padding-left: var(--space-8);
-}
-.timeline::before {
-  content: '';
-  position: absolute;
-  left: 12px;
-  top: 6px;
-  bottom: 6px;
-  width: 1px;
-  background: var(--color-border);
-}
-.timeline-item {
-  position: relative;
-  padding-bottom: var(--space-6);
-}
-.timeline-item:last-child { padding-bottom: 0; }
-.timeline-dot {
-  position: absolute;
-  left: calc(-1 * var(--space-8) + 8px);
-  top: 5px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  border: 2px solid var(--color-paper);
-  box-shadow: 0 0 0 1px var(--color-border);
-}
-.timeline-date {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-weight: 600;
-  margin-bottom: 2px;
-}
-.timeline-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  margin-bottom: 2px;
-}
-.timeline-desc {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  line-height: 1.6;
-}
-
-/* ── Toast ── */
-.toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-  pointer-events: none;
-}
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error { background: var(--color-danger); }
-
-/* ── Misc ── */
-.oss-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 20px;
-  background: var(--color-accent-bg);
-  color: var(--color-accent);
-}
-.no-data { color: var(--color-ink-muted); font-size: var(--text-xs); }
-.badge-yes { background: var(--color-success-bg); color: var(--color-success); }
-
-/* ── Section head actions ── */
-.section-head-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-/* ── Export buttons ── */
 .btn-export {
-  padding: var(--space-1) var(--space-3);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--color-ink);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
   cursor: pointer;
-  transition: background 0.15s var(--ease-out), color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
+}
+.btn-export:hover { background: var(--color-ink); color: var(--color-paper); }
+.btn-sm {
+  padding: 8px 14px;
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--dur-fast);
+}
+.btn-sm:hover:not(:disabled) { background: var(--color-accent-hover); }
+.btn-sm:disabled { opacity: 0.6; cursor: progress; }
+
+/* Thumb index (jump to country) */
+.thumb-index { display: flex; flex-wrap: wrap; gap: 2px; padding: var(--space-2) 0 var(--space-3); }
+.country-list-item {
+  min-width: 2.6em;
+  padding: 3px 6px;
+  background: var(--color-paper-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
+  cursor: pointer;
+  color: var(--color-ink);
+  transition: background var(--dur-fast), transform var(--dur-fast);
+}
+.country-list-item:hover { background: var(--color-ledger-bg); transform: translateY(-2px); }
+.country-list-item.active { background: var(--color-ink); color: var(--color-paper); }
+
+/* ── The register (ledger table) ── */
+.rate-table-wrap { overflow-x: auto; background: var(--color-paper-2); box-shadow: 0 1px 0 var(--color-border), 0 12px 30px -24px var(--color-shadow); }
+.rate-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.rate-table thead th {
+  position: sticky; top: 0;
+  background: var(--color-paper-2);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  text-align: left;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  border-bottom: 3px double var(--color-ink);
   white-space: nowrap;
 }
-.btn-export:hover { background: var(--color-paper-3); color: var(--color-ink); border-color: var(--color-border-2); }
-.btn-export:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-export:active { opacity: 0.7; }
+.rate-table th.right, .rate-table td.rate-cell { text-align: right; }
+.rate-table th.td-center, .rate-table td.td-center { text-align: center; }
+.rate-table tbody tr:not(.expand-row) td { padding: 9px var(--space-3); border-bottom: 1px solid var(--color-rule); vertical-align: middle; }
+.rate-table tbody tr:not(.expand-row) { cursor: pointer; transition: background var(--dur-fast); }
+.rate-table tbody tr:not(.expand-row):hover { background: var(--color-ledger-bg); }
+.rate-table tbody tr.expanded { background: var(--color-accent-subtle); }
+.rate-table tbody tr.is-open { background: var(--color-ledger-bg); }
+.rate-table td:first-child, .rate-table th:first-child { padding-left: var(--space-4); }
+.rate-table td:last-child, .rate-table th:last-child { padding-right: var(--space-4); }
+.country-cell { display: flex; align-items: baseline; gap: var(--space-3); }
+.country-code { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-ink-muted); min-width: 2.2em; }
+.country-name { font-weight: 600; }
+.chev { display: inline-block; margin-left: 6px; color: var(--color-faint); transition: transform var(--dur-base) var(--ease-out); }
+tr.is-open .chev { transform: rotate(90deg); }
+.rate-num { font-family: var(--font-display); font-weight: 700; font-size: var(--text-md); }
+.rate-sm { display: inline-block; min-width: 3.2em; text-align: right; }
+.rate-green { color: var(--rate-low); }
+.rate-amber { color: var(--rate-mid); }
+.rate-orange { color: var(--rate-high); }
+.no-data { color: var(--color-faint); }
+.oss-badge { font-family: var(--font-mono); font-size: var(--text-xs); padding: 1px 6px; border: 1px solid var(--color-ledger); color: var(--color-ledger); border-radius: var(--radius-sm); }
+.oss-badge.badge-yes { border-color: var(--color-border-2); color: var(--color-ink); }
 
-/* ── Rate diff viewer ── */
-.diff-list { display: flex; flex-direction: column; gap: var(--space-3); }
-.diff-card {
-  display: grid;
-  grid-template-columns: 160px 1fr auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-paper-2);
-}
-.diff-country { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; color: var(--color-ink); font-size: var(--text-sm); }
-.diff-country-sub { font-size: var(--text-xs); font-weight: 400; color: var(--color-ink-muted); margin-top: 1px; }
-.diff-change { display: flex; align-items: center; gap: var(--space-3); font-variant-numeric: tabular-nums; font-size: var(--text-sm); }
-.diff-field { font-size: var(--text-xs); color: var(--color-ink-muted); }
-.diff-old { color: var(--color-ink-muted); text-decoration: line-through; }
-.diff-arrow { color: var(--color-border-2); font-size: var(--text-base); }
-.diff-new-up     { color: var(--color-danger);  font-weight: 700; }
-.diff-new-down   { color: var(--color-success); font-weight: 700; }
-.diff-new-reform { color: var(--color-warn);    font-weight: 700; }
-.diff-meta { font-size: var(--text-xs); color: var(--color-ink-muted); text-align: right; white-space: nowrap; }
-.diff-date { font-weight: 600; font-family: var(--font-mono); }
-.diff-reason { line-height: 1.5; margin-top: 2px; max-width: 220px; }
+.expand-row td { padding: 0; border-bottom: 1px solid var(--color-rule); }
+.expand-content { display: none; padding: var(--space-4) var(--space-4) var(--space-5) calc(var(--space-4) + 2.2em + var(--space-3)); background: var(--color-ledger-bg); }
+.expand-content.open { display: block; animation: unfold 0.24s var(--ease-out); }
+@keyframes unfold { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.expand-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2) var(--space-6); }
+.expand-item { display: flex; justify-content: space-between; gap: var(--space-2); border-bottom: 1px dotted var(--color-border-2); padding: 2px 0; }
+.expand-label { color: var(--color-ink-muted); }
+.expand-value { font-weight: 600; white-space: nowrap; }
+.expand-note { margin-top: var(--space-3); font-family: var(--font-display); font-style: italic; font-size: var(--text-base); max-width: 60ch; }
+.alert-toggle-row { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); font-size: var(--text-sm); }
+.btn-alert-toggle { padding: 3px 14px; background: var(--color-paper-2); border: 1px solid var(--color-border-2); border-radius: 999px; font-weight: 700; font-size: var(--text-xs); cursor: pointer; }
+.btn-alert-toggle.on { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
 
-/* ── Rate validity calendar ── */
-.cal-year-group { margin-bottom: var(--space-6); }
-.cal-year-label {
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  font-weight: 600;
-  font-style: normal;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  padding-bottom: var(--space-2);
-}
-.cal-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--space-3);
-}
-.cal-item {
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-paper-2);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.cal-item-head { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
-.cal-item-date { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent); }
-.cal-item-rates { font-size: var(--text-xs); color: var(--color-ink-muted); margin-top: var(--space-1); line-height: 1.6; }
-
-/* ── Email alert section ── */
-.email-alert-section {
-  border-top: 1px solid var(--color-border);
-  padding: var(--space-3) var(--space-4);
-  flex-shrink: 0;
-}
-.email-alert-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  margin-bottom: var(--space-2);
-  display: block;
-}
-.email-status {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: var(--space-2);
-  line-height: 1.5;
-  min-height: 1.5em;
-}
+/* ── Margin: slips ── */
+.slip { padding: var(--space-5); background: var(--color-paper-2); border-top: 3px solid var(--color-ink); box-shadow: 0 1px 0 var(--color-border); }
+.slip-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-lg); line-height: 1.15; margin-bottom: var(--space-1); }
+.slip-desc { font-size: var(--text-sm); color: var(--color-ink-muted); margin-bottom: var(--space-3); }
+.input-row { display: flex; gap: var(--space-2); }
+.vat-result { display: none; position: relative; margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px dashed var(--color-border-2); }
+.vat-result.visible { display: block; animation: unfold 0.24s var(--ease-out); }
+.vat-result-name { font-weight: 700; }
+.vat-result-address { font-size: var(--text-sm); color: var(--color-ink-muted); white-space: pre-line; margin-bottom: var(--space-2); }
+.badge { display: inline-block; padding: 3px 12px; border: 2px solid currentColor; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.08em; text-transform: uppercase; transform: rotate(-2deg); }
+.badge:empty { display: none; }
+.badge-valid { color: var(--color-success); }
+.badge-invalid { color: var(--color-danger); }
+.badge-unknown { color: var(--color-warn); }
+.alert-hint { font-size: var(--text-sm); color: var(--color-ink-muted); margin-bottom: var(--space-3); }
+.email-status { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--color-ink-muted); }
 .email-status.on { color: var(--color-success); }
 
-/* ── Fetch loading spinner ── */
-.ts-loading::before {
-  content: '';
-  display: inline-block;
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  border: 1.5px solid var(--color-border-2);
-  border-top-color: var(--color-accent);
-  animation: spin 0.7s linear infinite;
-  vertical-align: middle;
-  margin-right: var(--space-2);
-}
-@keyframes spin { to { transform: rotate(360deg); } }
+/* ── Schedules below ── */
+.schedules { padding: var(--space-12) 0; display: flex; flex-direction: column; gap: var(--space-12); }
+.schedule { border-top: 1px solid var(--color-ink); padding-top: var(--space-5); }
 
-/* ── Mobile (≤ 768px) ── */
-@media (max-width: 768px) {
-  html, body { overflow-x: clip; height: auto; }
-  .app-shell {
-    grid-template-columns: 1fr;
-    height: auto;
-    overflow: visible;
-  }
-  .sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    width: 280px;
-    z-index: 150;
-    transform: translateX(-100%);
-    transition: transform 0.25s var(--ease-out);
-    box-shadow: 4px 0 24px var(--color-shadow);
-  }
-  .sidebar.open {
-    transform: translateX(0);
-  }
-  .sidebar-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 140;
-    background: var(--color-overlay);
-  }
-  .sidebar-overlay.open { display: block; }
-  .main {
-    height: 100vh;
-    overflow: hidden;
-  }
-  .btn-hamburger { display: flex; }
-  .country-list { max-height: none; }
-  .calc-grid { grid-template-columns: 1fr 1fr; }
-  .calc-result-grid { grid-template-columns: 1fr 1fr; }
-  .bar-row { grid-template-columns: 100px 1fr 36px; }
-  .main-refresh-ts { display: none; }
-  .rate-table th:nth-child(n+4) { display: none; }
-  .rate-table td:nth-child(n+4) { display: none; }
-  .pill-nav { top: var(--space-3); right: var(--space-3); }
-  .diff-card { grid-template-columns: 1fr; gap: var(--space-2); }
-  .diff-meta { text-align: left; }
-  .cal-grid { grid-template-columns: 1fr 1fr; }
-  .section-head-actions { gap: var(--space-2); }
+/* Bar chart as a ledger column */
+.bar-chart { columns: 2; column-gap: var(--space-10); }
+.bar-row { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 3.5rem; align-items: center; gap: var(--space-3); padding: 4px 0; border-bottom: 1px solid var(--color-rule-faint); break-inside: avoid; font-size: var(--text-sm); }
+.bar-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-label .code { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-ink-muted); margin-right: var(--space-2); }
+.bar-track { height: 8px; background: var(--color-paper-3); }
+.bar-fill { height: 100%; transform-origin: left; animation: grow 0.6s var(--ease-out) both; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: none; } }
+.bar-fill-green { background: var(--bar-low); }
+.bar-fill-amber { background: var(--bar-mid); }
+.bar-fill-orange { background: var(--bar-high); }
+.bar-value { text-align: right; font-weight: 700; }
+
+/* Calculator as an invoice computation */
+.calc-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-10); align-items: start; }
+.calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: end; }
+.calc-grid .wide { grid-column: 1 / -1; }
+.field-label { display: block; font-size: var(--text-sm); font-weight: 600; margin-bottom: 4px; }
+.calc-grid .select-field, .calc-grid .input-field { width: 100%; padding: 9px 10px; font-size: var(--text-base); }
+.calc-hint { grid-column: 1 / -1; font-size: var(--text-sm); color: var(--color-ink-muted); }
+.invoice { padding: var(--space-6); background: var(--color-paper-2); box-shadow: 0 1px 0 var(--color-border), 0 12px 30px -24px var(--color-shadow); }
+.invoice-title { font-family: var(--font-display); font-style: italic; color: var(--color-ink-muted); margin-bottom: var(--space-3); }
+.calc-result-grid { display: flex; flex-direction: column; }
+.calc-stat { display: flex; justify-content: space-between; align-items: baseline; padding: var(--space-2) 0; border-bottom: 1px solid var(--color-rule); }
+.calc-stat-label { color: var(--color-ink-muted); }
+.calc-stat-value { font-weight: 600; font-size: var(--text-md); }
+.calc-stat.total { border-bottom: 3px double var(--color-ink); }
+.calc-stat.total .calc-stat-label { color: var(--color-ink); font-weight: 700; }
+.calc-stat.total .calc-stat-value { font-family: var(--font-display); font-weight: 700; font-size: var(--text-xl); }
+.calc-oss-note { margin-top: var(--space-4); font-family: var(--font-display); font-style: italic; line-height: 1.5; }
+.calc-oss-note:empty { display: none; }
+.calc-result:not(.visible) .calc-stat-value { color: var(--color-faint); }
+
+/* Gazette notices (timeline) */
+.notices { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-10); }
+.timeline { columns: 1; }
+.timeline-item { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0 var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-rule); }
+.timeline-date { grid-row: span 3; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent); padding-top: 3px; }
+.timeline-country { font-size: var(--text-xs); font-weight: 700; color: var(--color-ink-muted); }
+.timeline-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-base); }
+.timeline-desc { font-size: var(--text-sm); color: var(--color-ink-muted); }
+
+/* Amendments ledger (diff) */
+.diff-list { display: flex; flex-direction: column; }
+.diff-card { display: grid; grid-template-columns: 8rem minmax(0, 1fr) 4.5rem; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-rule); align-items: baseline; }
+.diff-country { font-weight: 600; font-size: var(--text-sm); }
+.diff-country-sub { font-weight: 400; color: var(--color-ink-muted); font-size: var(--text-xs); }
+.diff-change { display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--text-md); }
+.diff-old { text-decoration: line-through; text-decoration-color: var(--color-accent); color: var(--color-ink-muted); }
+.diff-arrow { color: var(--color-faint); }
+.diff-new-up { font-weight: 700; color: var(--rate-high); }
+.diff-new-down { font-weight: 700; color: var(--rate-low); }
+.diff-new-reform { font-weight: 700; color: var(--color-ledger); }
+.diff-reason { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.diff-date { font-family: var(--font-mono); font-size: var(--text-xs); text-align: right; color: var(--color-ink-muted); }
+
+/* Validity calendar */
+.cal-year-group { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4) 0; border-bottom: 1px solid var(--color-rule); }
+.cal-year-label { font-family: var(--font-display); font-weight: 700; font-size: var(--text-xl); line-height: 1; color: var(--color-ink); }
+.cal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3) var(--space-6); }
+.cal-item-head { font-weight: 600; }
+.cal-item-head .code { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-ink-muted); margin-right: var(--space-2); }
+.cal-item-date { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-accent); }
+.cal-item-rates { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.cal-item-rates strong { color: var(--color-ink); }
+
+.colophon { padding: var(--space-6) 0 var(--space-12); border-top: 3px double var(--color-ink); font-size: var(--text-sm); color: var(--color-ink-muted); }
+
+/* ── Toast ── */
+.toast {
+  position: fixed; left: 50%; bottom: var(--space-6); z-index: 600;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-ink); color: var(--color-paper);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm); font-weight: 600;
+  box-shadow: 0 12px 30px var(--color-shadow);
+  opacity: 0; transform: translate(-50%, 8px);
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.success { background: var(--color-success); color: var(--color-paper); }
+.toast.error { background: var(--color-danger); color: var(--color-paper); }
+
+/* ── Responsive ── */
+@media (max-width: 1040px) {
+  .folio { grid-template-columns: minmax(0, 1fr); }
+  .margin { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); }
+  .calc-panel, .notices { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .page { padding: 0 var(--space-4); }
+  .masthead { padding-top: 56px; }
+  .margin { grid-template-columns: 1fr; }
+  .bar-chart { columns: 1; }
+  .expand-grid { grid-template-columns: 1fr 1fr; }
+  .expand-content { padding-left: var(--space-4); }
+  .rate-table .hide-sm { display: none; }
+  .rate-table .country-code { display: none; }
+  .rate-table td:first-child, .rate-table th:first-child { padding-left: var(--space-3); }
+  .rate-table tbody tr:not(.expand-row) td, .rate-table thead th { padding-left: var(--space-2); padding-right: var(--space-2); }
+  .diff-card { grid-template-columns: 1fr auto; }
+  .diff-card > div:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .cal-year-group { grid-template-columns: 1fr; gap: var(--space-2); }
+  .section-head-actions { margin-left: 0; }
+  .bar-row { grid-template-columns: 7.5rem minmax(0, 1fr) 3rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .expand-content { animation: none; }
-  .bar-fill { transition: none; }
-  .sidebar { transition: none; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 </style>
 </head>
 <body>
 
-<!-- N5 floating pill nav -->
-<nav class="pill-nav" aria-label="Application navigation">
-  <span class="pill-wordmark">VAT<span>watch</span></span>
-  <span class="pill-sep" aria-hidden="true"></span>
-  <a href="../index.html" class="pill-back" aria-label="Back to all apps">← All Apps</a>
-</nav>
+<div class="page">
 
-<!-- Mobile sidebar overlay -->
-<div class="sidebar-overlay" id="sidebarOverlay" aria-hidden="true"></div>
-
-<div class="app-shell">
-
-  <!-- ── Sidebar ── -->
-  <aside class="sidebar" id="appSidebar" aria-label="Controls and filters">
-
-    <div class="sidebar-brand">VAT<span>watch</span></div>
-
-    <!-- VAT Number Validator -->
-    <div class="sidebar-section">
-      <div class="sidebar-section-head">
-        <span class="sidebar-section-title">VAT Validator</span>
-      </div>
-      <div class="sidebar-body">
-        <div class="input-row">
-          <input
-            type="text"
-            class="input-field"
-            id="vatInput"
-            placeholder="DE123456789"
-            maxlength="20"
-            aria-label="VAT number to validate"
-            autocomplete="off"
-            style="text-transform:uppercase"
-          >
-          <button class="btn-sm" id="btnValidate">Validate</button>
-        </div>
-        <div class="vat-result" id="vatResult" role="region" aria-live="polite" aria-label="VAT validation result">
-          <div class="vat-result-name" id="vatName">—</div>
-          <div class="vat-result-address" id="vatAddress">—</div>
-          <span class="badge" id="vatBadge">—</span>
-        </div>
-      </div>
+  <div class="masthead" role="banner">
+    <div class="mast-top">
+      <span>Register of value-added tax rates · EU27 and United Kingdom</span>
+      <span id="refreshTs" aria-live="polite">Loading rates…</span>
     </div>
-
-    <!-- Filters -->
-    <div class="filter-group">
+    <div class="mast-title-row">
       <div>
-        <label class="sidebar-section-title" style="display:block;margin-bottom:var(--space-2)" for="productTypeFilter">Product type</label>
-        <select class="select-field" id="productTypeFilter" aria-label="Filter by product type">
-          <option value="all">All Rate Types</option>
-          <option value="standard">Standard Rate</option>
-          <option value="reduced">Reduced Rate</option>
-          <option value="super">Super-Reduced Rate</option>
-          <option value="zero">Zero Rate Available</option>
-        </select>
+        <h1 class="mast-title">VAT<em>watch</em></h1>
+        <p class="mast-sub">Rates in force, amendments and effective dates, kept for the books.</p>
       </div>
-      <div>
-        <span class="sidebar-section-title" style="display:block;margin-bottom:var(--space-2)">Business type</span>
-        <div class="toggle-row">
-          <button class="toggle-btn active" data-biz="b2b" aria-pressed="true">B2B</button>
-          <button class="toggle-btn" data-biz="b2c" aria-pressed="false">B2C</button>
-        </div>
-      </div>
+      <span class="status-stamp" id="statusStamp">Edition 2024 · official rates</span>
     </div>
+  </div>
 
-    <!-- Country Quick-Selector -->
-    <div class="sidebar-section-head" style="padding-bottom:0">
-      <span class="sidebar-section-title">Jump to country</span>
-    </div>
-    <div class="country-list" id="countryList" role="list" aria-label="EU countries list"></div>
+  <div class="folio">
 
-    <!-- Alert hint -->
-    <div class="alert-hint" aria-live="polite" id="alertHint">
-      Click any country row in the main table to expand and toggle rate-change alerts.
-    </div>
-
-    <!-- Email alert subscription -->
-    <div class="email-alert-section" aria-label="Email alert subscription">
-      <span class="email-alert-label" id="emailAlertLabelId">Email alerts</span>
-      <div class="input-row">
-        <input
-          type="email"
-          class="input-field"
-          id="emailInput"
-          placeholder="you@company.com"
-          maxlength="120"
-          aria-label="Email address for rate-change alerts"
-          aria-describedby="emailAlertLabelId emailStatus"
-          autocomplete="email"
-        >
-        <button class="btn-sm" id="btnSubscribe" aria-label="Subscribe to rate-change alerts">Alert</button>
-      </div>
-      <div class="email-status" id="emailStatus" role="status" aria-live="polite">
-        Enter your email to receive rate-change alerts for monitored countries.
-      </div>
-    </div>
-
-  </aside>
-
-  <!-- ── Main Panel ── -->
-  <main class="main" aria-label="EU VAT Dashboard">
-
-    <div class="main-header">
-      <button class="btn-hamburger" id="btnHamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="appSidebar">
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-          <rect y="3" width="18" height="1.5" rx="0.75" fill="currentColor"/>
-          <rect y="8.25" width="18" height="1.5" rx="0.75" fill="currentColor"/>
-          <rect y="13.5" width="18" height="1.5" rx="0.75" fill="currentColor"/>
-        </svg>
-      </button>
-      <div class="main-breadcrumb" aria-label="Current location">
-        <strong>VATwatch</strong>
-        <span class="main-breadcrumb-sep" aria-hidden="true">→</span>
-        <span>EU Compliance Monitor</span>
-      </div>
-      <span class="main-refresh-ts" id="refreshTs" aria-live="polite">Loading rates…</span>
-    </div>
-
-    <div class="main-scroll" id="mainScroll">
-
-      <!-- 1. VAT Rate Table -->
-      <section aria-label="EU VAT Rate Table">
+    <!-- ── Schedule A: the register ── -->
+    <main aria-label="EU VAT Dashboard">
+      <section aria-labelledby="regTitle">
         <div class="section-head">
-          <h2 class="section-title">EU VAT Rate Dashboard</h2>
+          <span class="section-num">Sched. A</span>
+          <h2 class="section-title" id="regTitle">Rates in force</h2>
           <div class="section-head-actions">
             <span class="section-sub" id="tableSubLabel">EU27 + UK · 2024 official rates</span>
             <button class="btn-export" id="btnExportCSV" aria-label="Export VAT rates as CSV">CSV</button>
             <button class="btn-export" id="btnExportJSON" aria-label="Export VAT rates as JSON">JSON</button>
           </div>
         </div>
+
+        <div class="register-controls">
+          <label class="control"><span class="control-label">Show countries with</span>
+            <select class="select-field" id="productTypeFilter" aria-label="Filter by product type">
+              <option value="all">All rate types</option>
+              <option value="standard">Standard rate</option>
+              <option value="reduced">A reduced rate</option>
+              <option value="super">A super-reduced rate</option>
+              <option value="zero">A zero rate</option>
+            </select>
+          </label>
+          <div class="control"><span class="control-label" id="bizLabel">Selling</span>
+            <div class="toggle-row" role="group" aria-labelledby="bizLabel">
+              <button class="toggle-btn active" data-biz="b2b" aria-pressed="true">B2B</button>
+              <button class="toggle-btn" data-biz="b2c" aria-pressed="false">B2C</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="thumb-index" id="countryList" role="list" aria-label="Jump to country"></div>
+
         <div class="rate-table-wrap">
           <table class="rate-table" id="rateTable" aria-label="EU and UK VAT rates">
             <thead>
@@ -1046,110 +371,132 @@ a { color: inherit; text-decoration: none; }
                 <th>Country</th>
                 <th class="right">Standard</th>
                 <th class="right">Reduced</th>
-                <th class="right">Super-Red.</th>
-                <th class="td-center">Zero</th>
+                <th class="td-center hide-sm">Super-reduced</th>
+                <th class="td-center hide-sm">Zero</th>
                 <th class="td-center">OSS</th>
               </tr>
             </thead>
-            <tbody id="rateTableBody">
-            </tbody>
+            <tbody id="rateTableBody"></tbody>
           </table>
         </div>
       </section>
+    </main>
 
-      <!-- 2. Bar Chart -->
-      <section aria-label="Standard rate comparison chart">
-        <div class="section-head">
-          <h2 class="section-title">Rate Comparison</h2>
-          <span class="section-sub">Standard rate · sorted ascending</span>
+    <!-- ── Margin ── -->
+    <aside class="margin" aria-label="Verification and alerts">
+      <section class="slip" aria-labelledby="vatTitle">
+        <h2 class="slip-title" id="vatTitle">Verify a VAT number</h2>
+        <p class="slip-desc">Checks the number against the EU VIES register.</p>
+        <div class="input-row">
+          <input type="text" class="input-field" id="vatInput" placeholder="DE123456789" maxlength="20" aria-label="VAT number to validate" autocomplete="off" style="text-transform:uppercase">
+          <button class="btn-sm" id="btnValidate">Validate</button>
         </div>
-        <div class="bar-chart" id="barChart" aria-label="Horizontal bar chart of standard VAT rates"></div>
+        <div class="vat-result" id="vatResult" role="region" aria-live="polite" aria-label="VAT validation result">
+          <div class="vat-result-name" id="vatName">—</div>
+          <div class="vat-result-address" id="vatAddress">—</div>
+          <span class="badge" id="vatBadge"></span>
+        </div>
       </section>
 
-      <!-- 3. Digital Services Calculator -->
-      <section aria-label="Digital services VAT calculator">
-        <div class="section-head">
-          <h2 class="section-title">Digital Services Calculator</h2>
-          <span class="section-sub">OSS rules for cross-border EU digital services</span>
+      <section class="slip" aria-labelledby="alertTitle">
+        <h2 class="slip-title" id="alertTitle">Rate-change alerts</h2>
+        <p class="alert-hint" aria-live="polite" id="alertHint">Open any country in the register to switch its rate-change alert on.</p>
+        <label class="field-label" for="emailInput" id="emailAlertLabelId">Notify this address</label>
+        <div class="input-row">
+          <input type="email" class="input-field" id="emailInput" placeholder="you@company.com" maxlength="120" aria-describedby="emailAlertLabelId emailStatus" autocomplete="email">
+          <button class="btn-sm" id="btnSubscribe" aria-label="Subscribe to rate-change alerts">Alert</button>
         </div>
-        <div class="calc-panel">
-          <div class="calc-grid">
-            <div>
-              <label class="field-label" for="calcSeller">Seller country</label>
-              <select class="select-field" id="calcSeller" aria-label="Seller country"></select>
-            </div>
-            <div>
-              <label class="field-label" for="calcPrice">Net price (€)</label>
-              <input type="number" class="input-field" id="calcPrice" min="0" step="0.01" value="100" aria-label="Net product price in euros">
-            </div>
-            <div>
-              <label class="field-label" for="calcBuyer">Customer country</label>
-              <select class="select-field" id="calcBuyer" aria-label="Customer country"></select>
-            </div>
-            <button class="btn-sm" id="btnCalc" style="align-self:flex-end">Calculate</button>
+        <div class="email-status" id="emailStatus" role="status" aria-live="polite">Enter your email to receive rate-change alerts for monitored countries.</div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="schedules">
+
+    <section class="schedule" aria-labelledby="calcTitle">
+      <div class="section-head">
+        <span class="section-num">Sched. B</span>
+        <h2 class="section-title" id="calcTitle">Digital services computation</h2>
+        <span class="section-sub">OSS rules for cross-border EU digital services</span>
+      </div>
+      <div class="calc-panel">
+        <div class="calc-grid">
+          <div>
+            <label class="field-label" for="calcSeller">Seller country</label>
+            <select class="select-field" id="calcSeller"></select>
           </div>
-          <div class="calc-result" id="calcResult" role="region" aria-live="polite" aria-label="VAT calculation result">
-            <div class="calc-result-grid">
-              <div class="calc-stat">
-                <span class="calc-stat-label">Net price</span>
-                <span class="calc-stat-value" id="resNet">—</span>
-              </div>
-              <div class="calc-stat">
-                <span class="calc-stat-label">VAT rate</span>
-                <span class="calc-stat-value" id="resRate">—</span>
-              </div>
-              <div class="calc-stat">
-                <span class="calc-stat-label">VAT amount</span>
-                <span class="calc-stat-value" id="resVat">—</span>
-              </div>
-              <div class="calc-stat">
-                <span class="calc-stat-label">Gross price</span>
-                <span class="calc-stat-value" id="resGross">—</span>
-              </div>
-            </div>
-            <div class="calc-oss-note" id="calcOssNote"></div>
+          <div>
+            <label class="field-label" for="calcBuyer">Customer country</label>
+            <select class="select-field" id="calcBuyer"></select>
           </div>
+          <div>
+            <label class="field-label" for="calcPrice">Net price (€)</label>
+            <input type="number" class="input-field" id="calcPrice" min="0" step="0.01" value="100">
+          </div>
+          <button class="btn-sm" id="btnCalc" style="padding:11px 18px">Compute VAT</button>
+          <p class="calc-hint">Uses the B2B / B2C choice above the register.</p>
         </div>
-      </section>
-
-      <!-- 4. Rate Change Timeline -->
-      <section aria-label="Recent VAT rate changes timeline">
-        <div class="section-head">
-          <h2 class="section-title">Rate Change Timeline</h2>
-          <span class="section-sub">Notable changes 2020 – 2024</span>
+        <div class="invoice calc-result" id="calcResult" role="region" aria-live="polite" aria-label="VAT calculation result">
+          <p class="invoice-title">Invoice computation</p>
+          <div class="calc-result-grid">
+            <div class="calc-stat"><span class="calc-stat-label">Net price</span><span class="calc-stat-value" id="resNet">—</span></div>
+            <div class="calc-stat"><span class="calc-stat-label">VAT rate</span><span class="calc-stat-value" id="resRate">—</span></div>
+            <div class="calc-stat"><span class="calc-stat-label">VAT amount</span><span class="calc-stat-value" id="resVat">—</span></div>
+            <div class="calc-stat total"><span class="calc-stat-label">Gross price</span><span class="calc-stat-value" id="resGross">—</span></div>
+          </div>
+          <div class="calc-oss-note" id="calcOssNote"></div>
         </div>
-        <div class="timeline" id="timeline" role="list"></div>
-      </section>
+      </div>
+    </section>
 
-      <!-- 5. Historical Rate Diff Viewer -->
-      <section aria-label="Historical VAT rate differences">
-        <div class="section-head">
-          <h2 class="section-title">Rate Change History</h2>
-          <span class="section-sub">Old rate vs new rate · 2020 – 2024</span>
+    <section class="schedule" aria-labelledby="barTitle">
+      <div class="section-head">
+        <span class="section-num">Sched. C</span>
+        <h2 class="section-title" id="barTitle">Standard rates compared</h2>
+        <span class="section-sub">Lowest to highest</span>
+      </div>
+      <div class="bar-chart" id="barChart" role="list" aria-label="Standard VAT rates, lowest to highest"></div>
+    </section>
+
+    <section class="schedule" aria-labelledby="noticeTitle">
+      <div class="notices">
+        <div>
+          <div class="section-head">
+            <span class="section-num">Sched. D</span>
+            <h2 class="section-title" id="noticeTitle">Notices</h2>
+            <span class="section-sub">Notable changes 2020 – 2024</span>
+          </div>
+          <div class="timeline" id="timeline" role="list"></div>
         </div>
-        <div class="diff-list" id="rateDiffList" role="list" aria-label="Rate change comparisons"></div>
-      </section>
-
-      <!-- 6. Rate Validity Calendar -->
-      <section aria-label="Rate validity calendar">
-        <div class="section-head">
-          <h2 class="section-title">Rate Validity Calendar</h2>
-          <span class="section-sub">Effective dates for current rates · grouped by year</span>
+        <div>
+          <div class="section-head">
+            <span class="section-num">Sched. E</span>
+            <h2 class="section-title">Amendments</h2>
+            <span class="section-sub">Old rate against new</span>
+          </div>
+          <div class="diff-list" id="rateDiffList" role="list" aria-label="Rate change comparisons"></div>
         </div>
-        <div id="rateCalendar" aria-label="Calendar of rate effective dates"></div>
-      </section>
+      </div>
+    </section>
 
-    </div>
-  </main>
+    <section class="schedule" aria-labelledby="calTitle">
+      <div class="section-head">
+        <span class="section-num">Sched. F</span>
+        <h2 class="section-title" id="calTitle">Effective dates</h2>
+        <span class="section-sub">When each country's current rates took effect, by year</span>
+      </div>
+      <div id="rateCalendar" aria-label="Calendar of rate effective dates"></div>
+    </section>
+  </div>
+
+  <p class="colophon">Rates compiled from official 2024 sources; VAT numbers verified through vatcomply.com (VIES). Check with your adviser before filing.</p>
 </div>
 
-<!-- Toast -->
 <div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
 // ─────────────────────────────────────────────────────────────
 // Static VAT data — EU27 + UK (2024 official rates)
-// standard / reduced / superReduced / zero
 // ─────────────────────────────────────────────────────────────
 const VAT_DATA = [
   { code:'AT', name:'Austria',        flag:'🇦🇹', standard:20,   reduced:[10,13],     superReduced:null, zero:true,  oss:true,  uk:false,
@@ -1268,6 +615,7 @@ let expandedCode = null;
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmtEur = n => '€' + Number(n).toFixed(2);
 const fmtPct = n => Number(n).toFixed(n % 1 ? 1 : 0) + '%';
+const noFlag = s => String(s).replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim();
 
 function rateColorClass(rate) {
   if (rate < 20) return 'rate-green';
@@ -1281,12 +629,6 @@ function barFillClass(rate) {
   return 'bar-fill-orange';
 }
 
-function sidebarRateClass(rate) {
-  if (rate < 20) return 'rate-low';
-  if (rate <= 23) return 'rate-mid';
-  return 'rate-high';
-}
-
 function loadAlerts() {
   try { alerts = JSON.parse(localStorage.getItem('vatwatch_alerts') || '{}'); } catch { alerts = {}; }
 }
@@ -1296,7 +638,7 @@ function saveAlerts() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Filter + sort data
+// Filter data
 // ─────────────────────────────────────────────────────────────
 function filteredData() {
   return VAT_DATA.filter(row => {
@@ -1309,25 +651,21 @@ function filteredData() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Country list (sidebar)
+// Thumb index (jump to country)
 // ─────────────────────────────────────────────────────────────
 function renderCountryList() {
   const el = document.getElementById('countryList');
   el.innerHTML = '';
   VAT_DATA.forEach(row => {
-    const li = document.createElement('div');
+    const li = document.createElement('button');
+    li.type = 'button';
     li.className = 'country-list-item' + (activeCountryCode === row.code ? ' active' : '');
-    li.role = 'listitem';
-    li.tabIndex = 0;
-    li.setAttribute('aria-label', row.name);
+    li.setAttribute('role', 'listitem');
+    li.setAttribute('aria-label', `${row.name}, standard rate ${fmtPct(row.standard)}`);
+    li.title = `${row.name} · ${fmtPct(row.standard)}`;
     li.dataset.code = row.code;
-    li.innerHTML = `
-      <span class="country-list-flag" aria-hidden="true">${row.flag}</span>
-      <span>${esc(row.name)}</span>
-      <span class="country-list-rate ${sidebarRateClass(row.standard)}">${fmtPct(row.standard)}</span>
-    `;
+    li.textContent = row.code;
     li.addEventListener('click', () => jumpToCountry(row.code));
-    li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') jumpToCountry(row.code); });
     el.appendChild(li);
   });
 }
@@ -1336,51 +674,55 @@ function jumpToCountry(code) {
   activeCountryCode = code;
   renderCountryList();
 
-  // Expand the corresponding row in the main table
+  // A filtered-out country is brought back by resetting the filter
+  if (!filteredData().some(r => r.code === code)) {
+    productTypeFilter = 'all';
+    document.getElementById('productTypeFilter').value = 'all';
+    renderRateTable();
+  }
+
   expandRow(code);
 
-  // Scroll main panel to the row
   const tr = document.querySelector(`tr[data-code="${CSS.escape(code)}"]`);
   if (tr) {
-    tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    tr.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     tr.classList.add('expanded');
     setTimeout(() => tr.classList.remove('expanded'), 1200);
   }
 }
 
 // ─────────────────────────────────────────────────────────────
-// Rate table (main)
+// Rate table (register)
 // ─────────────────────────────────────────────────────────────
 function renderRateTable() {
   const tbody = document.getElementById('rateTableBody');
   tbody.innerHTML = '';
+  expandedCode = null;
   filteredData().forEach(row => {
     const alertOn = alerts[row.code];
 
-    // Main row
     const tr = document.createElement('tr');
     tr.dataset.code = row.code;
+    tr.tabIndex = 0;
+    tr.setAttribute('aria-expanded', 'false');
     tr.setAttribute('aria-label', `${row.name} VAT rates`);
     tr.innerHTML = `
       <td>
         <div class="country-cell">
-          <span class="country-flag-lg" aria-hidden="true">${row.flag}</span>
-          <div>
-            <div class="country-name">${esc(row.name)}</div>
-            <div class="country-code">${esc(row.code)}</div>
-          </div>
+          <span class="country-code">${esc(row.code)}</span>
+          <span class="country-name">${esc(row.name)}${alertOn ? ' <span class="oss-badge" title="Alert on">alert</span>' : ''}<span class="chev" aria-hidden="true">›</span></span>
         </div>
       </td>
       <td class="rate-cell">
         <span class="rate-num ${rateColorClass(row.standard)}">${fmtPct(row.standard)}</span>
       </td>
       <td class="rate-cell">
-        ${row.reduced.length ? row.reduced.map(r => `<span class="rate-sm">${fmtPct(r)}%</span>`).join(' ') : '<span class="no-data">—</span>'}
+        ${row.reduced.length ? row.reduced.map(r => `<span class="rate-sm">${fmtPct(r)}</span>`).join(' ') : '<span class="no-data">—</span>'}
       </td>
-      <td class="td-center">
-        ${row.superReduced !== null ? `<span class="rate-sm">${fmtPct(row.superReduced)}%</span>` : '<span class="no-data">—</span>'}
+      <td class="td-center hide-sm">
+        ${row.superReduced !== null ? `<span class="rate-sm">${fmtPct(row.superReduced)}</span>` : '<span class="no-data">—</span>'}
       </td>
-      <td class="td-center">
+      <td class="td-center hide-sm">
         ${row.zero ? '<span class="oss-badge badge-yes">Yes</span>' : '<span class="no-data">—</span>'}
       </td>
       <td class="td-center">
@@ -1388,54 +730,32 @@ function renderRateTable() {
       </td>
     `;
     tr.addEventListener('click', () => toggleExpand(row.code));
-    tr.style.cursor = 'pointer';
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleExpand(row.code); } });
     tbody.appendChild(tr);
 
-    // Expand row (hidden)
     const exp = document.createElement('tr');
     exp.className = 'expand-row';
     exp.dataset.expandFor = row.code;
     exp.innerHTML = `<td colspan="6">
       <div class="expand-content" id="expand-${esc(row.code)}">
         <div class="expand-grid">
-          <div class="expand-item">
-            <span class="expand-label">Food</span>
-            <span class="expand-value">${esc(row.specialRates.food)}</span>
-          </div>
-          <div class="expand-item">
-            <span class="expand-label">Medicines</span>
-            <span class="expand-value">${esc(row.specialRates.medicines)}</span>
-          </div>
-          <div class="expand-item">
-            <span class="expand-label">Books</span>
-            <span class="expand-value">${esc(row.specialRates.books)}</span>
-          </div>
-          <div class="expand-item">
-            <span class="expand-label">E-books</span>
-            <span class="expand-value">${esc(row.specialRates.ebooks)}</span>
-          </div>
-          <div class="expand-item">
-            <span class="expand-label">Digital Services</span>
-            <span class="expand-value">${esc(row.specialRates.digital)}</span>
-          </div>
-          <div class="expand-item">
-            <span class="expand-label">Effective since</span>
-            <span class="expand-value">${esc(row.effectiveDate)}</span>
-          </div>
+          <div class="expand-item"><span class="expand-label">Food</span><span class="expand-value">${esc(row.specialRates.food)}</span></div>
+          <div class="expand-item"><span class="expand-label">Medicines</span><span class="expand-value">${esc(row.specialRates.medicines)}</span></div>
+          <div class="expand-item"><span class="expand-label">Books</span><span class="expand-value">${esc(row.specialRates.books)}</span></div>
+          <div class="expand-item"><span class="expand-label">E-books</span><span class="expand-value">${esc(row.specialRates.ebooks)}</span></div>
+          <div class="expand-item"><span class="expand-label">Digital services</span><span class="expand-value">${esc(row.specialRates.digital)}</span></div>
+          <div class="expand-item"><span class="expand-label">Effective since</span><span class="expand-value">${esc(row.effectiveDate)}</span></div>
         </div>
         <div class="expand-note">${esc(row.notes)}</div>
         <div class="alert-toggle-row">
-          <span class="alert-toggle-label">Rate-change alert:</span>
-          <button class="btn-alert-toggle ${alertOn ? 'on' : ''}" data-alert-code="${esc(row.code)}" aria-pressed="${alertOn ? 'true' : 'false'}">
-            ${alertOn ? 'On' : 'Off'}
-          </button>
+          <span class="alert-toggle-label">Rate-change alert</span>
+          <button class="btn-alert-toggle ${alertOn ? 'on' : ''}" data-alert-code="${esc(row.code)}" aria-pressed="${alertOn ? 'true' : 'false'}">${alertOn ? 'On' : 'Off'}</button>
         </div>
       </div>
     </td>`;
     tbody.appendChild(exp);
   });
 
-  // Alert toggle listeners
   tbody.querySelectorAll('.btn-alert-toggle').forEach(btn => {
     btn.addEventListener('click', e => {
       e.stopPropagation();
@@ -1445,46 +765,49 @@ function renderRateTable() {
       btn.classList.toggle('on', alerts[code]);
       btn.setAttribute('aria-pressed', alerts[code] ? 'true' : 'false');
       btn.textContent = alerts[code] ? 'On' : 'Off';
+      // Mark the register row
+      const name = tbody.querySelector(`tr[data-code="${CSS.escape(code)}"] .country-name`);
+      if (name) {
+        const tag = name.querySelector('.oss-badge');
+        if (alerts[code] && !tag) name.querySelector('.chev').insertAdjacentHTML('beforebegin', ' <span class="oss-badge" title="Alert on">alert</span>');
+        if (!alerts[code] && tag) tag.remove();
+      }
       toast(alerts[code] ? `Alert enabled for ${code}` : `Alert disabled for ${code}`, alerts[code] ? 'success' : '');
       updateAlertHint();
     });
   });
 }
 
+function setOpen(code, open) {
+  const el = document.getElementById(`expand-${code}`);
+  if (el) el.classList.toggle('open', open);
+  const tr = document.querySelector(`tr[data-code="${CSS.escape(code)}"]`);
+  if (tr) { tr.classList.toggle('is-open', open); tr.setAttribute('aria-expanded', String(open)); }
+}
+
 function toggleExpand(code) {
   if (expandedCode === code) {
-    // Collapse
-    const el = document.getElementById(`expand-${code}`);
-    if (el) el.classList.remove('open');
+    setOpen(code, false);
     expandedCode = null;
   } else {
-    // Collapse previous
-    if (expandedCode) {
-      const prev = document.getElementById(`expand-${expandedCode}`);
-      if (prev) prev.classList.remove('open');
-    }
+    if (expandedCode) setOpen(expandedCode, false);
     expandedCode = code;
-    const el = document.getElementById(`expand-${code}`);
-    if (el) el.classList.add('open');
+    setOpen(code, true);
   }
 }
 
 function expandRow(code) {
-  if (expandedCode && expandedCode !== code) {
-    const prev = document.getElementById(`expand-${expandedCode}`);
-    if (prev) prev.classList.remove('open');
-  }
+  if (expandedCode && expandedCode !== code) setOpen(expandedCode, false);
   expandedCode = code;
-  const el = document.getElementById(`expand-${code}`);
-  if (el) el.classList.add('open');
+  setOpen(code, true);
 }
 
 function updateAlertHint() {
   const count = Object.values(alerts).filter(Boolean).length;
   const hint = document.getElementById('alertHint');
   hint.textContent = count
-    ? `${count} alert${count > 1 ? 's' : ''} active. You'll see a toast when a rate change is detected.`
-    : 'Click any country row in the main table to expand and toggle rate-change alerts.';
+    ? `${count} alert${count > 1 ? 's' : ''} active. You'll see a notice when a rate change is detected.`
+    : 'Open any country in the register to switch its rate-change alert on.';
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1494,14 +817,11 @@ function renderBarChart() {
   const sorted = [...VAT_DATA].sort((a, b) => a.standard - b.standard);
   const max = Math.max(...sorted.map(r => r.standard));
   const el = document.getElementById('barChart');
-  el.innerHTML = sorted.map(row => `
-    <div class="bar-row" role="listitem">
-      <div class="bar-label">
-        <span aria-hidden="true">${row.flag}</span>
-        <span>${esc(row.name)}</span>
-      </div>
+  el.innerHTML = sorted.map((row, i) => `
+    <div class="bar-row" role="listitem" aria-label="${esc(row.name)} ${fmtPct(row.standard)}">
+      <div class="bar-label"><span class="code">${esc(row.code)}</span>${esc(row.name)}</div>
       <div class="bar-track" aria-hidden="true">
-        <div class="bar-fill ${barFillClass(row.standard)}" style="width:${(row.standard / max * 100).toFixed(1)}%"></div>
+        <div class="bar-fill ${barFillClass(row.standard)}" style="width:${(row.standard / max * 100).toFixed(1)}%;animation-delay:${i * 20}ms"></div>
       </div>
       <div class="bar-value">${fmtPct(row.standard)}</div>
     </div>
@@ -1509,15 +829,14 @@ function renderBarChart() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Calculator selects
+// Calculator
 // ─────────────────────────────────────────────────────────────
 function populateCalcSelects() {
   const selSeller = document.getElementById('calcSeller');
   const selBuyer  = document.getElementById('calcBuyer');
-  const options = VAT_DATA.map(r => `<option value="${esc(r.code)}">${r.flag} ${esc(r.name)}</option>`).join('');
+  const options = VAT_DATA.map(r => `<option value="${esc(r.code)}">${esc(r.name)} (${esc(r.code)})</option>`).join('');
   selSeller.innerHTML = options;
   selBuyer.innerHTML  = options;
-  // Defaults: seller DE, buyer FR
   selSeller.value = 'DE';
   selBuyer.value  = 'FR';
 }
@@ -1531,7 +850,6 @@ function runCalc() {
   const seller = VAT_DATA.find(r => r.code === sellerCode);
   if (!buyer || !seller) return;
 
-  // OSS rules: for B2C cross-border digital services, charge buyer's country rate
   const isCrossBorder = sellerCode !== buyerCode;
   const isB2B = bizType === 'b2b';
   const buyerIsEU = buyer.oss;
@@ -1542,20 +860,16 @@ function runCalc() {
 
   if (isB2B) {
     if (isCrossBorder && buyerIsEU && sellerIsEU) {
-      // B2B intra-EU: reverse charge typically applies — no VAT charged
       applicableRate = 0;
       ossNote = 'B2B cross-border EU supply: reverse charge mechanism applies. The buyer accounts for VAT in their own country. No VAT charged on the invoice.';
     } else if (isCrossBorder && !buyerIsEU) {
-      // B2B outside EU (UK post-Brexit)
       applicableRate = 0;
       ossNote = `B2B export outside EU (${buyer.name}): typically zero-rated. Buyer responsible for import VAT.`;
     } else {
-      // Same country B2B
       applicableRate = buyer.standard / 100;
       ossNote = `Domestic supply in ${buyer.name}: standard VAT rate applies.`;
     }
   } else {
-    // B2C
     if (isCrossBorder && buyerIsEU && sellerIsEU) {
       applicableRate = buyer.standard / 100;
       ossNote = `B2C cross-border EU digital services: VAT charged at customer's country rate (${buyer.name} ${fmtPct(buyer.standard)}). OSS registration covers all 27 EU member states — one return, one payment.`;
@@ -1577,19 +891,18 @@ function runCalc() {
   document.getElementById('resGross').textContent = fmtEur(grossPrice);
   document.getElementById('calcOssNote').textContent = ossNote;
 
-  const result = document.getElementById('calcResult');
-  result.classList.add('visible');
+  document.getElementById('calcResult').classList.add('visible');
 }
 
 // ─────────────────────────────────────────────────────────────
-// Timeline
+// Timeline (notices)
 // ─────────────────────────────────────────────────────────────
 function renderTimeline() {
   const el = document.getElementById('timeline');
   el.innerHTML = TIMELINE_EVENTS.map(ev => `
     <div class="timeline-item" role="listitem">
-      <div class="timeline-dot" aria-hidden="true"></div>
-      <div class="timeline-date">${esc(ev.date)} · ${esc(ev.country)}</div>
+      <div class="timeline-date">${esc(ev.date)}</div>
+      <div class="timeline-country">${esc(noFlag(ev.country))}</div>
       <div class="timeline-title">${esc(ev.title)}</div>
       <div class="timeline-desc">${esc(ev.desc)}</div>
     </div>
@@ -1603,7 +916,6 @@ async function validateVat() {
   const raw = document.getElementById('vatInput').value.trim().toUpperCase().replace(/\s+/g, '');
   if (!raw) { toast('Enter a VAT number first', 'error'); return; }
 
-  // Client-side format validation: must start with 2 letters then at least 2 alphanumerics
   if (!/^[A-Z]{2}[0-9A-Z]{2,}/.test(raw)) {
     toast('Invalid format — use country code + number, e.g. DE123456789', 'error');
     const result = document.getElementById('vatResult');
@@ -1618,7 +930,7 @@ async function validateVat() {
 
   const btn = document.getElementById('btnValidate');
   btn.disabled = true;
-  btn.textContent = '…';
+  btn.textContent = 'Checking…';
 
   const result = document.getElementById('vatResult');
   result.className = 'vat-result visible';
@@ -1664,16 +976,17 @@ async function validateVat() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// vatcomply rates API fetch (optional live data)
+// vatcomply rates API ping (live check)
 // ─────────────────────────────────────────────────────────────
 async function fetchLiveRates() {
   const tsEl = document.getElementById('refreshTs');
-  tsEl.innerHTML = '<span class="ts-loading">Fetching live rates…</span>';
+  tsEl.innerHTML = '<span class="ts-loading">Checking live source…</span>';
   try {
     const res = await fetch('https://api.vatcomply.com/rates');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const ts = new Date().toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
     tsEl.textContent = `Rates verified · ${ts}`;
+    document.getElementById('statusStamp').textContent = `Verified ${ts}`;
   } catch {
     tsEl.textContent = `Static 2024 data · ${new Date().toLocaleDateString('en-GB')}`;
   }
@@ -1696,9 +1009,6 @@ const RATE_HISTORY = [
   { date:'2020-07-01', country:'DE', name:'Germany',    flag:'🇩🇪', field:'Standard', oldRate:'19%', newRate:'16%', dir:'down',   reason:'Covid-19 economic stimulus — temporary 6-month reduction' },
 ];
 
-// ─────────────────────────────────────────────────────────────
-// Historical rate diff renderer
-// ─────────────────────────────────────────────────────────────
 function renderRateDiff() {
   const el = document.getElementById('rateDiffList');
   if (!el) return;
@@ -1709,11 +1019,8 @@ function renderRateDiff() {
     return `
       <div class="diff-card" role="listitem" aria-label="${esc(ev.name)} ${esc(ev.field)} rate changed ${esc(dateFormatted)}">
         <div class="diff-country">
-          <span aria-hidden="true">${ev.flag}</span>
-          <div>
-            <div>${esc(ev.name)}</div>
-            <div class="diff-country-sub">${esc(ev.field)}</div>
-          </div>
+          <div>${esc(ev.name)}</div>
+          <div class="diff-country-sub">${esc(ev.field)}</div>
         </div>
         <div>
           <div class="diff-change">
@@ -1721,11 +1028,9 @@ function renderRateDiff() {
             <span class="diff-arrow" aria-hidden="true">→</span>
             <span class="${dirClass}">${arrowChar} ${esc(ev.newRate)}</span>
           </div>
-          <div class="diff-reason diff-meta" style="text-align:left;margin-top:var(--space-1)">${esc(ev.reason)}</div>
+          <div class="diff-reason">${esc(ev.reason)}</div>
         </div>
-        <div class="diff-meta">
-          <div class="diff-date">${esc(dateFormatted)}</div>
-        </div>
+        <div class="diff-date">${esc(dateFormatted)}</div>
       </div>
     `;
   }).join('');
@@ -1738,7 +1043,6 @@ function renderCalendar() {
   const el = document.getElementById('rateCalendar');
   if (!el) return;
 
-  // Group VAT_DATA by effective year
   const byYear = {};
   VAT_DATA.forEach(row => {
     const year = row.effectiveDate.slice(0, 4);
@@ -1746,20 +1050,16 @@ function renderCalendar() {
     byYear[year].push(row);
   });
 
-  const years = Object.keys(byYear).sort((a, b) => b - a); // newest first
+  const years = Object.keys(byYear).sort((a, b) => b - a);
   el.innerHTML = years.map(year => {
-    const rows = byYear[year];
-    const items = rows.map(row => {
+    const items = byYear[year].map(row => {
       const dateFormatted = new Date(row.effectiveDate).toLocaleDateString('en-GB', { year:'numeric', month:'short', day:'numeric' });
       const reducedStr = row.reduced.length ? row.reduced.join(' / ') + '%' : '—';
       return `
         <div class="cal-item" aria-label="${esc(row.name)} rates effective ${esc(dateFormatted)}">
-          <div class="cal-item-head">
-            <span aria-hidden="true">${row.flag}</span>
-            <span>${esc(row.name)}</span>
-          </div>
+          <div class="cal-item-head"><span class="code">${esc(row.code)}</span>${esc(row.name)}</div>
           <div class="cal-item-date">${esc(dateFormatted)}</div>
-          <div class="cal-item-rates">Standard: <strong>${fmtPct(row.standard)}</strong> · Reduced: ${esc(reducedStr)}</div>
+          <div class="cal-item-rates">Standard <strong>${fmtPct(row.standard)}</strong> · Reduced ${esc(reducedStr)}</div>
         </div>
       `;
     }).join('');
@@ -1884,7 +1184,6 @@ document.querySelectorAll('.toggle-btn').forEach(btn => {
       b.classList.toggle('active', b.dataset.biz === bizType);
       b.setAttribute('aria-pressed', b.dataset.biz === bizType ? 'true' : 'false');
     });
-    // Re-run calc if visible
     if (document.getElementById('calcResult').classList.contains('visible')) runCalc();
   });
 });
@@ -1900,39 +1199,6 @@ document.getElementById('btnExportJSON').addEventListener('click', exportJSON);
 document.getElementById('btnSubscribe').addEventListener('click', subscribeEmail);
 document.getElementById('emailInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') subscribeEmail();
-});
-
-// ─────────────────────────────────────────────────────────────
-// Mobile hamburger
-// ─────────────────────────────────────────────────────────────
-const hamburger = document.getElementById('btnHamburger');
-const sidebar   = document.getElementById('appSidebar');
-const overlay   = document.getElementById('sidebarOverlay');
-
-function openSidebar() {
-  sidebar.classList.add('open');
-  overlay.classList.add('open');
-  overlay.removeAttribute('aria-hidden');
-  hamburger.setAttribute('aria-expanded', 'true');
-  hamburger.setAttribute('aria-label', 'Close navigation');
-}
-
-function closeSidebar() {
-  sidebar.classList.remove('open');
-  overlay.classList.remove('open');
-  overlay.setAttribute('aria-hidden', 'true');
-  hamburger.setAttribute('aria-expanded', 'false');
-  hamburger.setAttribute('aria-label', 'Open navigation');
-}
-
-hamburger.addEventListener('click', () => {
-  sidebar.classList.contains('open') ? closeSidebar() : openSidebar();
-});
-
-overlay.addEventListener('click', closeSidebar);
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && sidebar.classList.contains('open')) closeSidebar();
 });
 
 // ─────────────────────────────────────────────────────────────

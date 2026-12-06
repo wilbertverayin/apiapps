@@ -1,887 +1,486 @@
 <!DOCTYPE html>
-<html lang="en">
+<html data-base-theme="dark" data-default-theme="dark" lang="en">
 <head>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>F1 Race Calendar Alert — 2025 Season</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Titillium+Web:ital,wght@0,400;0,600;0,700;0,900;1,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <style>
-/* Hallmark · macrostructure: Workbench · nav: N5 */
+/* Concept: pit-wall timing screen. Countdown up top like a start sequence,
+   the season below as a timing tower, settings on the pit board. */
 
-/* ── Local color tokens ── */
-:root {
-  --color-quali:      oklch(62% 0.15 72);
-  --color-quali-bg:   oklch(62% 0.15 72 / 0.15);
-  --color-quali-text: oklch(55% 0.15 72);
-  --color-sprint:     oklch(46% 0.20 26);
-}
-
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-html { height: 100%; overflow-x: clip; }
-
+html { overflow-x: clip; }
 body {
-  height: 100%;
+  min-height: 100vh;
   overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--c-bg);
+  color: var(--c-ink);
   font-family: var(--font-body);
   font-size: var(--text-base);
-  line-height: 1.5;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
-
-img, svg { display: block; max-width: 100%; }
+button, input, select { font: inherit; color: inherit; }
 a { color: inherit; text-decoration: none; }
-
-:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
-/* ── N5 Floating Pill ── */
-.nav-pill {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 200;
-  height: 40px;
-  border-radius: 999px;
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  padding: 0 var(--space-4);
-  box-shadow: 0 2px 8px oklch(0% 0 0 / 0.08);
+/* ── Top strip ─────────────────────────────────────────────── */
+.strip {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  white-space: nowrap;
+  min-height: 54px;
+  padding: var(--space-2) 150px var(--space-2) var(--space-6);
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-panel);
 }
-
-.pill-wordmark {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.brand {
+  display: flex; align-items: center; gap: var(--space-3);
+  font-weight: 700; font-size: var(--text-base); letter-spacing: 0.01em;
 }
-
-.pill-wordmark-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  background: var(--color-danger);
-  color: var(--color-white);
-  border-radius: var(--radius-sm);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0;
+.brand-mark {
+  display: inline-grid; place-items: center;
+  height: 26px; padding: 0 7px;
+  background: var(--c-signal); color: var(--c-on-signal);
+  font-weight: 900; font-style: italic; font-size: 0.95rem;
+  transform: skewX(-10deg);
 }
-
-.pill-sep {
-  width: 1px;
-  height: 16px;
-  background: var(--color-border);
-  flex-shrink: 0;
+.brand-mark span { display: inline-block; transform: skewX(10deg); }
+.strip-meta {
+  display: flex; align-items: center; gap: var(--space-3);
+  font-family: var(--font-mono); font-size: var(--text-xs);
+  color: var(--c-muted);
 }
+.strip-meta .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-quali); }
+.strip-meta .dot.err { background: var(--c-signal); }
 
-.pill-back {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  font-weight: 500;
-  transition: color 0.15s var(--ease-out);
-}
-.pill-back:hover { color: var(--color-ink); }
-.pill-back:active { color: var(--color-accent); }
-
-/* ── App shell — Workbench ── */
-.app-shell {
+/* ── Hero: start lights + countdown ───────────────────────── */
+.hero {
+  position: relative;
   display: grid;
-  grid-template-columns: 280px 1fr;
-  height: 100vh;
-  overflow: hidden;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-6) var(--space-6);
+  border-bottom: 1px solid var(--c-line);
+  background-image:
+    linear-gradient(var(--c-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--c-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
-
-/* ── Sidebar ── */
-.sidebar {
-  border-right: 2px solid var(--color-border);
-  background: var(--color-paper-2);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+.hero-kicker {
+  display: flex; align-items: center; gap: var(--space-3);
+  font-family: var(--font-mono); font-size: var(--text-xs);
+  color: var(--c-muted); letter-spacing: 0.06em;
 }
-
-.sidebar-app-name {
-  padding: var(--space-4) var(--space-4) var(--space-2);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  letter-spacing: 0.04em;
+.lights { display: flex; gap: 6px; }
+.lights i {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--c-light-off);
+  transition: background var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+.lights i.on { background: var(--c-signal); box-shadow: 0 0 10px var(--c-signal); }
+.hero-race {
+  margin-top: var(--space-3);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-style: italic;
+  font-size: clamp(1.9rem, 3.2vw + 0.6rem, 3.1rem);
+  line-height: 1.02;
+  letter-spacing: -0.01em;
   text-transform: uppercase;
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
 }
-
-.sidebar-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
+.hero-circuit { margin-top: var(--space-2); color: var(--c-ink-2); font-size: var(--text-base); }
+.hero-circuit .code {
+  font-family: var(--font-mono); font-weight: 700; font-size: var(--text-xs);
+  padding: 2px 6px; margin-right: var(--space-2);
+  background: var(--c-ink); color: var(--c-bg);
 }
-
-/* ── Countdown block ── */
-.countdown-block {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+.clock {
+  display: flex; align-items: flex-start; gap: var(--space-2);
+  margin-top: var(--space-5);
 }
-
-.countdown-label {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--color-ink-muted);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-}
-
-.countdown-race-name {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.countdown-circuit {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.countdown-units {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-2);
-}
-
-.cd-unit {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-1);
-  text-align: center;
-}
-
-.cd-unit .num {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 500;
-  color: var(--color-accent);
-  letter-spacing: -0.02em;
-  line-height: 1;
+.clock-unit { display: flex; flex-direction: column; align-items: flex-start; }
+.clock-num {
+  font-family: var(--font-mono); font-weight: 700;
+  font-size: var(--text-clock); line-height: 0.95;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.clock-sep {
+  font-family: var(--font-mono); font-weight: 400;
+  font-size: var(--text-clock); line-height: 0.95;
+  color: var(--c-line-2);
+}
+.clock-lbl {
+  margin-top: var(--space-1);
+  font-family: var(--font-mono); font-size: var(--text-xs); color: var(--c-muted);
+}
+.clock.done .clock-num { color: var(--c-muted); }
+.hero-next {
+  margin-top: var(--space-4);
+  display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2);
+  font-size: var(--text-sm); color: var(--c-ink-2);
+}
+.hero-next strong { color: var(--c-ink); font-weight: 700; }
+
+.hero-side {
+  display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-5);
+}
+.progress-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-family: var(--font-mono); font-size: var(--text-xs); color: var(--c-muted);
+}
+.progress-head b { color: var(--c-ink); font-size: var(--text-md); font-weight: 700; }
+.progress {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px;
+  margin-top: var(--space-2); height: 22px;
+}
+.progress i { background: var(--c-line); }
+.progress i.done { background: var(--c-ink-2); }
+.progress i.next { background: var(--c-signal); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+
+/* ── Buttons ──────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: 44px; padding: 0 var(--space-5);
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  font-weight: 700; font-size: var(--text-sm); letter-spacing: 0.02em;
+  cursor: pointer; white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--c-signal); color: var(--c-on-signal); }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-ghost { background: transparent; border-color: var(--c-line-2); color: var(--c-ink); }
+.btn-ghost:hover { border-color: var(--c-ink-2); background: var(--c-row-hover); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Main layout ──────────────────────────────────────────── */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
 }
 
-.cd-unit .lbl {
-  font-size: 10px;
-  color: var(--color-ink-muted);
-  margin-top: 2px;
-}
-
-.countdown-next-session {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-  line-height: 1.5;
-}
-.countdown-next-session strong { color: var(--color-accent); }
-
-/* ── Section label ── */
-.sidebar-section-label {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-2);
-  border-left: 2px solid var(--color-accent);
-  padding-left: var(--space-2);
-}
-
-/* ── Timezone selector ── */
-.select-tz {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out);
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-  padding-right: 28px;
-}
-.select-tz:hover { border-color: var(--color-accent-line); }
-.select-tz:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-color: var(--color-accent); }
-.select-tz:focus { outline: none; border-color: var(--color-accent); }
-
-/* ── Session alert toggles ── */
-.alert-toggles {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.toggle-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  transition: border-color 0.15s var(--ease-out), background 0.15s var(--ease-out);
-}
-.toggle-row:hover { border-color: var(--color-accent-line); }
-.toggle-row:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.toggle-row input[type="checkbox"] { accent-color: var(--color-accent); width: 15px; height: 15px; cursor: pointer; }
-.toggle-row:has(input:checked) { background: var(--color-accent-subtle); border-color: var(--color-accent-line); }
-
-.toggle-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.dot-race     { background: var(--color-danger); }
-.dot-quali    { background: var(--color-quali); }
-.dot-sprint   { background: var(--color-sprint); }
-.dot-practice { background: var(--color-ink-muted); }
-
-.toggle-label {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-ink);
-  flex: 1;
-}
-
-/* ── Download calendar button ── */
-.btn-download-ics {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-accent);
-  color: var(--color-white);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: opacity 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-}
-.btn-download-ics:hover { opacity: 0.88; transform: translateY(-1px); }
-.btn-download-ics:active { transform: translateY(0); opacity: 1; }
-.btn-download-ics:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-/* ── Main panel ── */
-.main {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--color-paper);
-}
-
-/* ── Season header ── */
-.season-header {
-  padding: var(--space-6) var(--space-8) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-  flex-shrink: 0;
+/* ── Timing tower ─────────────────────────────────────────── */
+.tower { min-width: 0; border-right: 1px solid var(--c-line); }
+.tower-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
   flex-wrap: wrap;
+  padding: var(--space-4) var(--space-6);
 }
-
-.season-title {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  color: var(--color-ink);
-  letter-spacing: -0.02em;
+.tower-title { font-weight: 700; font-size: var(--text-md); }
+.tower-title small { font-weight: 400; color: var(--c-muted); font-size: var(--text-sm); margin-left: var(--space-2); }
+.seg { display: inline-flex; border: 1px solid var(--c-line-2); border-radius: var(--radius-sm); }
+.seg button {
+  background: transparent; border: 0; cursor: pointer;
+  padding: 6px 14px; min-height: 36px;
+  font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600;
+  color: var(--c-ink-2); letter-spacing: 0.04em;
 }
+.seg button + button { border-left: 1px solid var(--c-line-2); }
+.seg button:hover { color: var(--c-ink); background: var(--c-row-hover); }
+.seg button.active { background: var(--c-ink); color: var(--c-bg); }
 
-.season-badge {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--color-ink-muted);
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 2px var(--space-2);
-}
-
-/* ── Filter bar ── */
-.filter-bar {
-  padding: var(--space-3) var(--space-8);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
+.cols, .race-header {
+  display: grid;
+  grid-template-columns: 52px 58px minmax(0, 1fr) 150px 84px 40px 20px;
   align-items: center;
-  gap: var(--space-2);
-  flex-shrink: 0;
+  column-gap: var(--space-3);
+  padding: 0 var(--space-6);
 }
-
-.filter-label {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  font-weight: 600;
-  margin-right: var(--space-2);
+.cols {
+  height: 30px;
+  font-family: var(--font-mono); font-size: var(--text-xs); color: var(--c-muted);
+  border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line);
+  letter-spacing: 0.04em;
 }
+.cols .r { text-align: right; }
 
-.filter-btn {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: 20px;
-  color: var(--color-ink-muted);
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--space-1) var(--space-3);
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), background 0.15s var(--ease-out);
+.calendar { display: flex; flex-direction: column; }
+.race-card { background: var(--c-row); }
+.race-card:nth-child(even) { background: var(--c-row-alt); }
+.race-card + .race-card { border-top: 1px solid var(--c-line); }
+.race-card.is-past .race-name, .race-card.is-past .race-round, .race-card.is-past .race-dates { color: var(--c-muted); }
+.race-card.is-next { background: var(--c-signal-soft); }
+.calendar.animate .race-card { animation: rowIn 420ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 22ms); }
+@keyframes rowIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+
+.race-header { min-height: 58px; cursor: pointer; user-select: none; }
+.race-header:hover { background: var(--c-row-hover); }
+.race-header:focus-visible { outline-offset: -2px; }
+.race-round { font-family: var(--font-mono); font-weight: 700; font-size: var(--text-sm); color: var(--c-ink-2); }
+.race-code {
+  justify-self: start;
+  font-family: var(--font-mono); font-weight: 700; font-size: var(--text-xs);
+  padding: 3px 6px; letter-spacing: 0.04em;
+  background: var(--c-row-hover); color: var(--c-ink);
+  border: 1px solid var(--c-line-2);
 }
-.filter-btn:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.filter-btn:active { background: var(--color-accent-subtle); }
-.filter-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.filter-btn.active {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-white);
-}
-
-/* ── Calendar scroll area ── */
-.calendar-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4) var(--space-8);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-/* ── Loading / Error states ── */
-.state-box {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-8) var(--space-6);
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-}
-.state-box p { color: var(--color-ink-muted); font-size: var(--text-sm); }
-.state-box.error p { color: var(--color-danger); }
-
-.state-box .state-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  color: var(--color-ink-muted);
-}
-
-.spinner {
-  width: 32px;
-  height: 32px;
-  border: 2px solid var(--color-border);
-  border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-
-/* ── Race cards ── */
-.race-card {
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
-}
-.race-card:hover { border-color: var(--color-accent-line); box-shadow: 0 2px 12px var(--color-shadow-card); }
-.race-card.is-next { border-color: var(--color-quali); }
-.race-card.is-past { opacity: 0.6; }
-.race-card.is-past:hover { opacity: 1; }
-
-.race-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  cursor: pointer;
-  user-select: none;
-  transition: background 0.12s var(--ease-out);
-}
-.race-header:hover { background: var(--color-paper-2); }
-.race-header:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-
-.race-round {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--color-ink-muted);
-  min-width: 30px;
-  flex-shrink: 0;
-}
-
-.race-flag {
-  font-size: 1.6rem;
-  flex-shrink: 0;
-  line-height: 1;
-}
-
-.race-info { flex: 1; min-width: 0; }
-
+.race-info { min-width: 0; padding: var(--space-2) 0; }
 .race-name {
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-weight: 700; font-size: var(--text-base); line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-
 .race-circuit {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 1px;
+  font-size: var(--text-sm); color: var(--c-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-
-.race-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-1);
-  flex-shrink: 0;
-}
-
-.race-dates {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink);
-}
-
-.race-rel {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
+.race-circuit .m-date { display: none; }
+.race-dates { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--c-ink-2); }
 .race-status {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
+  justify-self: end;
+  font-family: var(--font-mono); font-weight: 700; font-size: var(--text-xs);
+  padding: 3px 7px; letter-spacing: 0.04em; white-space: nowrap;
 }
-.status-next     { background: var(--color-quali-bg);    color: var(--color-quali-text); }
-.status-upcoming { background: var(--color-accent-subtle); color: var(--color-accent); }
-.status-past     { background: var(--color-paper-2);       color: var(--color-ink-muted); }
-
-.race-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-shrink: 0;
-  margin-left: var(--space-2);
-}
-
+.status-next { background: var(--c-signal); color: var(--c-on-signal); }
+.status-upcoming { color: var(--c-quali); }
+.status-past { color: var(--c-muted); }
 .btn-cal-race {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink-muted);
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: background 0.15s var(--ease-out), border-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
-  flex-shrink: 0;
+  display: grid; place-items: center;
+  width: 36px; height: 36px;
+  background: transparent; border: 1px solid var(--c-line-2); border-radius: var(--radius-sm);
+  color: var(--c-ink-2); cursor: pointer;
 }
-.btn-cal-race:hover { background: var(--color-accent-subtle); border-color: var(--color-accent-line); color: var(--color-accent); }
-.btn-cal-race:active { background: var(--color-accent-subtle); }
-.btn-cal-race:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-
-.chevron {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  transition: transform 0.2s var(--ease-out);
-  flex-shrink: 0;
-}
+.btn-cal-race:hover { color: var(--c-ink); border-color: var(--c-ink-2); background: var(--c-row-hover); }
+.chevron { width: 10px; height: 10px; color: var(--c-muted); transition: transform var(--dur-base) var(--ease-out); justify-self: center; }
 .race-card.expanded .chevron { transform: rotate(180deg); }
 
-/* ── Sessions panel ── */
-.sessions-panel {
-  display: none;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-paper-2);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-}
+.sessions-panel { display: none; padding: 0 var(--space-6) var(--space-4) calc(var(--space-6) + 52px + var(--space-3)); }
 .race-card.expanded .sessions-panel { display: block; }
-
-.sessions-panel-title {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--color-ink-muted);
-  margin-bottom: var(--space-3);
-}
-
-.sessions-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
+.sessions-panel-title { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--c-muted); padding: var(--space-1) 0 var(--space-2); }
+.sessions-list { display: flex; flex-direction: column; }
 .session-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  transition: border-color 0.12s var(--ease-out);
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto auto;
+  align-items: center; column-gap: var(--space-3);
+  min-height: 44px; padding: var(--space-1) 0;
+  border-top: 1px dashed var(--c-line);
 }
-.session-row.is-alerted { border-color: var(--color-accent-line); background: var(--color-accent-subtle); }
-.session-row.is-past { opacity: 0.55; }
-
-.session-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
+.session-row.is-past { opacity: 0.62; }
+.s-tag {
+  font-family: var(--font-mono); font-weight: 700; font-size: var(--text-xs);
+  text-align: center; padding: 2px 0; letter-spacing: 0.02em;
 }
-
-.session-name {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-ink);
-  min-width: 110px;
-}
-
-.session-time-block {
-  flex: 1;
-  text-align: right;
-}
-.session-local-time {
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-}
-.session-local-time.past { color: var(--color-ink-muted); text-decoration: line-through; }
-
-.session-local-date {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-}
-
+.t-race     { color: var(--c-race);     background: var(--c-race-soft); }
+.t-quali    { color: var(--c-quali);    background: var(--c-quali-soft); }
+.t-sprint   { color: var(--c-sprint);   background: var(--c-sprint-soft); }
+.t-practice { color: var(--c-practice); background: var(--c-practice-soft); }
+.session-name { font-weight: 600; font-size: var(--text-sm); }
+.session-name .alert-flag { font-family: var(--font-mono); font-size: 0.68rem; color: var(--c-signal-ink); margin-left: var(--space-2); font-weight: 700; }
+.session-time-block { text-align: right; }
+.session-local-time { font-family: var(--font-mono); font-weight: 700; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.session-local-time.past { color: var(--c-muted); text-decoration: line-through; }
+.session-local-date { font-size: var(--text-xs); color: var(--c-muted); }
 .btn-add-session-cal {
-  background: none;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink-muted);
-  font-family: var(--font-body);
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px var(--space-2);
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out), background 0.15s var(--ease-out), transform 0.15s var(--ease-out);
-  flex-shrink: 0;
-  white-space: nowrap;
+  background: transparent; border: 1px solid var(--c-line-2); border-radius: var(--radius-sm);
+  font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600;
+  padding: 4px 8px; min-height: 30px; cursor: pointer; color: var(--c-ink-2); white-space: nowrap;
 }
-.btn-add-session-cal:hover { border-color: var(--color-accent-line); color: var(--color-accent); background: var(--color-accent-subtle); transform: translateY(-1px); }
-.btn-add-session-cal:active { background: var(--color-accent-subtle); }
-.btn-add-session-cal:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn-add-session-cal:hover { color: var(--c-ink); border-color: var(--c-ink-2); }
+.session-row .spacer { width: 1px; }
 
-/* ── Toast ── */
-.toast {
-  position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
-  z-index: 600;
-  background: var(--color-ink);
-  color: var(--color-paper);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--color-shadow);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
-  pointer-events: none;
+/* States */
+.state-box {
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-8) var(--space-6);
+  color: var(--c-ink-2); font-size: var(--text-sm);
 }
-.toast.show { opacity: 1; transform: translateY(0); }
-.toast.success { background: var(--color-success); }
-.toast.error { background: var(--color-danger); }
+.state-box.error { color: var(--c-signal-ink); }
+.state-box .bars { display: flex; gap: 4px; }
+.state-box .bars i { width: 6px; height: 22px; background: var(--c-line-2); animation: pulse 1s var(--ease-out) infinite; }
+.state-box .bars i:nth-child(2) { animation-delay: 0.15s; }
+.state-box .bars i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes pulse { 0%, 100% { background: var(--c-line-2); } 50% { background: var(--c-signal); } }
+.no-results { padding: var(--space-8) var(--space-6); color: var(--c-muted); font-size: var(--text-sm); }
 
-/* ── Divider ── */
-.sidebar-divider {
-  height: 1px;
-  background: var(--color-border);
+/* ── Pit board (settings) ─────────────────────────────────── */
+.pitboard { padding: var(--space-5) var(--space-6) var(--space-8); display: flex; flex-direction: column; gap: var(--space-6); position: sticky; top: 56px; }
+.pb-step h2 {
+  display: flex; align-items: baseline; gap: var(--space-2);
+  font-size: var(--text-base); font-weight: 700; margin-bottom: var(--space-3);
 }
+.pb-step h2 .n { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--c-muted); font-weight: 600; }
+.pb-step + .pb-step { padding-top: var(--space-5); border-top: 1px solid var(--c-line); }
+.hint { font-size: var(--text-xs); color: var(--c-muted); margin-top: var(--space-2); line-height: 1.4; display: block; }
 
-/* ── Utility ── */
-.no-results {
-  text-align: center;
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-  padding: var(--space-8);
+.select-wrap { position: relative; }
+.select-wrap::after {
+  content: ""; position: absolute; right: 14px; top: 50%; margin-top: -2px;
+  border: 5px solid transparent; border-top-color: var(--c-ink-2); pointer-events: none;
 }
-
-/* ── Mobile responsive ── */
-@media (max-width: 768px) {
-  html, body { overflow-x: clip; height: auto; }
-
-  .nav-pill { right: 12px; top: 12px; }
-
-  .app-shell {
-    grid-template-columns: 1fr;
-    height: auto;
-    overflow: visible;
-  }
-
-  .sidebar {
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .sidebar-scroll { padding: var(--space-4); }
-
-  .main { overflow: visible; }
-
-  .calendar-scroll {
-    overflow: visible;
-    padding: var(--space-4);
-  }
-
-  .season-header {
-    padding: var(--space-4) var(--space-4) var(--space-3);
-  }
-
-  .filter-bar {
-    padding: var(--space-3) var(--space-4);
-    flex-wrap: wrap;
-  }
-
-  .race-header { gap: var(--space-2); }
-  .race-flag { font-size: 1.3rem; }
+.select-tz, .form-input {
+  width: 100%; min-height: 44px;
+  background: var(--c-row); color: var(--c-ink);
+  border: 1px solid var(--c-line-2); border-radius: var(--radius-sm);
+  padding: 0 var(--space-3); font-size: var(--text-sm);
 }
+.select-tz { appearance: none; padding-right: 34px; cursor: pointer; }
+.select-tz:hover, .form-input:hover { border-color: var(--c-ink-2); }
+.form-input::placeholder { color: var(--c-muted); }
+.form-input.invalid { border-color: var(--c-signal); }
 
-/* ── Reduced motion ── */
-@media (prefers-reduced-motion: reduce) {
-  .spinner { animation: none; }
-  .toast { transition: opacity 0.15s var(--ease-out); transform: translateY(0); }
-}
-
-/* ── Tablet compact race header (769–1024px) ── */
-@media (min-width: 769px) and (max-width: 1024px) {
-  .race-header { padding: var(--space-2) var(--space-3); gap: var(--space-2); }
-  .race-round { min-width: 24px; font-size: 9px; }
-  .race-flag { font-size: 1.2rem; }
-  .race-meta { gap: 2px; }
-  .race-dates { font-size: 9px; }
-  .race-status { font-size: 9px; }
-  .calendar-scroll { padding: var(--space-3) var(--space-6); }
-  .season-header { padding: var(--space-4) var(--space-6) var(--space-3); }
-  .filter-bar { padding: var(--space-2) var(--space-6); }
-}
-
-/* ── Alert subscription form ── */
-.alert-sub-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.form-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.form-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-}
-.form-input {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
-  transition: border-color 0.15s var(--ease-out);
-}
-.form-input:hover { border-color: var(--color-accent-line); }
-.form-input:focus { outline: 2px solid var(--color-focus); outline-offset: 2px; border-color: var(--color-accent); }
-.form-input::placeholder { color: var(--color-ink-muted); opacity: 0.6; }
-.form-input.invalid { border-color: var(--color-danger); }
-.sub-error-msg {
-  font-size: var(--text-xs);
-  color: var(--color-danger);
-  display: none;
-}
-.sub-error-msg.show { display: block; }
-.lead-time-group {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-.lead-time-option {
-  flex: 1;
+.chips { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.chip {
   position: relative;
+  display: flex; align-items: center; gap: var(--space-2);
+  min-height: 44px; padding: 0 var(--space-3);
+  border: 1px solid var(--c-line-2); border-radius: var(--radius-sm);
+  cursor: pointer; font-weight: 600; font-size: var(--text-sm);
+  color: var(--c-muted);
+  transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
 }
-.lead-time-option input[type="radio"] {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
+.chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.chip .sw { width: 12px; height: 12px; border: 2px solid currentColor; flex-shrink: 0; }
+.chip:has(input:checked) { color: var(--c-ink); border-color: var(--c-ink-2); background: var(--c-row-alt); }
+.chip:has(input:checked) .sw { border-color: transparent; }
+.chip.k-race:has(input:checked) .sw { background: var(--c-race); }
+.chip.k-quali:has(input:checked) .sw { background: var(--c-quali); }
+.chip.k-sprint:has(input:checked) .sw { background: var(--c-sprint); }
+.chip.k-practice:has(input:checked) .sw { background: var(--c-practice); }
+.chip:has(input:focus-visible) { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+
+.alert-sub-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.form-field { display: flex; flex-direction: column; gap: 6px; }
+.form-label { font-size: var(--text-sm); font-weight: 600; color: var(--c-ink-2); }
+.sub-error-msg { font-size: var(--text-xs); color: var(--c-signal-ink); display: none; }
+.sub-error-msg.show { display: block; }
+.lead-time-group { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--c-line-2); border-radius: var(--radius-sm); }
+.lead-time-option { position: relative; }
+.lead-time-option + .lead-time-option { border-left: 1px solid var(--c-line-2); }
+.lead-time-option input { position: absolute; opacity: 0; width: 0; height: 0; }
 .lead-time-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-2) var(--space-1);
-  background: var(--color-paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-ink-muted);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s var(--ease-out), background 0.15s var(--ease-out), color 0.15s var(--ease-out);
+  display: grid; place-items: center; min-height: 40px;
+  font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600;
+  color: var(--c-ink-2); cursor: pointer;
 }
-.lead-time-label:hover { border-color: var(--color-accent-line); color: var(--color-accent); }
-.lead-time-option input:checked + .lead-time-label {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-accent-line);
-  color: var(--color-accent);
-}
-.lead-time-option input:focus-visible + .lead-time-label {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.btn-subscribe {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-paper);
-  color: var(--color-accent);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: 1px solid var(--color-accent-line);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s var(--ease-out), border-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
-}
-.btn-subscribe:hover { background: var(--color-accent-subtle); border-color: var(--color-accent); }
-.btn-subscribe:active { background: var(--color-accent); color: var(--color-white); }
-.btn-subscribe:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.btn-subscribe:disabled { opacity: 0.5; cursor: not-allowed; }
+.lead-time-label:hover { background: var(--c-row-hover); color: var(--c-ink); }
+.lead-time-option input:checked + .lead-time-label { background: var(--c-ink); color: var(--c-bg); }
+.lead-time-option input:focus-visible + .lead-time-label { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.btn-subscribe { width: 100%; }
+.btn-download-ics { width: 100%; }
 .sub-success {
   display: none;
-  background: oklch(62% 0.18 155 / 0.12);
-  border: 1px solid oklch(62% 0.18 155 / 0.35);
-  border-radius: var(--radius-md);
   padding: var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--color-success);
-  line-height: 1.5;
+  background: var(--c-quali-soft); color: var(--c-ink);
+  font-size: var(--text-sm); line-height: 1.45;
 }
+.sub-success::before { content: "Saved "; font-family: var(--font-mono); font-weight: 700; color: var(--c-ok); font-size: var(--text-xs); }
 .sub-success.show { display: block; }
-.tz-hint {
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted);
-  margin-top: var(--space-1);
-  line-height: 1.4;
+
+/* ── Toast ────────────────────────────────────────────────── */
+.toast {
+  position: fixed; left: 50%; bottom: var(--space-6); z-index: 600;
+  display: flex; align-items: center; gap: var(--space-3);
+  background: var(--c-ink); color: var(--c-bg);
+  font-weight: 600; font-size: var(--text-sm);
+  padding: var(--space-3) var(--space-5);
+  box-shadow: 0 10px 30px var(--c-shadow);
+  opacity: 0; transform: translate(-50%, 8px);
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+  pointer-events: none; max-width: calc(100vw - 32px);
+}
+.toast::before { content: ""; width: 10px; height: 10px; flex-shrink: 0; background: var(--c-quali); }
+.toast.error::before { background: var(--c-signal); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ── Responsive ───────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .cols, .race-header { grid-template-columns: 46px 54px minmax(0, 1fr) 130px 76px 40px 18px; padding: 0 var(--space-4); }
+  .tower-bar { padding: var(--space-4); }
+  .sessions-panel { padding-left: var(--space-4); padding-right: var(--space-4); }
+}
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .tower { border-right: 0; border-bottom: 1px solid var(--c-line); }
+  .pitboard { position: static; display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-8); }
+  .pb-step + .pb-step { border-top: 0; padding-top: 0; }
+  .hero { grid-template-columns: 1fr; gap: var(--space-6); }
+}
+@media (max-width: 640px) {
+  .strip { padding: var(--space-2) 92px var(--space-2) var(--space-4); min-height: 50px; }
+  .strip-meta .long { display: none; }
+  .hero { padding: var(--space-5) var(--space-4); }
+  .clock { gap: 4px; }
+  .clock-num, .clock-sep { font-size: clamp(2.1rem, 11vw, 3rem); }
+  .cols { display: none; }
+  .race-header { grid-template-columns: 40px minmax(0, 1fr) auto 36px 14px; column-gap: var(--space-2); padding: var(--space-1) var(--space-4); }
+  .race-code, .race-dates { display: none; }
+  .race-circuit .m-date { display: inline; }
+  .race-name { white-space: normal; }
+  .sessions-panel { padding: 0 var(--space-4) var(--space-4); }
+  .session-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .session-row .btn-add-session-cal, .session-row .spacer { grid-column: 2 / -1; justify-self: end; margin-bottom: var(--space-1); }
+  .pitboard { grid-template-columns: 1fr; padding: var(--space-5) var(--space-4) var(--space-10); }
+  .pb-step + .pb-step { border-top: 1px solid var(--c-line); padding-top: var(--space-5); }
+  .hero-actions .btn { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 </style>
 </head>
 <body>
 
-<!-- N5 Floating Pill -->
-<nav class="nav-pill" aria-label="Application navigation">
-  <span class="pill-wordmark">
-    <span class="pill-wordmark-badge" aria-hidden="true">F1</span>
-    Race Calendar
-  </span>
-  <span class="pill-sep" aria-hidden="true"></span>
-  <a href="../index.html" class="pill-back">← All Apps</a>
-</nav>
+<header class="strip">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"><span>F1</span></span>Race Calendar Alert</div>
+  <div class="strip-meta"><span class="dot" id="feed-dot" aria-hidden="true"></span><span id="race-count-badge" aria-live="polite">Loading…</span><span class="long">· 2025 World Championship</span></div>
+</header>
 
-<div class="app-shell">
+<section class="hero" aria-label="Next race countdown">
+  <div id="countdown-block" aria-live="polite">
+    <div class="hero-kicker"><span class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Loading timing data…</div>
+  </div>
+  <div class="hero-side">
+    <div>
+      <div class="progress-head"><span>Season progress</span><span id="progress-label">–</span></div>
+      <div class="progress" id="progress" aria-hidden="true"></div>
+    </div>
+    <div class="hero-actions">
+      <button class="btn btn-primary btn-download-ics" id="btn-download-all" aria-label="Download full 2025 F1 calendar as ICS file">
+        <svg width="16" height="16" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <rect x="1" y="2" width="12" height="11" rx="1" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M4 1v2M10 1v2M1 5h12M7 7v4M5.3 9.3 7 11l1.7-1.7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Download full calendar (.ics)
+      </button>
+      <a class="btn btn-ghost" href="#pitboard">Set up alerts</a>
+    </div>
+  </div>
+</section>
 
-  <!-- ── Sidebar ── -->
-  <aside class="sidebar" aria-label="Race settings and countdown">
-    <div class="sidebar-app-name">Race Calendar Alert</div>
-    <div class="sidebar-scroll">
-
-      <!-- Countdown -->
-      <div>
-        <p class="sidebar-section-label">Next Race</p>
-        <div class="countdown-block" id="countdown-block">
-          <div style="display:flex;align-items:center;gap:var(--space-3)">
-            <div class="spinner" id="cd-spinner"></div>
-            <span style="font-size:var(--text-sm);color:var(--color-ink-muted)">Loading…</span>
-          </div>
-        </div>
+<div class="layout">
+  <main class="tower" aria-label="2025 F1 season calendar">
+    <div class="tower-bar">
+      <h1 class="tower-title">2025 season<small>tap a round for session times</small></h1>
+      <div class="seg" role="group" aria-label="Filter races">
+        <button class="filter-btn active" data-filter="all" aria-pressed="true">ALL</button>
+        <button class="filter-btn" data-filter="upcoming" aria-pressed="false">UPCOMING</button>
+        <button class="filter-btn" data-filter="past" aria-pressed="false">PAST</button>
       </div>
+    </div>
+    <div class="cols" aria-hidden="true"><span>RND</span><span>CTRY</span><span>GRAND PRIX</span><span>WEEKEND</span><span class="r">STATUS</span><span></span><span></span></div>
+    <div class="calendar" id="calendar-grid" role="list" aria-label="Race calendar">
+      <div class="state-box"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Fetching the 2025 season calendar…</div>
+    </div>
+  </main>
 
-      <div class="sidebar-divider"></div>
-
-      <!-- Timezone -->
-      <div>
-        <p class="sidebar-section-label">Timezone</p>
+  <aside class="pitboard" id="pitboard" aria-label="Alert settings">
+    <section class="pb-step">
+      <h2><span class="n">01</span>Your timezone</h2>
+      <div class="select-wrap">
         <select class="select-tz" id="tz-select" aria-label="Select timezone for session times" aria-describedby="tz-hint">
           <option value="auto">Auto-detect</option>
           <optgroup label="Americas">
@@ -910,125 +509,57 @@ a { color: inherit; text-decoration: none; }
             <option value="Pacific/Auckland">Auckland (NZST)</option>
           </optgroup>
         </select>
-        <span class="tz-hint" id="tz-hint">Session times shown in this timezone</span>
       </div>
+      <span class="hint" id="tz-hint">Every session time is converted to this zone.</span>
+    </section>
 
-      <div class="sidebar-divider"></div>
+    <section class="pb-step">
+      <h2><span class="n">02</span>Sessions to alert</h2>
+      <div class="chips" role="group" aria-label="Session highlight filters">
+        <label class="chip k-race"><input type="checkbox" id="toggle-race" value="Race" checked><span class="sw" aria-hidden="true"></span>Race</label>
+        <label class="chip k-quali"><input type="checkbox" id="toggle-quali" value="Qualifying" checked><span class="sw" aria-hidden="true"></span>Qualifying</label>
+        <label class="chip k-sprint"><input type="checkbox" id="toggle-sprint" value="Sprint" checked><span class="sw" aria-hidden="true"></span>Sprint</label>
+        <label class="chip k-practice"><input type="checkbox" id="toggle-practice" value="Practice"><span class="sw" aria-hidden="true"></span>Practice</label>
+      </div>
+      <span class="hint">Used for highlights and for every calendar download.</span>
+    </section>
 
-      <!-- Session alert toggles -->
-      <div>
-        <p class="sidebar-section-label">Highlight Sessions</p>
-        <div class="alert-toggles" role="group" aria-label="Session highlight filters">
-          <label class="toggle-row">
-            <input type="checkbox" id="toggle-race" value="Race" checked>
-            <span class="toggle-dot dot-race" aria-hidden="true"></span>
-            <span class="toggle-label">Race</span>
-          </label>
-          <label class="toggle-row">
-            <input type="checkbox" id="toggle-quali" value="Qualifying" checked>
-            <span class="toggle-dot dot-quali" aria-hidden="true"></span>
-            <span class="toggle-label">Qualifying</span>
-          </label>
-          <label class="toggle-row">
-            <input type="checkbox" id="toggle-sprint" value="Sprint" checked>
-            <span class="toggle-dot dot-sprint" aria-hidden="true"></span>
-            <span class="toggle-label">Sprint</span>
-          </label>
-          <label class="toggle-row">
-            <input type="checkbox" id="toggle-practice" value="Practice">
-            <span class="toggle-dot dot-practice" aria-hidden="true"></span>
-            <span class="toggle-label">Practice</span>
-          </label>
+    <section class="pb-step">
+      <h2><span class="n">03</span>Get alerts</h2>
+      <form class="alert-sub-form" id="alert-sub-form" novalidate aria-label="Subscribe to race alerts">
+        <div class="form-field">
+          <label class="form-label" for="sub-email">Email address <span aria-hidden="true">*</span></label>
+          <input type="email" class="form-input" id="sub-email" placeholder="you@example.com" autocomplete="email" required aria-required="true">
+          <span class="sub-error-msg" id="sub-email-error" role="alert"></span>
         </div>
-      </div>
-
-      <div class="sidebar-divider"></div>
-
-      <!-- Download full calendar -->
-      <div>
-        <p class="sidebar-section-label">Export</p>
-        <button class="btn-download-ics" id="btn-download-all" aria-label="Download full 2025 F1 calendar as ICS file">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-            <rect x="1" y="2" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/>
-            <path d="M4 1v2M10 1v2M1 5h12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-            <path d="M7 7.5v3M5.5 9l1.5 1.5L8.5 9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Download Full Calendar
-        </button>
-      </div>
-
-      <div class="sidebar-divider"></div>
-
-      <!-- Alert subscription -->
-      <div>
-        <p class="sidebar-section-label">Get Alerts</p>
-        <form class="alert-sub-form" id="alert-sub-form" novalidate aria-label="Subscribe to race alerts">
-          <div class="form-field">
-            <label class="form-label" for="sub-email">Email address <span aria-hidden="true">*</span></label>
-            <input type="email" class="form-input" id="sub-email" placeholder="you@example.com" autocomplete="email" required aria-required="true">
-            <span class="sub-error-msg" id="sub-email-error" role="alert"></span>
+        <div class="form-field">
+          <label class="form-label" for="sub-phone">Phone for SMS (optional)</label>
+          <input type="tel" class="form-input" id="sub-phone" placeholder="+1 555 000 0000" autocomplete="tel">
+        </div>
+        <div class="form-field">
+          <span class="form-label" id="lead-time-label">Alert me before the session</span>
+          <div class="lead-time-group" role="radiogroup" aria-labelledby="lead-time-label">
+            <label class="lead-time-option">
+              <input type="radio" name="lead-time" value="15" aria-label="15 minutes before">
+              <span class="lead-time-label">15 MIN</span>
+            </label>
+            <label class="lead-time-option">
+              <input type="radio" name="lead-time" value="60" checked aria-label="1 hour before">
+              <span class="lead-time-label">1 HR</span>
+            </label>
+            <label class="lead-time-option">
+              <input type="radio" name="lead-time" value="1440" aria-label="1 day before">
+              <span class="lead-time-label">1 DAY</span>
+            </label>
           </div>
-          <div class="form-field">
-            <label class="form-label" for="sub-phone">Phone (optional, for SMS)</label>
-            <input type="tel" class="form-input" id="sub-phone" placeholder="+1 555 000 0000" autocomplete="tel">
-          </div>
-          <div class="form-field">
-            <span class="form-label" id="lead-time-label">Alert me before</span>
-            <div class="lead-time-group" role="radiogroup" aria-labelledby="lead-time-label">
-              <label class="lead-time-option">
-                <input type="radio" name="lead-time" value="15" aria-label="15 minutes before">
-                <span class="lead-time-label">15 min</span>
-              </label>
-              <label class="lead-time-option">
-                <input type="radio" name="lead-time" value="60" checked aria-label="1 hour before">
-                <span class="lead-time-label">1 hour</span>
-              </label>
-              <label class="lead-time-option">
-                <input type="radio" name="lead-time" value="1440" aria-label="1 day before">
-                <span class="lead-time-label">1 day</span>
-              </label>
-            </div>
-          </div>
-          <div class="sub-success" id="sub-success" role="status" aria-live="polite"></div>
-          <button type="submit" class="btn-subscribe" id="btn-subscribe">
-            Subscribe to Alerts
-          </button>
-        </form>
-      </div>
-
-    </div>
+        </div>
+        <div class="sub-success" id="sub-success" role="status" aria-live="polite"></div>
+        <button type="submit" class="btn btn-ghost btn-subscribe" id="btn-subscribe">Subscribe to Alerts</button>
+      </form>
+    </section>
   </aside>
-
-  <!-- ── Main panel ── -->
-  <main class="main" aria-label="2025 F1 season calendar">
-
-    <!-- Season header -->
-    <div class="season-header">
-      <h1 class="season-title">2025 Formula 1 World Championship</h1>
-      <span class="season-badge" id="race-count-badge" aria-live="polite">Loading…</span>
-    </div>
-
-    <!-- Filter bar -->
-    <div class="filter-bar" role="group" aria-label="Filter races">
-      <span class="filter-label">Show:</span>
-      <button class="filter-btn active" data-filter="all">All</button>
-      <button class="filter-btn" data-filter="upcoming">Upcoming</button>
-      <button class="filter-btn" data-filter="past">Past</button>
-    </div>
-
-    <!-- Calendar -->
-    <div class="calendar-scroll" id="calendar-grid" role="list" aria-label="Race calendar">
-      <div class="state-box">
-        <div class="spinner"></div>
-        <p>Fetching 2025 season calendar…</p>
-      </div>
-    </div>
-
-  </main>
-
 </div>
 
-<!-- Toast -->
 <div class="toast" id="toast" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
@@ -1038,28 +569,30 @@ a { color: inherit; text-decoration: none; }
 const ERGAST_URL = 'https://api.jolpi.ca/ergast/f1/2025/races.json';
 const CACHE_KEY  = 'f1_2025_races_v2';
 
-const COUNTRY_FLAGS = {
-  Australia: '🇦🇺', Bahrain: '🇧🇭', 'Saudi Arabia': '🇸🇦', Japan: '🇯🇵',
-  China: '🇨🇳', USA: '🇺🇸', 'United States': '🇺🇸', Italy: '🇮🇹',
-  Monaco: '🇲🇨', Canada: '🇨🇦', Spain: '🇪🇸', Austria: '🇦🇹',
-  UK: '🇬🇧', 'United Kingdom': '🇬🇧', Hungary: '🇭🇺', Belgium: '🇧🇪',
-  Netherlands: '🇳🇱', Azerbaijan: '🇦🇿', Singapore: '🇸🇬', Mexico: '🇲🇽',
-  Brazil: '🇧🇷', Qatar: '🇶🇦', UAE: '🇦🇪', 'United Arab Emirates': '🇦🇪',
-  Portugal: '🇵🇹', France: '🇫🇷', Germany: '🇩🇪', Switzerland: '🇨🇭',
-  Korea: '🇰🇷', India: '🇮🇳', Argentina: '🇦🇷', Turkey: '🇹🇷',
-  Morocco: '🇲🇦', 'South Africa': '🇿🇦', Las: '🇺🇸', Miami: '🇺🇸',
-  'Abu Dhabi': '🇦🇪'
+const COUNTRY_CODES = {
+  Australia: 'AUS', Bahrain: 'BRN', 'Saudi Arabia': 'KSA', Japan: 'JPN',
+  China: 'CHN', USA: 'USA', 'United States': 'USA', Italy: 'ITA',
+  Monaco: 'MON', Canada: 'CAN', Spain: 'ESP', Austria: 'AUT',
+  UK: 'GBR', 'United Kingdom': 'GBR', Hungary: 'HUN', Belgium: 'BEL',
+  Netherlands: 'NED', Azerbaijan: 'AZE', Singapore: 'SIN', Mexico: 'MEX',
+  Brazil: 'BRA', Qatar: 'QAT', UAE: 'UAE', 'United Arab Emirates': 'UAE',
+  'Abu Dhabi': 'UAE', Portugal: 'POR', France: 'FRA', Germany: 'GER',
+  Switzerland: 'SUI', Korea: 'KOR', India: 'IND', Argentina: 'ARG',
+  Turkey: 'TUR', Morocco: 'MAR', 'South Africa': 'RSA'
 };
 
-const SESSION_COLORS = {
-  'Free Practice 1': 'dot-practice',
-  'Free Practice 2': 'dot-practice',
-  'Free Practice 3': 'dot-practice',
-  'Sprint Qualifying': 'dot-sprint',
-  'Sprint Race': 'dot-sprint',
-  'Qualifying': 'dot-quali',
-  'Race': 'dot-race',
+const SESSION_META = {
+  'Free Practice 1':   { tag: 'FP1', cls: 't-practice' },
+  'Free Practice 2':   { tag: 'FP2', cls: 't-practice' },
+  'Free Practice 3':   { tag: 'FP3', cls: 't-practice' },
+  'Sprint Qualifying': { tag: 'SQ',  cls: 't-sprint' },
+  'Sprint Race':       { tag: 'SPR', cls: 't-sprint' },
+  'Qualifying':        { tag: 'Q',   cls: 't-quali' },
+  'Race':              { tag: 'RACE',cls: 't-race' },
 };
+
+const CAL_ICON = '<svg width="16" height="16" viewBox="0 0 14 14" fill="none" aria-hidden="true"><rect x="1" y="2" width="12" height="11" rx="1" stroke="currentColor" stroke-width="1.3"/><path d="M4 1v2M10 1v2M1 5h12M7 7v4M5 9h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+const CHEVRON = '<svg class="chevron" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 
 /* ── State ──────────────────────────────────────────────────────── */
 const state = {
@@ -1069,6 +602,7 @@ const state = {
   alertedSessions: new Set(['Race', 'Qualifying', 'Sprint']),
   countdownTimer: null,
   leadTime: 60,
+  firstRender: true,
 };
 
 /* ── Timezone ───────────────────────────────────────────────────── */
@@ -1080,7 +614,6 @@ function applyTz() {
   const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
   sel.options[0].text = `Auto-detect (${detected})`;
 
-  // Restore saved timezone from localStorage
   const savedTz = localStorage.getItem('f1_tz');
   if (savedTz) {
     state.tz = savedTz === 'auto' ? detected : savedTz;
@@ -1088,7 +621,6 @@ function applyTz() {
       if (opt.value === savedTz) { opt.selected = true; break; }
     }
   } else {
-    // Try to pre-select matching option from detected tz
     for (const opt of sel.options) {
       if (opt.value === detected) { opt.selected = true; break; }
     }
@@ -1105,12 +637,13 @@ function applyTz() {
 }
 
 /* ── Utilities ──────────────────────────────────────────────────── */
-function getFlag(country) {
-  if (!country) return '🏁';
-  for (const key of Object.keys(COUNTRY_FLAGS)) {
-    if (country.toLowerCase().includes(key.toLowerCase())) return COUNTRY_FLAGS[key];
+function getCode(country) {
+  if (!country) return 'TBA';
+  if (COUNTRY_CODES[country]) return COUNTRY_CODES[country];
+  for (const key of Object.keys(COUNTRY_CODES)) {
+    if (country.toLowerCase().includes(key.toLowerCase())) return COUNTRY_CODES[key];
   }
-  return '🏁';
+  return country.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
 }
 
 function parseUTC(date, time) {
@@ -1138,50 +671,34 @@ function fmtDate(d) {
   });
 }
 
-function fmtShortDate(d) {
-  if (!d) return '';
-  return d.toLocaleDateString('default', {
-    month: 'short', day: 'numeric',
-    timeZone: getActiveTz(),
-  });
-}
-
 function fmtWeekendRange(race) {
   const sessions = buildSessions(race);
   if (!sessions.length) return '';
   const first = sessions[0].dt;
   const last  = sessions[sessions.length - 1].dt;
   if (!first || !last) return '';
-  const d1 = first.toLocaleDateString('default', { month: 'short', day: 'numeric', timeZone: getActiveTz() });
-  const d2 = last.toLocaleDateString('default', { day: 'numeric', year: 'numeric', timeZone: getActiveTz() });
-  return `${d1}–${d2}`;
+  const tz = getActiveTz();
+  const m1 = first.toLocaleDateString('default', { month: 'short', timeZone: tz });
+  const m2 = last.toLocaleDateString('default', { month: 'short', timeZone: tz });
+  const day1 = first.toLocaleDateString('default', { day: 'numeric', timeZone: tz });
+  const day2 = last.toLocaleDateString('default', { day: 'numeric', timeZone: tz });
+  return m1 === m2 ? `${m1} ${day1}–${day2}` : `${m1} ${day1} – ${m2} ${day2}`;
 }
 
 function zeroPad(n) { return String(n).padStart(2, '0'); }
 
 function relativeTime(raceDate) {
-  const now = new Date();
-  const diff = raceDate - now;
+  const diff = raceDate - new Date();
   if (diff < 0) return null;
   const days = Math.floor(diff / 86400000);
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Tomorrow';
-  if (days < 7) return `in ${days} days`;
-  const weeks = Math.floor(days / 7);
-  if (weeks === 1) return 'in 1 week';
-  if (weeks < 5) return `in ${weeks} weeks`;
-  const months = Math.floor(days / 30);
-  return `in ${months} month${months !== 1 ? 's' : ''}`;
+  if (days === 0) return 'TODAY';
+  return `+${days}D`;
 }
 
 /* ── Session builder ────────────────────────────────────────────── */
 function buildSessions(race) {
   const sessions = [];
-
-  const add = (name, date, time, dur) => {
-    const dt = parseUTC(date, time);
-    sessions.push({ name, dt, dur });
-  };
+  const add = (name, date, time, dur) => sessions.push({ name, dt: parseUTC(date, time), dur });
 
   if (race.FirstPractice?.date)      add('Free Practice 1', race.FirstPractice.date,      race.FirstPractice.time,      60);
   if (race.SecondPractice?.date)     add('Free Practice 2', race.SecondPractice.date,     race.SecondPractice.time,     60);
@@ -1208,44 +725,76 @@ function findNextSession(race) {
   return buildSessions(race).find(s => s.dt && s.dt > now) || null;
 }
 
+/* ── Season progress bar ────────────────────────────────────────── */
+function renderProgress() {
+  const bar = document.getElementById('progress');
+  const label = document.getElementById('progress-label');
+  const now = new Date();
+  const next = findNextRace();
+  const done = state.races.filter(r => { const d = parseUTC(r.date, r.time); return d && d < now; }).length;
+  bar.innerHTML = state.races.map(r => {
+    const d = parseUTC(r.date, r.time);
+    const cls = next && r.round === next.round ? 'next' : (d && d < now ? 'done' : '');
+    return `<i class="${cls}" title="Round ${esc(r.round)}"></i>`;
+  }).join('');
+  label.innerHTML = `<b>${zeroPad(done)}</b> / ${zeroPad(state.races.length)} rounds run`;
+}
+
 /* ── Countdown ──────────────────────────────────────────────────── */
+function lightsFor(diff) {
+  const day = 86400000;
+  if (diff <= day) return 5;
+  if (diff <= 3 * day) return 4;
+  if (diff <= 7 * day) return 3;
+  if (diff <= 14 * day) return 2;
+  if (diff <= 30 * day) return 1;
+  return 0;
+}
+
+function lightsHTML(n) {
+  return `<span class="lights" aria-hidden="true">${[0,1,2,3,4].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+
+function clockHTML(done) {
+  const u = (id, lbl) => `<div class="clock-unit"><span class="clock-num" id="${id}">00</span><span class="clock-lbl">${lbl}</span></div>`;
+  const sep = '<span class="clock-sep" aria-hidden="true">:</span>';
+  return `<div class="clock${done ? ' done' : ''}" role="timer" aria-label="Countdown to race start">${u('cd-d','DAYS')}${sep}${u('cd-h','HRS')}${sep}${u('cd-m','MIN')}${sep}${u('cd-s','SEC')}</div>`;
+}
+
 function renderCountdown() {
   const el = document.getElementById('countdown-block');
   const race = findNextRace();
+  if (state.countdownTimer) clearInterval(state.countdownTimer);
 
   if (!race) {
+    const last = state.races[state.races.length - 1];
+    const lastDate = last ? parseUTC(last.date, last.time) : null;
     el.innerHTML = `
-      <span class="countdown-label">Season</span>
-      <p class="countdown-race-name">2025 Season Complete</p>
-      <p class="countdown-circuit">All races finished — check results</p>`;
+      <div class="hero-kicker">${lightsHTML(0)}CHEQUERED FLAG · SEASON COMPLETE</div>
+      <p class="hero-race">2025 season complete</p>
+      <p class="hero-circuit">${last ? `<span class="code">R${esc(last.round)}</span>Final round: ${esc(last.raceName)}${lastDate ? ' · ' + esc(fmtDate(lastDate)) : ''}` : 'All races finished.'}</p>
+      ${clockHTML(true)}
+      <p class="hero-next">Lights out again next season. You can still export the full 2025 calendar.</p>`;
     return;
   }
 
   const raceDate = parseUTC(race.date, race.time);
   const nextSession = findNextSession(race);
-  const flag = getFlag(race.Circuit?.Location?.country);
   const circuit = race.Circuit?.circuitName || '';
   const location = race.Circuit?.Location?.locality || '';
+  const lit = raceDate ? lightsFor(raceDate - new Date()) : 0;
 
   el.innerHTML = `
-    <div class="countdown-label">Next Race <span style="float:right;font-size:1.5em;line-height:1">${flag}</span></div>
-    <p class="countdown-race-name">${esc(race.raceName)}</p>
-    <p class="countdown-circuit">📍 ${esc(circuit)}${location ? ` · ${esc(location)}` : ''}</p>
-    <div class="countdown-units" aria-label="Countdown to race start" aria-live="polite">
-      <div class="cd-unit"><div class="num" id="cd-d">--</div><div class="lbl">Days</div></div>
-      <div class="cd-unit"><div class="num" id="cd-h">--</div><div class="lbl">Hrs</div></div>
-      <div class="cd-unit"><div class="num" id="cd-m">--</div><div class="lbl">Min</div></div>
-      <div class="cd-unit"><div class="num" id="cd-s">--</div><div class="lbl">Sec</div></div>
-    </div>
-    ${nextSession ? `<div class="countdown-next-session">Next: <strong>${esc(nextSession.name)}</strong><br>${nextSession.dt ? fmtDate(nextSession.dt) + ' at ' + fmtTime(nextSession.dt) : 'TBA'}</div>` : ''}
+    <div class="hero-kicker">${lightsHTML(lit)}NEXT RACE · ROUND ${esc(race.round)}</div>
+    <p class="hero-race">${esc(race.raceName)}</p>
+    <p class="hero-circuit"><span class="code">${esc(getCode(race.Circuit?.Location?.country))}</span>${esc(circuit)}${location ? ` · ${esc(location)}` : ''}</p>
+    ${clockHTML(false)}
+    ${nextSession ? `<p class="hero-next">Next session <strong>${esc(nextSession.name)}</strong><span class="mono">${nextSession.dt ? esc(fmtDate(nextSession.dt) + ' · ' + fmtTime(nextSession.dt)) : 'TBA'}</span></p>` : ''}
   `;
-
-  if (state.countdownTimer) clearInterval(state.countdownTimer);
 
   function tick() {
     if (!raceDate) return;
-    const now = new Date();
-    const diff = raceDate - now;
+    const diff = raceDate - new Date();
     const dEl = document.getElementById('cd-d');
     const hEl = document.getElementById('cd-h');
     const mEl = document.getElementById('cd-m');
@@ -1255,8 +804,7 @@ function renderCountdown() {
     if (diff <= 0) {
       dEl.textContent = hEl.textContent = mEl.textContent = sEl.textContent = '00';
       clearInterval(state.countdownTimer);
-      // Advance to next upcoming race after a short delay
-      setTimeout(renderCountdown, 5000);
+      setTimeout(() => { renderCountdown(); renderProgress(); }, 5000);
       return;
     }
     dEl.textContent = zeroPad(Math.floor(diff / 86400000));
@@ -1284,8 +832,7 @@ function generateICS(races, sessionsToInclude) {
   ];
 
   for (const race of races) {
-    const sessions = buildSessions(race);
-    for (const session of sessions) {
+    for (const session of buildSessions(race)) {
       if (!session.dt) continue;
       const typeKey = SESSION_TYPE_FOR_TOGGLE(session.name);
       if (!sessionsToInclude.includes(typeKey)) continue;
@@ -1339,6 +886,7 @@ function downloadRaceICS(race) {
 }
 
 function downloadAllICS() {
+  if (!state.races.length) { showToast('Calendar is still loading', 'error'); return; }
   const selected = getSelectedSessionTypes();
   const icsContent = generateICS(state.races, selected.length ? selected : ['Race', 'Qualifying', 'Sprint', 'Practice']);
   downloadICSBlob(icsContent, 'f1-2025-full-calendar.ics');
@@ -1354,95 +902,90 @@ function getSelectedSessionTypes() {
   return types;
 }
 
-/* ── Render calendar ────────────────────────────────────────────── */
+/* ── Render calendar (timing tower) ─────────────────────────────── */
 function renderCalendar() {
   const grid = document.getElementById('calendar-grid');
   const now = new Date();
   const nextRace = findNextRace();
+  const expanded = new Set([...grid.querySelectorAll('.race-card.expanded')].map(c => c.dataset.round));
 
   let races = state.races;
-  if (state.filter === 'upcoming') races = races.filter(r => {
-    const d = parseUTC(r.date, r.time); return d && d >= now;
-  });
-  if (state.filter === 'past') races = races.filter(r => {
-    const d = parseUTC(r.date, r.time); return d && d < now;
-  });
+  if (state.filter === 'upcoming') races = races.filter(r => { const d = parseUTC(r.date, r.time); return d && d >= now; });
+  if (state.filter === 'past')     races = races.filter(r => { const d = parseUTC(r.date, r.time); return d && d < now; });
 
   if (!races.length) {
-    grid.innerHTML = `<div class="no-results">No races match this filter.</div>`;
+    grid.innerHTML = `<div class="no-results">${state.filter === 'upcoming' ? 'No races left this season. Switch to PAST to browse the 2025 rounds.' : 'No races match this filter.'}</div>`;
     return;
   }
 
   const alerted = getSelectedSessionTypes();
+  grid.classList.toggle('animate', state.firstRender);
+  state.firstRender = false;
 
   grid.innerHTML = '';
-  for (const race of races) {
+  races.forEach((race, idx) => {
     const raceDate = parseUTC(race.date, race.time);
     const isPast = raceDate && raceDate < now;
     const isNext = nextRace && race.round === nextRace.round;
-    const flag = getFlag(race.Circuit?.Location?.country);
     const sessions = buildSessions(race);
+    const code = getCode(race.Circuit?.Location?.country);
 
     let statusClass, statusLabel;
     if (isNext)      { statusClass = 'status-next';     statusLabel = 'NEXT'; }
-    else if (isPast) { statusClass = 'status-past';     statusLabel = 'DONE'; }
-    else             { statusClass = 'status-upcoming'; statusLabel = 'UPCOMING'; }
+    else if (isPast) { statusClass = 'status-past';     statusLabel = 'FIN'; }
+    else             { statusClass = 'status-upcoming'; statusLabel = relativeTime(raceDate) || 'UPCOMING'; }
 
     const card = document.createElement('article');
     card.className = `race-card${isNext ? ' is-next' : ''}${isPast ? ' is-past' : ''}`;
     card.setAttribute('role', 'listitem');
     card.setAttribute('aria-label', race.raceName);
     card.dataset.round = race.round;
+    card.style.setProperty('--i', idx);
 
     const weekendRange = fmtWeekendRange(race);
-    const rel = raceDate && !isPast ? relativeTime(raceDate) : null;
+    const locality = race.Circuit?.Location?.locality || '';
+    const country = race.Circuit?.Location?.country || '';
 
     card.innerHTML = `
       <div class="race-header" role="button" tabindex="0" aria-expanded="false">
-        <span class="race-round">R${race.round}</span>
-        <span class="race-flag" aria-hidden="true">${flag}</span>
+        <span class="race-round">R${zeroPad(race.round)}</span>
+        <span class="race-code" title="${esc(country)}">${esc(code)}</span>
         <div class="race-info">
           <div class="race-name">${esc(race.raceName)}</div>
-          <div class="race-circuit">📍 ${esc(race.Circuit?.circuitName || '')} · ${esc(race.Circuit?.Location?.locality || '')}, ${esc(race.Circuit?.Location?.country || '')}</div>
+          <div class="race-circuit"><span class="m-date">${esc(weekendRange)} · </span>${esc(race.Circuit?.circuitName || '')}${locality ? ' · ' + esc(locality) : ''}${country ? ', ' + esc(country) : ''}</div>
         </div>
-        <div class="race-meta">
-          <span class="race-dates">${esc(weekendRange)}</span>
-          ${rel ? `<span class="race-rel">${esc(rel)}</span>` : ''}
-          <span class="race-status ${statusClass}">${statusLabel}</span>
-        </div>
-        <div class="race-actions">
-          <button class="btn-cal-race" title="Add ${race.raceName} to calendar" aria-label="Add ${race.raceName} to calendar">📅</button>
-          <span class="chevron" aria-hidden="true">▼</span>
-        </div>
+        <span class="race-dates">${esc(weekendRange)}</span>
+        <span class="race-status ${statusClass}">${esc(statusLabel)}</span>
+        <button class="btn-cal-race" title="Add ${esc(race.raceName)} to calendar" aria-label="Add ${esc(race.raceName)} to calendar">${CAL_ICON}</button>
+        ${CHEVRON}
       </div>
       <div class="sessions-panel">
-        <div class="sessions-panel-title">Session Schedule — ${getActiveTz()}</div>
+        <div class="sessions-panel-title">SESSION TIMES · ${esc(getActiveTz())}</div>
         <div class="sessions-list">
           ${sessions.map(s => {
             const sessionPast = s.dt && s.dt < now;
             const typeKey = SESSION_TYPE_FOR_TOGGLE(s.name);
             const isAlerted = alerted.includes(typeKey);
-            const dotClass = SESSION_COLORS[s.name] || 'dot-practice';
+            const meta = SESSION_META[s.name] || { tag: '–', cls: 't-practice' };
             return `
               <div class="session-row${isAlerted && !sessionPast ? ' is-alerted' : ''}${sessionPast ? ' is-past' : ''}">
-                <span class="session-dot ${dotClass}" aria-hidden="true"></span>
-                <span class="session-name">${esc(s.name)}</span>
+                <span class="s-tag ${meta.cls}" aria-hidden="true">${meta.tag}</span>
+                <span class="session-name">${esc(s.name)}${isAlerted && !sessionPast ? '<span class="alert-flag">ALERT</span>' : ''}</span>
                 <div class="session-time-block">
-                  <div class="session-local-time${sessionPast ? ' past' : ''}">${s.dt ? fmtTime(s.dt) : 'TBA'}</div>
-                  <div class="session-local-date">${s.dt ? fmtDate(s.dt) : ''}</div>
+                  <div class="session-local-time${sessionPast ? ' past' : ''}">${s.dt ? esc(fmtTime(s.dt)) : 'TBA'}</div>
+                  <div class="session-local-date">${s.dt ? esc(fmtDate(s.dt)) : ''}</div>
                 </div>
                 ${s.dt && !sessionPast ? `<button class="btn-add-session-cal"
                   data-race="${esc(race.raceName)}"
                   data-session="${esc(s.name)}"
                   data-iso="${s.dt.toISOString()}"
                   data-dur="${s.dur}"
-                  aria-label="Add ${s.name} to calendar">+ Cal</button>` : ''}
+                  aria-label="Add ${esc(s.name)} to calendar">+ CAL</button>` : '<span class="spacer"></span>'}
               </div>`;
           }).join('')}
         </div>
       </div>`;
 
-    // Expand / collapse
     const header = card.querySelector('.race-header');
     const toggle = () => {
       card.classList.toggle('expanded');
@@ -1453,16 +996,15 @@ function renderCalendar() {
       toggle();
     });
     header.addEventListener('keydown', e => {
+      if (e.target !== header) return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
     });
 
-    // Race-level calendar export
     card.querySelector('.btn-cal-race').addEventListener('click', e => {
       e.stopPropagation();
       downloadRaceICS(race);
     });
 
-    // Session-level calendar export
     card.querySelectorAll('.btn-add-session-cal').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();
@@ -1486,19 +1028,17 @@ function renderCalendar() {
       });
     });
 
-    // Auto-expand next race
-    if (isNext) {
+    if (isNext || expanded.has(String(race.round))) {
       card.classList.add('expanded');
       header.setAttribute('aria-expanded', 'true');
     }
 
     grid.appendChild(card);
-  }
+  });
 }
 
 /* ── Data fetching ──────────────────────────────────────────────── */
 async function fetchRaces() {
-  // Try sessionStorage cache first
   try {
     const cached = sessionStorage.getItem(CACHE_KEY);
     if (cached) {
@@ -1524,7 +1064,7 @@ function showToast(msg, type = '') {
   el.textContent = msg;
   el.className = 'toast show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
+  toastTimer = setTimeout(() => { el.className = 'toast' + (type ? ' ' + type : ''); }, 3200);
 }
 
 /* ── Escape HTML ────────────────────────────────────────────────── */
@@ -1534,22 +1074,20 @@ function esc(s) {
 
 /* ── Event wiring ───────────────────────────────────────────────── */
 function wireEvents() {
-  // Filter buttons
   document.querySelectorAll('.filter-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.filter-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
       state.filter = btn.dataset.filter;
-      renderCalendar();
+      if (state.races.length) renderCalendar();
     });
   });
 
-  // Session toggles — re-render on change
   ['toggle-race','toggle-quali','toggle-sprint','toggle-practice'].forEach(id => {
-    document.getElementById(id)?.addEventListener('change', () => renderCalendar());
+    document.getElementById(id)?.addEventListener('change', () => { if (state.races.length) renderCalendar(); });
   });
 
-  // Download all
   document.getElementById('btn-download-all')?.addEventListener('click', downloadAllICS);
 }
 
@@ -1568,7 +1106,6 @@ function wireSubscription() {
   const form = document.getElementById('alert-sub-form');
   if (!form) return;
 
-  // Restore saved lead time from localStorage
   const savedLt = localStorage.getItem('f1_leadTime');
   if (savedLt) {
     state.leadTime = parseInt(savedLt, 10) || 60;
@@ -1576,7 +1113,6 @@ function wireSubscription() {
     if (radio) radio.checked = true;
   }
 
-  // Restore saved subscription
   try {
     const saved = JSON.parse(localStorage.getItem('f1_sub') || 'null');
     if (saved?.email) {
@@ -1591,7 +1127,6 @@ function wireSubscription() {
     }
   } catch {}
 
-  // Lead time radio — sync to state
   form.querySelectorAll('input[name="lead-time"]').forEach(radio => {
     radio.addEventListener('change', () => {
       state.leadTime = parseInt(radio.value, 10);
@@ -1599,7 +1134,6 @@ function wireSubscription() {
     });
   });
 
-  // Form submit
   form.addEventListener('submit', e => {
     e.preventDefault();
     const emailEl = document.getElementById('sub-email');
@@ -1609,7 +1143,6 @@ function wireSubscription() {
     const email = emailEl.value.trim();
     const phone = phoneEl.value.trim();
 
-    // Clear previous validation state
     emailEl.classList.remove('invalid');
     emailError.classList.remove('show');
     emailError.textContent = '';
@@ -1645,25 +1178,24 @@ async function boot() {
   try {
     const races = await fetchRaces();
     state.races = races;
-
-    // Update badge
     const badge = document.getElementById('race-count-badge');
-    if (badge) badge.textContent = `${races.length} Races`;
-
+    if (badge) badge.textContent = `${races.length} rounds`;
     renderCountdown();
+    renderProgress();
     renderCalendar();
   } catch (err) {
     document.getElementById('calendar-grid').innerHTML = `
-      <div class="state-box error">
-        <div class="state-icon" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><path d="M12 8v4M12 16h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-        </div>
-        <p>Could not load the 2025 F1 schedule. Please check your connection and refresh.</p>
+      <div class="state-box error" role="alert">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6"/><path d="M12 7v6M12 16.5h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Could not load the 2025 F1 schedule. Check your connection and refresh.
       </div>`;
     document.getElementById('countdown-block').innerHTML = `
-      <p style="color:var(--color-danger);font-size:var(--text-sm)">Failed to load race data.</p>`;
+      <div class="hero-kicker">${lightsHTML(0)}NO TIMING DATA</div>
+      <p class="hero-race">Feed offline</p>
+      <p class="hero-circuit">The race schedule could not be loaded.</p>`;
+    document.getElementById('feed-dot')?.classList.add('err');
     const badge = document.getElementById('race-count-badge');
-    if (badge) badge.textContent = 'Error';
+    if (badge) badge.textContent = 'Feed error';
     showToast('Failed to load F1 schedule', 'error');
   }
 }
