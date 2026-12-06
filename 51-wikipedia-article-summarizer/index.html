@@ -194,7 +194,29 @@ ul, ol { list-style: none; }
   -webkit-mask-image: linear-gradient(to bottom, #000 var(--wt), transparent var(--wt), transparent calc(var(--wt) + var(--wh)), #000 calc(var(--wt) + var(--wh)));
   mask-image: linear-gradient(to bottom, #000 var(--wt), transparent var(--wt), transparent calc(var(--wt) + var(--wh)), #000 calc(var(--wt) + var(--wh)));
 }
+.cover-grip {
+  position: absolute; right: 0; top: calc(var(--pitch) * 2); z-index: 2; width: 16px; height: 72px; border-radius: 8px 0 0 8px;
+  background: var(--card); border: 1.5px solid var(--divider); border-right: 0; cursor: grab; touch-action: pan-y;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 8px, var(--divider) 8px 9px); background-size: 6px 100%; background-repeat: no-repeat; background-position: 3px 0;
+}
+.cover-grip.gone { visibility: hidden; }
+.cover { touch-action: pan-y; }
+.cover.on { cursor: grab; }
+.cover.dragging, .cover-grip.dragging { cursor: grabbing; user-select: none; }
+.btn-pen:active:not(:disabled), .btn-ghost:active:not(:disabled), .btn-toggle:active { transform: translateY(1px) scale(0.98); }
+.binder:active { transform: translateY(1px) scale(0.99); }
 @media (prefers-reduced-motion: no-preference) {
+  .btn-pen, .btn-ghost, .btn-toggle, .binder { transition: transform 90ms var(--ease-out), background-color 120ms, border-color 120ms; }
+  .pad > * { animation: deal 340ms var(--ease-out) backwards; }
+  .pad > :nth-child(2) { animation-delay: 60ms; }
+  .pad > :nth-child(3) { animation-delay: 120ms; }
+  .pad > :nth-child(4) { animation-delay: 180ms; }
+  .pad > :nth-child(n+5) { animation-delay: 240ms; }
+  .binders > * { animation: deal 380ms var(--ease-out) backwards; }
+  .binders > :nth-child(2) { animation-delay: 70ms; }
+  .binders > :nth-child(3) { animation-delay: 140ms; }
+  .binders > :nth-child(n+4) { animation-delay: 210ms; }
+  @keyframes deal { from { opacity: 0; transform: translateY(18px) rotate(-2deg); } }
   .cover { transition: transform 320ms var(--ease-out), visibility 0s 320ms; }
   .cover.on { transition: transform 320ms var(--ease-out), visibility 0s; }
   .clip.drop { animation: drop 300ms var(--ease-out); }
@@ -1054,6 +1076,7 @@ function setCover(on) {
   if (!cover) return;
   cover.classList.toggle('on', on);
   if (!on) cover.classList.remove('win');
+  $('coverGrip').classList.toggle('gone', on);
   $('notesText').inert = on;
   $('btnCover').setAttribute('aria-pressed', on ? 'true' : 'false');
 }
@@ -1068,9 +1091,47 @@ function showWindow(e) {
 }
 function hideWindow() { const c = $('notesCover'); if (c) c.classList.remove('win'); }
 
+function setupCoverDrag() {
+  const cover = $('notesCover'), grip = $('coverGrip'), notes = $('notesRegion');
+  let startX = 0, width = 0, offset = 0, active = null;
+  const begin = (e) => {
+    if (e.button > 0) return;
+    active = e.currentTarget;
+    startX = e.clientX;
+    width = notes.offsetWidth;
+    offset = covered ? 0 : width;
+    active.setPointerCapture(e.pointerId);
+    cover.style.transition = 'none';
+    cover.style.visibility = 'visible';
+    cover.style.transform = `translateX(${offset}px)`;
+    active.classList.add('dragging');
+  };
+  const move = (e) => {
+    if (!active) return;
+    const dx = e.clientX - startX;
+    offset = Math.min(width, Math.max(0, (covered ? 0 : width) + dx));
+    cover.style.transform = `translateX(${offset}px)`;
+  };
+  const end = (e) => {
+    if (!active) return;
+    const tap = Math.abs(e.clientX - startX) < 4;
+    active.classList.remove('dragging');
+    active = null;
+    cover.style.transition = cover.style.transform = cover.style.visibility = '';
+    setCover(tap || offset < width / 2);
+  };
+  [grip, cover].forEach(el => {
+    el.addEventListener('pointerdown', begin);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  });
+}
+
 function setupNotes(cues) {
   turned = false;
   covered = false;
+  setupCoverDrag();
   $('brackets').innerHTML = cues.map(c => `<span class="bracket" data-sent="${c.id}"></span>`).join('');
   $('btnCover').addEventListener('click', () => setCover(!covered));
   const seeMore = $('seeMore');
@@ -1146,6 +1207,7 @@ function renderBrief(article) {
           <div id="brackets" aria-hidden="true"></div>
           <button type="button" class="turn" id="btnTurn" aria-expanded="false" aria-controls="notesText" hidden>Turn the sheet</button>
           <div class="reveal" id="reveal" aria-hidden="true"></div>
+          <div class="cover-grip" id="coverGrip" aria-hidden="true"></div>
           <div class="cover" id="notesCover" aria-hidden="true"><p>Notes covered.<br>Say what each cue stands for, then lift the card.</p></div>
         </section>
         <div class="lists">

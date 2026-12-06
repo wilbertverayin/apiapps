@@ -348,7 +348,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-radius: 2px 2px 4px 4px;
   transform-origin: 50% 0;
   transform: rotate(90deg);
-  transition: transform var(--dur-base) var(--ease-out);
   z-index: 2;
 }
 .carrier[aria-selected="true"] .latch { transform: rotate(0); }
@@ -1273,8 +1272,19 @@ function saveProfile() {
   saveProfiles(profiles);
   activeProfile = profile;
   renderProfiles();
+  hangLid(profile.id);
   toast(`Hung a lid for ${profile.name}.`);
   say(`Lid hung for ${profile.name}`);
+}
+
+function hangLid(id) {
+  if (REDUCED) return;
+  const cell = $('profile-list').querySelector(`.lid-cell[data-id="${id}"]`);
+  cell?.animate([
+    { transform: 'translateX(-26px)', opacity: 0, offset: 0 },
+    { transform: 'translateX(3px)', opacity: 1, offset: 0.7 },
+    { transform: 'translateX(0)', opacity: 1, offset: 1 },
+  ], { duration: 300, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
 }
 
 function loadProfile(profile) {
@@ -1369,7 +1379,16 @@ $('meal-grid').addEventListener('keydown', (e) => {
   selectDay(DAYS[k], { focus: true });
 });
 
+function snapLatches(prev, day) {
+  if (REDUCED || prev === day) return;
+  const open = $(`tab-${day}`)?.querySelector('.latch');
+  const shut = $(`tab-${prev}`)?.querySelector('.latch');
+  open?.animate([{ transform: 'rotate(90deg)' }, { transform: 'rotate(-7deg)', offset: 0.65 }, { transform: 'rotate(0deg)' }], { duration: 220, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' });
+  shut?.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(90deg)' }], { duration: 140, easing: 'ease-in' });
+}
+
 function selectDay(day, { focus = false, animate = true } = {}) {
+  const prev = selectedDay;
   selectedDay = day;
   document.querySelectorAll('#meal-grid .carrier').forEach(c => {
     const on = c.dataset.day === day;
@@ -1378,7 +1397,11 @@ function selectDay(day, { focus = false, animate = true } = {}) {
   });
   renderPanel();
   if (focus) $(`tab-${day}`).focus();
-  if (animate) fanOut();
+  else {
+    const grid = $('meal-grid'), tab = $(`tab-${day}`);
+    grid.scrollTo({ left: tab.offsetLeft - (grid.clientWidth - tab.offsetWidth) / 2, behavior: REDUCED ? 'auto' : 'smooth' });
+  }
+  if (animate) { fanOut(); snapLatches(prev, day); }
 }
 
 function bowlHtml(day, slot) {
@@ -1468,6 +1491,7 @@ async function refill(day, slot) {
   const m = currentPlan[day][slot];
   say(`${day} ${lower(slot)} is now ${m.strMeal}, ${m.estimatedCal} kcal`);
   if (motion && !REDUCED) {
+    $(`tab-${day}`)?.querySelector('.c-kcal')?.animate([{ transform: 'translateY(8px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
     const n = bowl.querySelector('.kcal-n');
     motion.animate(bowl, { x: [-48, 0], opacity: [0, 1] }, { duration: 0.22, ease: [0.16, 1, 0.3, 1] }).finished?.then(() => settle([bowl]));
     motion.animate(prevCal, m.estimatedCal, { duration: 0.4, onUpdate: v => { n.textContent = Math.round(v); } });

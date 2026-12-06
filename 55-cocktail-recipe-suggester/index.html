@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="../_shared/domains.css">
 <link rel="stylesheet" href="../_shared/kit.css">
 <link rel="stylesheet" href="tokens.css">
+<script>document.documentElement.classList.add('booting')</script>
+<style>.booting #shelves { visibility: hidden; }</style>
 <style>
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--lacquer); }
@@ -222,7 +224,9 @@ img { display: block; max-width: 100%; }
 .menu-rule { margin: 16px auto; width: 60%; height: 0; border-top: 1px solid var(--gilt-dim); }
 .menu-empty { padding: 22px 12px; text-align: center; color: var(--on-dark-muted); border: 1px dashed var(--gilt-dim); border-radius: 4px; }
 .menu-empty strong { display: block; margin-bottom: 4px; font: 400 20px/1.2 var(--font-display); color: var(--on-dark); }
-.menu-item { padding: 12px 0; text-align: center; animation: rise 260ms var(--ease-out) both; }
+.menu-item { padding: 12px 0; text-align: center; }
+.menu-item.new { animation: rise 260ms var(--ease-out) 240ms both; }
+.flyer { position: fixed; z-index: 90; margin: 0; pointer-events: none; object-fit: cover; border-radius: 32px 32px 4px 4px; box-shadow: 0 0 0 2px var(--lacquer), 0 10px 24px oklch(0.1 0.01 240 / 0.5); transform-origin: 0 0; }
 .menu-item + .menu-item { border-top: 1px solid oklch(0.38 0.02 80 / 0.6); }
 .menu-name { display: block; width: 100%; padding: 2px 0; border: 0; background: none; font: 400 21px/1.15 var(--font-display); color: var(--gilt); }
 .menu-name:hover { text-decoration: underline; text-underline-offset: 5px; }
@@ -267,6 +271,11 @@ img { display: block; max-width: 100%; }
 .jigger { display: flex; height: 22px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 2px var(--lacquer); }
 .jigger i { display: block; flex: var(--ml) 1 0; min-width: 5px; background: var(--c); border-right: 2px solid oklch(0.96 0.012 85); }
 .jigger i:last-child { border-right: 0; }
+.dialog.open .jigger i { transform-origin: 0 50%; animation: measure 320ms var(--ease-out) both; }
+.dialog.open .jigger i:nth-child(2) { animation-delay: 90ms; }
+.dialog.open .jigger i:nth-child(3) { animation-delay: 180ms; }
+.dialog.open .jigger i:nth-child(n+4) { animation-delay: 270ms; }
+@keyframes measure { from { transform: scaleX(0); } }
 .jigger-note { margin-top: 6px; font-size: 14px; color: var(--on-light-muted); }
 .ing-list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid oklch(0.19 0.012 255 / 0.2); }
 .ing-list .ing-name { flex: 1; min-width: 0; font-weight: 500; }
@@ -334,7 +343,7 @@ img { display: block; max-width: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
   .reveal { animation: none; -webkit-mask: none; mask: none; }
-  .row, .menu-item, .dialog.open, .bottle.drop .neck-s, .bottle.drop .glass, .pod.drop, .shelf.flash::after { animation: none; }
+  .row, .menu-item.new, .dialog.open .jigger i, .dialog.open, .bottle.drop .neck-s, .bottle.drop .glass, .pod.drop, .shelf.flash::after { animation: none; }
   .bottle.used, .pod.used, .speed-minis .mini.used { transform: none; filter: none; }
   .bottle.used .lbl, .pod.used .lbl { text-decoration: underline 2px; text-underline-offset: 3px; }
   .pod.used { text-decoration: underline 2px; text-underline-offset: 3px; }
@@ -501,6 +510,7 @@ const TIERS = ['Pour now', 'One bottle short', 'Two bottles short', 'Three or mo
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const state = {
+  menuNew: null,
   inventory: JSON.parse(localStorage.getItem(LS_INV) || '[]'),
   menu: JSON.parse(localStorage.getItem(LS_MENU) || '[]'),
   results: [],
@@ -796,9 +806,11 @@ function calloutOn(drink) {
 function renderMenuPanel() {
   const list = $('menu-list');
   $('menu-empty').style.display = state.menu.length === 0 ? '' : 'none';
+  const fresh = state.menuNew;
+  state.menuNew = null;
   list.innerHTML = state.menu.map(d => {
     const ings = getIngredients(d).map(i => i.name).join(', ');
-    return `<li class="menu-item"><button type="button" class="menu-name" data-open="${esc(d.idDrink)}">${esc(d.strDrink)}</button><p class="menu-ings">${esc(ings)}</p><button type="button" class="menu-off" data-off="${esc(d.idDrink)}" aria-label="Take ${esc(d.strDrink)} off the menu">Take off</button></li>`;
+    return `<li class="menu-item${d.idDrink === fresh ? ' new' : ''}"><button type="button" class="menu-name" data-open="${esc(d.idDrink)}">${esc(d.strDrink)}</button><p class="menu-ings">${esc(ings)}</p><button type="button" class="menu-off" data-off="${esc(d.idDrink)}" aria-label="Take ${esc(d.strDrink)} off the menu">Take off</button></li>`;
   }).join('');
   remember(state.menu);
 }
@@ -842,12 +854,44 @@ function toggleMenu(drink) {
     showToast(`${drink.strDrink} taken off the menu`);
   } else {
     state.menu.push(drink);
+    state.menuNew = drink.idDrink;
     showToast(`${drink.strDrink} added to the menu`);
   }
   saveMenu();
   updateMenuBadge();
   renderMenuPanel();
+  if (idx < 0) flyToMenu(drink);
   refreshSaveButtons();
+}
+
+function flyToMenu(drink) {
+  if (reducedMotion) return;
+  const src = document.querySelector(`.row[data-id="${CSS.escape(drink.idDrink)}"] .thumb`) || document.querySelector('#feature .feat-photo img') || document.querySelector('#detail-scroll img');
+  const target = $('menu-list').lastElementChild;
+  if (!src || !target || !src.src) return;
+  const a = src.getBoundingClientRect(), b = target.getBoundingClientRect();
+  if (!a.width || b.bottom < 0 || b.top > innerHeight) return;
+  const fly = document.createElement('img');
+  fly.src = src.src;
+  fly.alt = '';
+  fly.className = 'flyer';
+  fly.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
+  document.body.append(fly);
+  const k = 34 / a.width;
+  const dx = b.left + b.width / 2 - 17 - a.left, dy = b.top + 8 - a.top;
+  fly.animate([
+    { transform: 'translate(0,0) scale(1)', opacity: 1 },
+    { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 40}px) scale(${(1 + k) / 2})`, opacity: 1, offset: 0.55 },
+    { transform: `translate(${dx}px,${dy}px) scale(${k})`, opacity: 0.2 }
+  ], { duration: 520, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)' }).finished.then(() => fly.remove(), () => fly.remove());
+}
+
+function nodBottles() {
+  if (reducedMotion) return;
+  document.querySelectorAll('.bottle[aria-pressed="true"]').forEach((el, i) => {
+    el.style.transformOrigin = '50% 100%';
+    el.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-9deg)', offset: 0.4 }, { transform: 'rotate(0)' }], { duration: 380, delay: Math.min(i, 10) * 45, easing: 'ease-in-out' });
+  });
 }
 
 function refreshSaveButtons() {
@@ -1080,6 +1124,7 @@ async function loadCatalog() {
 async function findCocktails() {
   if (!state.inventory.length) { showToast('Stock at least one bottle first', 'error'); return; }
   state.mode = 'inventory';
+  nodBottles();
   showLoading(`Reading the recipe book against your ${plural(state.inventory.length, 'bottle', 'bottles')}`);
   try {
     const catalog = await loadCatalog();
@@ -1145,6 +1190,7 @@ if (state.inventory.length === 0) {
   $('results-area').innerHTML = stateBlock('Ready to pour', 'Your shelves are stocked. Pour the list to see what you can make.');
 }
 loadIngredientList();
+Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(() => document.documentElement.classList.remove('booting'));
 </script>
 <script src="../_shared/apps.js" defer></script>
 <script src="../_shared/kit.js" defer></script>

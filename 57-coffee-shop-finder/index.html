@@ -685,8 +685,25 @@ input.blank::placeholder { color: var(--pencil-ink); opacity: 1; font-family: va
 @keyframes rim-draw { from { stroke-dashoffset: 1; } }
 @keyframes draw { from { stroke-dashoffset: 1; } }
 @keyframes pencil-in { from { opacity: 0; } }
+@keyframes deal { from { opacity: 0; transform: translateY(14px); } }
+@keyframes ripple { from { opacity: 0.9; transform: scale(0.55); } to { opacity: 0; transform: scale(1.7); } }
+@keyframes lift { 40% { transform: scale(1.14); } }
+@keyframes circle-draw { from { stroke-dashoffset: 1; } }
+@keyframes mark-pop { 40% { transform: scale(1.12) rotate(-2deg); } }
+.sheet.printing .key-entry { animation: deal 0.4s calc(0.5s + min(var(--k, 0), 10) * 60ms) var(--ease-out) both; }
+.ring .halo-sel, .ring .ring-in { transform-box: fill-box; transform-origin: center; }
+.ring .halo-sel { animation: ripple 0.55s ease-out both; }
+.ring .halo-sel + .stain { animation: lift 0.4s var(--ease-out); transform-box: fill-box; transform-origin: center; }
+.ring .pencil-circle { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.ring .pencil-circle.fresh { animation: circle-draw 0.5s ease-out both; }
+.mark-it.fresh { animation: mark-pop 0.4s var(--ease-out); }
+.ring .ring-in { transition: transform 0.15s var(--ease-out); }
+.ring:hover .ring-in { transform: scale(1.08); }
+.ring:active .ring-in { transform: scale(0.94); }
+.cafe-card:active .key-num { transform: scale(0.92); }
+.key-num { transition: transform 0.12s var(--ease-out); }
 .sheet.printing .plate-teal { animation: plate-in 0.5s ease-out both; }
-.sheet.printing .ring { transform-box: fill-box; transform-origin: center; animation: set-down 0.3s calc(0.35s + min(var(--i), 12) * 50ms) ease-out both; }
+.sheet.printing .ring-in { transform-box: fill-box; transform-origin: center; animation: set-down 0.3s calc(0.35s + min(var(--i), 12) * 50ms) ease-out both; }
 .sheet.printing .ring .rim { animation: rim-draw 0.5s calc(0.4s + min(var(--i), 12) * 50ms) ease-out both; }
 .sheet.printing .ring-num { animation: register 0.32s calc(0.6s + min(var(--i), 12) * 50ms) ease-out both; }
 .route.draw { animation: draw 0.45s ease-out both; }
@@ -745,9 +762,10 @@ body.embed-mode .back { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet.printing .plate-teal, .sheet.printing .ring, .sheet.printing .ring .rim, .sheet.printing .ring-num, .route.draw, .route-min, .spinner { animation: none !important; }
+  .sheet.printing .plate-teal, .sheet.printing .ring-in, .sheet.printing .key-entry, .ring .halo-sel, .ring .halo-sel + .stain, .ring .pencil-circle.fresh, .mark-it.fresh, .sheet.printing .ring .rim, .sheet.printing .ring-num, .route.draw, .route-min, .spinner { animation: none !important; }
   .key-note, .key-note-inner, .toast, .modal-overlay { transition: none !important; }
-  .btn-ink, .btn-locate { transition: none; }
+  .btn-ink, .btn-locate, .ring .ring-in, .key-num { transition: none; }
+  .ring:hover .ring-in, .ring:active .ring-in, .cafe-card:active .key-num { transform: none; }
 }
 </style>
 </head>
@@ -1174,6 +1192,8 @@ const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 const RADII = { 500: [6, '500 m'], 1000: [12, '1 km'], 1500: [18, '1.5 km'], 2000: [24, '2 km'], 5000: [60, '5 km'] };
 const gmaps = c => `https://maps.google.com/?q=${encodeURIComponent(c.name)}+${c.lat},${c.lon}`;
 const sheet = $('sheet');
+let justMarked = null;
+let lastIso = null;
 state.curatedName = null;
 
 function rng(seed) {
@@ -1482,6 +1502,7 @@ function renderKey(list = state.filtered.slice(0, 40)) {
     return;
   }
   ol.innerHTML = list.map(entryHtml).join('');
+  ol.querySelectorAll('.key-entry').forEach((li, k) => li.style.setProperty('--k', k));
 }
 
 function syncSelection() {
@@ -1497,6 +1518,7 @@ function refreshMarks() {
     const c = state.cafes.find(x => x.id === li.dataset.id);
     const btn = li.querySelector('.mark-it');
     if (c && btn) btn.outerHTML = markButton(c);
+    if (c && c.id === justMarked) li.querySelector('.mark-it').classList.add('fresh');
   });
 }
 
@@ -1593,7 +1615,7 @@ function ringSvg(c, i, pt, sel, marked, tab) {
         <circle class="rim" r="12" fill="none" stroke="var(--stain)" stroke-width="1.4" pathLength="1"/>
         <path d="M13 -12a18 18 0 0 1 6 9" fill="none" stroke="var(--stain)" stroke-width="2.4" stroke-linecap="round"/>
       </g>
-      ${marked ? '<path d="M-24 -3C-24 -19 4 -28 21 -15 31 -6 24 17 3 24-18 29-30 9-23 -5" fill="none" stroke="var(--pencil)" stroke-width="1.7" stroke-linecap="round"/>' : ''}
+      ${marked ? `<path class="pencil-circle${c.id === justMarked ? ' fresh' : ''}" pathLength="1" d="M-24 -3C-24 -19 4 -28 21 -15 31 -6 24 17 3 24-18 29-30 9-23 -5" fill="none" stroke="var(--pencil)" stroke-width="1.7" stroke-linecap="round"/>` : ''}
     </g>
     <circle class="focus-ring" r="32" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/>
     <text class="ring-num" y="5">${i + 1}</text>
@@ -1618,6 +1640,25 @@ function pickSpot(cands, w, h, W, H, obstacles) {
     if (hits > 0 && hits < bestHits) { best = c; bestHits = hits; }
   }
   return best || cands[0];
+}
+
+function glideMap({ you, R, isoR, ringEls, pts, cafes }) {
+  const prev = lastIso;
+  lastIso = { lat: state.position.lat, lon: state.position.lon, R, isoR, you, pos: new Map(cafes.map((c, i) => [c.id, pts[i]])) };
+  if (reduceMotion() || sheet.classList.contains('printing') || !prev) return;
+  if (prev.lat !== lastIso.lat || prev.lon !== lastIso.lon || prev.R === R) return;
+  const iso = $('map-wrapper').querySelector('.plate-teal circle');
+  const k = prev.isoR / isoR;
+  const opts = { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' };
+  iso.style.transformBox = 'fill-box';
+  iso.style.transformOrigin = 'center';
+  iso.setAttribute('vector-effect', 'non-scaling-stroke');
+  iso.animate([{ transform: `scale(${k})` }, { transform: 'scale(1)' }], opts);
+  ringEls.forEach((g, i) => {
+    const from = prev.pos.get(cafes[i].id);
+    if (!from) return;
+    g.animate([{ transform: `translate(${from.x}px, ${from.y}px)` }, { transform: `translate(${pts[i].x}px, ${pts[i].y}px)` }], opts);
+  });
 }
 
 function renderMap(focusId) {
@@ -1720,6 +1761,7 @@ function renderMap(focusId) {
       ringEls[next].focus();
     });
   });
+  glideMap({ you, R, isoR, ringEls, pts, cafes });
   if (focusId) group.querySelector(`[data-cafe-id="${CSS.escape(focusId)}"]`)?.focus();
 }
 
@@ -1782,6 +1824,7 @@ function toggleFav(id) {
     toast(`Rubbed out ${cafe.name}`);
   } else {
     if (state.favorites.length >= 20) { toast('You can mark up to 20 spots', 'error'); return; }
+    justMarked = cafe.id;
     state.favorites.push({ id: cafe.id, name: cafe.name, dist: cafe.dist, score: workScore(cafe), rating: cafe.rating || 0, address: cafe.address, lat: cafe.lat, lon: cafe.lon });
     toast(`Marked ${cafe.name} as a regular spot`, 'success');
   }
@@ -1789,6 +1832,7 @@ function toggleFav(id) {
   renderSpots();
   refreshMarks();
   renderMap();
+  justMarked = null;
 }
 
 function removeSpot(id) {

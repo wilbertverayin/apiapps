@@ -140,6 +140,9 @@ img, svg { display: block; max-width: 100%; }
   pointer-events: none;
   transform: translateX(var(--needle-x, 12px));
 }
+.dial.can-drag .dial-scroll { cursor: grab; }
+.dial.dragging, .dial.dragging * { cursor: grabbing; user-select: none; }
+.dial.dragging .needle::before { box-shadow: 0 0 16px 4px color-mix(in oklch, var(--lamp) 80%, transparent); }
 .needle.glide { transition: transform 520ms cubic-bezier(0.34, 1.5, 0.5, 1); }
 .needle::before {
   content: ''; position: absolute; left: -1.5px; top: 0; bottom: 0; width: 3px; border-radius: 2px;
@@ -235,7 +238,7 @@ img, svg { display: block; max-width: 100%; }
   background: radial-gradient(circle at 35% 28%, #51709c, var(--knob) 58%, #0d1d35);
   box-shadow: 0 5px 9px #0007, inset 0 1px 1px #fff7, 0 0 0 4px var(--chrome), 0 0 0 6px var(--gunmetal);
   transform: rotate(var(--angle, -120deg));
-  transition: transform 180ms ease-out;
+  transition: transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .knob::after { content: ''; position: absolute; left: 50%; top: 7px; width: 5px; height: 24px; margin-left: -2.5px; border-radius: 3px; background: var(--cream); }
 .stop {
@@ -279,8 +282,8 @@ img, svg { display: block; max-width: 100%; }
 }
 .sheet-body.tuning::after { animation: static 420ms ease-out; }
 @keyframes static { from { opacity: 0.35; } to { opacity: 0; } }
-.sheet-body.tuning .event-card { animation: resolve 360ms ease-out backwards; animation-delay: calc(var(--i, 0) * 30ms); }
-@keyframes resolve { from { filter: blur(2px); opacity: 0.4; } to { filter: none; opacity: 1; } }
+.sheet-body.tuning .event-card { animation: resolve 360ms ease-out backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes resolve { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 .panel { display: none; }
 .panel.active { display: block; }
 
@@ -1096,6 +1099,47 @@ $('parks-chips').addEventListener('keydown', e => {
   setTuned(radios[n].dataset.code);
 });
 
+(() => {
+  const dial = $('dial'), track = $('dial-track'), needle = $('needle');
+  let drag = null;
+  const followedStations = () => stationList().filter(s => isFollowed(s.code));
+  const nearest = x => {
+    const W = track.clientWidth;
+    return followedStations().reduce((best, s) => {
+      const d = Math.abs(dialPct(s.lon) / 100 * W - x);
+      return !best || d < best.d ? { s, d } : best;
+    }, null)?.s;
+  };
+  const trackX = e => Math.max(0, Math.min(track.clientWidth, e.clientX - track.getBoundingClientRect().left));
+  track.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.button !== 0 || e.target.closest('.station') || !followedParks.length) return;
+    drag = { id: e.pointerId };
+    dial.classList.add('dragging');
+    needle.classList.remove('glide');
+    needle.dataset.mode = 'tuned';
+    needle.style.setProperty('--needle-x', trackX(e) + 'px');
+    track.setPointerCapture(e.pointerId);
+  });
+  track.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    needle.style.setProperty('--needle-x', trackX(e) + 'px');
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    dial.classList.remove('dragging');
+    const s = e.type === 'pointerup' && nearest(trackX(e));
+    const park = s && followedParks.find(p => p.parkCode.toUpperCase() === s.code);
+    if (park) setTuned(park.parkCode);
+    else updateNeedle();
+  };
+  track.addEventListener('pointerup', end);
+  track.addEventListener('pointercancel', end);
+  const sync = () => dial.classList.toggle('can-drag', followedParks.length > 0);
+  new MutationObserver(sync).observe($('parks-chips'), { childList: true });
+  sync();
+})();
+
 function tunedPark() { return followedParks.find(p => p.parkCode === tuned); }
 
 function setTuned(code) {
@@ -1160,12 +1204,18 @@ function updateGrille() {
     line.textContent = 'No stations set yet.';
     return;
   }
+  const prev = name.textContent;
   if (tp) { name.textContent = shortName(tp); state.textContent = String(tp.states || '').split(',').join(', '); }
   else { name.textContent = 'Scanning'; state.textContent = `All ${plural(followedParks.length, 'preset', 'presets')}`; }
   if (loading) { line.textContent = 'Listening for the bulletin.'; return; }
   const n = visibleEvents().length;
   const a = scoped(allAlerts).length;
   line.textContent = `${plural(n, 'event', 'events')} ahead, ${plural(a, 'advisory', 'advisories')}.`;
+  rollIn(name, prev);
+}
+function rollIn(el, prev) {
+  if (el.textContent === prev || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.animate([{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
 }
 
 const searchInput = $('park-search');

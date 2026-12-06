@@ -93,6 +93,10 @@ a { color: inherit; }
 .ring { fill: none; stroke: var(--color-ink); stroke-width: 4; opacity: 0; }
 .handle { transform-box: view-box; transform-origin: 60px 128px; transition: transform 260ms var(--ease-pull); }
 .faucet.pulled .handle { transform: rotate(14deg); }
+.faucet.peek:not(.pulled) .handle { transform: rotate(7deg); }
+.faucet.tap-item .art { touch-action: pan-x pan-y; }
+.faucet.dragging { cursor: grabbing; }
+.faucet.dragging .handle { transition: none; }
 .drop { fill: var(--srm); opacity: 0; }
 .faucet.pulled .drop { animation: drip 600ms ease-in 1 both; }
 .faucet.is-new .handle { animation: keg-on 300ms var(--ease-out) both; }
@@ -345,7 +349,8 @@ body.guest-mode .panel { padding-top: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .handle, .faucet.pulled .handle { transition: none; transform: none; }
+  .handle, .faucet.pulled .handle, .faucet.peek:not(.pulled) .handle { transition: none; transform: none; }
+  .faucet.peek .ring { opacity: 0.5; }
   .faucet.pulled .ring { opacity: 1; }
   .faucet.pulled .tag { border-bottom-width: 6px; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; }
   .faucet.pulled .drop, .faucet.is-new .handle, .faucet.is-new .dust-drop, .cone.on, .board-row { animation: none; }
@@ -1350,7 +1355,7 @@ function buildWall() {
         const nums = [beer.abv ? `${beer.abv}%` : '', beer.ibu ? `${beer.ibu} IBU` : ''].filter(Boolean).join(' · ');
         f.innerHTML = `<div class="art">${faucetArt(m.family, m.srm, isNew ? 'new' : 'beer')}</div>
           <div class="tag"><p class="tag-name">${esc(beer.name)}</p><p class="tag-meta first">${esc(beer.style)}</p><p class="tag-meta">${esc(nums)}</p><div class="tag-grade"></div></div>`;
-        f.addEventListener('click', () => selectBeerFromList(beer.id));
+        f.addEventListener('click', () => { if (!f.dataset.dragged) selectBeerFromList(beer.id); });
         f.addEventListener('focus', () => { rovingId = beer.id; });
       }
       inner.appendChild(f);
@@ -1390,6 +1395,7 @@ function paintWall() {
   const q = beerQuery.toLowerCase();
   const tabId = items.some(x => x.dataset.id === rovingId) ? rovingId : (pulledId || (items[0] && items[0].dataset.id));
 
+  const nodes = [];
   items.forEach((el, i) => {
     const beer = tapList.find(b => b.id === el.dataset.id);
     if (!beer) return;
@@ -1400,6 +1406,7 @@ function paintWall() {
     if (gradeEl.dataset.key !== key) {
       gradeEl.dataset.key = key;
       gradeEl.innerHTML = level ? gradeHTML(level, i) : '';
+      if (level && level !== 'avoid' && !pulled) nodes.push(el);
     }
     el.classList.toggle('pulled', pulled);
     el.classList.toggle('dim', (activeMode === 'beer' && !!q && !(beer.name.toLowerCase().includes(q) || beer.style.toLowerCase().includes(q))) || level === 'avoid');
@@ -1407,6 +1414,12 @@ function paintWall() {
     el.tabIndex = beer.id === tabId ? 0 : -1;
     el.setAttribute('aria-label', beerAria(beer) + (level ? `, ${QUALITY_LABEL[level]} with ${foodQuery}` : '') + (pulled ? ', pulled forward' : ''));
   });
+
+  if (!reducedMotion()) {
+    nodes.forEach((el, k) => el.querySelector('.handle').animate(
+      [{ transform: 'rotate(0deg)' }, { transform: 'rotate(8deg)', offset: 0.4 }, { transform: 'rotate(0deg)' }],
+      { duration: 420, delay: Math.min(k, 9) * 45, easing: 'ease-in-out' }));
+  }
 
   const max = getMaxBeers();
   $('tap-count-label').textContent = `${tapList.length} of ${max} faucets pouring`;
@@ -1614,6 +1627,44 @@ function renderPrintCard() {
     rows.appendChild(row);
   });
 }
+
+const PULL_PX = 64;
+$('tap-list').addEventListener('pointerdown', e => {
+  const art = e.target.closest('.tap-item .art');
+  if (!art || e.pointerType === 'touch' || e.button !== 0) return;
+  const f = art.closest('.tap-item');
+  const handle = f.querySelector('.handle');
+  const startY = e.clientY;
+  const wasPulled = f.classList.contains('pulled');
+  let dy = 0;
+  const move = ev => {
+    dy = Math.max(0, ev.clientY - startY);
+    if (dy > 4) f.classList.add('dragging');
+    if (!reducedMotion()) handle.style.transform = `rotate(${Math.min(dy / PULL_PX, 1) * 14}deg)`;
+  };
+  const up = () => {
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
+    f.classList.remove('dragging');
+    handle.style.transform = '';
+    if (dy > 4) {
+      f.dataset.dragged = '1';
+      setTimeout(() => delete f.dataset.dragged, 0);
+      if (dy >= PULL_PX * 0.6 && !wasPulled) selectBeerFromList(f.dataset.id);
+    }
+  };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+});
+
+function peekHandle(e) {
+  const id = e.target.closest?.('[data-pull]')?.dataset.pull;
+  document.querySelectorAll('#tap-list .peek').forEach(x => x.classList.remove('peek'));
+  if (id && e.type !== 'pointerout' && e.type !== 'focusout') document.querySelector(`#tap-list .tap-item[data-id="${CSS.escape(id)}"]`)?.classList.add('peek');
+}
+['pointerover', 'pointerout', 'focusin', 'focusout'].forEach(t => $('pairing-grid').addEventListener(t, peekHandle));
 
 function selectBeerFromList(id) {
   selectedBeerId = id;
