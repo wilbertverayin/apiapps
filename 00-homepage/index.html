@@ -37,6 +37,7 @@
   --font-mono: var(--font-label);
   --color-focus: var(--color-accent);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --spring: linear(0, 0.38 8%, 0.82 18%, 1.06 28%, 1.1 36%, 1.03 52%, 0.99 68%, 1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -154,7 +155,7 @@ h1 {
   font: inherit;
   cursor: pointer;
   overflow: hidden;
-  transition: translate 220ms var(--ease), box-shadow 220ms var(--ease);
+  transition: translate 420ms var(--spring), box-shadow 220ms var(--ease);
 }
 
 .holder {
@@ -208,6 +209,9 @@ h1 {
 .chip[data-cat="all"] .band { background: var(--color-ink-muted); opacity: 0.45; }
 
 .chip:hover { translate: 0 -1px; }
+.chip:active { translate: 0 1px; transition-duration: 80ms; }
+.chip:active .pull::after { scale: 0.8 1; }
+.pull::after { transition: scale 200ms var(--ease); }
 
 .chip[aria-pressed="true"] {
   translate: 0 -2px;
@@ -297,10 +301,36 @@ h1 {
 
 .drawer-list { padding-bottom: 40px; }
 
-.drawer-list.is-entering { animation: slide 360ms var(--ease) both; }
+.drawer-list.is-entering .card,
+.drawer-list.is-entering .guide h2 {
+  animation: file-in 480ms var(--spring) both;
+  animation-delay: calc(min(var(--i, 0), 14) * 22ms);
+}
 
-@keyframes slide {
-  from { opacity: 0; transform: translateY(-8px); }
+.drawer-list.is-entering .guide h2 { animation-delay: 0ms; }
+
+@keyframes file-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+.roll { animation: roll 300ms var(--spring) both; display: inline-block; }
+
+@keyframes roll {
+  from { opacity: 0; transform: translateY(-60%); }
+}
+
+.empty:not(.hidden) .blank-card { animation: set-down 520ms var(--spring) both; }
+
+@keyframes set-down {
+  from { opacity: 0; transform: translateY(-18px) rotate(-1.2deg); }
+}
+
+.card:active { translate: 0 1px; box-shadow: none; transition-duration: 60ms; }
+
+.cabinet[data-open="true"] .chip { animation: file-in 420ms var(--spring) both; animation-delay: calc(var(--n, 0) * 24ms); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
 
 .group + .group { margin-top: 28px; }
@@ -653,6 +683,7 @@ footer kbd {
   chips.append(drawerFor('all', 'All subjects', APPS.length));
   order.forEach(key => chips.append(drawerFor(key, DOMAINS[key].label, counts[key], DOMAINS[key].hue)));
   const drawers = [...chips.children];
+  drawers.forEach((d, i) => d.style.setProperty('--n', i));
 
   const initial = new URLSearchParams(location.hash.slice(1));
   let activeCat = DOMAINS[initial.get('cat')] ? initial.get('cat') : 'all';
@@ -699,6 +730,7 @@ footer kbd {
     drawers.forEach(d => d.setAttribute('aria-pressed', String(d.dataset.cat === activeCat)));
     setRoving(drawers.find(d => d.dataset.cat === activeCat));
     visible.forEach((c, i) => c.style.setProperty('--i', i));
+    const prevCount = count.textContent;
 
     if (!visible.length) {
       grid.replaceChildren();
@@ -716,6 +748,11 @@ footer kbd {
 
     const subject = activeCat === 'all' ? 'all subjects' : DOMAINS[activeCat].label;
     count.textContent = visible.length;
+    if (!reduceMotion.matches && prevCount !== String(visible.length)) {
+      count.classList.remove('roll');
+      void count.offsetWidth;
+      count.classList.add('roll');
+    }
     countLabel.textContent = `${visible.length === 1 ? 'card' : 'cards'} ${terms.length ? `match "${raw}"${activeCat === 'all' ? '' : ` in ${subject}`}` : `in ${subject}`}`;
     toggleLabel.textContent = `Drawer: ${subject.toLowerCase() === 'all subjects' ? 'all subjects' : subject}`;
     grid.classList.toggle('hidden', !visible.length);
@@ -819,7 +856,7 @@ footer kbd {
     toolbar.dataset.stuck = String(!entry.isIntersecting);
   }).observe(document.querySelector('.hero'));
 
-  render(true);
+  render(false);
 })();
 </script>
 <script src="../_shared/kit.js" defer></script>

@@ -184,7 +184,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; font-style: nor
   padding: 11px 20px; font-size: var(--text-base); font-weight: 600; line-height: 1.2;
   min-height: 44px;
 }
+.btn-primary { transition: transform 0.12s var(--ease-out); }
 .btn-primary:hover { background: var(--brass-strong); }
+.btn-primary:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
 .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
 .btn-text {
   background: none; border: 0; padding: 4px 2px; font-size: var(--text-sm); font-weight: 500;
@@ -248,7 +250,23 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; font-style: nor
 .sheet-wrap { margin-top: var(--space-4); position: relative; }
 .sheet-scroll { overflow-x: auto; border: 1px solid var(--grid-rule); background: var(--chart-paper); }
 .sheet-scroll:focus-visible { outline-offset: 2px; }
-.sheet-inner { width: max-content; min-width: 100%; }
+.sheet-inner { width: max-content; min-width: 100%; position: relative; }
+.reveal, .pen { transform-box: fill-box; transform-origin: 0 0; }
+.flag, .win { transform-box: fill-box; }
+.flag { transform-origin: 50% 100%; transition: transform 0.18s var(--ease-out); }
+.flag.on { transform: scale(1.18); }
+.wf { fill: var(--brass); opacity: 0; transition: opacity 0.18s var(--ease-out); }
+.win.on .wf { opacity: 0.16; }
+.scrub { position: absolute; inset: 0; pointer-events: none; }
+.scrub[hidden] { display: none; }
+.scrub-line { position: absolute; left: 0; width: 1.5px; margin-left: -0.75px; background: var(--brass-strong); }
+.scrub-dot { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--brass); border: 2px solid var(--chart-paper); box-sizing: border-box; }
+.scrub-tip {
+  position: absolute; left: 0; top: 0; background: var(--ink); color: var(--chart-paper); border-radius: 2px;
+  padding: 6px 10px; font-size: 0.8rem; line-height: 1.4; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.scrub-tip b { display: block; font-weight: 600; }
+.sheet-scroll:has(.scrub:not([hidden])) { cursor: crosshair; }
 .sheet-hint { display: none; font-size: var(--text-sm); color: var(--ink-muted); margin-top: var(--space-2); }
 .captions {
   display: grid; padding: var(--space-2) 8px var(--space-3) 0; list-style: none;
@@ -273,7 +291,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; font-style: nor
   padding: var(--space-3) 0; border-bottom: 1px solid var(--grid-rule);
   scroll-margin-top: var(--space-6);
 }
-.log-line:target { background: var(--chart-paper-2); }
+.log-line:target, .log-line.on { background: var(--chart-paper-2); }
+.log-line { animation: line-in 0.4s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 80ms + 900ms); }
+@keyframes line-in { from { opacity: 0; transform: translateY(6px); } }
 .log-rank { font-family: var(--font-display); font-weight: 300; font-size: var(--text-xl); line-height: 1; color: var(--brass); text-align: center; font-variant-numeric: lining-nums; }
 .log-when { font-size: var(--text-base); font-weight: 600; font-variant-numeric: tabular-nums; }
 .log-why { font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.45; }
@@ -281,7 +301,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; font-style: nor
 .log-score .val { font-size: var(--text-md); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
 .log-score .val small { font-size: 0.8rem; font-weight: 500; color: var(--ink-muted); margin-left: 4px; }
 .log-rule { height: 3px; width: 96px; background: var(--grid-fine); }
-.log-rule i { display: block; height: 100%; background: var(--brass); transform-origin: left; animation: rule-grow 0.5s var(--ease-out) both; }
+.log-rule i { display: block; height: 100%; background: var(--brass); transform-origin: left; animation: rule-grow 0.5s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 80ms + 1000ms); }
 @keyframes rule-grow { from { transform: scaleX(0); } }
 .log-empty { padding: var(--space-4) 0; font-size: var(--text-sm); color: var(--ink-muted); }
 
@@ -353,7 +373,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; font-style: nor
 
 @media (prefers-reduced-motion: reduce) {
   .pen-trace { animation: none; stroke-dashoffset: 50; }
-  .log-rule i { animation: none; }
+  .log-rule i, .log-line { animation: none; }
+  .flag, .wf, .btn-primary { transition: none; }
   .toast, .connections summary svg { transition: none; }
 }
 </style>
@@ -480,10 +501,11 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; font-style: nor
           </div>
 
           <div class="sheet-wrap">
-            <div class="sheet-scroll" id="sheet-scroll" tabindex="0" aria-label="Weekly send score chart, scrolls sideways">
+            <div class="sheet-scroll" id="sheet-scroll" tabindex="0" aria-label="Weekly send score chart. Scrolls sideways. Left and right arrows read it hour by hour, shift for day by day.">
               <div class="sheet-inner">
                 <div id="heatmap"></div>
                 <ul class="captions" id="forecast-grid" role="list" aria-label="7-day forecast"></ul>
+                <div class="scrub" id="scrub" hidden aria-hidden="true"><i class="scrub-line" id="scrub-line"></i><i class="scrub-dot" id="scrub-dot"></i><div class="scrub-tip" id="scrub-tip"></div></div>
               </div>
             </div>
             <p class="sheet-hint">Scroll the chart sideways for the rest of the week.</p>
@@ -523,6 +545,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 500; font-style: nor
   </main>
 </div>
 
+<p class="sr" id="scrub-live" aria-live="polite"></p>
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script>
@@ -819,6 +842,95 @@ function flagMarkup(g, x, yTrace, label, ghost, href) {
     : `<g opacity="0.4" aria-hidden="true">${inner}</g>`;
 }
 
+let sheetState = null, scrubIdx = null;
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function playArrival(g) {
+  if (reducedMotion()) return;
+  const dur = 1400, opts = { duration: dur, easing: 'linear', fill: 'backwards' };
+  const host = el('heatmap');
+  host.querySelector('.reveal').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], opts);
+  host.querySelector('.pen').animate(
+    [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${g.W}px)`, opacity: 1, offset: 0.97 }, { transform: `translateX(${g.W}px)`, opacity: 0 }],
+    { duration: dur, easing: 'linear', fill: 'both' });
+  host.querySelectorAll('.flag').forEach(f => {
+    const delay = dur * Number(f.dataset.x) / g.W;
+    f.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 320, delay, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.2)', fill: 'backwards' });
+    host.querySelector(`.win[data-n="${f.dataset.n}"]`)?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay, fill: 'backwards' });
+  });
+}
+
+function hideScrub() {
+  scrubIdx = null;
+  el('scrub').hidden = true;
+}
+
+function showScrub(i, announce) {
+  if (!sheetState) return;
+  const { g, days } = sheetState;
+  i = Math.max(0, Math.min(days.length * 24 - 1, i));
+  scrubIdx = i;
+  const day = days[Math.floor(i / 24)], h = day.hours[i % 24];
+  const x = GUTTER + (i + 0.5) * g.hourW, y = TOP + (1 - h.score / 100) * PLOT_H;
+  const line = el('scrub-line'), tip = el('scrub-tip');
+  el('scrub').hidden = false;
+  line.style.top = `${TOP}px`;
+  line.style.height = `${PLOT_H}px`;
+  line.style.transform = `translateX(${x}px)`;
+  el('scrub-dot').style.transform = `translate(${x}px, ${y}px)`;
+  const text = `${fmtDate(day.date)}, ${fmtHour(i % 24)}`;
+  const detail = `Score ${h.score}, rain ${h.precip}%`;
+  tip.innerHTML = `<b>${esc(text)}</b>${esc(detail)}`;
+  const tx = x + 10 + tip.offsetWidth > g.W ? x - 10 - tip.offsetWidth : x + 10;
+  tip.style.transform = `translate(${tx}px, ${TOP + PLOT_H - 46}px)`;
+  if (announce) el('scrub-live').textContent = `${text}. ${detail}.`;
+}
+
+function initScrub() {
+  const inner = el('heatmap').parentElement, scroll = el('sheet-scroll');
+  const idxAt = e => {
+    const { g } = sheetState;
+    const x = e.clientX - inner.getBoundingClientRect().left;
+    return x < GUTTER || x > g.W - RIGHT ? null : Math.floor((x - GUTTER) / g.hourW);
+  };
+  const track = e => {
+    if (!sheetState) return;
+    const i = idxAt(e);
+    if (i === null) hideScrub(); else showScrub(i, false);
+  };
+  inner.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') track(e); });
+  inner.addEventListener('pointerdown', track);
+  inner.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideScrub(); });
+  scroll.addEventListener('blur', hideScrub);
+  scroll.addEventListener('keydown', e => {
+    if (!sheetState || !['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) return;
+    e.preventDefault();
+    if (e.key === 'Escape') return hideScrub();
+    const { g, days, windows } = sheetState;
+    let i = scrubIdx;
+    if (i === null) {
+      const w = windows[0], di = w ? days.findIndex(d => d.date === w.date) : 0;
+      i = Math.max(0, di) * 24 + (w ? w.startHour : 0);
+    } else {
+      i += (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 24 : 1);
+    }
+    showScrub(i, true);
+    const x = GUTTER + (scrubIdx + 0.5) * g.hourW;
+    if (x < scroll.scrollLeft + GUTTER + 20) scroll.scrollLeft = x - GUTTER - 20;
+    else if (x > scroll.scrollLeft + scroll.clientWidth - 40) scroll.scrollLeft = x - scroll.clientWidth + 40;
+  });
+  const link = on => e => {
+    const t = e.target.closest?.('.flag, .log-line');
+    if (!t) return;
+    document.querySelectorAll(`#results [data-n="${t.dataset.n}"]`).forEach(x => x.classList.toggle('on', on));
+  };
+  const results = el('results');
+  results.addEventListener('mouseover', link(true));
+  results.addEventListener('mouseout', link(false));
+  results.addEventListener('focusin', link(true));
+  results.addEventListener('focusout', link(false));
+}
+
 function renderSheet(analysis) {
   const host = el('heatmap');
   const g = sheetGeometry(el('sheet-scroll'));
@@ -828,23 +940,25 @@ function renderSheet(analysis) {
   const y = s => TOP + (1 - s / 100) * PLOT_H;
   let svg = sheetFrame(g, days.length, rain);
 
-  windows.forEach(w => {
+  windows.forEach((w, i) => {
     const di = days.findIndex(d => d.date === w.date);
     if (di < 0) return;
-    svg += `<rect x="${GUTTER + (di * 24 + w.startHour) * g.hourW}" y="${TOP}" width="${(w.endHour - w.startHour) * g.hourW}" height="${PLOT_H}" fill="none" stroke="var(--brass)" stroke-width="1.5" aria-hidden="true"/>`;
+    const wx = GUTTER + (di * 24 + w.startHour) * g.hourW, ww = (w.endHour - w.startHour) * g.hourW;
+    svg += `<g class="win" data-n="${i + 1}" aria-hidden="true"><rect class="wf" x="${wx}" y="${TOP}" width="${ww}" height="${PLOT_H}"/><rect x="${wx}" y="${TOP}" width="${ww}" height="${PLOT_H}" fill="none" stroke="var(--brass)" stroke-width="1.5"/></g>`;
   });
 
   const best = windows[0];
   const summary = best
     ? `Hourly send score for the week, drawn over rain probability. Best window: ${fmtDate(best.date)}, ${fmtHour(best.startHour)} to ${fmtHour(best.endHour)}, score ${best.score}.`
     : 'Hourly send score for the week, drawn over rain probability.';
-  svg += `<g role="img" aria-label="${esc(summary)}">`;
+  svg += `<clipPath id="reveal-clip"><rect class="reveal" x="0" y="0" width="${g.W}" height="${g.H}"/></clipPath>`;
+  svg += `<g role="img" aria-label="${esc(summary)}"><g clip-path="url(#reveal-clip)">`;
   svg += `<polyline points="${tracePoints(g, scores)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   days.forEach((d, i) => {
     const cx = GUTTER + (i + 0.5) * g.colW;
     svg += `<path d="M${cx - 18} ${y(d.dayScore)}H${cx + 18}" stroke="var(--ink-muted)" stroke-width="3" stroke-linecap="butt"/>`;
   });
-  svg += `</g>`;
+  svg += `</g></g><path class="pen" d="M0 ${TOP}V${TOP + PLOT_H}" stroke="var(--brass)" stroke-width="2" opacity="0" aria-hidden="true"/>`;
 
   windows.forEach((w, i) => {
     const di = days.findIndex(d => d.date === w.date);
@@ -852,7 +966,7 @@ function renderSheet(analysis) {
     const mid = (w.startHour + w.endHour) / 2;
     const x = GUTTER + (di * 24 + mid) * g.hourW;
     const idx = Math.min(scores.length - 1, di * 24 + Math.min(23, Math.floor(mid)));
-    svg += flagMarkup(g, x, y(scores[idx]), i + 1, false, `#log-${i + 1}`);
+    svg += `<g class="flag" data-n="${i + 1}" data-x="${x}">${flagMarkup(g, x, y(scores[idx]), i + 1, false, `#log-${i + 1}`)}</g>`;
   });
   svg += `</svg>`;
 
@@ -863,6 +977,9 @@ function renderSheet(analysis) {
   const heads = Array.from({ length: 24 }, (_, h) => `<th scope="col">${fmtHour(h)}</th>`).join('');
   host.innerHTML = svg +
     `<div class="sr"><table><caption>Hourly send score by day and hour</caption><thead><tr><td></td>${heads}</tr></thead><tbody>${rows}</tbody></table></div>`;
+
+  sheetState = { g, days, windows };
+  hideScrub();
 
   const grid = el('forecast-grid');
   grid.style.gridTemplateColumns = `repeat(7, ${g.colW}px)`;
@@ -913,7 +1030,7 @@ function renderWindows(windows) {
   el('log-sub').textContent = `Top ${windows.length}, best first. Brass rules show score out of 100.`;
   list.innerHTML = windows.map((w, i) => {
     const tied = windows.some((o, j) => j !== i && o.score === w.score);
-    return `<li class="log-line" id="log-${i + 1}">
+    return `<li class="log-line" id="log-${i + 1}" data-n="${i + 1}" style="--i:${i}">
       <span class="log-rank" aria-hidden="true">${i + 1}</span>
       <div>
         <div class="log-when"><span class="sr">Rank ${i + 1}: </span>${fmtDate(w.date)}, ${fmtHour(w.startHour)} to ${fmtHour(w.endHour)}</div>
@@ -1070,6 +1187,7 @@ function showResults(analysis, campaignName, location, category) {
     : 'Schedule in Mailchimp';
 
   renderSheet(analysis);
+  playArrival(sheetState.g);
   renderWindows(analysis.windows);
   renderRecommendations(analysis.recs);
   setStatus('active', meta ? `Live forecast, ${meta.source}` : 'Saved forecast');
@@ -1397,6 +1515,7 @@ new ResizeObserver(() => {
   if (!el('main-empty').hidden) renderEmptySheet();
 }).observe(document.body);
 
+initScrub();
 renderCampaigns();
 renderEmptySheet();
 updateMcUI();

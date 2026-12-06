@@ -1188,6 +1188,12 @@ function readingText(row) {
   return `${row.name}: pays ${fmt$(row.suggestedUSD, 0)}, ${row.discountPct}% off${local}, index ${row.ppp}`;
 }
 
+let lastWinCode = null;
+function nudge(el, dy) {
+  if (!el || reducedMotion.matches || !el.animate) return;
+  el.animate([{ transform: `translateY(${dy}px)`, opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+}
+
 function renderWindow(row, list) {
   if (!row) {
     winEl.innerHTML = `<span class="win-title">Full price, ${esc(fmtList(list))}</span><span class="win-meta${lookupError ? ' err' : ''}">${esc(lookupError || 'Aim the cursor at a visitor: enter an IP below or read your own connection.')}</span>`;
@@ -1195,9 +1201,13 @@ function renderWindow(row, list) {
   }
   const local = row.currency === 'USD' ? '' : ` · ${esc(fmtLocal(row.localAmount, row.fxSymbol, row.currency))}`;
   const off = row.discountPct > 0 ? `${row.discountPct}% off` : 'Full price';
+  const winChanged = row.code !== lastWinCode;
+  lastWinCode = row.code;
   winEl.innerHTML = `<span class="win-where"><span>${flagEmoji(row.code)}</span><span>${esc(row.name)}</span></span><span class="win-price">${fmt$(row.suggestedUSD, 0)}<small>pays</small></span><span class="win-meta${lookupError ? ' err' : ''}">${lookupError ? esc(lookupError) : `${off} · index ${row.ppp}${local}`}</span>`;
+  if (winChanged) nudge(winEl.querySelector('.win-price'), 8);
 }
 
+let lastReadingCode = null;
 function renderReading() {
   const list = listPrice();
   const emptyEl = $('#visitor-empty');
@@ -1224,6 +1234,10 @@ function renderReading() {
   const lim = limits(list);
   const heldBit = row.held ? ` Your ${lim.by} holds this price.` : '';
   dataEl.innerHTML = `<span class="reading-flag" id="v-flag" aria-hidden="true">${flagEmoji(row.code)}</span><p class="reading-main">A visitor from ${from} ${verb}${local}.</p><p class="reading-sub">Purchasing power index <span id="v-ppp-index">${row.ppp}</span> out of 100.${heldBit}</p>`;
+  if (row.code !== lastReadingCode) {
+    lastReadingCode = row.code;
+    nudge(dataEl, 10);
+  }
 }
 
 let toastTimer;
@@ -1543,6 +1557,7 @@ function selectTab(tab, focus) {
   activeFramework = tab.dataset.fw;
   $('#code-output').setAttribute('aria-labelledby', tab.id);
   renderCodeGenerator();
+  nudge($('#code-output'), 6);
   if (focus) tab.focus();
 }
 tabs.forEach((tab, i) => {
@@ -1584,6 +1599,7 @@ $('#btn-copy-code').addEventListener('click', () => {
   const btn = $('#btn-copy-code');
   navigator.clipboard.writeText(code).then(() => {
     btn.textContent = 'Copied';
+    if (!reducedMotion.matches) btn.animate([{ transform: 'scale(0.94)' }, { transform: 'scale(1.04)', offset: 0.6 }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
     setTimeout(() => { btn.textContent = 'Copy snippet'; }, 2000);
   }).catch(() => toast('Could not copy. Select the snippet and copy it by hand.', 'error'));
 });

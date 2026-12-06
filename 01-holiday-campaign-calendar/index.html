@@ -919,13 +919,23 @@ a { color: inherit; text-decoration: none; }
   grid-template-columns: 1fr auto;
   gap: var(--space-3);
   align-items: start;
-  animation: row-in 0.18s var(--ease-out);
 }
 
-@keyframes row-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: translateY(0); }
+.plan-item.just-added { animation: stamp-in 0.5s var(--ease-out); transform-origin: 20% 50%; }
+@keyframes stamp-in {
+  0% { opacity: 0; transform: scale(1.06) rotate(-0.8deg); }
+  60% { opacity: 1; transform: scale(0.99); }
+  100% { opacity: 1; transform: none; }
 }
+.month-card.deal { animation: deal-in 0.45s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 40ms); transform-origin: 0 0; }
+@keyframes deal-in {
+  from { opacity: 0; transform: translateY(16px) rotate(-1.5deg); }
+  to { opacity: 1; transform: none; }
+}
+#plan-count-badge.bump { animation: badge-bump 0.4s var(--ease-out); }
+@keyframes badge-bump { 40% { transform: scale(1.35); } }
+.next-tag { display: inline-block; animation: tag-settle 0.5s var(--ease-out) 0.6s backwards; }
+@keyframes tag-settle { from { opacity: 0; transform: translateX(-6px); } }
 
 .plan-item-left { min-width: 0; }
 
@@ -1137,17 +1147,13 @@ a { color: inherit; text-decoration: none; }
 
 /* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
-  .plan-item { animation: none; }
+  .plan-item.just-added, .month-card.deal, #plan-count-badge.bump, .next-tag { animation: none; }
   .detail-panel { transition: none; }
   .btn-primary:hover { transform: none; box-shadow: none; }
   .toast { transition: opacity 0.1s var(--ease-out); transform: translateY(0); }
 }
 body { padding-bottom: 72px; }
 
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
 @keyframes skeleton-pulse {
   0%, 100% { opacity: 0.55; }
   50% { opacity: 1; }
@@ -1165,14 +1171,6 @@ body { padding-bottom: 72px; }
   background: var(--color-paper-3);
   animation: skeleton-pulse 1.2s ease-in-out infinite;
 }
-.calendar-grid > .month-card { animation: rise-in 0.26s var(--ease-out) both; }
-.calendar-grid > .month-card:nth-child(2) { animation-delay: 40ms; }
-.calendar-grid > .month-card:nth-child(3) { animation-delay: 80ms; }
-.calendar-grid > .month-card:nth-child(4) { animation-delay: 120ms; }
-.calendar-grid > .month-card:nth-child(5) { animation-delay: 160ms; }
-.calendar-grid > .month-card:nth-child(6) { animation-delay: 200ms; }
-.calendar-grid > .month-card:nth-child(7) { animation-delay: 240ms; }
-.calendar-grid > .month-card:nth-child(n+8) { animation-delay: 280ms; }
 .btn-ghost:active, .chip:active, .view-tab:active, .nav-all-apps:active { transform: scale(0.97); }
 .btn-primary:disabled, .btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -1191,7 +1189,7 @@ body { padding-bottom: 72px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .calendar-grid > .month-card, .skeleton { animation: none; }
+  .skeleton { animation: none; }
 }
 .toast { bottom: 72px; max-width: calc(100vw - 32px); white-space: normal; }
 
@@ -2313,7 +2311,9 @@ function renderCalendar() {
     const monthDates = allDates.filter(d => d.startsWith(`${selectedYear}-${pad}`)).sort();
 
     const card = document.createElement('div');
-    card.className = 'month-card' + (`${selectedYear}-${pad}-31` < today ? ' is-past' : '');
+    card.style.setProperty('--i', mi);
+    card.className = 'month-card deal' + (`${selectedYear}-${pad}-31` < today ? ' is-past' : '');
+    card.addEventListener('animationend', (e) => { if (e.animationName === 'deal-in') card.classList.remove('deal'); });
 
     const hCount = monthDates.reduce((sum, d) => sum + byDate[d].length, 0);
     card.innerHTML = `
@@ -2464,6 +2464,7 @@ document.getElementById('dp-add-plan').addEventListener('click', () => {
     status: 'Planning',
     preCampaignStart: offsetDate(date, -preDays),
   };
+  lastAddedId = item.id;
   campaignPlan.push(item);
   campaignPlan.sort((a, b) => a.date.localeCompare(b.date));
   store.plan.save(campaignPlan);
@@ -2491,6 +2492,7 @@ function addEntriesToPlanByDate(date) {
     status: 'Planning',
     preCampaignStart: offsetDate(date, -preDays),
   };
+  lastAddedId = item.id;
   campaignPlan.push(item);
   campaignPlan.sort((a, b) => a.date.localeCompare(b.date));
   store.plan.save(campaignPlan);
@@ -2523,6 +2525,7 @@ function addEntriesToPlanByDate(date) {
 /* ── Campaign Plan view ── */
 const STATUSES = ['Planning', 'In Progress', 'Done'];
 
+let lastAddedId = null;
 function renderPlanView() {
   const container = document.getElementById('plan-list');
   if (!campaignPlan.length) {
@@ -2537,13 +2540,16 @@ function renderPlanView() {
   }
 
   container.innerHTML = '';
+  const planVisible = document.getElementById('view-plan').style.display !== 'none';
   campaignPlan.forEach(item => {
     const diff = daysFromNow(item.preCampaignStart || item.date);
     const isPast = diff < 0;
     const countdownText = isPast ? 'Campaign window passed' : diff === 0 ? 'Campaign starts today!' : `Starts in ${diff} day${diff !== 1 ? 's' : ''}`;
 
     const div = document.createElement('div');
-    div.className = 'plan-item';
+    const stamp = planVisible && item.id === lastAddedId;
+    div.className = 'plan-item' + (stamp ? ' just-added' : '');
+    if (stamp) lastAddedId = null;
 
     const statusBtns = STATUSES.map(s => `
       <button class="status-btn${item.status === s ? ' active' : ''}" data-status="${esc(s)}" data-id="${item.id}">${s}</button>
@@ -2613,8 +2619,9 @@ function renderPlanView() {
 function updatePlanBadge() {
   const badge = document.getElementById('plan-count-badge');
   if (campaignPlan.length > 0) {
+    if (badge.textContent !== String(campaignPlan.length)) { badge.classList.remove('bump'); void badge.offsetWidth; badge.classList.add('bump'); }
     badge.textContent = campaignPlan.length;
-    badge.style.display = 'inline';
+    badge.style.display = 'inline-block';
   } else {
     badge.style.display = 'none';
   }
