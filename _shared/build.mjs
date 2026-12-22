@@ -129,6 +129,7 @@ function page(html, t) {
   s = s.replace(/\n?\s*<meta name="description"[^>]*>/, '').replace(/(<title>[^<]*<\/title>)/, `$1\n<meta name="description" content="${esc(t.line)}">`)
   s = s.replace(/\n?[ \t]*<link[^>]*fonts\.(googleapis|gstatic)\.com[^>]*>/g, '')
   s = s.replace(/<style>([\s\S]*?)<\/style>/, (_, css) => `<style>${styles(css, t)}</style>`)
+  if (!s.includes('rel="icon"')) s = s.replace('</title>', '</title>\n<link rel="icon" href="../_shared/icon.svg" type="image/svg+xml">')
   s = s.replace(/\n?<link rel="stylesheet" href="\.\.\/_shared\/family\.css">/, '').replace('</head>', '<link rel="stylesheet" href="../_shared/family.css">\n</head>')
   s = s.replace(/\n?<header class="aa-head[^>]*>[\s\S]*?<\/header>/, '').replace(/<body[^>]*>/, m => `${m}\n${head(t)}`)
   return s
