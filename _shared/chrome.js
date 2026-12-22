@@ -9,7 +9,10 @@
   function init() {
     var head = document.querySelector('.aa-head');
     var btn = document.querySelector('.aa-theme');
+    var tint = document.head.appendChild(document.createElement('meta'));
+    tint.name = 'theme-color';
     function sync() {
+      tint.content = getComputedStyle(head || document.body).backgroundColor;
       var dark = d.getAttribute('data-theme') === 'dark';
       btn.setAttribute('aria-label', dark ? 'Use the light theme' : 'Use the dark theme');
       btn.title = btn.getAttribute('aria-label');
