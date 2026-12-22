@@ -90,7 +90,7 @@ function tokens(css, tool) {
           return `oklch(${round(L * 100, 1)}% ${round(Math.min(C, cap))} var(--aa-h)${alpha})`
         }
         return text
-      }).replace(/^oklch\((\d+(?:\.\d+)?)%/, (t, L) => (!/(faint|muted|ink-3|dim|text-3)$/.test(name) || /board|flap|lcd|console|term|night|dark|sign|band|plate|stage|screen|-on-/.test(name) ? t : `oklch(${dark ? Math.max(+L, 66) : Math.min(+L, 52)}%`)) + ';'
+      }).replace(/^oklch\((\d+(?:\.\d+)?)%/, (t, L) => (!/(faint|muted|ink-3|dim|text-3)$/.test(name) || /player|code|board|flap|lcd|console|term|night|dark|sign|band|plate|stage|screen|-on-/.test(name) ? t : `oklch(${dark ? Math.max(+L, 66) : Math.min(+L, 52)}%`)) + ';'
     })
   }).join('\n')
 }
