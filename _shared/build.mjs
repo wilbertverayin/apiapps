@@ -9,10 +9,11 @@ const CATS = { money: 'Money and countries', nature: 'Weather and nature', food:
 const STATES = { key: 'Needs your key', sample: 'Sample data', down: 'Not working now' }
 const CHROMA = { money: 0.1, nature: 0.09, food: 0.15, travel: 0.05, words: 0.14, media: 0.12, web: 0.15, work: 0.07 }
 const OWN_LETTERING = {
-  '20-random-quote-generator': [], '36-rhyme-finder': ['hand'], '56-beer-pairing-tool': ['display'],
+  '20-random-quote-generator': ['serif', 'mono'], '36-rhyme-finder': ['hand'], '56-beer-pairing-tool': ['display'],
   '75-movie-showtimes-aggregator': ['marquee'], '79-comic-book-release-tracker': ['display', 'comic'], '81-lorem-ipsum-alternative': [],
 }
 const FIXED_WIDTH = ['40-vehicle-vin-decoder', '82-password-strength-checker']
+const NEEDS_GAP = ['06', '13', '19', '40', '47', '58', '66', '67', '70', '77', '80', '90']
 const BIG_TYPE = ['20-random-quote-generator', '73-lyrics-display-tool', '81-lorem-ipsum-alternative']
 
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
@@ -45,11 +46,12 @@ function parse(text) {
 
 const COLOUR = /#[0-9a-f]{3,8}\b|rgba?\([^()]*\)|oklch\([^()]*\)/gi
 const ACCENT = /^--(color-)?(accent|primary|brand|cta|link|action)(-|$)/
-const MEANING = /danger|error|bad|success|ok\b|warn|pos\b|neg\b|good|fair|poor|gain|loss|\bup\b|down|sev|crit|risk|aqi|uv|cat-|chart|series|status|severe|live/
+const MEANING = /danger|error|bad|success|ok\b|warn|pos\b|neg\b|good|fair|poor|gain|loss|\bup\b|down|sev|crit|risk|aqi|uv|cat-|chart|series|status|severe|live|mag-|score|cell-|heat|-hm-|band|grade|correct|excellent|easy|moderate|type-|pub-|macro|wine|metal|sun|cork|wood|cabinet|pin|photo|spine|country|-[sc]\d$|arc-|sky|yellow|orange|amber|cmyk|logo|-high|-low|ticket-red|win$|cover|tile|seg-|star|note-|magnet|highlight|--av-|avatar|day-|--st-|zone|board|marquee|lcd|needle|dial|knob|plate|claret|digit|bulb|flap|sign|climbing|poster-ink|ridge|tab$|cap-|new|term-/
 const near = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b)) < 22
 
 function tokens(css, tool) {
-  let dark = false, accentHue = null
+  const darkFirst = /\[data-theme="light"\]\s*\{\s*$/m.test(css)
+  let dark = darkFirst, accentHue = null
   const lines = css.split('\n')
   const scan = from => {
     for (let i = from; i < lines.length && !(i > from && /^\s*:root|^\s*\[data-theme/.test(lines[i])); i++) {
@@ -59,7 +61,7 @@ function tokens(css, tool) {
     return accentHue
   }
   return lines.map((line, i) => {
-    if (/:root|\[data-theme/.test(line)) { dark = /dark/.test(line); accentHue = scan(i) }
+    if (/:root|\[data-theme/.test(line)) { dark = /data-theme/.test(line) ? /dark/.test(line) : darkFirst; accentHue = scan(i) }
     return line.replace(/(--[\w-]+)(\s*:\s*)([^;]+);/g, (all, name, gap, value) => {
       if (/^--font/.test(name)) {
         if ((OWN_LETTERING[tool.slug] || []).some(k => name.includes(k))) return all
@@ -88,7 +90,7 @@ function tokens(css, tool) {
           return `oklch(${round(L * 100, 1)}% ${round(Math.min(C, cap))} var(--aa-h)${alpha})`
         }
         return text
-      }) + ';'
+      }).replace(/^oklch\((\d+(?:\.\d+)?)%/, (t, L) => (!/(faint|muted|ink-3|dim|text-3)$/.test(name) || /board|flap|lcd|console|term|night|dark|sign|band|plate|stage|screen|-on-/.test(name) ? t : `oklch(${dark ? Math.max(+L, 66) : Math.min(+L, 52)}%`)) + ';'
     })
   }).join('\n')
 }
@@ -102,6 +104,9 @@ function styles(css, tool) {
     b = b.replace(/\s*text-transform:\s*uppercase;?/g, '').replace(/\s*font-variant(-caps)?:\s*(all-)?small-caps;?/g, '')
     b = b.replace(/\s*letter-spacing:\s*(0?\.\d+|[1-9][\d.]*)(em|px|rem);?/g, '')
     b = b.replace(/font-size:\s*([\d.]+)(px|rem)/g, (t, n, u) => (n * (u === 'rem' ? 16 : 1) < 12 ? `font-size: ${u === 'rem' ? '0.75rem' : '12px'}` : !big && u === 'rem' && n > 3 ? 'font-size: 3rem' : t))
+    b = b.replace(/(?<!-)box-shadow:\s*[2-9]\d?px [2-9]\d?px 0 var\([^)]*\)(,\s*)?/g, (t, comma) => (comma ? 'box-shadow: ' : 'box-shadow: none'))
+    b = b.replace(/(padding:\s*)(var\([^)]*\)|\S+) (?:8\d|9\d|1\d\d)px (var\([^)]*\)|\S+) (var\([^)]*\)|clamp\([^)]*\)|[^\s;]+)/g, '$1$2 $4 $3 $4')
+    if (!/snippet|detail-grid/.test(selector)) b = b.replace(/\s*padding-right:\s*(?:8\d|9\d|1\d\d)px;?/g, '')
     if (!ROUND_THINGS.test(selector)) b = b.replace(/border-radius:\s*(\d+)px/g, (t, n) => (+n > 8 ? 'border-radius: var(--aa-radius)' : t))
     if (!/^\s*(html|body|html, body)\s*$/.test(selector.split('*/').pop())) b = b.replace(/(?<!- )\b100d?vh\b(?! - var\(--aa-head-h\))/g, '(100dvh - var(--aa-head-h))').replace(/(height:\s*)\(100dvh - var\(--aa-head-h\)\)/g, '$1calc(100dvh - var(--aa-head-h))')
     return `${selector}{${b}}`
@@ -111,7 +116,7 @@ function styles(css, tool) {
 const THEME_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>'
 const NOTE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.1"/></svg>'
 
-const head = t => `<header class="aa-head">
+const head = t => `<header class="aa-head${NEEDS_GAP.includes(t.slug.split('-')[0]) ? ' aa-gap' : ''}">
   <nav class="aa-nav" aria-label="Tools"><a href="../00-homepage/index.html">All tools</a><a href="../00-homepage/index.html#${t.cat}">${CATS[t.cat]}</a><button class="aa-theme" type="button" aria-label="Use the dark theme">${THEME_ICON}</button></nav>
   <div class="aa-title"><h1>${esc(t.name)}</h1><i aria-hidden="true"></i><span>${esc(t.api)}</span></div>
   <p>${esc(t.line)}</p>${t.note ? `\n  <p class="aa-note">${NOTE_ICON}<span>${t.state ? `<b>${STATES[t.state]}.</b> ` : ''}${esc(t.note)}</span></p>` : ''}
@@ -125,7 +130,7 @@ function page(html, t) {
   s = s.replace(/\n?[ \t]*<link[^>]*fonts\.(googleapis|gstatic)\.com[^>]*>/g, '')
   s = s.replace(/<style>([\s\S]*?)<\/style>/, (_, css) => `<style>${styles(css, t)}</style>`)
   s = s.replace(/\n?<link rel="stylesheet" href="\.\.\/_shared\/family\.css">/, '').replace('</head>', '<link rel="stylesheet" href="../_shared/family.css">\n</head>')
-  s = s.replace(/\n?<header class="aa-head">[\s\S]*?<\/header>/, '').replace(/<body[^>]*>/, m => `${m}\n${head(t)}`)
+  s = s.replace(/\n?<header class="aa-head[^>]*>[\s\S]*?<\/header>/, '').replace(/<body[^>]*>/, m => `${m}\n${head(t)}`)
   return s
 }
 
