@@ -48,6 +48,7 @@ a { color: inherit; }
   transition: border-color var(--dur-fast), background var(--dur-fast), transform var(--dur-fast);
 }
 .allergen-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.allergen-chip:focus-within { outline: 2px solid var(--color-focus, currentColor); outline-offset: 2px; }
 .allergen-chip:hover { border-color: var(--color-border-2); }
 .allergen-chip:active { transform: scale(.97); }
 .chip-icon { width: 40px; height: 40px; display: block; }
@@ -335,7 +336,7 @@ a { color: inherit; }
             <span>Checking Open Food Facts…</span>
           </div>
 
-          <div id="search-results-list" aria-live="polite" aria-label="Search results"></div>
+          <div id="search-results-list" role="region" aria-live="polite" aria-label="Search results"></div>
           <div id="product-detail" class="product-detail" aria-live="polite" aria-label="Product allergen detail"></div>
 
           <div class="empty-state" id="search-empty">
@@ -725,27 +726,17 @@ function renderAllergenChips() {
     const chip = document.createElement('label');
     chip.className = 'allergen-chip' + (on ? ' active' : '');
     chip.setAttribute('title', a.label);
-    chip.setAttribute('role', 'checkbox');
-    chip.setAttribute('aria-checked', on ? 'true' : 'false');
-    chip.setAttribute('aria-label', `Avoid ${a.label}`);
-    chip.setAttribute('tabindex', '0');
     chip.innerHTML = `
-      <input type="checkbox" value="${esc(a.key)}" ${on ? 'checked' : ''} aria-hidden="true" tabindex="-1">
+      <input type="checkbox" value="${esc(a.key)}" ${on ? 'checked' : ''} aria-label="Avoid ${esc(a.label)}">
       <span class="chip-flag" aria-hidden="true">AVOID</span>
       <span class="chip-icon">${svgIcon(a.key)}</span>
       <span class="chip-label">${esc(a.label)}</span>`;
-    chip.addEventListener('click', (e) => {
-      e.preventDefault();
-      const cb = chip.querySelector('input');
-      cb.checked = !cb.checked;
-      activeAllergens = cb.checked ? [...activeAllergens, a.key] : activeAllergens.filter(k => k !== a.key);
-      chip.classList.toggle('active', cb.checked);
-      chip.setAttribute('aria-checked', cb.checked ? 'true' : 'false');
+    chip.querySelector('input').addEventListener('change', e => {
+      const avoid = e.target.checked;
+      activeAllergens = avoid ? [...activeAllergens, a.key] : activeAllergens.filter(k => k !== a.key);
+      chip.classList.toggle('active', avoid);
       db.profile.set(activeAllergens);
       onProfileChanged();
-    });
-    chip.addEventListener('keydown', e => {
-      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); chip.click(); }
     });
     container.appendChild(chip);
   });
