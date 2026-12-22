@@ -82,9 +82,6 @@ input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); heig
 .btn-randomize { font-size: 14px; color: var(--ink); padding: 8px 4px; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--rule-2); }
 .btn-randomize:hover { text-decoration-color: var(--accent); }
 .kbd { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
-.rate-limit-note { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
-.rate-limit-note.warn { color: var(--warn); }
-.rate-limit-note.error { color: var(--danger); }
 
 /* ── Specimen waterfall ── */
 .specimen { margin-top: 44px; }
@@ -263,7 +260,6 @@ input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); heig
         <label class="switch"><input type="checkbox" id="toggle-html"> Wrap in HTML tags</label>
       </div>
       <div>
-        <p class="rate-limit-note" id="rate-limit-note" aria-live="polite"></p>
         <p class="kbd">⌘/Ctrl + Enter to generate</p>
       </div>
     </div>
@@ -906,22 +902,6 @@ function historySave(entry) {
   localStorage.setItem('fieldset_history', JSON.stringify(h));
 }
 
-/* ── Rate limiting (50/day free tier) ──────────────────────────────────── */
-const DAILY_LIMIT = 50;
-function rlKey() { return 'fieldset_rl_' + new Date().toISOString().slice(0, 10); }
-function rlCount() { return parseInt(localStorage.getItem(rlKey()) || '0', 10); }
-function rlIncrement() { localStorage.setItem(rlKey(), rlCount() + 1); }
-function rlRemaining() { return Math.max(0, DAILY_LIMIT - rlCount()); }
-function rlExceeded() { return rlCount() >= DAILY_LIMIT; }
-
-function updateRateLimitDisplay() {
-  const el = document.getElementById('rate-limit-note');
-  if (!el) return;
-  const rem = rlRemaining();
-  el.textContent = rem + ' of ' + DAILY_LIMIT + ' free generations remaining today';
-  el.className = 'rate-limit-note' + (rem === 0 ? ' error' : rem <= 10 ? ' warn' : '');
-}
-
 /* ── Shareable permalink ─────────────────────────────────────────────────── */
 function stateToParams() {
   const p = new URLSearchParams();
@@ -1376,11 +1356,6 @@ document.getElementById('btn-randomize').addEventListener('click', () => {
 
 // Generate
 document.getElementById('btn-generate').addEventListener('click', async () => {
-  if (rlExceeded()) {
-    toast('Daily limit reached: 50 free generations per day. Resets at midnight.', '');
-    return;
-  }
-
   const genBtn = document.getElementById('btn-generate');
   genBtn.disabled = true;
   genBtn.textContent = 'Generating…';
@@ -1408,9 +1383,6 @@ document.getElementById('btn-generate').addEventListener('click', async () => {
   } else {
     raw = generate();
   }
-
-  rlIncrement();
-  updateRateLimitDisplay();
 
   showOutput(raw);
 
@@ -1525,7 +1497,6 @@ document.addEventListener('keydown', e => {
 loadFromParams();   // restore state from URL params before syncing UI
 syncUI();
 renderHistory();
-updateRateLimitDisplay();
 // Auto-generate on load (uses local corpus for instant display)
 const initialRaw = generate();
 showOutput(initialRaw);

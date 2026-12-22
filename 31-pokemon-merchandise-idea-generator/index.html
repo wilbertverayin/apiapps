@@ -241,15 +241,7 @@ button { font: inherit; }
   display: flex; align-items: center; gap: var(--space-3) var(--space-5); flex-wrap: wrap;
   margin-top: var(--space-5); max-width: 560px;
 }
-.pips { display: flex; gap: 4px; }
-.pip {
-  width: 12px; height: 16px; border-radius: 3px;
-  background: var(--color-sun); box-shadow: inset 0 0 0 1.5px var(--color-ink);
-}
-.pip.used { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-border-2); }
-.pips.hidden { display: none; }
 .usage-count { font-size: var(--text-sm); color: var(--color-ink-muted); }
-.usage-count.exhausted { color: var(--color-danger); font-weight: 700; }
 .usage-count.ai-on { color: var(--color-success); font-weight: 700; }
 .btn-settings {
   background: none; border: none; cursor: pointer;
@@ -586,14 +578,13 @@ button { font: inherit; }
       </div>
 
       <div class="meta-row" id="config-bar">
-        <span class="pips" id="usage-pips" aria-hidden="true"></span>
-        <span class="usage-count" id="usage-count" aria-live="polite">– free generations left this month</span>
+        <span class="usage-count" id="usage-count" aria-live="polite">Ideas from templates</span>
         <button class="btn-settings" id="btn-settings" aria-expanded="false" aria-controls="api-key-panel">Use my OpenAI key</button>
       </div>
 
       <div class="api-key-panel" id="api-key-panel" role="region" aria-label="OpenAI API key settings">
-        <p class="api-key-panel-title">Unlock AI-written cards</p>
-        <p class="api-key-panel-desc">Without a key, ideas use smart templates (10 free/month). Add your own OpenAI API key to generate fully unique, AI-crafted merchandise concepts for any of the 1,300+ Pokémon. Your key is stored only in your browser and sent directly to OpenAI.</p>
+        <p class="api-key-panel-title">AI-written cards</p>
+        <p class="api-key-panel-desc">Without a key, ideas use smart templates. Add your own OpenAI API key to generate fully unique, AI-crafted merchandise concepts for any of the 1,300+ Pokémon. Your key is stored only in your browser and sent directly to OpenAI.</p>
         <div class="api-key-row">
           <input type="password" class="input-api-key" id="input-api-key" placeholder="sk-…" autocomplete="off" aria-label="OpenAI API key">
           <button class="btn-save-key" id="btn-save-key">Save key</button>
@@ -905,8 +896,6 @@ let suggestIdx = -1;
    API KEY + USAGE TRACKING
    ────────────────────────────────────────────────────────── */
 const API_KEY_STORE   = 'pokemerch_oai_key_v1';
-const USAGE_STORE     = 'pokemerch_usage_v2';
-const FREE_LIMIT      = 10; // free template generations per calendar month
 
 function getStoredApiKey() {
   try { return localStorage.getItem(API_KEY_STORE) || ''; } catch { return ''; }
@@ -918,42 +907,16 @@ function clearStoredApiKey() {
   try { localStorage.removeItem(API_KEY_STORE); } catch {}
 }
 
-function getUsage() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(USAGE_STORE) || '{}');
-    const month = new Date().toISOString().slice(0, 7);
-    return raw[month] || 0;
-  } catch { return 0; }
-}
-function incrementUsage() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(USAGE_STORE) || '{}');
-    const month = new Date().toISOString().slice(0, 7);
-    raw[month] = (raw[month] || 0) + 1;
-    localStorage.setItem(USAGE_STORE, JSON.stringify(raw));
-    renderUsageCount();
-  } catch {}
-}
-
 function renderUsageCount() {
   const el = $('usage-count');
-  const pips = $('usage-pips');
   if (!el) return;
   const key = getStoredApiKey();
   if (key) {
     el.textContent = 'AI generation active';
     el.className = 'usage-count ai-on';
-    if (pips) { pips.innerHTML = ''; pips.classList.add('hidden'); }
   } else {
-    const used = getUsage();
-    const remaining = Math.max(0, FREE_LIMIT - used);
-    el.textContent = `${remaining} of ${FREE_LIMIT} free template generation${remaining !== 1 ? 's' : ''} left this month`;
-    el.className = 'usage-count' + (remaining === 0 ? ' exhausted' : '');
-    if (pips) {
-      pips.classList.remove('hidden');
-      pips.innerHTML = Array.from({ length: FREE_LIMIT }, (_, i) =>
-        `<span class="pip${i < remaining ? '' : ' used'}"></span>`).join('');
-    }
+    el.textContent = 'Ideas from templates';
+    el.className = 'usage-count';
   }
 }
 
@@ -1196,21 +1159,7 @@ $('btn-randomize').addEventListener('click', () => {
    FETCH + RENDER
    ────────────────────────────────────────────────────────── */
 async function fetchAndRender(nameOrId) {
-  // Enforce free-tier monthly limit (only when no API key)
   const apiKey = getStoredApiKey();
-  if (!apiKey && getUsage() >= FREE_LIMIT) {
-    toast(`Free limit reached (${FREE_LIMIT}/month). Add your OpenAI API key for unlimited generations.`, 'error');
-    const panel = $('api-key-panel');
-    const btnSettings = $('btn-settings');
-    if (!panel.classList.contains('open')) {
-      panel.classList.add('open');
-      btnSettings.setAttribute('aria-expanded', 'true');
-      btnSettings.classList.add('active');
-      $('input-api-key').focus();
-    }
-    return;
-  }
-
   showLoading(true);
   setLoadingText('Fetching Pokémon data…');
   $('main-empty').style.display = 'none';
@@ -1251,7 +1200,6 @@ async function fetchAndRender(nameOrId) {
     currentData = { pokemon, species, ideas };
 
     // Increment usage for free-tier tracking (only counts template generations)
-    if (!apiKey) incrementUsage();
 
     renderSidebar(ideas);
     renderCards(ideas);

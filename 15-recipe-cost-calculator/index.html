@@ -419,10 +419,6 @@ a { color: inherit; }
 
 <div class="pass">
 
-  <div class="masthead" role="banner">
-    <span class="usage" id="usage-badge" aria-live="polite">3 lookups left today</span>
-  </div>
-
   <!-- Recipe library: tickets on the rail -->
   <section class="rail-wrap" aria-label="Recipe library">
     <div class="rail-head">
@@ -583,7 +579,6 @@ a { color: inherit; }
 <script>
 // ── Helpers ───────────────────────────────────────────────────
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
-const todayStr = () => new Date().toISOString().slice(0, 10);
 const fmt$ = (n) => (n == null || isNaN(n)) ? '–' : '$' + Number(n).toFixed(2);
 const fmtPct = (n) => (n == null || isNaN(n)) ? '–' : Number(n).toFixed(1) + '%';
 const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -593,18 +588,6 @@ const db = {
   apiKey: {
     get: () => localStorage.getItem('mise_api_key') ?? '',
     set: (k) => localStorage.setItem('mise_api_key', k),
-  },
-  usage: {
-    _get: () => { try { return JSON.parse(localStorage.getItem('mise_usage') || '{}'); } catch { return {}; } },
-    remaining: () => {
-      const u = db.usage._get();
-      return u.date === todayStr() ? Math.max(0, 3 - (u.count ?? 0)) : 3;
-    },
-    increment: () => {
-      const u = db.usage._get();
-      const count = u.date === todayStr() ? (u.count ?? 0) + 1 : 1;
-      localStorage.setItem('mise_usage', JSON.stringify({ date: todayStr(), count }));
-    },
   },
   recipes: {
     get: () => { try { return JSON.parse(localStorage.getItem('mise_recipes') || '[]'); } catch { return []; } },
@@ -678,13 +661,7 @@ function openRecipe(id) {
   mountEditor();
 }
 
-const FREE_RECIPE_LIMIT = 10;
-
 function newRecipe() {
-  if (recipes.length >= FREE_RECIPE_LIMIT) {
-    toast(`Free plan is limited to ${FREE_RECIPE_LIMIT} recipes. Delete one to continue, or upgrade to Pro.`, 'error');
-    return;
-  }
   currentId = null;
   draft = {
     id: uid(),
@@ -862,7 +839,6 @@ async function doLookup(ing, nameInput, btn, qtyInput, priceInput, row) {
 
   const key = db.apiKey.get();
   if (!key) { toast('Add your Spoonacular API key at the bottom of the page', 'error'); return; }
-  if (db.usage.remaining() <= 0) { toast('Daily lookup limit reached (3 / day). Try again tomorrow.', 'error'); return; }
 
   btn.disabled = true;
   btn.textContent = '…';
@@ -880,8 +856,6 @@ async function doLookup(ing, nameInput, btn, qtyInput, priceInput, row) {
       return;
     }
 
-    db.usage.increment();
-    updateUsageBadge();
 
     const data = await res.json();
     const results = data.results || [];
@@ -1017,10 +991,6 @@ function saveRecipe() {
 
   currentId = draft.id;
   const idx = recipes.findIndex(r => r.id === draft.id);
-  if (idx < 0 && recipes.length >= FREE_RECIPE_LIMIT) {
-    toast(`Free plan is limited to ${FREE_RECIPE_LIMIT} recipes. Delete a recipe to save a new one, or upgrade to Pro.`, 'error');
-    return;
-  }
   const saved = JSON.parse(JSON.stringify(draft));
   if (idx >= 0) {
     recipes[idx] = saved;
@@ -1075,13 +1045,6 @@ window.addEventListener('beforeunload', (e) => {
     e.returnValue = '';
   }
 });
-
-function updateUsageBadge() {
-  const rem = db.usage.remaining();
-  const el = document.getElementById('usage-badge');
-  el.textContent = `${rem} ingredient lookup${rem !== 1 ? 's' : ''} left today`;
-  el.style.color = rem === 0 ? 'var(--c-accent)' : '';
-}
 
 let toastTimer;
 function toast(msg, type = '') {
@@ -1138,7 +1101,6 @@ apiKeyInput.addEventListener('keydown', (e) => {
 const today = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 document.getElementById('r-date').textContent = today;
 document.getElementById('sheet-date').textContent = today;
-updateUsageBadge();
 renderLibrary();
 </script>
 </body>

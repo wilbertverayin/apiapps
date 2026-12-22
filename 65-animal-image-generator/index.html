@@ -324,21 +324,6 @@ button, select, input { font: inherit; color: inherit; }
 .saved-empty { color: var(--color-ink-muted); font-size: var(--text-sm); padding: var(--space-4) 0; }
 
 .dev p { font-size: var(--text-sm); color: var(--color-ink-muted); margin: var(--space-2) 0 var(--space-4); }
-.apikey-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.apikey-input {
-  flex: 1; min-width: 0;
-  font-family: var(--font-mono); font-size: var(--text-xs);
-  background: var(--color-paper-2); border: 1px solid var(--color-border); border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3); color: var(--color-ink); text-overflow: ellipsis;
-}
-.btn-apikey {
-  border: 1px solid var(--color-border-2); background: transparent; cursor: pointer;
-  border-radius: var(--radius-md); padding: 0 var(--space-3); font-size: var(--text-sm); font-weight: 600;
-}
-.btn-apikey:hover { background: var(--color-paper-2); }
-.btn-apikey:disabled { opacity: 0.45; cursor: not-allowed; }
-.apikey-note { margin-top: var(--space-3) !important; font-size: var(--text-xs) !important; }
-.apikey-tier { font-weight: 700; color: var(--color-ink); }
 .credits { margin-top: var(--space-6); font-size: var(--text-xs); color: var(--color-faint); }
 
 /* ── Lightbox (always dark: it frames photos) ── */
@@ -519,14 +504,6 @@ button, select, input { font: inherit; color: inherit; }
     <div class="saved-empty" id="saved-empty">Nothing pinned yet. Use the bookmark under any photo to keep it here.</div>
   </div>
   <div class="dev">
-    <h2>For your app</h2>
-    <p>Generate a key for programmatic access. It is stored only in this browser.</p>
-    <div class="apikey-row">
-      <input class="apikey-input" id="apikey-display" type="text" readonly value="–" aria-label="Your API key" placeholder="Generate a key to get started">
-      <button class="btn-apikey" id="btn-copy-apikey" aria-label="Copy API key" disabled>Copy</button>
-      <button class="btn-apikey" id="btn-gen-apikey" aria-label="Generate new API key">Generate</button>
-    </div>
-    <p class="apikey-note">Free tier: 100 requests/day <span class="apikey-tier free">Free</span> · Upgrade for bulk access <span class="apikey-tier pro">Pro</span></p>
     <p class="credits">Photos: Dog CEO API · The Cat API · RandomFox</p>
   </div>
 </section>
@@ -1128,47 +1105,6 @@ async function bulkDownload() {
   btnDL.querySelector('.dl-text').textContent = 'Download all';
 }
 
-// ── API Key ───────────────────────────────────────────────────────
-const LS_APIKEY = 'animal-img-apikey';
-
-function generateApiKeyString() {
-  const arr = new Uint8Array(24);
-  crypto.getRandomValues(arr);
-  return 'aig_' + Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
-}
-
-function loadApiKey() {
-  return localStorage.getItem(LS_APIKEY) || '';
-}
-
-function initApiKey() {
-  const stored = loadApiKey();
-  const display = document.getElementById('apikey-display');
-  const btnCopy = document.getElementById('btn-copy-apikey');
-  const btnGen  = document.getElementById('btn-gen-apikey');
-
-  function setKey(key) {
-    display.value = key;
-    btnCopy.disabled = !key;
-    localStorage.setItem(LS_APIKEY, key);
-  }
-
-  if (stored) setKey(stored);
-
-  btnGen.addEventListener('click', () => {
-    setKey(generateApiKeyString());
-    showToast('API key generated', 'success');
-  });
-
-  btnCopy.addEventListener('click', () => {
-    const key = display.value;
-    if (!key || key === '–') return;
-    navigator.clipboard.writeText(key)
-      .then(() => showToast('API key copied'))
-      .catch(() => { display.select(); document.execCommand('copy'); showToast('API key copied'); });
-  });
-}
-
 // ── Helpers ───────────────────────────────────────────────────────
 function esc(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -1268,8 +1204,7 @@ document.addEventListener('keydown', e => {
   loadSessionCount();
   renderSavedGrid();
   updateStats();
-  initApiKey();
-
+  
   // Load breeds in parallel
   await Promise.allSettled([loadDogBreeds(), loadCatBreeds()]);
 

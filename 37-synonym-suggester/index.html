@@ -39,10 +39,6 @@ button{cursor:pointer;background:none;border:0}
 .btn-search:active{transform:translateY(1px)}
 .btn-search:disabled{opacity:.6;cursor:wait}
 .lookup-meta{display:flex;align-items:center;gap:var(--space-4);flex-wrap:wrap;margin-top:var(--space-3);font-size:var(--text-sm);color:var(--color-muted)}
-.quota-counter{font-variant-numeric:tabular-nums}
-.quota-counter.quota-low{color:var(--color-warn);font-weight:700}
-.quota-counter.quota-empty{color:var(--color-danger);font-weight:700}
-.btn-upgrade-nav{color:var(--color-accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 
 /* ── View switch ── */
 .views{max-width:1280px;margin:var(--space-6) auto 0;padding:0 clamp(1rem,4vw,3rem);display:flex;gap:var(--space-6);border-bottom:1px solid var(--color-line);overflow-x:auto}
@@ -218,18 +214,6 @@ button{cursor:pointer;background:none;border:0}
 .btn-replace-word:hover{background:var(--color-accent-soft)}
 
 /* ── Modal & toast ── */
-.modal-overlay{position:fixed;inset:0;background:var(--color-scrim);display:none;align-items:center;justify-content:center;padding:var(--space-4);z-index:200}
-.modal-overlay.show{display:flex}
-.modal-card{background:var(--color-paper);color:var(--color-ink);border-radius:var(--radius-md);padding:var(--space-8);max-width:440px;width:100%;box-shadow:0 20px 60px var(--color-shadow);animation:rise var(--dur-base) var(--ease-out)}
-.modal-title{font-family:var(--font-display);font-size:var(--text-xl);font-weight:800;letter-spacing:-0.02em}
-.modal-sub{color:var(--color-muted);margin-top:var(--space-2)}
-.modal-features{list-style:none;margin:var(--space-5) 0;display:flex;flex-direction:column;gap:var(--space-2);font-size:var(--text-sm)}
-.modal-features li::before{content:"– ";color:var(--color-accent);font-weight:700}
-.modal-price{font-family:var(--font-display);font-size:var(--text-xl);font-weight:800}
-.modal-price span{font-size:var(--text-base);font-weight:400;color:var(--color-muted)}
-.modal-actions{display:flex;flex-direction:column;gap:var(--space-2);margin-top:var(--space-4)}
-.btn-modal-upgrade{background:var(--color-accent);color:var(--color-accent-ink);font-weight:700;padding:var(--space-3);border-radius:var(--radius-pill)}
-.btn-modal-dismiss{color:var(--color-muted);padding:var(--space-2);text-decoration:underline}
 .toast{position:fixed;bottom:var(--space-6);left:50%;transform:translate(-50%,20px);background:var(--color-ink);color:var(--color-paper);padding:var(--space-3) var(--space-5);border-radius:var(--radius-pill);font-size:var(--text-sm);font-weight:700;opacity:0;pointer-events:none;transition:opacity var(--dur-base),transform var(--dur-base) var(--ease-out);z-index:300;max-width:calc(100vw - 2rem)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast.error{background:var(--color-danger);color:var(--color-paper)}
@@ -263,10 +247,6 @@ button{cursor:pointer;background:none;border:0}
       <button class="clear-input" id="clear-input" aria-label="Clear input">✕</button>
     </div>
     <button class="btn-search" id="btn-search">Look up synonyms</button>
-  </div>
-  <div class="lookup-meta">
-    <span class="quota-counter" id="quota-counter" aria-live="polite">30 lookups left today</span>
-    <button class="btn-upgrade-nav" id="btn-upgrade-nav" onclick="showUpgradeModal('nav')">Upgrade to Pro</button>
   </div>
 </section>
 
@@ -398,32 +378,10 @@ button{cursor:pointer;background:none;border:0}
   </aside>
 </div>
 
-<!-- Upgrade modal -->
-<div class="modal-overlay" id="upgrade-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title-text" onclick="if(event.target===this)closeUpgradeModal()">
-  <div class="modal-card">
-    <div class="modal-title" id="modal-title-text">Daily limit reached</div>
-    <div class="modal-sub" id="modal-sub-text">You've used your 30 free lookups for today. Upgrade to Pro for unlimited lookups and advanced nuance explanations.</div>
-    <ul class="modal-features">
-      <li>Unlimited synonym lookups, no daily cap</li>
-      <li>Nuance explanations: formality level, connotation note, and context guidance for every result</li>
-      <li>Writing context modes: Business email, Academic, and Casual</li>
-      <li>Full writing history and word collection sync across devices</li>
-    </ul>
-    <div class="modal-price">$9<span>/month</span></div>
-    <div class="modal-actions">
-      <button class="btn-modal-upgrade" onclick="handleUpgradeClick()">Upgrade to Pro: $9/mo</button>
-      <button class="btn-modal-dismiss" onclick="closeUpgradeModal()">Continue free</button>
-    </div>
-  </div>
-</div>
-
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script>
 'use strict';
-
-const QUOTA_KEY   = 'syn_quota';
-const QUOTA_LIMIT = 30;
 
 const state = {
   word: '', tab: 'synonyms', countFilter: 20, scoreThreshold: 0, formalityFilter: 'all',
@@ -485,47 +443,6 @@ function copyToClipboard(text) {
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => showToast(`Copied "${text}"`)).catch(fallback);
   else fallback();
 }
-
-// ── Quota ──
-function getQuota() {
-  try {
-    const data = JSON.parse(localStorage.getItem(QUOTA_KEY) || '{}');
-    const today = new Date().toISOString().slice(0, 10);
-    if (data.date !== today) return { date: today, count: 0 };
-    return data;
-  } catch { return { date: new Date().toISOString().slice(0, 10), count: 0 }; }
-}
-function incrementQuota() {
-  const q = getQuota(); q.count += 1;
-  try { localStorage.setItem(QUOTA_KEY, JSON.stringify(q)); } catch {}
-  updateQuotaUI();
-  return q.count;
-}
-function updateQuotaUI() {
-  const q = getQuota();
-  const remaining = Math.max(0, QUOTA_LIMIT - q.count);
-  const el = $('quota-counter');
-  if (!el) return;
-  el.textContent = `${remaining} of ${QUOTA_LIMIT} free lookups left today`;
-  el.className = 'quota-counter' + (remaining <= 5 && remaining > 0 ? ' quota-low' : '') + (remaining === 0 ? ' quota-empty' : '');
-}
-
-// ── Upgrade modal ──
-function showUpgradeModal(reason) {
-  const modal = $('upgrade-modal');
-  if (reason === 'daily-limit') {
-    $('modal-title-text').textContent = 'Daily limit reached';
-    $('modal-sub-text').textContent = `You've used your ${QUOTA_LIMIT} free lookups for today. Upgrade to Pro for unlimited lookups and advanced nuance explanations.`;
-  } else {
-    $('modal-title-text').textContent = 'Upgrade to Pro';
-    $('modal-sub-text').textContent = 'Unlock unlimited lookups, richer nuance explanations, and full writing history across devices.';
-  }
-  modal.classList.add('show');
-  document.addEventListener('keydown', onModalKeydown);
-}
-function closeUpgradeModal() { $('upgrade-modal').classList.remove('show'); document.removeEventListener('keydown', onModalKeydown); }
-function onModalKeydown(e) { if (e.key === 'Escape') closeUpgradeModal(); }
-function handleUpgradeClick() { showToast('Pro upgrade coming soon, thank you for your interest!', 'success'); closeUpgradeModal(); }
 
 // ── Nuance ──
 const FORMAL_SUFFIXES = ['tion','sion','ance','ence','ment','ical','ative','ize','ise','ious','uous','ility'];
@@ -592,8 +509,6 @@ async function fetchWords(params) {
 async function lookupWord(word) {
   if (!word || state.loading) return;
   if (word.length > 80 || !/^[a-zA-Z][a-zA-Z' -]*$/.test(word)) { showError('Please enter a valid English word (letters only).'); return; }
-  const quota = getQuota();
-  if (quota.count >= QUOTA_LIMIT) { showUpgradeModal('daily-limit'); return; }
 
   switchMainView('results');
   state.word = word;
@@ -616,7 +531,6 @@ async function lookupWord(word) {
     state.definition = (defRes.status === 'fulfilled' && defRes.value.length) ? defRes.value[0] : null;
     state.contextWords = [];
     if (state.contextMode) await fetchContextWords(word);
-    incrementQuota();
     addToRecent(word);
     renderResults();
   } catch (err) {
@@ -1009,7 +923,6 @@ $('btn-tokenize').addEventListener('click', tokenizeText);
 
 renderRecent();
 renderCollection();
-updateQuotaUI();
 wordInput.focus();
 </script>
 </body>

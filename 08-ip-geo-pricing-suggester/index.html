@@ -108,13 +108,6 @@ button, input { font: inherit; color: inherit; }
 }
 .btn-secondary:hover:not(:disabled) { background: var(--color-ink); color: var(--color-paper); }
 .btn-secondary:disabled { opacity: 0.55; cursor: progress; }
-.quota-banner { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-4); font-size: var(--text-xs); color: var(--color-ink-muted); }
-.quota-track { flex: 1; height: 6px; border-radius: 999px; background: var(--color-paper-3); overflow: hidden; }
-.quota-fill { height: 100%; background: var(--color-full); border-radius: 999px; transition: width var(--dur-base); }
-.quota-fill.warn { background: var(--color-warn); }
-.quota-fill.danger { background: var(--color-danger); }
-.quota-count { font-family: var(--font-mono); }
-.quota-upgrade { background: none; border: none; color: var(--color-accent); font-weight: 700; font-size: var(--text-xs); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .calculate-row { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-5) var(--space-6); border-top: 1px dashed var(--color-border-2); }
 .calc-note { font-size: var(--text-sm); color: var(--color-ink-muted); }
 .btn-primary {
@@ -418,14 +411,6 @@ button, input { font: inherit; color: inherit; }
               <button class="btn-secondary" id="btn-lookup-ip">Look up IP</button>
             </div>
           </div>
-          <div class="quota-banner" aria-label="API quota usage">
-            <span class="quota-label">Free lookups</span>
-            <div class="quota-track" role="progressbar" aria-label="Quota used" aria-valuemin="0" aria-valuemax="500" id="quota-track-el">
-              <div class="quota-fill" id="quota-fill-el" style="width:0%;"></div>
-            </div>
-            <span class="quota-count" id="quota-count-el">0 / 500</span>
-            <button class="quota-upgrade" id="quota-upgrade-btn" aria-label="Upgrade to Pro for 50,000 lookups per month">Upgrade</button>
-          </div>
         </section>
 
         <div class="calculate-row">
@@ -632,47 +617,6 @@ async function fetchPPPData() {
   } catch {
     // No backend JSON available — hardcoded fallback is in use
   }
-}
-
-// ── Quota tracking (free tier: 500 lookups/month) ─────────────────────────────
-const QUOTA_FREE = 500;
-const QUOTA_MONTH_KEY = 'geoprice_month';
-const QUOTA_COUNT_KEY = 'geoprice_lookups';
-
-function getQuotaMonth() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function getQuotaCount() {
-  const storedMonth = localStorage.getItem(QUOTA_MONTH_KEY);
-  const currentMonth = getQuotaMonth();
-  if (storedMonth !== currentMonth) {
-    localStorage.setItem(QUOTA_MONTH_KEY, currentMonth);
-    localStorage.setItem(QUOTA_COUNT_KEY, '0');
-    return 0;
-  }
-  return parseInt(localStorage.getItem(QUOTA_COUNT_KEY) || '0', 10);
-}
-
-function incrementQuota() {
-  const count = getQuotaCount() + 1;
-  localStorage.setItem(QUOTA_COUNT_KEY, String(count));
-  renderQuota();
-  return count;
-}
-
-function renderQuota() {
-  const count = getQuotaCount();
-  const pct = Math.min((count / QUOTA_FREE) * 100, 100);
-  const fillEl = document.getElementById('quota-fill-el');
-  const countEl = document.getElementById('quota-count-el');
-  const trackEl = document.getElementById('quota-track-el');
-  if (!fillEl || !countEl) return;
-  fillEl.style.width = pct + '%';
-  fillEl.className = 'quota-fill' + (pct >= 100 ? ' danger' : pct >= 80 ? ' warn' : '');
-  countEl.textContent = count + ' / ' + QUOTA_FREE;
-  if (trackEl) trackEl.setAttribute('aria-valuenow', String(count));
 }
 
 // ── IP address validation ─────────────────────────────────────────────────────
@@ -1104,12 +1048,6 @@ async function lookupIP(ip) {
   }
   clearIPError();
 
-  // Check quota before making request
-  const currentCount = getQuotaCount();
-  if (currentCount >= QUOTA_FREE) {
-    toast('Free quota exhausted (500/month). Upgrade to Pro for 50k lookups.', 'error');
-    return;
-  }
 
 
 
@@ -1152,7 +1090,6 @@ async function lookupIP(ip) {
       document.getElementById('v-discount').textContent = '0%';
     }
 
-    incrementQuota();
     renderTable();
     setStatus('Location detected: ' + data.country + ' (' + data.query + ')', 'success');
     toast('Location loaded: ' + data.country, 'success');
@@ -1329,13 +1266,7 @@ document.getElementById('btn-copy-code').addEventListener('click', () => {
 // Export CSV
 document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
 
-// Quota upgrade info
-document.getElementById('quota-upgrade-btn').addEventListener('click', () => {
-  toast('Pro plan: $19/month for 50,000 lookups. Contact us to upgrade.', '');
-});
-
 // ── Init ──────────────────────────────────────────────────────────────────────
-renderQuota();
 recalcAll();
 // Try to load live PPP data from backend JSON (falls back to hardcoded if unavailable)
 fetchPPPData();
