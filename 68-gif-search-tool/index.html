@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html data-base-theme="dark" data-default-theme="dark" lang="en">
+<html lang="en" data-cat="media" data-default-theme="dark">
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GIF Search Tool</title>
+<title>GIFDesk: GIF search tool</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="Search GIFs and keep the ones you use.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Familjen+Grotesk:wght@400;500;600;700&family=Fragment+Mono&display=swap" rel="stylesheet">
@@ -189,7 +192,7 @@ button, input { font: inherit; color: inherit; }
 .state-box { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-3); padding: var(--space-12) var(--space-4); }
 .state-icon { font-family: var(--font-display); font-weight: 800; font-size: var(--text-xl); color: var(--color-accent-ink); line-height: 1; }
 .state-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-md); }
-.state-sub { color: var(--color-ink-muted); max-width: 46ch; }
+.state-sub { color: var(--color-ink-muted); max-width: 75ch; }
 .state-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; justify-content: center; margin-top: var(--space-2); }
 .btn-retry, .btn-solid {
   border: 0; cursor: pointer; border-radius: var(--radius-pill); padding: var(--space-2) var(--space-5); font-weight: 700; font-size: var(--text-sm);
@@ -273,8 +276,9 @@ button, input { font: inherit; color: inherit; }
 }
 @media (max-width: 640px) {
   .bar { position: static; padding: var(--space-3) var(--space-4); }
-  .bar-row { flex-wrap: wrap; padding-right: 76px; gap: var(--space-2); }
-  .search-wrap { flex-basis: 100%; margin-right: -76px; }
+  .bar-row { flex-wrap: wrap; gap: var(--space-2); }
+  .wordmark { min-height: 36px; }
+  .search-wrap { flex-basis: 100%; max-width: none; }
   .kbd { display: none; }
   .filters { gap: var(--space-2) var(--space-3); }
   .strip, .results { padding-left: var(--space-3); padding-right: var(--space-3); }
@@ -288,10 +292,11 @@ button, input { font: inherit; color: inherit; }
 </style>
 </head>
 <body>
+<aa-bar><a href="../00-homepage/index.html">All tools</a><p>Search GIFs and keep the ones you use.</p><p>Data from <b>Giphy</b></p><p><b>Needs your key.</b> Giphy has blocked the shared key. Add your own free key to search.</p></aa-bar>
 
 <div class="bar" role="search">
   <div class="bar-row">
-    <h1 class="wordmark">GIF<span>Desk</span></h1>
+    <h1 class="wordmark"><img class="aa-logo" src="icon.svg" alt="">GIF<span>Desk</span></h1> <span class="aa-state">Needs your key</span>
     <div class="search-wrap">
       <svg class="ico search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
       <input type="search" class="input-search" id="search-input" placeholder="Search reactions, moods, moments…" aria-label="Search GIFs" autocomplete="off" spellcheck="false">
@@ -327,7 +332,7 @@ button, input { font: inherit; color: inherit; }
         <label class="safety-chip"><input type="checkbox" id="safety-alcohol" data-category="alcohol" aria-label="Exclude alcohol"><span>Alcohol</span></label>
       </div>
     </div>
-    <div class="recent-chips" id="recent-chips" aria-label="Recent searches" role="list"></div>
+    <div class="recent-chips" id="recent-chips" aria-label="Recent searches" role="group"></div>
   </div>
 </div>
 
@@ -336,7 +341,7 @@ button, input { font: inherit; color: inherit; }
     <h2 class="section-title" id="section-library">Brand library</h2>
     <span class="library-count" id="library-count" aria-live="polite">0 / 30</span>
   </div>
-  <div class="library-grid" id="library-grid" role="list" aria-label="Saved GIFs"></div>
+  <div class="library-grid" id="library-grid" role="group" aria-label="Saved GIFs"></div>
   <div class="library-empty" id="library-empty">Approved GIFs land here. Hit the heart on any GIF to add it.</div>
 </section>
 
@@ -354,7 +359,7 @@ button, input { font: inherit; color: inherit; }
     <button class="btn-ms-cancel" id="btn-cancel-multiselect">Cancel</button>
   </div>
 
-  <div class="gif-grid" id="gif-grid" role="list" aria-label="GIF results"></div>
+  <div class="gif-grid" id="gif-grid" role="group" aria-label="GIF results"></div>
   <div id="skeleton-grid" class="gif-grid" aria-hidden="true"></div>
   <div id="state-box"></div>
   <div class="load-more-wrap" id="load-more-wrap" style="display:none;">
@@ -495,7 +500,7 @@ async function fetchGifs(query, offset, rating) {
   const key = getApiKey();
   let base;
   if (!query) {
-    // Trending — no sticker endpoint differentiation for trending, but we filter type client-side
+    // Trending, no sticker endpoint differentiation for trending, but we filter type client-side
     base = `https://api.giphy.com/v1/gifs/trending?api_key=${key}&limit=${PAGE_SIZE}&offset=${offset}&rating=${rating}&lang=en`;
   } else {
     const type = state.contentType === 'sticker' ? 'stickers' : 'gifs';
@@ -584,7 +589,6 @@ function renderRecent() {
     const chip = document.createElement('button');
     chip.className = 'recent-chip';
     chip.textContent = q;
-    chip.setAttribute('role', 'listitem');
     chip.addEventListener('click', () => {
       el.searchInput.value = q;
       el.searchClear.classList.add('visible');
@@ -641,7 +645,6 @@ function renderLibrary() {
   items.sort((a, b) => b.savedAt - a.savedAt).forEach(item => {
     const div = document.createElement('div');
     div.className = 'library-thumb';
-    div.setAttribute('role', 'listitem');
     div.setAttribute('aria-label', item.title || 'Saved GIF');
     div.setAttribute('title', item.tag ? `Tag: ${item.tag}` : item.title || '');
 
@@ -713,7 +716,6 @@ function createCard(gif) {
 
   const card = document.createElement('div');
   card.className = 'gif-card';
-  card.setAttribute('role', 'listitem');
   card.setAttribute('tabindex', '0');
   card.setAttribute('aria-label', title);
   card.dataset.gifId = gif.id;
@@ -751,7 +753,7 @@ function createCard(gif) {
   card.addEventListener('focusin', () => { if (animated) img.src = animated; });
   card.addEventListener('focusout', () => { if (still) img.src = still; });
 
-  // Card click — open modal unless in multiselect mode
+  // Card click, open modal unless in multiselect mode
   card.addEventListener('click', (e) => {
     if (e.target.closest('.gif-quick-btn')) return;
     if (state.multiselectMode) {

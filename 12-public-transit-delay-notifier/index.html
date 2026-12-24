@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html data-base-theme="light" data-default-theme="light" lang="en">
+<html lang="en" data-cat="travel" data-default-theme="light">
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CommuteWatch — Transit Delay Notifier</title>
+<title>CommuteWatch: Transit delay checker</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="Line status for the London Tube and New York subway.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&family=Overpass+Mono:wght@400;600;700&display=swap" rel="stylesheet">
@@ -468,14 +471,6 @@ button { cursor: pointer; }
   display: inline-flex; align-items: center; gap: 6px;
 }
 .notify-chip.active { background: var(--color-sign-bg); border-color: var(--color-sign-bg); color: var(--color-sign-ink); }
-.notify-chip.pro-locked { color: var(--color-ink-muted); }
-.pro-badge { font-size: 0.65rem; font-weight: 900; background: var(--color-accent); color: var(--color-accent-ink); padding: 1px 5px; border-radius: 3px; }
-.plan-strip {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap;
-  font-size: var(--text-sm); color: var(--color-ink-muted);
-}
-.plan-strip strong { color: var(--color-ink); }
-.plan-upgrade-link { border: 0; background: none; color: var(--color-ink); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ── Toast ── */
 .toast {
@@ -536,6 +531,7 @@ button { cursor: pointer; }
 </style>
 </head>
 <body>
+<aa-bar><a href="../00-homepage/index.html">All tools</a><p>Line status for the London Tube and New York subway.</p><p>Data from <b>TfL</b></p><p>New York status cannot load right now, because the free relay it uses is not answering. London has its own live feed.</p></aa-bar>
 
 <header class="station-sign">
   <div class="sign-inner">
@@ -591,7 +587,7 @@ button { cursor: pointer; }
       <div class="board-cols" aria-hidden="true">
         <span>Line</span><span>Service</span><span>Status</span><span>Delay</span><span style="text-align:right">Alerts</span>
       </div>
-      <div class="skeleton-grid" id="live-loading" aria-label="Loading line status">
+      <div class="skeleton-grid" id="live-loading" role="status" aria-label="Loading line status">
         <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
         <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
       </div>
@@ -671,7 +667,6 @@ button { cursor: pointer; }
       <h2 class="step-head"><span class="step-num">4</span>How to reach me</h2>
       <div class="notify-channels">
         <button class="notify-chip active" id="notify-email-btn" aria-pressed="true" aria-label="Email notifications">Email</button>
-        <button class="notify-chip pro-locked" id="notify-sms-btn" aria-pressed="false" aria-label="SMS notifications (Pro plan required)" title="Upgrade to Pro for SMS alerts">SMS <span class="pro-badge">PRO</span></button>
       </div>
       <div class="notify-email-row" id="notify-email-row">
         <label class="form-label" for="notify-email-input">Email address</label>
@@ -683,10 +678,6 @@ button { cursor: pointer; }
           <input type="checkbox" id="alerts-paused" aria-labelledby="lbl-paused">
           <span class="toggle-track"></span>
         </label>
-      </div>
-      <div class="plan-strip" id="plan-strip">
-        <span><strong id="plan-name">Free Plan</strong> &mdash; 1 route, email only</span>
-        <button class="plan-upgrade-link" id="plan-upgrade-btn" aria-label="Upgrade to Pro for SMS and 5 routes">Upgrade $5/mo</button>
       </div>
     </section>
 
@@ -756,10 +747,8 @@ const state = {
     weekdaysOnly: true,
     checkInterval: 300,
     departureTime: '08:30',
-    notifyChannel: 'email', // 'email' | 'sms'
     notifyEmail: '',
     alertsPaused: false,
-    plan: 'free', // 'free' | 'pro'
   },
   lineStatuses: {},     // id -> { status, description, delayMins }
   history: [],          // array of { ts, city, statuses: { id: status } }
@@ -960,7 +949,7 @@ async function fetchStatus() {
       try {
         statuses = await fetchLondonStatus();
       } catch (err) {
-        toast('Live TfL data unavailable — showing demo data', 'warn');
+        toast('Live TfL data unavailable, showing demo data', 'warn');
         statuses = generateDemoStatuses(lines);
         state.isDemo = true;
       }
@@ -973,7 +962,7 @@ async function fetchStatus() {
           }
         }
       } catch (err) {
-        toast('Live MTA data unavailable — showing demo data', 'warn');
+        toast('Live MTA data unavailable, showing demo data', 'warn');
         statuses = generateDemoStatuses(lines);
         state.isDemo = true;
       }
@@ -995,7 +984,7 @@ async function fetchStatus() {
     document.getElementById('last-check-time').textContent = `Updated ${formatTime(state.lastCheck)}`;
 
   } catch (err) {
-    toast('Error fetching status data — please try again', 'error');
+    toast('Error fetching status data, please try again', 'error');
     updateRefreshIndicator('idle');
   } finally {
     btn.disabled = false;
@@ -1114,7 +1103,7 @@ function buildCommuteCard(commute) {
     <div class="affected-line">
       <div class="commute-line-tag ${line.color}">${esc(line.code)}</div>
       <span class="affected-line-name">${esc(line.name)}</span>
-      <span class="affected-line-status">— ${esc(statusLabel(info.status))}</span>
+      <span class="affected-line-status">– ${esc(statusLabel(info.status))}</span>
     </div>
   `).join('');
 
@@ -1173,7 +1162,7 @@ function copyAlertText(commute, lineInfos, healthScore, avgDelay) {
   }).join('\n');
 
   const text = [
-    `CommuteWatch Alert — ${commute.name}`,
+    `CommuteWatch Alert: ${commute.name}`,
     `${dateStr} at ${timeStr}`,
     `Health Score: ${healthScore}/100`,
     avgDelay > 0 ? `Estimated delay: ~${avgDelay} min` : 'No significant delays',
@@ -1306,7 +1295,7 @@ function buildStatsRow(lines, history) {
   row.className = 'stats-row';
 
   if (!history.length) {
-    row.innerHTML = `<div class="stat-card"><div class="stat-card-label">No data yet</div><div class="stat-card-value">—</div><div class="stat-card-sub">Run a check to start building history</div></div>`;
+    row.innerHTML = `<div class="stat-card"><div class="stat-card-label">No data yet</div><div class="stat-card-value">–</div><div class="stat-card-sub">Run a check to start building history</div></div>`;
     return row;
   }
 
@@ -1337,12 +1326,12 @@ function buildStatsRow(lines, history) {
     </div>
     <div class="stat-card">
       <div class="stat-card-label">Most delayed</div>
-      <div class="stat-card-value">${worstLine ? esc(worstLine.code) : '—'}</div>
+      <div class="stat-card-value">${worstLine ? esc(worstLine.code) : '–'}</div>
       <div class="stat-card-sub">${worstLine ? esc(worstLine.name) + ` · ~${Math.round(worstAvg)} min avg` : 'No data'}</div>
     </div>
     <div class="stat-card">
       <div class="stat-card-label">Most reliable</div>
-      <div class="stat-card-value">${bestLine ? esc(bestLine.code) : '—'}</div>
+      <div class="stat-card-value">${bestLine ? esc(bestLine.code) : '–'}</div>
       <div class="stat-card-sub">${bestLine ? esc(bestLine.name) + ` · ~${Math.round(bestAvg)} min avg` : 'No data'}</div>
     </div>
     <div class="stat-card">
@@ -1424,7 +1413,7 @@ function updateFormSelectedLines() {
   const el = document.getElementById('form-selected-lines');
   const selected = [...state.selectedLines];
   if (!selected.length) {
-    el.textContent = 'No lines selected — tap lines in step 1';
+    el.textContent = 'No lines selected, tap lines in step 1';
     return;
   }
   const names = selected.map(id => {
@@ -1594,34 +1583,6 @@ document.getElementById('alerts-paused').addEventListener('change', e => {
   toast(e.target.checked ? 'Alerts paused' : 'Alerts resumed', e.target.checked ? 'warn' : 'success');
 });
 
-document.getElementById('notify-email-btn').addEventListener('click', () => {
-  state.prefs.notifyChannel = 'email';
-  saveState();
-  document.getElementById('notify-email-btn').classList.add('active');
-  document.getElementById('notify-email-btn').setAttribute('aria-pressed', 'true');
-  document.getElementById('notify-sms-btn').classList.remove('active');
-  document.getElementById('notify-sms-btn').setAttribute('aria-pressed', 'false');
-  document.getElementById('notify-email-row').style.display = '';
-});
-
-document.getElementById('notify-sms-btn').addEventListener('click', () => {
-  if (state.prefs.plan !== 'pro') {
-    toast('SMS alerts require the Pro plan ($5/mo)', 'warn');
-    return;
-  }
-  state.prefs.notifyChannel = 'sms';
-  saveState();
-  document.getElementById('notify-sms-btn').classList.add('active');
-  document.getElementById('notify-sms-btn').setAttribute('aria-pressed', 'true');
-  document.getElementById('notify-email-btn').classList.remove('active');
-  document.getElementById('notify-email-btn').setAttribute('aria-pressed', 'false');
-  document.getElementById('notify-email-row').style.display = 'none';
-});
-
-document.getElementById('plan-upgrade-btn').addEventListener('click', () => {
-  toast('Pro plan signup coming soon — stay tuned!', '');
-});
-
 // ── Init ──────────────────────────────────────────────────────
 loadState();
 
@@ -1631,29 +1592,6 @@ document.getElementById('check-interval').value = state.prefs.checkInterval;
 document.getElementById('departure-time').value = state.prefs.departureTime || '08:30';
 document.getElementById('notify-email-input').value = state.prefs.notifyEmail || '';
 document.getElementById('alerts-paused').checked = !!state.prefs.alertsPaused;
-
-(function() {
-  const ch = state.prefs.notifyChannel || 'email';
-  const emailBtn = document.getElementById('notify-email-btn');
-  const smsBtn = document.getElementById('notify-sms-btn');
-  if (ch === 'sms' && state.prefs.plan === 'pro') {
-    smsBtn.classList.add('active');
-    smsBtn.setAttribute('aria-pressed', 'true');
-    emailBtn.classList.remove('active');
-    emailBtn.setAttribute('aria-pressed', 'false');
-    document.getElementById('notify-email-row').style.display = 'none';
-  } else {
-    emailBtn.classList.add('active');
-    emailBtn.setAttribute('aria-pressed', 'true');
-    smsBtn.setAttribute('aria-pressed', 'false');
-  }
-  if (state.prefs.plan === 'pro') {
-    document.getElementById('plan-name').textContent = 'Pro Plan';
-    document.getElementById('plan-strip').querySelector('span').innerHTML = '<strong id="plan-name">Pro Plan</strong> &mdash; 5 routes, email &amp; SMS';
-    document.getElementById('plan-upgrade-btn').style.display = 'none';
-    smsBtn.classList.remove('pro-locked');
-  }
-})();
 
 document.querySelectorAll('.city-tab').forEach(t => {
   const isActive = t.dataset.city === state.city;

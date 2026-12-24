@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html data-base-theme="dark" data-default-theme="light" lang="en">
+<html lang="en" data-cat="travel" data-default-theme="light">
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RunwayWatch — Airport Delay Notifier</title>
+<title>RunwayWatch: Airport delay board</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="A departures board for the US airports you add.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
@@ -63,6 +66,7 @@ input, select { font-family: inherit; }
 }
 .overview-banner.clear .overview-icon { color: var(--color-success); }
 .overview-banner.has-delays .overview-icon { color: var(--color-danger); }
+.overview-banner:not(.clear):not(.has-delays) .overview-icon { display: none; }
 .overview-headline { font-family: var(--font-display); font-weight: 700; font-size: var(--text-xl); line-height: 1.05; }
 .overview-sub { color: var(--color-ink-muted); font-size: var(--text-sm); }
 
@@ -351,7 +355,7 @@ input, select { font-family: inherit; }
   .row-time { grid-area: time; }
 }
 @media (max-width: 680px) {
-  .signage { padding: var(--space-2) 84px var(--space-2) var(--space-4); gap: var(--space-3); min-height: 56px; }
+  .signage { flex-wrap: wrap; row-gap: 4px; padding: var(--space-2) 84px var(--space-2) var(--space-4); gap: var(--space-3); min-height: 56px; }
   .sign-sub, .sign-sep { display: none; }
   .sign-clock { font-size: var(--text-md); }
   .concourse { padding: var(--space-4) var(--space-3) var(--space-10); gap: var(--space-6); }
@@ -369,6 +373,7 @@ input, select { font-family: inherit; }
 </style>
 </head>
 <body>
+<aa-bar><a href="../00-homepage/index.html">All tools</a><p>A departures board for the US airports you add.</p><p>Data from <b>FAA</b></p><p><b>Not working now.</b> The FAA service this page used has been switched off, so it cannot show live delays.</p></aa-bar>
 
 <header class="signage">
   <svg class="sign-glyph" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
@@ -376,7 +381,7 @@ input, select { font-family: inherit; }
     <div class="sign-title">RunwayWatch</div>
   </div>
   <span class="sign-sep" aria-hidden="true"></span>
-  <div class="sign-sub">Departures · delay status</div>
+  <div class="sign-sub">Departures · delay status</div> <span class="aa-state">Not working now</span>
   <div class="sign-clock" id="board-clock" aria-label="Local time">--:--</div>
 </header>
 
@@ -431,11 +436,11 @@ input, select { font-family: inherit; }
       <h2 class="kiosk-title">Add an airport <span class="count-badge" id="watch-count-badge">0 / 10</span></h2>
       <div class="config-section">
         <input type="text" class="input" id="airport-search" placeholder="Search by name, city or IATA" autocomplete="off" aria-label="Search airports to add">
-        <div class="airport-dir" id="airport-dir" role="list" aria-label="Airport directory"></div>
+        <div class="airport-dir" id="airport-dir" role="group" aria-label="Airport directory"></div>
       </div>
       <div class="config-section">
         <span class="section-title">On your board</span>
-        <div class="watched-list" id="watched-list" role="list" aria-label="Watched airports"></div>
+        <div class="watched-list" id="watched-list" role="group" aria-label="Watched airports"></div>
       </div>
     </div>
 
@@ -476,7 +481,7 @@ input, select { font-family: inherit; }
         <input type="text" class="input" id="ship-eta" placeholder="Expected arrival, e.g. 14:30" maxlength="20" aria-label="Expected arrival time">
         <button class="btn-ghost" id="btn-add-shipment">Add to watch</button>
       </div>
-      <div class="shipment-list" id="shipment-list" role="list" aria-label="Tracked shipments"></div>
+      <div class="shipment-list" id="shipment-list" role="group" aria-label="Tracked shipments"></div>
       <div class="config-section">
         <span class="section-title">Delay impact</span>
         <div class="impact-list" id="impact-list" role="region" aria-label="Shipment delay impact" aria-live="polite">
@@ -620,7 +625,7 @@ const state = {
   slackWebhook:       ls.get('rw_slack', ''),
 };
 
-// In-memory alert tracking (session only — intentionally not persisted)
+// In-memory alert tracking (session only, intentionally not persisted)
 const activeAlerts = new Map();
 // Last status painted per airport, so the flaps only flip on a real change
 const lastPainted = new Map();
@@ -645,7 +650,7 @@ async function fetchAirportStatus(airport) {
 
 function parseStatus(result) {
   if (result.type === STATUS_UNAVAIL) {
-    return { status: STATUS_UNAVAIL, reason: 'Status not available via FAA — international airport', duration: null, departure: null, arrival: null };
+    return { status: STATUS_UNAVAIL, reason: 'Status not available via FAA, international airport', duration: null, departure: null, arrival: null };
   }
   const d = result.data;
 
@@ -672,8 +677,8 @@ function parseStatus(result) {
     detail.status = STATUS_EN_ROUTE;
     const arr = d.ArriveDepartDelay.find(x => x.Type?.toLowerCase().includes('arr')) ?? null;
     const dep = d.ArriveDepartDelay.find(x => x.Type?.toLowerCase().includes('dep')) ?? null;
-    detail.arrival = arr ? `Avg ${arr.Avg ?? '?'} — ${arr.Reason ?? ''}` : null;
-    detail.departure = dep ? `Avg ${dep.Avg ?? '?'} — ${dep.Reason ?? ''}` : null;
+    detail.arrival = arr ? `Avg ${arr.Avg ?? '?'}: ${arr.Reason ?? ''}` : null;
+    detail.departure = dep ? `Avg ${dep.Avg ?? '?'}: ${dep.Reason ?? ''}` : null;
     detail.reason = detail.arrival || detail.departure || 'En Route Delay';
   }
 
@@ -710,7 +715,7 @@ async function checkAirport(iata, silent = false) {
     checkThreshold(iata, parsed);
     if (!silent) toast(`${iata} status updated`, 'success');
   } catch {
-    state.statuses[iata] = { status: STATUS_UNAVAIL, reason: 'Check your connection — FAA API may be unavailable', lastUpdated: Date.now() };
+    state.statuses[iata] = { status: STATUS_UNAVAIL, reason: 'Check your connection: FAA API may be unavailable', lastUpdated: Date.now() };
     activeAlerts.delete(iata);
     renderAlertsStrip();
     if (!silent) toast(`Failed to fetch ${iata} status`, 'error');
@@ -737,7 +742,7 @@ function logDelay(iata, parsed) {
     id: Date.now(),
     iata,
     type: parsed.status,
-    reason: parsed.reason ?? '—',
+    reason: parsed.reason ?? '–',
     detectedAt: new Date().toLocaleString(),
     cleared: null,
   });
@@ -809,7 +814,7 @@ function statusDotClass(status) {
 }
 
 function fmtTime(ts) {
-  if (!ts) return '—';
+  if (!ts) return '–';
   const d = new Date(ts);
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
@@ -846,9 +851,9 @@ function renderDir() {
     const watched = state.watchedIatas.includes(a.iata);
     return `
       <div class="airport-dir-item ${watched ? 'in-watchlist' : ''}"
-           role="listitem"
+          
            ${watched ? '' : `data-add="${a.iata}" tabindex="0"`}
-           aria-label="${watched ? 'Already watching' : 'Add'} ${a.iata} — ${a.name}">
+           aria-label="${watched ? 'Already watching' : 'Add'} ${a.iata}: ${a.name}">
         <span class="dir-iata">${a.iata}</span>
         <span class="dir-city">${esc(a.city)}</span>
         <span class="dir-add">${watched ? 'On board' : '+ Add'}</span>
@@ -867,10 +872,10 @@ function renderWatchedList() {
     const a = AIRPORTS.find(x => x.iata === iata);
     const s = state.statuses[iata];
     return `
-      <div class="watched-item" role="listitem">
+      <div class="watched-item">
         <span class="watched-status ${statusDotClass(s?.status)}" title="${s?.status ?? 'unknown'}" aria-hidden="true"></span>
         <span class="watched-iata">${iata}</span>
-        <span class="watched-city">${esc(a?.city ?? '—')}</span>
+        <span class="watched-city">${esc(a?.city ?? '–')}</span>
         <button class="btn-remove-watch" data-remove="${iata}" aria-label="Remove ${iata} from watchlist" title="Remove">&#215;</button>
       </div>`;
   }).join('');
@@ -955,16 +960,16 @@ function renderCards() {
     if (s.duration)  delayLines.push(`<div class="delay-row"><span class="delay-label">Duration</span><span class="delay-value">${esc(s.duration)}</span></div>`);
     if (s.departure) delayLines.push(`<div class="delay-row"><span class="delay-label">Departure</span><span class="delay-value">${esc(s.departure)}</span></div>`);
     if (s.arrival)   delayLines.push(`<div class="delay-row"><span class="delay-label">Arrival</span><span class="delay-value">${esc(s.arrival)}</span></div>`);
-    if (s.status === STATUS_UNAVAIL && !s.reason) delayLines.push(`<div class="delay-row"><span class="delay-label">Note</span><span class="delay-value">Status not available via FAA — check airline directly</span></div>`);
+    if (s.status === STATUS_UNAVAIL && !s.reason) delayLines.push(`<div class="delay-row"><span class="delay-label">Note</span><span class="delay-value">Status not available via FAA, check airline directly</span></div>`);
 
     return `
       <div class="board-row airport-card${flip ? ' flip' : ''}" role="article" aria-label="${iata} ${esc(a?.city ?? '')}: ${label}">
         ${flapsHTML(iata)}
-        <div class="row-city"><b>${esc(a?.city ?? '—')}</b><small>${esc(a?.name ?? '—')}</small></div>
+        <div class="row-city"><b>${esc(a?.city ?? '–')}</b><small>${esc(a?.name ?? '–')}</small></div>
         <div class="row-status"><span class="status-badge ${cls}">${label}</span></div>
         <div class="row-remarks">${delayLines.length ? delayLines.join('') : `<span style="color:var(--color-ink-muted)">No active delays reported.</span>`}</div>
         <div class="row-time">
-          <span class="card-timestamp">${s.lastUpdated ? fmtTime(s.lastUpdated) : '—'}</span>
+          <span class="card-timestamp">${s.lastUpdated ? fmtTime(s.lastUpdated) : '–'}</span>
           <button class="btn-refresh-card" data-refresh="${iata}" ${isChecking ? 'disabled' : ''} aria-label="Refresh ${iata} status">
             ${isChecking ? 'Checking…' : 'Check now'}
           </button>
@@ -1014,7 +1019,6 @@ function renderMap() {
       r="${isWatched ? 7 : 4}"
       style="fill:${color};stroke:${isWatched ? 'var(--color-ink)' : 'transparent'};stroke-width:${isWatched ? 2 : 0};opacity:${isWatched ? 1 : 0.7}"
       data-iata="${a.iata}"
-      aria-label="${a.iata} — ${a.city}"
     />`;
   }).join('');
 
@@ -1081,11 +1085,11 @@ function renderImpact() {
     }
 
     return `
-      <div class="impact-card" role="listitem">
+      <div class="impact-card">
         <span class="impact-flight">${esc(sh.flight)}</span>
         <div class="impact-route">
           <strong>${esc(sh.origin)} &#8594; ${esc(sh.dest)}</strong><br>
-          ETA: ${esc(sh.eta || '—')}<br>
+          ETA: ${esc(sh.eta || '–')}<br>
           <span style="color:var(--color-ink-muted)">${esc(impactDetail)}</span>
         </div>
         <span class="impact-badge ${impactCls}">${esc(impactLabel)}</span>
@@ -1131,7 +1135,7 @@ function renderShipments() {
     return;
   }
   el.innerHTML = state.shipments.map(sh => `
-    <div class="shipment-item" role="listitem">
+    <div class="shipment-item">
       <span class="shipment-flight">${esc(sh.flight)}</span>
       <span class="shipment-route">${esc(sh.origin)} &#8594; ${esc(sh.dest)}</span>
       <button class="btn-remove-shipment" data-remove-ship="${sh.id}" aria-label="Remove shipment ${sh.flight}">&#215;</button>
@@ -1193,14 +1197,14 @@ async function quickCheck() {
     try {
       const res = await fetch(`https://soa.smext.faa.gov/asws/api/airport/status/${icao}`);
       if (res.status === 404) {
-        result.textContent = `${iata}: Status not available via FAA — international airport`;
+        result.textContent = `${iata}: Status not available via FAA, international airport`;
       } else if (res.ok) {
         const data = await res.json();
         const d = data;
         if (!d.GroundDelay?.length && !d.GroundStop?.length && !d.ArriveDepartDelay?.length && !d.Closure?.length) {
           result.textContent = `${iata}: No delays reported`;
         } else {
-          result.textContent = `${iata}: Delays detected — add to watchlist for details`;
+          result.textContent = `${iata}: Delays detected, add to watchlist for details`;
         }
       } else {
         result.textContent = `${iata}: FAA API error (${res.status})`;
@@ -1220,7 +1224,7 @@ async function quickCheck() {
     const parsed = parseStatus(res);
     const { label } = badgeInfo(parsed.status);
     let txt = `${iata} (${known.city}): ${label}`;
-    if (parsed.reason) txt += ` — ${parsed.reason}`;
+    if (parsed.reason) txt += `: ${parsed.reason}`;
     result.textContent = txt;
   } catch {
     result.textContent = `${iata}: Unable to fetch status`;
@@ -1305,7 +1309,7 @@ async function sendSlackAlert(iata) {
   const { parsed } = alert;
   const a = AIRPORTS.find(x => x.iata === iata);
   const { label } = badgeInfo(parsed.status);
-  const text = `*RunwayWatch Alert* — ${iata} (${a?.city ?? ''}) · ${label}` +
+  const text = `*RunwayWatch Alert*: ${iata} (${a?.city ?? ''}) · ${label}` +
     (parsed.reason ? `\n${parsed.reason}` : '') +
     (parsed.duration ? `\nDuration: ${parsed.duration}` : '');
   try {
@@ -1316,7 +1320,7 @@ async function sendSlackAlert(iata) {
     });
     toast(`Slack alert sent for ${iata}`, 'success');
   } catch {
-    toast(`Slack send failed — check webhook URL`, 'error');
+    toast(`Slack send failed, check webhook URL`, 'error');
   }
 }
 
@@ -1326,12 +1330,12 @@ function sendEmailAlert(iata) {
   const { parsed } = alert;
   const a = AIRPORTS.find(x => x.iata === iata);
   const { label } = badgeInfo(parsed.status);
-  const subject = encodeURIComponent(`RunwayWatch Alert: ${iata} — ${label}`);
+  const subject = encodeURIComponent(`RunwayWatch Alert: ${iata}: ${label}`);
   const body = encodeURIComponent(
-    `Airport Delay Alert\n\nAirport: ${iata} — ${a?.name ?? ''} (${a?.city ?? ''})\nStatus: ${label}` +
+    `Airport Delay Alert\n\nAirport: ${iata}: ${a?.name ?? ''} (${a?.city ?? ''})\nStatus: ${label}` +
     (parsed.reason ? `\nReason: ${parsed.reason}` : '') +
     (parsed.duration ? `\nDuration: ${parsed.duration}` : '') +
-    `\n\nDetected: ${new Date().toLocaleString()}\n\n— RunwayWatch`
+    `\n\nDetected: ${new Date().toLocaleString()}\n\n– RunwayWatch`
   );
   const to = state.emailAddr ? encodeURIComponent(state.emailAddr) : '';
   window.open(`mailto:${to}?subject=${subject}&body=${body}`);
@@ -1343,7 +1347,7 @@ function generateDigest() {
   const now = new Date().toLocaleString();
   const sep = '─'.repeat(50);
   const lines = [
-    'RUNWAYWATCH — DAILY DIGEST REPORT',
+    'RUNWAYWATCH: DAILY DIGEST REPORT',
     `Generated: ${now}`,
     sep,
     '',
@@ -1359,7 +1363,7 @@ function generateDigest() {
       const a = AIRPORTS.find(x => x.iata === iata);
       const s = state.statuses[iata];
       const { label } = badgeInfo(s?.status ?? STATUS_UNAVAIL);
-      lines.push(`▸ ${iata} — ${a?.city ?? '—'} (${a?.name ?? '—'})`);
+      lines.push(`▸ ${iata}: ${a?.city ?? '–'} (${a?.name ?? '–'})`);
       lines.push(`  Status: ${label}`);
       if (s?.reason)    lines.push(`  Reason: ${s.reason}`);
       if (s?.duration)  lines.push(`  Duration: ${s.duration}`);
@@ -1376,7 +1380,7 @@ function generateDigest() {
   if (activeLogEntries.length) {
     activeLogEntries.forEach(e => {
       const { label } = badgeInfo(e.type);
-      lines.push(`  ${e.iata} — ${label}: ${e.reason} (since ${e.detectedAt})`);
+      lines.push(`  ${e.iata}: ${label}: ${e.reason} (since ${e.detectedAt})`);
     });
   } else {
     lines.push('  No active delays.');

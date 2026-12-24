@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html data-base-theme="dark" data-default-theme="light" lang="en">
+<html lang="en" data-cat="money" data-default-theme="light">
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CurrencyAlert — Exchange Rate Monitor</title>
+<title>CurrencyAlert: Exchange rate alerts</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="Live exchange rates, a converter, and a mark when a pair passes your target.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -474,6 +477,7 @@ button, select, input { font: inherit; color: inherit; }
 </style>
 </head>
 <body>
+<aa-bar><a href="../00-homepage/index.html">All tools</a><p>Live exchange rates, a converter, and a mark when a pair passes your target.</p><p>Data from <b>Frankfurter</b></p></aa-bar>
 
 <div class="sign" role="banner">
   <div class="sign-inner">
@@ -497,7 +501,7 @@ button, select, input { font: inherit; color: inherit; }
       <button class="btn-refresh" id="btn-refresh" aria-label="Refresh rates">Refresh</button>
     </div>
     <div class="board-cols" aria-hidden="true"><span>Currency</span><span>Code</span><span>Rate</span><span>24h</span><span>Alert</span></div>
-    <div class="rate-grid" id="rate-grid" role="list" aria-label="Exchange rates"></div>
+    <div class="rate-grid" id="rate-grid" role="group" aria-label="Exchange rates"></div>
     <p class="board-foot"><span>ECB reference rates via Frankfurter</span><span class="last-updated" id="last-updated" aria-live="polite"></span><span>Checks hourly while open</span></p>
   </section>
 
@@ -514,7 +518,7 @@ button, select, input { font: inherit; color: inherit; }
 
       <div class="alert-form" id="alert-form-wrap">
         <div class="alert-form-inner" id="alert-form-inner">
-          <div class="freemium-note" id="freemium-note" style="display:none">Free plan: max 5 alerts</div>
+          <div class="freemium-note" id="freemium-note" style="display:none">Up to 5 alerts</div>
           <div class="alert-form-grid">
             <div>
               <label class="field-label" for="af-base">Base</label>
@@ -545,7 +549,7 @@ button, select, input { font: inherit; color: inherit; }
         </div>
       </div>
 
-      <div class="alerts-list" id="alerts-list" role="list" aria-label="Your rate alerts">
+      <div class="alerts-list" id="alerts-list" role="group" aria-label="Your rate alerts">
         <div class="alerts-empty" id="alerts-empty">No alerts yet. Add one to watch a rate.</div>
       </div>
 
@@ -575,7 +579,7 @@ button, select, input { font: inherit; color: inherit; }
       </div>
       <div class="conv-result" aria-live="polite" aria-label="Conversion result">
         <div class="conv-result-label" id="conv-result-label">Result</div>
-        <div class="conv-result-value" id="conv-result-value">—</div>
+        <div class="conv-result-value" id="conv-result-value">–</div>
         <div class="conv-result-rate" id="conv-result-rate"></div>
       </div>
       <button class="btn-add-alert-link" id="btn-add-alert-from-conv" aria-label="Add alert for this currency pair">+ Set an alert for this pair</button>
@@ -610,7 +614,7 @@ button, select, input { font: inherit; color: inherit; }
       <span class="compare-sub">7-day sparklines</span>
       <button class="btn-ghost btn-add-compare" id="btn-add-compare" aria-label="Add a pair to compare">+ Add pair</button>
     </div>
-    <div class="compare-grid" id="compare-grid" role="list" aria-label="Currency pair comparison"></div>
+    <div class="compare-grid" id="compare-grid" role="group" aria-label="Currency pair comparison"></div>
   </section>
 
 </main>
@@ -686,7 +690,7 @@ const cache = {
 
 // ── Helpers ──────────────────────────────────────────────────────
 const fmtRate = (n, decimals) => {
-  if (n == null || isNaN(n)) return '—';
+  if (n == null || isNaN(n)) return '–';
   const d = decimals ?? (n < 10 ? 4 : n < 1000 ? 3 : 2);
   return Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 };
@@ -740,7 +744,7 @@ async function fetchJSON(url, cacheKey) {
     res = await fetch(url);
   } catch (networkErr) {
     const msg = networkErr instanceof TypeError
-      ? 'Network or CORS error — the API may be blocking requests from this origin'
+      ? 'Network or CORS error, the API may be blocking requests from this origin'
       : networkErr.message;
     throw new Error(msg);
   }
@@ -778,7 +782,7 @@ function populateCurrencyDropdowns() {
     for (const code of codes) {
       const opt = document.createElement('option');
       opt.value = code;
-      opt.textContent = `${code} — ${state.currencies[code]}`;
+      opt.textContent = `${code}: ${state.currencies[code]}`;
       el.appendChild(opt);
     }
   }
@@ -866,7 +870,7 @@ async function fetchRates() {
 // Alert status for one board row
 function rowStatus(base, quote) {
   const a = state.alerts.find(x => x.base === base && x.quote === quote);
-  if (!a) return { cls: '', text: '—' };
+  if (!a) return { cls: '', text: '–' };
   if (a.triggered) return { cls: 'hit', text: `Hit ${a.direction === 'above' ? '≥' : '≤'} ${fmtRate(a.threshold, 4)}` };
   return { cls: 'watch', text: `Watch ${a.direction === 'above' ? '≥' : '≤'} ${fmtRate(a.threshold, 4)}` };
 }
@@ -904,14 +908,13 @@ function renderRateGrid(rates, error = false) {
     if (yest && yest !== 0) changePct = ((rate - yest) / yest) * 100;
 
     const changeClass = changePct == null ? 'flat' : changePct > 0 ? 'up' : changePct < 0 ? 'down' : 'flat';
-    const changeLabel = changePct == null ? '—' : fmtChange(changePct);
+    const changeLabel = changePct == null ? '–' : fmtChange(changePct);
     const name = state.currencies[code] || code;
     const isActive = state.selectedPair && state.selectedPair.base === state.currentBase && state.selectedPair.quote === code;
     const st = rowStatus(state.currentBase, code);
 
     const card = document.createElement('div');
     card.className = 'rate-card' + (isActive ? ' active' : '');
-    card.role = 'listitem';
     card.tabIndex = 0;
     card.setAttribute('aria-label', `${state.currentBase} to ${code} (${name}): ${fmtRate(rate)}, ${changeLabel} from yesterday`);
     card.innerHTML = `
@@ -1114,7 +1117,7 @@ async function fetchAndConvert(fromCode, toCode, amount) {
       document.getElementById('conv-result-rate').textContent = `1 ${fromCode} = ${fmtRate(rate, 4)} ${toCode}`;
     }
   } catch {
-    document.getElementById('conv-result-value').textContent = '—';
+    document.getElementById('conv-result-value').textContent = '–';
     document.getElementById('conv-result-rate').textContent = 'Rate unavailable';
   }
 }
@@ -1168,7 +1171,7 @@ document.getElementById('btn-cancel-alert').addEventListener('click', closeAlert
 
 document.getElementById('btn-save-alert').addEventListener('click', () => {
   if (state.alerts.length >= MAX_ALERTS) {
-    toast(`Free plan: max ${MAX_ALERTS} alerts`, 'warn');
+    toast(`You can keep up to ${MAX_ALERTS} alerts. Remove one first.`, 'warn');
     return;
   }
   const base = document.getElementById('af-base').value;
@@ -1221,14 +1224,13 @@ function renderAlerts() {
   list.querySelectorAll('.alert-item').forEach(el => el.remove());
 
   for (const a of state.alerts) {
-    let currentRateStr = '—';
+    let currentRateStr = '–';
     if (a.base === state.currentBase && state.latestRates[a.quote]) {
       currentRateStr = fmtRate(state.latestRates[a.quote], 4);
     }
 
     const item = document.createElement('div');
     item.className = 'alert-item' + (a.triggered ? ' is-triggered' : '');
-    item.role = 'listitem';
     item.innerHTML = `
       <div class="alert-item-info">
         <div class="alert-pair">${esc(a.base)}/${esc(a.quote)}</div>
@@ -1365,9 +1367,8 @@ async function renderCompareCards() {
     const { base, quote } = pair;
     const card = document.createElement('div');
     card.className = 'compare-card';
-    card.role = 'listitem';
 
-    let currentRate = '—';
+    let currentRate = '–';
     if (base === state.currentBase && state.latestRates[quote]) {
       currentRate = fmtRate(state.latestRates[quote], 4);
     } else if (state.latestRates[base] && state.latestRates[quote]) {
@@ -1448,7 +1449,7 @@ async function init() {
 
   await fetchRates();
 
-  // Re-fetch every hour (free-tier interval per spec — hourly checks)
+  // Re-fetch every hour (free-tier interval per spec, hourly checks)
   setInterval(fetchRates, 3_600_000);
 }
 

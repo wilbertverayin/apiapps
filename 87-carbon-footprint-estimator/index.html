@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html data-base-theme="light" data-default-theme="light" lang="en">
+<html lang="en" data-cat="travel" data-default-theme="light">
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CargoCarbon — Carbon Footprint Estimator</title>
+<title>CargoCarbon: Freight carbon calculator</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="The CO₂ of a shipment or a trip, and of other ways to make it.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Space+Mono&family=Young+Serif&display=swap" rel="stylesheet">
@@ -31,8 +34,8 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
 .api-key-dot.active { background: var(--color-ok); }
 
 .intro { margin: var(--space-8) 0 var(--space-6); max-width: 720px; }
-.intro h1 { max-width: 16ch; }
-.intro p { max-width: 52ch; }
+.intro h1 { max-width: none; text-wrap: balance; }
+.intro p { max-width: 75ch; }
 .intro h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(2rem, 3.6vw + 1rem, 3.3rem); line-height: 1.08; letter-spacing: -0.01em; }
 .intro h1 em { font-style: normal; color: var(--color-moss); }
 .intro p { color: var(--color-muted); margin-top: var(--space-3); font-size: var(--text-md); }
@@ -198,6 +201,7 @@ body:has(#panel-freight.visible):has(#f-result.visible) .results-empty, body:has
 </style>
 </head>
 <body>
+<aa-bar><a href="../00-homepage/index.html">All tools</a><p>The CO₂ of a shipment or a trip, and of other ways to make it.</p><p>Data from <b>DEFRA 2023 factors</b></p></aa-bar>
 
 <div class="page">
   <header class="head">
@@ -270,7 +274,7 @@ body:has(#panel-freight.visible):has(#f-result.visible) .results-empty, body:has
   <section class="section" id="sidebar-report" style="display:none;" aria-labelledby="fp-h">
     <div class="section-head">
       <h2 id="fp-h">Your footprint by source</h2>
-      <p><span class="report-total" id="report-total">—</span> <span class="report-sub" id="report-sub">total CO₂e from all history</span></p>
+      <p><span class="report-total" id="report-total">–</span> <span class="report-sub" id="report-sub">total CO₂e from all history</span></p>
     </div>
     <div id="report-bars"></div>
   </section>
@@ -280,7 +284,7 @@ body:has(#panel-freight.visible):has(#f-result.visible) .results-empty, body:has
       <h2 id="hist-h">Saved estimates</h2>
       <p>Your last 10, stored in this browser. Select one to reopen it.</p>
     </div>
-    <div class="history-list" id="history-list" role="list" aria-label="Saved carbon estimates"></div>
+    <div class="history-list" id="history-list" role="group" aria-label="Saved carbon estimates"></div>
   </section>
 
   <footer class="foot">
@@ -314,13 +318,13 @@ body:has(#panel-freight.visible):has(#f-result.visible) .results-empty, body:has
       <button class="modal-close" onclick="closeCsvModal()" aria-label="Close CSV import">✕</button>
     </div>
     <p class="modal-note">Upload a CSV to calculate emissions for many freight shipments at once. Required columns:</p>
-    <pre class="csv-format-pre">origin,destination,mode,subtype,weight_kg
+    <pre class="csv-format-pre" tabindex="0">origin,destination,mode,subtype,weight_kg
 Rotterdam,Berlin,truck,large,5000
 London,Dubai,air,long_haul,300
 Shanghai,Hamburg,sea,container,25000</pre>
     <p class="modal-note">
       Mode: <code>truck</code> / <code>van</code> / <code>air</code> / <code>sea</code> / <code>rail</code><br>
-      Subtypes — truck: <code>small</code> / <code>medium</code> / <code>large</code> / <code>average</code> · air: <code>short_haul</code> / <code>long_haul</code> · sea: <code>container</code> / <code>bulk</code> · rail: <code>diesel</code> / <code>electric</code>
+      Subtypes, truck: <code>small</code> / <code>medium</code> / <code>large</code> / <code>average</code> · air: <code>short_haul</code> / <code>long_haul</code> · sea: <code>container</code> / <code>bulk</code> · rail: <code>diesel</code> / <code>electric</code>
     </p>
     <div class="csv-drop-zone" id="csv-drop-zone" role="button" tabindex="0"
          aria-label="Drop CSV file here or click to browse"
@@ -423,11 +427,11 @@ async function geocode(query) {
   try {
     res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
   } catch {
-    throw new Error('Network error — check your connection and try again.');
+    throw new Error('Network error, check your connection and try again.');
   }
   if (!res.ok) throw new Error(`Geocoding service error (${res.status})`);
   const data = await res.json();
-  if (!data.length) throw new Error(`"${query}" not found — try a different city name`);
+  if (!data.length) throw new Error(`"${query}" not found, try a different city name`);
   const result = { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), name: data[0].display_name.split(',')[0] };
   geoCache[key] = result;
   return result;
@@ -660,7 +664,7 @@ async function calcFreight() {
         const ciResult = await calcWithCIApi(weightT * 1000, distKm, mode);
         if (ciResult !== null) { co2Kg = ciResult; source = 'Carbon Interface API'; }
       } catch (ciErr) {
-        showToast(ciErr.message + ' — falling back to DEFRA factors.', 'error');
+        showToast(ciErr.message + ', falling back to DEFRA factors.', 'error');
       }
     }
     if (co2Kg === undefined) { co2Kg = distKm * weightT * ef; }
@@ -684,8 +688,8 @@ async function calcFreight() {
 
   } catch (err) {
     const isOrigin = err.message && err.message.includes('"' + originVal + '"');
-    setGeoStatus('f-origin-status', isOrigin ? 'err' : '', isOrigin ? 'Not found — try a larger city' : '');
-    setGeoStatus('f-dest-status',   !isOrigin ? 'err' : '', !isOrigin ? 'Not found — try a larger city' : '');
+    setGeoStatus('f-origin-status', isOrigin ? 'err' : '', isOrigin ? 'Not found, try a larger city' : '');
+    setGeoStatus('f-dest-status',   !isOrigin ? 'err' : '', !isOrigin ? 'Not found, try a larger city' : '');
     showToast(err.message || 'Geocoding failed. Try a different city name.', 'error');
   } finally {
     btn.disabled = false;
@@ -911,9 +915,9 @@ function renderHistory() {
     const meta  = `${esc(MODE_NAMES[est.mode] || est.mode)}, ${esc(est.modeLabel)} · ${fmtDate(est.ts)}`;
     const co2   = fmtCO2(est.co2Kg);
     return `
-      <div class="history-item" role="listitem" tabindex="0" style="--c:var(--m-${esc(est.mode)})"
+      <div class="history-item" tabindex="0" style="--c:var(--m-${esc(est.mode)})"
         onclick="reloadEstimate(${i})" onkeydown="if(event.key==='Enter')reloadEstimate(${i})"
-        aria-label="${route} — ${co2}">
+        aria-label="${route}: ${co2}">
         <span class="history-swatch" aria-hidden="true"></span>
         <div><div class="history-route">${route}</div><div class="history-meta">${meta}</div></div>
         <div class="history-co2">${co2}</div>
@@ -1044,7 +1048,7 @@ async function calcWithCIApi(weightKg, distKm, freightMode) {
     }),
   });
   if (!res.ok) {
-    if (res.status === 401) throw new Error('Invalid Carbon Interface API key — check Settings');
+    if (res.status === 401) throw new Error('Invalid Carbon Interface API key, check Settings');
     throw new Error(`Carbon Interface API error (${res.status})`);
   }
   const data = await res.json();
@@ -1067,11 +1071,11 @@ function saveApiKey() {
   const msgEl = document.getElementById('api-key-msg');
   if (val) {
     localStorage.setItem('ci_api_key', val);
-    msgEl.textContent = 'Key saved — freight will use Carbon Interface API.';
+    msgEl.textContent = 'Key saved, freight will use Carbon Interface API.';
     msgEl.style.color = 'var(--color-ok)';
   } else {
     localStorage.removeItem('ci_api_key');
-    msgEl.textContent = 'Key cleared — using DEFRA 2023 factors.';
+    msgEl.textContent = 'Key cleared, using DEFRA 2023 factors.';
     msgEl.style.color = 'var(--color-muted)';
   }
   updateApiKeyDot();
@@ -1174,7 +1178,7 @@ async function processCsvFile(file) {
   }
 
   renderCsvResults();
-  progressEl.textContent = `Done — ${successCount} of ${dataRows.length} rows calculated successfully.`;
+  progressEl.textContent = `Done: ${successCount} of ${dataRows.length} rows calculated successfully.`;
 }
 
 function renderCsvResults() {
@@ -1224,7 +1228,7 @@ function clearCsvResults() {
 // ── PDF Certificate ───────────────────────────────────────────────────────────
 function downloadCertificate(type) {
   const d = type === 'freight' ? lastFreightResult : lastTravelResult;
-  if (!d) { showToast('No result to certify — calculate first.', 'error'); return; }
+  if (!d) { showToast('No result to certify, calculate first.', 'error'); return; }
 
   const X = n => getComputedStyle(document.documentElement).getPropertyValue('--x-' + n).trim();
   const certNo = 'CC-' + Date.now().toString(36).toUpperCase().slice(-8);
@@ -1261,7 +1265,7 @@ function downloadCertificate(type) {
     : 'Emissions calculated using DEFRA 2023 Greenhouse Gas Reporting Conversion Factors (UK Government).';
 
   const html = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><title>Carbon Certificate — ${certNo}</title>
+<html lang="en"><head><meta charset="UTF-8"><title>Carbon Certificate: ${certNo}</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--paper:${X('btn-ink')};--ink:${X('ink')};--sub:${X('sub')};--faint:${X('faint')};--line:${X('line')};--soft:${X('soft')};--green:${X('green')};--deep:${X('deep')};--hero:${X('hero')};--hero-line:${X('hero-line')}}
@@ -1309,7 +1313,7 @@ td:last-child{text-align:right;font-weight:500}
 </body></html>`;
 
   const w = window.open('', '_blank', 'width=900,height=980,scrollbars=yes');
-  if (!w) { showToast('Pop-up blocked — allow pop-ups for this site to download certificates.', 'error'); return; }
+  if (!w) { showToast('Pop-up blocked, allow pop-ups for this site to download certificates.', 'error'); return; }
   w.document.write(html);
   w.document.close();
 }

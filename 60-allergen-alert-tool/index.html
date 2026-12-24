@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html data-base-theme="light" data-default-theme="light" lang="en">
+<html lang="en" data-cat="food" data-default-theme="light">
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Allergen Alert — Check products against an allergy profile</title>
+<title>Allergen Alert: Food allergen checker</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="Check a product against the allergens a person must avoid.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
@@ -49,6 +52,7 @@ a { color: inherit; }
   transition: border-color var(--dur-fast), background var(--dur-fast), transform var(--dur-fast);
 }
 .allergen-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.allergen-chip:focus-within { outline: 2px solid var(--color-focus, currentColor); outline-offset: 2px; }
 .allergen-chip:hover { border-color: var(--color-border-2); }
 .allergen-chip:active { transform: scale(.97); }
 .chip-icon { width: 40px; height: 40px; display: block; }
@@ -120,7 +124,7 @@ a { color: inherit; }
 .empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: var(--space-12) var(--space-4); border: 2px dashed var(--color-border); border-radius: var(--radius-lg); margin-top: var(--space-5); }
 .empty-icon { width: 56px; height: 56px; margin-bottom: var(--space-3); color: var(--color-ink-muted); }
 .empty-title { font-family: var(--font-display); font-weight: 800; font-size: var(--text-lg); }
-.empty-sub { color: var(--color-ink-muted); max-width: 46ch; }
+.empty-sub { color: var(--color-ink-muted); max-width: 75ch; }
 
 .results-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-3); margin-top: var(--space-5); }
 .result-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 2px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); cursor: pointer; }
@@ -275,6 +279,7 @@ a { color: inherit; }
 </style>
 </head>
 <body>
+<aa-bar><a href="../00-homepage/index.html">All tools</a><p>Check a product against the allergens a person must avoid.</p><p>Data from <b>Open Food Facts</b></p></aa-bar>
 
 <header class="masthead">
   <div class="wrap masthead-inner">
@@ -289,6 +294,7 @@ a { color: inherit; }
 </header>
 
 <main>
+<h1 class="aa-name">Allergen Alert: Food allergen checker</h1>
   <section class="profile-band" aria-label="Customer allergen profile">
     <div class="wrap profile-grid">
       <div>
@@ -307,7 +313,7 @@ a { color: inherit; }
         </div>
         <div class="side-block">
           <div class="side-title">Saved profiles</div>
-          <div class="profiles-list" id="profiles-list" role="list" aria-label="Saved customer profiles"></div>
+          <div class="profiles-list" id="profiles-list" role="group" aria-label="Saved customer profiles"></div>
           <div class="profile-save-row">
             <input type="text" class="input-profile-name" id="profile-name-input" placeholder="e.g. Table 4, Sam" maxlength="30" aria-label="New profile name">
             <button class="btn-save-profile" id="btn-save-profile">Save</button>
@@ -334,14 +340,14 @@ a { color: inherit; }
             <input type="text" class="input-search" id="search-input" placeholder="Product name or barcode, e.g. Nutella or 3017620422003" aria-label="Search product by name or barcode" autocomplete="off">
             <button class="btn-search" id="btn-search" aria-label="Search Open Food Facts"><span id="search-btn-inner">Check</span></button>
           </div>
-          <div class="recent"><span class="recent-label">Recent:</span><div class="history-list" id="history-list" role="list" aria-label="Recent product scans"></div></div>
+          <div class="recent"><span class="recent-label">Recent:</span><div class="history-list" id="history-list" role="group" aria-label="Recent product scans"></div></div>
 
           <div class="loading-state" id="search-loading" style="display:none;" aria-live="polite">
             <div class="spinner" role="status" aria-label="Searching…"></div>
             <span>Checking Open Food Facts…</span>
           </div>
 
-          <div id="search-results-list" aria-live="polite" aria-label="Search results"></div>
+          <div id="search-results-list" role="region" aria-live="polite" aria-label="Search results"></div>
           <div id="product-detail" class="product-detail" aria-live="polite" aria-label="Product allergen detail"></div>
 
           <div class="empty-state" id="search-empty">
@@ -548,7 +554,7 @@ function reportStyles(C) {
 function exportCompliancePDF(product, analysis) {
   const C = printColors();
   const name      = esc(product.product_name || 'Unknown Product');
-  const brand     = esc(product.brands || '—');
+  const brand     = esc(product.brands || '–');
   const ingText   = esc(product.ingredients_text || 'Not available');
   const labelTags = product.labels_tags || [];
   const date      = new Date().toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -556,8 +562,8 @@ function exportCompliancePDF(product, analysis) {
 
   const statusLabel = level === 'danger' ? 'CONTAINS ALLERGEN(S)'
                     : level === 'warn'   ? 'MAY CONTAIN ALLERGEN(S)'
-                    : level === 'safe'   ? 'SAFE — No Selected Allergens Detected'
-                    : 'UNKNOWN — Insufficient allergen data';
+                    : level === 'safe'   ? 'SAFE: No Selected Allergens Detected'
+                    : 'UNKNOWN: Insufficient allergen data';
 
   const profileNames = activeAllergens.map(k => ALLERGENS.find(a => a.key === k)?.label).filter(Boolean).join(', ') || 'None selected';
 
@@ -581,7 +587,7 @@ function exportCompliancePDF(product, analysis) {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Allergen Compliance Report — ${name}</title>
+<title>Allergen Compliance Report: ${name}</title>
 <style>${reportStyles(C)}</style>
 </head>
 <body>
@@ -611,7 +617,7 @@ function exportCompliancePDF(product, analysis) {
 </div>
 </body>
 </html>`;
-  openReport(html, 'Compliance report opened — use Print → Save as PDF');
+  openReport(html, 'Compliance report opened, use Print → Save as PDF');
 }
 
 function exportScanReportPDF(rows) {
@@ -622,7 +628,7 @@ function exportScanReportPDF(rows) {
   const tableRows = rows.map(r => {
     const colour = r.status === 'danger' ? C.danger : r.status === 'warn' ? C.warn : r.status === 'safe' ? C.safe : C.muted;
     const label  = r.status === 'danger' ? 'CONTAINS' : r.status === 'warn' ? 'MAY CONTAIN' : r.status === 'safe' ? 'Safe' : r.status === 'not-found' ? 'Not Found' : 'Error / Unknown';
-    const allergens = (r.triggered || []).join(', ') || '—';
+    const allergens = (r.triggered || []).join(', ') || '–';
     return `<tr><td>${esc(r.name)}</td><td style="font-weight:700;color:${colour};">${label}</td><td style="color:${C.muted};">${esc(allergens)}</td></tr>`;
   }).join('');
 
@@ -637,7 +643,7 @@ function exportScanReportPDF(rows) {
 <div class="page">
   <div class="hdr">
     <div>
-      <div class="hdr-title">Menu Scan — Allergen Report</div>
+      <div class="hdr-title">Menu Scan: Allergen Report</div>
       <div style="font-size:12px;color:${C.muted};margin-top:4px;">Allergen Alert Tool · Open Food Facts Data</div>
     </div>
     <div class="hdr-meta"><div>Generated: ${date}</div><div>Data source: Open Food Facts (CC BY-SA)</div></div>
@@ -653,7 +659,7 @@ function exportScanReportPDF(rows) {
 </div>
 </body>
 </html>`;
-  openReport(html, 'Scan report opened — use Print → Save as PDF');
+  openReport(html, 'Scan report opened, use Print → Save as PDF');
 }
 
 // ── Analysis Engine ────────────────────────────────────────────
@@ -731,27 +737,17 @@ function renderAllergenChips() {
     const chip = document.createElement('label');
     chip.className = 'allergen-chip' + (on ? ' active' : '');
     chip.setAttribute('title', a.label);
-    chip.setAttribute('role', 'checkbox');
-    chip.setAttribute('aria-checked', on ? 'true' : 'false');
-    chip.setAttribute('aria-label', `Avoid ${a.label}`);
-    chip.setAttribute('tabindex', '0');
     chip.innerHTML = `
-      <input type="checkbox" value="${esc(a.key)}" ${on ? 'checked' : ''} aria-hidden="true" tabindex="-1">
+      <input type="checkbox" value="${esc(a.key)}" ${on ? 'checked' : ''} aria-label="Avoid ${esc(a.label)}">
       <span class="chip-flag" aria-hidden="true">AVOID</span>
       <span class="chip-icon">${svgIcon(a.key)}</span>
       <span class="chip-label">${esc(a.label)}</span>`;
-    chip.addEventListener('click', (e) => {
-      e.preventDefault();
-      const cb = chip.querySelector('input');
-      cb.checked = !cb.checked;
-      activeAllergens = cb.checked ? [...activeAllergens, a.key] : activeAllergens.filter(k => k !== a.key);
-      chip.classList.toggle('active', cb.checked);
-      chip.setAttribute('aria-checked', cb.checked ? 'true' : 'false');
+    chip.querySelector('input').addEventListener('change', e => {
+      const avoid = e.target.checked;
+      activeAllergens = avoid ? [...activeAllergens, a.key] : activeAllergens.filter(k => k !== a.key);
+      chip.classList.toggle('active', avoid);
       db.profile.set(activeAllergens);
       onProfileChanged();
-    });
-    chip.addEventListener('keydown', e => {
-      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); chip.click(); }
     });
     container.appendChild(chip);
   });
@@ -779,7 +775,6 @@ function renderProfiles() {
   savedProfiles.forEach((p, idx) => {
     const item = document.createElement('div');
     item.className = 'profile-item';
-    item.setAttribute('role', 'listitem');
     item.setAttribute('tabindex', '0');
     item.innerHTML = `
       <div class="profile-dot"></div>
@@ -835,7 +830,6 @@ function renderHistory() {
   h.forEach(item => {
     const el = document.createElement('div');
     el.className = 'history-item';
-    el.setAttribute('role', 'listitem');
     el.setAttribute('tabindex', '0');
     const word = item.level === 'danger' ? 'contains allergen' : item.level === 'warn' ? 'may contain' : item.level === 'safe' ? 'safe' : 'unknown';
     el.setAttribute('aria-label', `Recheck ${item.name} (last result: ${word})`);
@@ -1180,7 +1174,7 @@ document.getElementById('btn-scan-menu').addEventListener('click', async () => {
   tbl.setAttribute('aria-label', 'Menu scan results');
   let tableHtml = `<table class="scanner-table"><thead><tr><th>Product</th><th>Verdict</th><th>Triggered allergens</th></tr></thead><tbody id="scanner-tbody">`;
   names.forEach((n, i) => {
-    tableHtml += `<tr id="scan-row-${i}"><td>${esc(n)}</td><td><span class="scanner-status-badge ssb-loading"><span class="spinner" style="width:12px;height:12px;border-width:2px;display:inline-block;"></span> Checking</span></td><td>—</td></tr>`;
+    tableHtml += `<tr id="scan-row-${i}"><td>${esc(n)}</td><td><span class="scanner-status-badge ssb-loading"><span class="spinner" style="width:12px;height:12px;border-width:2px;display:inline-block;"></span> Checking</span></td><td>–</td></tr>`;
   });
   tableHtml += `</tbody></table>`;
   tbl.innerHTML = tableHtml;
@@ -1200,19 +1194,19 @@ document.getElementById('btn-scan-menu').addEventListener('click', async () => {
     let badgeHtml, detailHtml;
     if (result.status === 'not-found' || result.status === 'error') {
       badgeHtml  = `<span class="scanner-status-badge ssb-loading">? ${result.status === 'not-found' ? 'Not found' : 'Error'}</span>`;
-      detailHtml = '—';
+      detailHtml = '–';
     } else if (result.status === 'danger') {
       badgeHtml  = `<span class="scanner-status-badge ssb-danger">✕ Contains</span>`;
-      detailHtml = `<span class="trig danger">${esc(result.triggered.join(', ')) || '—'}</span>`;
+      detailHtml = `<span class="trig danger">${esc(result.triggered.join(', ')) || '–'}</span>`;
     } else if (result.status === 'warn') {
       badgeHtml  = `<span class="scanner-status-badge ssb-warn">! May contain</span>`;
-      detailHtml = `<span class="trig warn">${esc(result.triggered.join(', ')) || '—'}</span>`;
+      detailHtml = `<span class="trig warn">${esc(result.triggered.join(', ')) || '–'}</span>`;
     } else if (result.status === 'safe') {
       badgeHtml  = `<span class="scanner-status-badge ssb-safe">✓ Safe</span>`;
       detailHtml = '<span class="trig safe">No selected allergens found</span>';
     } else {
       badgeHtml  = `<span class="scanner-status-badge ssb-loading">? Unknown</span>`;
-      detailHtml = '—';
+      detailHtml = '–';
     }
     row.cells[0].textContent = result.name;
     row.cells[1].innerHTML   = badgeHtml;

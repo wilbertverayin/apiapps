@@ -1,16 +1,19 @@
 <!DOCTYPE html>
-<html data-base-theme="light" data-default-theme="light" lang="en">
+<html lang="en" data-cat="nature" data-default-theme="light">
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="../_shared/chrome.css"><script src="../_shared/chrome.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TrailWatch — Trail Condition Aggregator</title>
+<title>Bootworthy: Trail condition tracker</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="Fifty US hikes scored by the weather on your date.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <style>
-/* TrailWatch · layout: trailhead board on a topo map */
+/* Bootworthy · layout: trailhead board on a topo map */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { overflow-x: clip; }
 body {
@@ -62,7 +65,7 @@ a { color: var(--accent); }
   margin-top: var(--space-3);
 }
 .masthead h1 em { font-style: normal; color: var(--accent); }
-.masthead-sub { color: var(--ink-2); max-width: 46ch; margin-top: var(--space-2); }
+.masthead-sub { color: var(--ink-2); max-width: 75ch; margin-top: var(--space-2); }
 .tally { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-4); font-size: var(--text-sm); color: var(--ink-2); }
 .tally b { font-family: var(--font-display); font-size: var(--text-md); font-weight: 700; margin-right: 0.2em; }
 .tally .t-ok b { color: var(--cond-good); }
@@ -373,7 +376,7 @@ select.input { padding-right: var(--space-8); appearance: none;
 
 /* ── Toast ── */
 .toast {
-  position: fixed; top: 64px; right: var(--space-4); z-index: 600;
+  position: fixed; bottom: var(--space-4); right: var(--space-4); z-index: 600;
   background: var(--toast-bg); color: var(--toast-ink);
   font-size: var(--text-sm); font-weight: 600;
   padding: var(--space-3) var(--space-5); border-radius: var(--radius-md);
@@ -382,6 +385,7 @@ select.input { padding-right: var(--space-8); appearance: none;
   transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
 }
 .toast.show { opacity: 1; transform: none; }
+@media (max-width: 640px) { .api-banner:not([hidden]) ~ .toast { bottom: 10rem; } }
 .toast.success { background: var(--accent); color: var(--accent-ink); }
 .toast.warn { background: var(--alert-bg); color: var(--alert-ink); border: 1px solid var(--alert-line); }
 .toast.error { background: var(--sign-dangerous-bg); color: var(--sign-dangerous-fg); }
@@ -431,12 +435,13 @@ select.input { padding-right: var(--space-8); appearance: none;
 </style>
 </head>
 <body>
+<aa-bar><a href="../00-homepage/index.html">All tools</a><p>Fifty US hikes scored by the weather on your date.</p><p>Data from <b>Open-Meteo</b></p><p>Park alerts use a shared key that often runs out. Weather scores still work.</p></aa-bar>
 
 <div class="topo" aria-hidden="true"><svg id="topo-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice"></svg></div>
 
 <!-- Print header (visible in print only) -->
 <div class="print-header">
-  <h1>TrailWatch — Condition Snapshot</h1>
+  <h1>Bootworthy, Condition Snapshot</h1>
   <p id="print-meta"></p>
   <hr>
 </div>
@@ -453,7 +458,7 @@ select.input { padding-right: var(--space-8); appearance: none;
     <div>
       <div class="brand">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 9.5 8l4 7 2.5-4L21 20z"/><path d="M12 3v3"/></svg>
-        TrailWatch
+        Bootworthy
       </div>
       <h1>Trail conditions, <em id="outlook-day">today</em></h1>
       <p class="masthead-sub">Weather-scored conditions and NPS park alerts for the trails your guides lead. Check the board before every trip.</p>
@@ -511,7 +516,7 @@ select.input { padding-right: var(--space-8); appearance: none;
         <h2>Trailhead board</h2>
         <span class="trail-count" id="trail-count" aria-live="polite">Loading…</span>
       </div>
-      <div class="trail-grid" id="trail-grid" role="list" aria-label="Trails"></div>
+      <div class="trail-grid" id="trail-grid" role="group" aria-label="Trails"></div>
     </main>
 
     <div class="side">
@@ -533,9 +538,9 @@ select.input { padding-right: var(--space-8); appearance: none;
           <section>
             <h3 class="detail-section-title">Condition score</h3>
             <div class="score-row" id="detail-score-row">
-              <div class="score-big" id="detail-score-num">—</div>
+              <div class="score-big" id="detail-score-num">–</div>
               <div>
-                <div class="score-label-txt" id="detail-score-label">—</div>
+                <div class="score-label-txt" id="detail-score-label">–</div>
                 <div class="score-factors" id="detail-score-factors"></div>
               </div>
             </div>
@@ -675,7 +680,7 @@ const TRAILS = [
   { id:42, name:'Rim Trail', park:'Crater Lake NP', state:'OR', lat:42.9446, lon:-122.1090, difficulty:'easy', length_km:11.2, elevation_gain_m:165, terrain_type:'alpine', nps_park_code:'crla', features:['lake'], best_seasons:['summer'], elevation_min:2101, elevation_max:2234 },
   { id:43, name:'Watchman Peak Trail', park:'Crater Lake NP', state:'OR', lat:42.9311, lon:-122.1338, difficulty:'moderate', length_km:3.7, elevation_gain_m:229, terrain_type:'alpine', nps_park_code:'crla', features:['summit','lake'], best_seasons:['summer'], elevation_min:1982, elevation_max:2781 },
   { id:44, name:'Angel Arch Trail', park:'Canyonlands NP', state:'UT', lat:38.1256, lon:-109.8542, difficulty:'hard', length_km:17.7, elevation_gain_m:366, terrain_type:'canyon', nps_park_code:'cany', features:['wildlife'], best_seasons:['spring','fall'], elevation_min:1372, elevation_max:1738 },
-  { id:45, name:'Narrows — Wall Street', park:'Zion NP', state:'UT', lat:37.2960, lon:-112.9450, difficulty:'hard', length_km:24.0, elevation_gain_m:244, terrain_type:'canyon', nps_park_code:'zion', features:['creek','wildlife'], best_seasons:['summer'], elevation_min:1160, elevation_max:1404 },
+  { id:45, name:'Narrows: Wall Street', park:'Zion NP', state:'UT', lat:37.2960, lon:-112.9450, difficulty:'hard', length_km:24.0, elevation_gain_m:244, terrain_type:'canyon', nps_park_code:'zion', features:['creek','wildlife'], best_seasons:['summer'], elevation_min:1160, elevation_max:1404 },
   { id:46, name:'Logan Pass Trail', park:'Glacier NP', state:'MT', lat:48.6957, lon:-113.7187, difficulty:'easy', length_km:5.0, elevation_gain_m:90, terrain_type:'alpine', nps_park_code:'glac', features:['lake','wildlife'], best_seasons:['summer'], elevation_min:2026, elevation_max:2110 },
   { id:47, name:'Observation Point', park:'Zion NP', state:'UT', lat:37.2711, lon:-112.9553, difficulty:'hard', length_km:12.6, elevation_gain_m:671, terrain_type:'canyon', nps_park_code:'zion', features:['summit'], best_seasons:['spring','fall'], elevation_min:1195, elevation_max:2150 },
   { id:48, name:'Timpanogos Cave Trail', park:'Timpanogos Cave NM', state:'UT', lat:40.4394, lon:-111.7078, difficulty:'moderate', length_km:4.8, elevation_gain_m:305, terrain_type:'mountain', nps_park_code:'tica', features:['wildlife'], best_seasons:['summer'], elevation_min:1590, elevation_max:1900 },
@@ -686,10 +691,10 @@ const TRAILS = [
 // ── Safety checklists per terrain ──────────────────────────────
 const SAFETY = {
   alpine: ['Layers for rapid temperature change', 'Navigation (map + compass)', 'Turn back if thunderstorm approaches', 'Sunscreen and UV sunglasses', 'Trekking poles for stability', 'Emergency bivy or space blanket'],
-  desert: ['Carry 1L water per hour of hiking', 'Start early — avoid midday heat', 'Know your route before leaving', 'Wide-brim hat and sun-protective clothing', 'Electrolyte supplements', 'Tell someone your plan'],
+  desert: ['Carry 1L water per hour of hiking', 'Start early, avoid midday heat', 'Know your route before leaving', 'Wide-brim hat and sun-protective clothing', 'Electrolyte supplements', 'Tell someone your plan'],
   canyon: ['Check flash flood forecasts', 'Waterproof boots for water crossings', 'Avoid slot canyons in storms', 'Light + reliable headlamp', 'Downstream escape route awareness', 'Permit in advance if required'],
   forest: ['Bear canister or hang food', 'Tick check after every hike', 'Rain jacket (conditions change fast)', 'Trail map downloaded offline', 'Whistle for emergencies', 'Leave No Trace principles'],
-  coastal: ['Check tides before venturing on rocks', 'Non-slip footwear for wet surfaces', 'Watch for rogue waves', 'Wind chill factor — layer up', 'Weather may change suddenly', 'Binoculars for wildlife'],
+  coastal: ['Check tides before venturing on rocks', 'Non-slip footwear for wet surfaces', 'Watch for rogue waves', 'Wind chill factor, layer up', 'Weather may change suddenly', 'Binoculars for wildlife'],
   mountain: ['Sign trailhead register', 'Descend before afternoon thunderstorms', 'Water filter for backcountry sources', 'First-aid kit essentials', 'Know rockfall risk areas', 'Cell coverage may be absent'],
 };
 
@@ -918,7 +923,6 @@ function renderGrid() {
 function buildCard(trail, idx) {
   const art = document.createElement('article');
   art.className = 'trail-card' + (trail.id === appState.selectedId ? ' selected' : '');
-  art.role = 'listitem';
   art.tabIndex = 0;
   art.style.animationDelay = `${Math.min(idx, 10) * 0.03}s`;
   art.setAttribute('aria-label', `${trail.name}, ${trail.park}`);
@@ -981,7 +985,7 @@ function renderDetailForecast(trail) {
   const container = document.getElementById('detail-forecast');
   if (!w || w._fetchError) {
     const isError = w !== undefined;
-    container.innerHTML = `<div class="forecast-msg${isError ? ' err' : ''}">${isError ? 'Weather data unavailable — try refreshing.' : 'Fetching forecast…'}</div>`;
+    container.innerHTML = `<div class="forecast-msg${isError ? ' err' : ''}">${isError ? 'Weather data unavailable, try refreshing.' : 'Fetching forecast…'}</div>`;
     return;
   }
   const d = w.daily;
@@ -1273,7 +1277,7 @@ function initApiBanner() {
       localStorage.setItem('nps_api_key', key.trim());
       banner.hidden = true;
       appState.npsAlerts = {};
-      toast('NPS API key saved — reloading alerts', 'success');
+      toast('NPS API key saved, reloading alerts', 'success');
       loadAll();
     } else {
       localStorage.removeItem('nps_api_key');
@@ -1344,7 +1348,7 @@ function startClosurePolling() {
       );
       if (closures.length) {
         const park = TRAILS.find(t => t.nps_park_code === code)?.park || code;
-        toast(`Closure alert: ${park} — ${closures[0].title}`, 'warn');
+        toast(`Closure alert: ${park}: ${closures[0].title}`, 'warn');
       }
     }
     renderGrid();
