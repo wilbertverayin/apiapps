@@ -12,6 +12,7 @@ const OWN_LETTERING = {
   '20-random-quote-generator': ['serif', 'mono'], '36-rhyme-finder': ['hand'], '56-beer-pairing-tool': ['display'],
   '75-movie-showtimes-aggregator': ['marquee'], '79-comic-book-release-tracker': ['display', 'comic'], '81-lorem-ipsum-alternative': [],
 }
+const SERIFS = ['Faustina', 'Epunda Slab', 'Manuale', 'Piazzolla', 'Source Serif 4', 'Roboto Serif']
 const FIXED_WIDTH = ['40-vehicle-vin-decoder', '82-password-strength-checker']
 const NEEDS_GAP = ['06', '13', '19', '40', '47', '58', '66', '67', '70', '77', '80', '90']
 const BIG_TYPE = ['20-random-quote-generator', '73-lyrics-display-tool', '81-lorem-ipsum-alternative']
@@ -121,7 +122,7 @@ const markup = html => html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/g, '')
 
 function page(html, t) {
   let s = html
-  s = s.replace(/<html[^>]*>/, m => `<html lang="en" data-cat="${t.cat}"${t.look === 'own' ? ` data-default-theme="${m.match(/data-default-theme="(\w+)"/)[1]}"` : ''}>`)
+  s = s.replace(/<html[^>]*>/, m => `<html lang="en" data-cat="${t.cat}"${t.look === 'own' ? ` data-default-theme="${m.match(/data-default-theme="(\w+)"/)[1]}"` : ''}${t.font ? ` style="--aa-font: '${t.font}', ${SERIFS.includes(t.font) ? 'Georgia, serif' : 'system-ui, sans-serif'}"` : ''}>`)
   s = s.replace(/<title>[^<]*<\/title>/, `<title>${esc(t.name)}</title>`)
   s = s.replace(/\n?\s*<meta name="description"[^>]*>/, '').replace(/(<title>[^<]*<\/title>)/, `$1\n<meta name="description" content="${esc(t.line)}">`)
   if (!s.includes('rel="icon"')) s = s.replace('</title>', '</title>\n<link rel="icon" href="../_shared/icon.svg" type="image/svg+xml">')

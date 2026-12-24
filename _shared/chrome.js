@@ -10,7 +10,7 @@
   var icon = function (inner) { return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' + inner + '</svg>'; };
   var SHADOW =
     '<style>' +
-    ':host { --lift: oklch(100% 0 0 / 0.45); position: fixed; z-index: 55; top: 10px; right: 14px; display: flex; gap: 4px; color: var(--aa-ink); font: 400 15px/1.4 var(--aa-font); text-align: left; letter-spacing: 0; text-transform: none; }' +
+    ':host { --lift: oklch(100% 0 0 / 0.45); position: fixed; z-index: 55; top: 10px; right: 14px; display: flex; gap: 4px; color: var(--aa-ink); font: 400 15px/1.4 Bitter, Georgia, serif; text-align: left; letter-spacing: 0; text-transform: none; }' +
     ':host([dark]) { --lift: oklch(100% 0 0 / 0.14); }' +
     '* { box-sizing: border-box; margin: 0; }' +
     '[hidden] { display: none !important; }' +
