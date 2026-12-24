@@ -195,6 +195,7 @@
     }
     .project-link:hover { opacity: 0.7; }
     .project-link.muted { color: var(--color-muted); }
+    .project-status { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text); letter-spacing: 0.06em; }
 
     /* ── EMPTY STATE ── */
     .empty-state {
@@ -276,6 +277,11 @@
       <p>No apps match your search.</p>
       <button class="filter-btn" id="clear-search">Clear search</button>
     </div>
+  </section>
+
+  <section class="section" id="soon" aria-labelledby="soon-title" data-testid="coming-soon">
+    <h2 class="s-label" id="soon-title">Coming soon</h2>
+    <div class="projects-grid" id="soon-grid" role="list"></div>
   </section>
 
   <footer>
@@ -513,7 +519,12 @@ const appHref = slug => `${BASE}${slug}/index.html`;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
+const COMING_SOON = new Set(['41', '42', '50', '57', '59', '68', '70', '75', '83', '89', '99']);
+const isSoon = app => COMING_SOON.has(app.num);
+
 const grid = document.getElementById('grid');
+const soonGrid = document.getElementById('soon-grid');
+const soonSection = document.getElementById('soon');
 const countEl = document.getElementById('count');
 const titleEl = document.getElementById('section-title');
 const searchEl = document.getElementById('search');
@@ -524,17 +535,17 @@ const filterBtns = document.querySelectorAll('.filter-btn[data-cat]');
 // Category counts on the filter chips
 filterBtns.forEach(btn => {
   const c = btn.dataset.cat;
-  const n = c === 'all' ? APPS.length : APPS.filter(a => a.cat === c).length;
+  const n = APPS.filter(a => !isSoon(a) && (c === 'all' || a.cat === c)).length;
   btn.insertAdjacentHTML('beforeend', `<span class="n">${n}</span>`);
 });
 
 function card(app) {
   const tag = TAGLINES[app.slug] || '';
+  const soon = isSoon(app);
+  const img = `<img src="previews/${app.slug}.webp" alt="" width="640" height="400" loading="lazy" decoding="async">`;
   return `
     <article class="project-card" role="listitem" data-testid="app-card" data-slug="${app.slug}" data-cat="${app.cat}">
-      <a class="project-thumb" href="${appHref(app.slug)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
-        <img src="previews/${app.slug}.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
-      </a>
+      ${soon ? `<div class="project-thumb">${img}</div>` : `<a class="project-thumb" href="${appHref(app.slug)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${img}</a>`}
       <div class="project-hd">
         <h3 class="project-name"><img src="${BASE}${app.slug}/icon.svg" alt="" width="28" height="28">${esc(app.name)}</h3>
         <span class="project-num">#${app.num.padStart(2, '0')}</span>
@@ -543,17 +554,20 @@ function card(app) {
       <p class="project-product">${esc(tag)}</p>
       <div class="signal"><span class="signal-label">Category</span><span class="signal-value">${CAT_LABELS[app.cat]}</span></div>
       <div class="project-links">
-        <a class="project-link" href="${appHref(app.slug)}" target="_blank" rel="noopener" aria-label="Open ${esc(app.name)}">Open app ↗</a>
+        ${soon ? '<span class="project-status">Coming soon</span>' : `<a class="project-link" href="${appHref(app.slug)}" target="_blank" rel="noopener" aria-label="Open ${esc(app.name)}">Open app ↗</a>`}
       </div>
     </article>`;
 }
 
 function renderCards(apps) {
-  countEl.textContent = apps.length;
-  const empty = apps.length === 0;
-  grid.classList.toggle('hidden', empty);
-  emptyState.classList.toggle('hidden', !empty);
-  grid.innerHTML = apps.map(card).join('');
+  const ready = apps.filter(app => !isSoon(app));
+  const soon = apps.filter(isSoon);
+  countEl.textContent = ready.length;
+  grid.classList.toggle('hidden', ready.length === 0);
+  emptyState.classList.toggle('hidden', apps.length > 0);
+  soonSection.classList.toggle('hidden', soon.length === 0);
+  grid.innerHTML = ready.map(card).join('');
+  soonGrid.innerHTML = soon.map(card).join('');
 }
 
 let activeCat = 'all';
