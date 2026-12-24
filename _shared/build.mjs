@@ -115,21 +115,21 @@ function styles(css, tool) {
 }
 
 const tag = t => (t.state ? `<span class="aa-state">${STATES[t.state]}</span>` : '')
-const bar = t => `<aa-bar><a href="../00-homepage/index.html">All tools</a><a href="../00-homepage/index.html#${t.cat}">${CATS[t.cat]}</a><p>${esc(t.line)}</p><p>Data from <b>${esc(t.api)}</b></p>${t.note ? `<p>${t.state ? `<b>${STATES[t.state]}.</b> ` : ''}${esc(t.note)}</p>` : ''}</aa-bar>`
-const head = (t, el) => `<${el} class="aa-head${NEEDS_GAP.includes(t.slug.split('-')[0]) ? ' aa-gap' : ''}"${t.left ? ` style="--aa-left: ${t.left}"` : ''}><h1>${esc(t.name)}</h1>${tag(t)}</${el}>`
+const bar = t => `<aa-bar><a href="../00-homepage/index.html">All tools</a><p>${esc(t.line)}</p><p>Data from <b>${esc(t.api)}</b></p>${t.note ? `<p>${t.state ? `<b>${STATES[t.state]}.</b> ` : ''}${esc(t.note)}</p>` : ''}</aa-bar>`
+const head = (t, el) => `<${el} class="aa-head${NEEDS_GAP.includes(t.slug.split('-')[0]) ? ' aa-gap' : ''}"${t.left ? ` style="--aa-left: ${t.left}"` : ''}><img class="aa-logo" src="icon.svg" alt=""><h1>${esc(t.name)}</h1><p>${esc(t.what)}</p>${tag(t)}</${el}>`
 
 const markup = html => html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/g, '')
 
 function page(html, t) {
   let s = html
   s = s.replace(/<html[^>]*>/, m => `<html lang="en" data-cat="${t.cat}"${t.look === 'own' ? ` data-default-theme="${m.match(/data-default-theme="(\w+)"/)[1]}"` : ''}${t.font ? ` style="--aa-font: '${t.font}', ${SERIFS.includes(t.font) ? 'Georgia, serif' : 'system-ui, sans-serif'}"` : ''}>`)
-  s = s.replace(/<title>[^<]*<\/title>/, `<title>${esc(t.name)}</title>`)
+  s = s.replace(/<title>[^<]*<\/title>/, `<title>${esc(t.name)}: ${esc(t.what)}</title>`)
   s = s.replace(/\n?\s*<meta name="description"[^>]*>/, '').replace(/(<title>[^<]*<\/title>)/, `$1\n<meta name="description" content="${esc(t.line)}">`)
-  if (!s.includes('rel="icon"')) s = s.replace('</title>', '</title>\n<link rel="icon" href="../_shared/icon.svg" type="image/svg+xml">')
+  s = s.replace(/\n<link rel="icon"[^>]*>/g, '').replace('</title>', '</title>\n<link rel="icon" href="favicon.ico" sizes="32x32">\n<link rel="icon" href="icon.svg" type="image/svg+xml">')
   s = s.replace(/\n?<aa-bar>[\s\S]*?<\/aa-bar>/, '').replace(/\n?<(header|div) class="aa-head[^>]*>[\s\S]*?<\/\1>/, '').replace(/\n?<h1 class="aa-name">[^<]*<\/h1>/, '')
   if (t.look === 'own') {
     if (t.state && !s.includes('class="aa-state"')) throw Error(`${t.slug} has no place for its "${STATES[t.state]}" label`)
-    if (!/<h1/.test(markup(s))) s = s.replace(s.includes('<main') ? /<main[^>]*>/ : /<body[^>]*>/, m => `${m}\n<h1 class="aa-name">${esc(t.name)}</h1>`)
+    if (!/<h1/.test(markup(s))) s = s.replace(s.includes('<main') ? /<main[^>]*>/ : /<body[^>]*>/, m => `${m}\n<h1 class="aa-name">${esc(t.name)}: ${esc(t.what)}</h1>`)
     return s.replace(/<span class="aa-state">[^<]*<\/span>/, tag(t)).replace(/<body[^>]*>/, m => `${m}\n${bar(t)}`)
   }
   s = s.replace(/\n?[ \t]*<link[^>]*fonts\.(googleapis|gstatic)\.com[^>]*>/g, '')
@@ -145,14 +145,9 @@ for (const t of tools) {
   changed += put(`${t.slug}/index.html`, page(readFileSync(join(root, t.slug, 'index.html'), 'utf8'), t))
 }
 
-const entry = t => `<li data-slug="${t.slug}" data-cat="${t.cat}" data-testid="app-card" data-words="${esc(t.words)}"><a href="../${t.slug}/index.html"><b>${esc(t.name)}</b><i aria-hidden="true"></i><span${t.state ? ' class="state"' : ''}>${t.state ? STATES[t.state].toLowerCase() : esc(t.api)}</span><small>${esc(t.line)}</small></a></li>`
-const index = Object.entries(CATS).map(([cat, label]) => {
-  const list = tools.filter(t => t.cat === cat).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
-  return `<section id="${cat}" data-cat="${cat}"><h2>${label}</h2><ul>\n${list.map(entry).join('\n')}\n</ul></section>`
-}).join('\n')
-const chips = Object.entries(CATS).map(([cat, label]) => `<button type="button" class="filter-btn" data-cat="${cat}" aria-pressed="false">${label}<span>${tools.filter(t => t.cat === cat).length}</span></button>`).join('\n')
 const home = '00-homepage/index.html'
-changed += put(home, readFileSync(join(root, home), 'utf8')
-  .replace(/(<div id="chips"[^>]*>)[\s\S]*?(<\/div>)/, `$1\n${chips}\n$2`)
-  .replace(/(<div id="grid"[^>]*>)[\s\S]*?(<\/div>)/, `$1\n${index}\n$2`))
+changed += put(home, readFileSync(join(root, home), 'utf8').replace(/(\{ num:'\d+', *slug:'([^']+)', *)name:'[^']*', *(?:what:'[^']*', *)?cat:/g, (_, start, slug) => {
+  const t = tools.find(t => t.slug === slug)
+  return `${start}name:'${t.name}', what:'${t.what}', cat:`
+}))
 console.log(`${changed} files written`)

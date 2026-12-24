@@ -101,14 +101,10 @@
     var bar = document.querySelector('aa-bar'), head = document.querySelector('.aa-head');
     var tint = document.head.appendChild(document.createElement('meta'));
     tint.name = 'theme-color';
-    themeButton(bar ? fill(bar) : document.querySelector('.aa-theme'), function () {
-      if (bar) bar.toggleAttribute('dark', d.getAttribute('data-theme') === 'dark');
+    themeButton(fill(bar), function () {
+      bar.toggleAttribute('dark', d.getAttribute('data-theme') === 'dark');
       tint.content = getComputedStyle(document.body).backgroundColor;
     });
-    if (!bar) return;
-    var slug = key.split(':')[1], recent = [];
-    try { recent = JSON.parse(read('apiapps-recent')) || []; } catch (e) {}
-    write('apiapps-recent', JSON.stringify([slug].concat(recent.filter(function (s) { return s !== slug; })).slice(0, 6)));
     keepClear(bar);
     addEventListener('load', function () { keepClear(bar); });
     if (!head) return;
