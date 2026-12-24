@@ -90,7 +90,7 @@ function tokens(css, tool) {
           return `oklch(${round(L * 100, 1)}% ${round(Math.min(C, cap))} var(--aa-h)${alpha})`
         }
         return text
-      }).replace(/^oklch\((\d+(?:\.\d+)?)%/, (t, L) => (!/(faint|muted|ink-3|dim|text-3)$/.test(name) || /player|code|board|flap|lcd|console|term|night|dark|sign|band|plate|stage|screen|-on-/.test(name) ? t : `oklch(${dark ? Math.max(+L, 66) : Math.min(+L, 52)}%`)) + ';'
+      }).replace(/^oklch\((\d+(?:\.\d+)?)%/, (t, L) => (!/(faint|muted|ink-3|dim|text-3)$/.test(name) || /receipt|player|code|board|flap|lcd|console|term|night|dark|sign|band|plate|stage|screen|-on-/.test(name) ? t : `oklch(${dark ? Math.max(+L, 66) : Math.min(+L, 52)}%`)) + ';'
     })
   }).join('\n')
 }
@@ -113,32 +113,34 @@ function styles(css, tool) {
   })
 }
 
-const THEME_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>'
-const NOTE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.1"/></svg>'
+const tag = t => (t.state ? `<span class="aa-state">${STATES[t.state]}</span>` : '')
+const bar = t => `<aa-bar><a href="../00-homepage/index.html">All tools</a><a href="../00-homepage/index.html#${t.cat}">${CATS[t.cat]}</a><p>${esc(t.line)}</p><p>Data from <b>${esc(t.api)}</b></p>${t.note ? `<p>${t.state ? `<b>${STATES[t.state]}.</b> ` : ''}${esc(t.note)}</p>` : ''}</aa-bar>`
+const head = (t, el) => `<${el} class="aa-head${NEEDS_GAP.includes(t.slug.split('-')[0]) ? ' aa-gap' : ''}"${t.left ? ` style="--aa-left: ${t.left}"` : ''}><h1>${esc(t.name)}</h1>${tag(t)}</${el}>`
 
-const head = t => `<header class="aa-head${NEEDS_GAP.includes(t.slug.split('-')[0]) ? ' aa-gap' : ''}">
-  <nav class="aa-nav" aria-label="Tools"><a href="../00-homepage/index.html">All tools</a><a href="../00-homepage/index.html#${t.cat}">${CATS[t.cat]}</a><button class="aa-theme" type="button" aria-label="Use the dark theme">${THEME_ICON}</button></nav>
-  <div class="aa-title"><h1>${esc(t.name)}</h1><i aria-hidden="true"></i><span>${esc(t.api)}</span></div>
-  <p>${esc(t.line)}</p>${t.note ? `\n  <p class="aa-note">${NOTE_ICON}<span>${t.state ? `<b>${STATES[t.state]}.</b> ` : ''}${esc(t.note)}</span></p>` : ''}
-</header>`
+const markup = html => html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/g, '')
 
 function page(html, t) {
   let s = html
-  s = s.replace(/<html[^>]*>/, `<html lang="en" data-cat="${t.cat}">`)
+  s = s.replace(/<html[^>]*>/, m => `<html lang="en" data-cat="${t.cat}"${t.look === 'own' ? ` data-default-theme="${m.match(/data-default-theme="(\w+)"/)[1]}"` : ''}>`)
   s = s.replace(/<title>[^<]*<\/title>/, `<title>${esc(t.name)}</title>`)
   s = s.replace(/\n?\s*<meta name="description"[^>]*>/, '').replace(/(<title>[^<]*<\/title>)/, `$1\n<meta name="description" content="${esc(t.line)}">`)
+  if (!s.includes('rel="icon"')) s = s.replace('</title>', '</title>\n<link rel="icon" href="../_shared/icon.svg" type="image/svg+xml">')
+  s = s.replace(/\n?<aa-bar>[\s\S]*?<\/aa-bar>/, '').replace(/\n?<(header|div) class="aa-head[^>]*>[\s\S]*?<\/\1>/, '').replace(/\n?<h1 class="aa-name">[^<]*<\/h1>/, '')
+  if (t.look === 'own') {
+    if (t.state && !s.includes('class="aa-state"')) throw Error(`${t.slug} has no place for its "${STATES[t.state]}" label`)
+    if (!/<h1/.test(markup(s))) s = s.replace(s.includes('<main') ? /<main[^>]*>/ : /<body[^>]*>/, m => `${m}\n<h1 class="aa-name">${esc(t.name)}</h1>`)
+    return s.replace(/<span class="aa-state">[^<]*<\/span>/, tag(t)).replace(/<body[^>]*>/, m => `${m}\n${bar(t)}`)
+  }
   s = s.replace(/\n?[ \t]*<link[^>]*fonts\.(googleapis|gstatic)\.com[^>]*>/g, '')
   s = s.replace(/<style>([\s\S]*?)<\/style>/, (_, css) => `<style>${styles(css, t)}</style>`)
-  if (!s.includes('rel="icon"')) s = s.replace('</title>', '</title>\n<link rel="icon" href="../_shared/icon.svg" type="image/svg+xml">')
   s = s.replace(/\n?<link rel="stylesheet" href="\.\.\/_shared\/family\.css">/, '').replace('</head>', '<link rel="stylesheet" href="../_shared/family.css">\n</head>')
-  s = s.replace(/\n?<header class="aa-head[^>]*>[\s\S]*?<\/header>/, '').replace(/<body[^>]*>/, m => `${m}\n${head(t)}`)
-  return s
+  return s.replace(/<body[^>]*>/, m => `${m}\n${bar(t)}\n${head(t, /<header|role="banner"/.test(markup(s)) ? 'div' : 'header')}`)
 }
 
 const put = (file, next) => { const f = join(root, file), old = readFileSync(f, 'utf8'); if (old !== next) { writeFileSync(f, next); return 1 } return 0 }
 let changed = 0
 for (const t of tools) {
-  changed += put(`${t.slug}/tokens.css`, tokens(readFileSync(join(root, t.slug, 'tokens.css'), 'utf8'), t))
+  if (t.look !== 'own') changed += put(`${t.slug}/tokens.css`, tokens(readFileSync(join(root, t.slug, 'tokens.css'), 'utf8'), t))
   changed += put(`${t.slug}/index.html`, page(readFileSync(join(root, t.slug, 'index.html'), 'utf8'), t))
 }
 
